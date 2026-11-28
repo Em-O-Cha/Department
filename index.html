@@ -167,6 +167,8 @@
   .nav .navs.t-out { color: #991b1b; background: #fee2e2; }
   .nav .navg { font-size: 12.5px; font-weight: 700; color: #64748b; padding: 10px 14px 2px; letter-spacing: .02em; }
   .nav .navs + .navg { padding-top: 4px; }
+  .nav .navg.hl { color: var(--gc); background: color-mix(in srgb, var(--gc) 13%, #fff); border-left: 4px solid var(--gc); border-radius: 8px; margin: 10px 4px 2px; padding: 7px 10px; font-size: 13.5px; font-weight: 800; }
+  .nav .navs + .navg.hl { margin-top: 6px; }
   .nav button.t-in, .nav button.t-out { margin-left: 8px; }
   /* ฝ่ายขาย: หัวข้อ ยอดขาย / สต๊อกสินค้า เป็นแถบสีทองทึบ ตัวขาว (ผู้ใช้ขอ 27/11/69 ให้หัวข้อเด่นชัด) */
   .nav .navs.t-gold { color: #fff; background: #B8860B; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(184,134,11,.3); }
@@ -736,7 +738,7 @@
     var tone = '', curLabel = '';
     $('nav').innerHTML = items.map(function (it) {
       if (it.section != null) { tone = it.tone || ''; return '<div class="navs' + (tone ? ' t-' + tone : '') + '">' + (tone === 'in' ? '⬇ ' : tone === 'out' ? '⬆ ' : '') + esc(it.section) + '</div>'; }   // หัวข้อใหญ่ (เช่น รับ / จ่าย ของฝ่ายบัญชี) — สีเด่นกว่าหัวข้อกลุ่ม
-      if (it.group) return '<div class="navg">' + esc(it.group) + '</div>';
+      if (it.group) return '<div class="navg' + (it.color ? ' hl" style="--gc:' + esc(it.color) + '"' : '"') + '>' + esc(it.group) + '</div>';   // { group, color } = หัวข้อไฮไลท์สี (ผู้ใช้ขอ 28/11/69)
       if (it.link) return '<a class="navlink' + (tone ? ' t-' + tone : '') + '" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + icon(it.ic || 'arrow') + '<span>' + esc(it.label) + '</span><span class="ext" aria-hidden="true">↗</span></a>';   // ลิงก์ภายนอก (เปิดแท็บใหม่)
       if (it.id === 'pw') tone = '';   // เปลี่ยนรหัสผ่าน ไม่อยู่ใต้หัวข้อของโมดูล   // หัวข้อกลุ่มเมนู (โมดูลใส่ { group: 'ชื่อกลุ่ม' })
       if (state.page === it.id) curLabel = it.label;
@@ -1424,7 +1426,7 @@
 <script src="hrxls.js?v=3"></script>
 <script src="hrdaily.js?v=21"></script>
 <script src="hrtime.js?v=7"></script>
-<script src="accounting.js?v=46"></script>
+<script src="accounting.js?v=47"></script>
 <script src="cpram.js?v=26"></script>
 <script src="exportorder.js?v=4"></script>
 <script src="payables.js?v=29"></script>
