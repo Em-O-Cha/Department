@@ -521,12 +521,16 @@
   function trWord(t) {
     var D = window.I18N_EN || {}, U = window.I18N_UNITS || {}, m;
     if (D[t]) return D[t];
+    if ((m = t.match(/^([^฀-๿A-Za-z0-9]+)(.+)$/))) { var w1 = trWord(m[2].trim()); if (w1 !== m[2].trim()) return m[1] + w1; }
+    if ((m = t.match(/^(.+?)\s+(\d{1,2} [A-Z][a-z]{2}(?: \d{4})?(?: \d\d:\d\d)?)$/)) && D[m[1]]) return D[m[1]] + ' ' + m[2];
+    if ((m = t.match(/^(.+?)\s+([^\s฀-๿A-Za-z0-9]+\s*[\d,.]+)$/)) && D[m[1]]) return D[m[1]] + ' ' + m[2];
+    if ((m = t.match(/^เช่น\s*(.+)$/))) return 'e.g. ' + trEn(m[1]);
+    if ((m = t.match(/^(?:และ)?อีก\s*([\d,.]+)\s*(\S+)$/)) && (U[m[2]] || D[m[2]])) return (t.indexOf('และ') === 0 ? 'and ' + m[1] + ' more ' : 'in ' + m[1] + ' ') + (U[m[2]] || D[m[2]]).toLowerCase();
     if ((m = t.match(/^([\d,.]+)\s*(\S+)$/)) && U[m[2]]) return m[1] + ' ' + U[m[2]];
     if ((m = t.match(/^(.+?)\s*([\d,.]+)$/)) && D[m[1].trim()]) return D[m[1].trim()] + ' ' + m[2];
     if ((m = t.match(/^(.+?)\s*\(([^)]*)\)$/)) && TH_CHR.test(m[1])) { var w0 = trEn(m[1]); if (w0 !== m[1]) return w0 + ' (' + trEn(m[2]) + ')'; }
     if ((m = t.match(/^(.+?)\s+([\d,.]+)\s*(\S+)$/)) && D[m[1]] && U[m[3]]) return D[m[1]] + ' ' + m[2] + ' ' + U[m[3]];
     if ((m = t.match(/^([\d,.]+)\s+(.+)$/)) && D[m[2]]) return m[1] + ' ' + D[m[2]];
-    if ((m = t.match(/^([^฀-๿A-Za-z0-9]+)(.+)$/)) && D[m[2].trim()]) return m[1] + D[m[2].trim()];
     if ((m = t.match(/^(.+?)([\s:*…?!]+)$/)) && D[m[1]]) return D[m[1]] + m[2];
     return t;
   }
@@ -551,7 +555,7 @@
   }
   var I18N_ATTRS = ['placeholder', 'title', 'aria-label'];
   function fixAttrs(el) {
-    if (!el.getAttribute || el.closest(NOI18N)) return;
+    if (!el.getAttribute || (el.tagName === 'TEXTAREA' ? el.parentElement && el.parentElement.closest(NOI18N) : el.closest(NOI18N))) return;
     var st = el.__i18n || (el.__i18n = {});
     I18N_ATTRS.forEach(function (a) {
       var cur = el.getAttribute(a); if (cur == null) return;
@@ -1539,7 +1543,7 @@
     if (state.single) openLogin(list[0].key);
   }).catch(function () { toast('โหลดรายชื่อแผนกไม่ได้'); });
 </script>
-<script src="i18n.js?v=1"></script>
+<script src="i18n.js?v=2"></script>
 <script src="dcharts.js?v=1"></script>
 <script src="purchasing.js?v=39"></script>
 <script src="poapprove.js?v=10"></script>
