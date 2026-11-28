@@ -163,12 +163,16 @@
   .nav a.navlink:hover { background: #f0fdf4; }
   .nav a.navlink:focus-visible { outline: 3px solid #86efac; outline-offset: 1px; }
   .nav .navs { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 800; color: #334155; background: #f1f5f9; padding: 8px 12px; border-radius: 10px; margin: 16px 0 4px; }
-  .nav .navs.t-in { color: #166534; background: #dcfce7; }
-  .nav .navs.t-out { color: #991b1b; background: #fee2e2; }
+  .nav .navs.t-in { color: #fff; background: #16a34a; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(22,163,74,.28); }
+  .nav .navs.t-out { color: #fff; background: #dc2626; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(220,38,38,.25); }
   .nav .navg { font-size: 12.5px; font-weight: 700; color: #64748b; padding: 10px 14px 2px; letter-spacing: .02em; }
   .nav .navs + .navg { padding-top: 4px; }
-  .nav .navg.hl { color: var(--gc); background: color-mix(in srgb, var(--gc) 13%, #fff); border-left: 4px solid var(--gc); border-radius: 8px; margin: 10px 4px 2px; padding: 7px 10px; font-size: 13.5px; font-weight: 800; }
-  .nav .navs + .navg.hl { margin-top: 6px; }
+  .nav .navg.hl { color: var(--gc); font-size: 13.5px; font-weight: 800; padding: 12px 12px 4px 14px; display: flex; align-items: center; gap: 8px; }
+  .nav .navg.hl::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--gc); flex: none; }
+  .nav .navs + .navg.hl { padding-top: 6px; }
+  .nav button.ing { margin-left: 18px !important; border-radius: 0 10px 10px 0; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gc) 55%, #fff); }
+  .nav button.ing.active { box-shadow: inset 4px 0 0 var(--gc); }
+  .nav button.ing.active::before { display: none; }
   .nav button.t-in, .nav button.t-out { margin-left: 8px; }
   /* ฝ่ายขาย: หัวข้อ ยอดขาย / สต๊อกสินค้า เป็นแถบสีทองทึบ ตัวขาว (ผู้ใช้ขอ 27/11/69 ให้หัวข้อเด่นชัด) */
   .nav .navs.t-gold { color: #fff; background: #B8860B; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(184,134,11,.3); }
@@ -735,14 +739,14 @@
     // หน้า Dashboard ของทุกฝ่ายอยู่บนสุดของเมนูเสมอ (ผู้ใช้ขอ 22/11/69)
     var di = -1; items.forEach(function (it, i) { if (di < 0 && it.id && /^[a-z]+_dash$/.test(it.id)) di = i; });
     if (di > 0) items = [items[di]].concat(items.slice(0, di), items.slice(di + 1));
-    var tone = '', curLabel = '';
+    var tone = '', curLabel = '', gcol = '';
     $('nav').innerHTML = items.map(function (it) {
-      if (it.section != null) { tone = it.tone || ''; return '<div class="navs' + (tone ? ' t-' + tone : '') + '">' + (tone === 'in' ? '⬇ ' : tone === 'out' ? '⬆ ' : '') + esc(it.section) + '</div>'; }   // หัวข้อใหญ่ (เช่น รับ / จ่าย ของฝ่ายบัญชี) — สีเด่นกว่าหัวข้อกลุ่ม
-      if (it.group) return '<div class="navg' + (it.color ? ' hl" style="--gc:' + esc(it.color) + '"' : '"') + '>' + esc(it.group) + '</div>';   // { group, color } = หัวข้อไฮไลท์สี (ผู้ใช้ขอ 28/11/69)
+      if (it.section != null) { tone = it.tone || ''; gcol = ''; return '<div class="navs' + (tone ? ' t-' + tone : '') + '">' + (tone === 'in' ? '⬇ ' : tone === 'out' ? '⬆ ' : '') + esc(it.section) + '</div>'; }   // หัวข้อใหญ่ (เช่น รับ / จ่าย ของฝ่ายบัญชี) — สีเด่นกว่าหัวข้อกลุ่ม
+      if (it.group) { gcol = it.color || ''; return '<div class="navg' + (gcol ? ' hl" style="--gc:' + esc(gcol) + '"' : '"') + '>' + esc(it.group) + '</div>'; }   // { group, color } = หัวข้อไฮไลท์สี (ผู้ใช้ขอ 28/11/69)
       if (it.link) return '<a class="navlink' + (tone ? ' t-' + tone : '') + '" href="' + esc(it.link) + '" target="_blank" rel="noopener">' + icon(it.ic || 'arrow') + '<span>' + esc(it.label) + '</span><span class="ext" aria-hidden="true">↗</span></a>';   // ลิงก์ภายนอก (เปิดแท็บใหม่)
-      if (it.id === 'pw') tone = '';   // เปลี่ยนรหัสผ่าน ไม่อยู่ใต้หัวข้อของโมดูล   // หัวข้อกลุ่มเมนู (โมดูลใส่ { group: 'ชื่อกลุ่ม' })
+      if (it.id === 'pw') { tone = ''; gcol = ''; }   // เปลี่ยนรหัสผ่าน ไม่อยู่ใต้หัวข้อของโมดูล   // หัวข้อกลุ่มเมนู (โมดูลใส่ { group: 'ชื่อกลุ่ม' })
       if (state.page === it.id) curLabel = it.label;
-      return '<button data-page="' + it.id + '" class="' + (state.page === it.id ? 'active' : '') + (tone ? ' t-' + tone : '') + '"' + (state.page === it.id ? ' aria-current="page"' : '') + '>' + icon(it.ic) + esc(it.label) + '</button>';
+      return '<button data-page="' + it.id + '" class="' + (state.page === it.id ? 'active' : '') + (tone ? ' t-' + tone : '') + (gcol ? ' ing' : '') + '"' + (gcol ? ' style="--gc:' + esc(gcol) + '"' : '') + (state.page === it.id ? ' aria-current="page"' : '') + '>' + icon(it.ic) + esc(it.label) + '</button>';
     }).join('') + sheetLinksHtml();
     Array.prototype.forEach.call($('nav').querySelectorAll('button'), function (b) {
       b.addEventListener('click', function () { navClose(); go(b.getAttribute('data-page')); });
