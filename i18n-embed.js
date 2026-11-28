@@ -63,7 +63,7 @@
     var d = e.data; if (e.origin !== PARENT || !d || d.deptI18n !== 'mtr' || !mtWait[d.id]) return;
     var tr = d.tr || {}; mtWait[d.id].forEach(function (k) { if (tr[k]) { MTC[k] = tr[k]; delete MTF[k]; } }); delete mtWait[d.id];
     try { if (Object.keys(MTC).length > 5000) MTC = {}; localStorage.setItem('emb_mt_v1', JSON.stringify(MTC)); } catch (e2) {}
-    fixTree(document.body);
+    fixTree(document.body); chartsRedo();
   });
   function fixText(n) {
     var cur = n.nodeValue, rec = TXT.get(n), orig = rec && rec.v === cur ? rec.o : cur;
@@ -95,14 +95,26 @@
     fixAttrs(el); Array.prototype.forEach.call(el.querySelectorAll('[placeholder],[title],[aria-label]'), fixAttrs);
   }
   // กราฟ Chart.js วาดตัวหนังสือบน canvas — แปลชื่อแกน / ป้าย / คำอธิบาย ก่อนวาด (หน้าเรียก I18N_CHART(config))
-  function trAny(v) { return typeof v === 'string' ? trEn(v) : Array.isArray(v) ? v.map(trAny) : v; }
+  function trC(v) { var r = trEn(v); return TH_CHR.test(r) ? mtGet(v, r) : r; }   // ป้ายกราฟ: คำแปล → ถ้ายังเป็นไทย ใช้คำแปลอัตโนมัติ (ถ้ายังไม่มี ส่งไปแปล แล้ววาดกราฟใหม่เมื่อได้ผล)
+  function trAny(v) { return typeof v === 'string' ? trC(v) : Array.isArray(v) ? v.map(trAny) : v; }
+  function chartsRedo() {
+    var C = window.Chart, list = C && C.instances ? Object.keys(C.instances).map(function (k) { return C.instances[k]; }) : [];
+    list.forEach(function (c) {
+      try {
+        var d = c.data; if (!d || !d.__i18nL) return;
+        d.labels = trAny(d.__i18nL);
+        (d.datasets || []).forEach(function (x) { if (x.__i18nL) x.label = trC(x.__i18nL); });
+        c.update('none');
+      } catch (e) {}
+    });
+  }
   function wrapFn(f) { return function () { return trAny(f.apply(this, arguments)); }; }
   function trOpts(o, depth) {
     if (!o || typeof o !== 'object' || depth > 6) return;
     Object.keys(o).forEach(function (k) {
       var v = o[k];
       if (typeof v === 'function' && !v.__i18n && /callback|label|title|footer|formatter|afterLabel|beforeLabel/i.test(k)) { o[k] = wrapFn(v); o[k].__i18n = 1; }
-      else if (typeof v === 'string' && /^(text|label|title)$/.test(k)) o[k] = trEn(v);
+      else if (typeof v === 'string' && /^(text|label|title)$/.test(k)) o[k] = trC(v);
       else if (Array.isArray(v) && k === 'text') o[k] = trAny(v);
       else if (v && typeof v === 'object' && !Array.isArray(v) && k !== 'data') trOpts(v, depth + 1);
     });
@@ -110,8 +122,8 @@
   window.I18N_CHART = function (cfg) {
     try {
       if (cfg && cfg.data) {
-        if (cfg.data.labels) cfg.data.labels = trAny(cfg.data.labels);
-        (cfg.data.datasets || []).forEach(function (d) { if (typeof d.label === 'string') d.label = trEn(d.label); });
+        if (cfg.data.labels) { cfg.data.__i18nL = cfg.data.labels.slice(); cfg.data.labels = trAny(cfg.data.labels); }
+        (cfg.data.datasets || []).forEach(function (d) { if (typeof d.label === 'string') { d.__i18nL = d.label; d.label = trC(d.label); } });
       }
       if (cfg && cfg.options) trOpts(cfg.options, 0);
     } catch (e) {}
