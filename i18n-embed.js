@@ -6,6 +6,7 @@
   var TH_MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   var TH_ISO_RE = /(^|[^\w\-\/.])((?:19|20)\d\d)-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?)?(?![\w\-\/])/g;
   var TH_CHR = /[฀-๿]/, EN_MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var EN_MF = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var TH_DMY_RE = /(\d{1,2}) (ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)(?: (\d{4}|\d{2})(?!\d))?/g;
   var TH_MF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   var TH_MY_RE = /(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)(?:\s?(\d{4}|\d{2})(?!\d))?/g;
@@ -31,7 +32,8 @@
     var D = window.I18N_EN || {}, lead = s.match(/^\s*/)[0], tail = s.match(/\s*$/)[0], core = s.trim();
     if (D[core]) return lead + D[core] + tail;
     core = core.replace(TH_DMY_RE, function (a, d, mo, y) { return d + ' ' + EN_MS[TH_MS.indexOf(mo)] + (y ? ' ' + (y.length === 2 ? 2500 + +y - 543 : +y - 543) : ''); });
-    core = core.replace(TH_MY_RE, function (a, mo, y) { var i = TH_MS.indexOf(mo); if (i < 0) i = TH_MF.indexOf(mo); return EN_MS[i] + (y ? ' ' + (y.length === 2 ? 2500 + +y - 543 : +y > 2400 ? +y - 543 : +y) : ''); });
+    core = core.replace(TH_MY_RE, function (a, mo, y) { var i = TH_MS.indexOf(mo), full = i < 0; if (full) i = TH_MF.indexOf(mo); return (full ? EN_MF : EN_MS)[i] + (y ? ' ' + (y.length === 2 ? 2500 + +y - 543 : +y > 2400 ? +y - 543 : +y) : ''); });
+    core = core.replace(/พ\.ศ\.\s*(\d{4})/g, function (a, y) { return String(+y - 543); });
     if (!TH_CHR.test(core)) return lead + core + tail;
     var w = trWord(core); if (w !== core) return lead + w + tail;
     var parts = core.split(/(\s*[·|•\/,:–—()\[\]]\s*|\s+-\s+|\n)/);
@@ -39,7 +41,7 @@
     if (TH_CHR.test(r)) r = r.replace(/[฀-๿][฀-๿ .%]*[฀-๿.]|[฀-๿]/g, function (run) { var k = run.trim(), U = window.I18N_UNITS || {}; var v = U[k] || D[k] || (k.slice(-1) === '.' && D[k.slice(0, -1)]); if (!v && / /.test(k)) { var ws = k.split(/ +/).map(function (w) { return D[w] || U[w] || w; }); if (ws.some(function (w, i) { return w !== k.split(/ +/)[i]; })) v = run.replace(k, ws.join(' ')); else v = ''; } else if (v) v = run.replace(k, v); return v || run; });
     return lead + r + tail;
   }
-  var NOI = 'script,style,textarea,code,pre,input,select,[contenteditable],[data-noi18n]';
+  var NOI = 'script,style,textarea,code,pre,[contenteditable],[data-noi18n]';
   var TXT = new WeakMap(), MTC = {}, MTQ = {}, MTF = {}, mtT = null, mtSeq = 0, mtWait = {};
   try { MTC = JSON.parse(localStorage.getItem('emb_mt_v1') || '{}') || {}; } catch (e) { MTC = {}; }
   var PARENT = 'https://em-o-cha.github.io';
@@ -68,7 +70,7 @@
   function fixText(n) {
     var cur = n.nodeValue, rec = TXT.get(n), orig = rec && rec.v === cur ? rec.o : cur;
     if (!orig || !TH_CHR.test(orig)) { if (rec) TXT.delete(n); return; }
-    var p = n.parentNode; if (!p || !p.closest || p.closest(NOI)) return;
+    var p = n.parentNode; if (!p || !p.closest || p.closest(NOI)) return; if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', orig.replace(/\s+/g, ' ').trim());
     var out = trEn(orig);
     if (TH_CHR.test(out)) out = mtGet(orig, out);
     if (out !== cur) n.nodeValue = out;
