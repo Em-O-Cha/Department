@@ -32,6 +32,13 @@
   function list(s) { return String(s || '').split(/[,\n]/).map(function (x) { return x.trim(); }).filter(String); }
   function on(sel, ev, fn, root) { Array.prototype.forEach.call((root || document).querySelectorAll(sel), function (el) { el.addEventListener(ev, function (e) { fn(el, e); }); }); }
   function S_() { return H.data.settings; }
+  function pkSel(id, label, v, key) {
+    var names = list(S_()[key]); if (v && names.indexOf(v) < 0) names.push(v);
+    return '<div class="pf"><label for="' + id + '">' + label + '</label><select id="' + id + '" data-pk="' + key + '"><option value="">— เลือกชื่อ —</option>'
+      + names.map(function (n) { return '<option' + (n === v ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('')
+      + '<option value="__new">＋ พิมพ์ชื่ออื่น…</option></select><input id="' + id + 'X" placeholder="พิมพ์ชื่อ-นามสกุล" maxlength="120" aria-label="พิมพ์ชื่อ' + esc(label) + '" style="display:none;margin-top:6px"></div>';
+  }
+  function pkBind() { Array.prototype.forEach.call(document.querySelectorAll('#mBody [data-pk]'), function (sel) { sel.addEventListener('change', function () { var x = $(sel.id + 'X'), n = sel.value === '__new'; x.style.display = n ? '' : 'none'; if (n) x.focus(); }); }); }
   function pkVal(id) { var s = $(id); return s.value === '__new' ? $(id + 'X').value.trim() : s.value; }
   // ชื่อที่พิมพ์ใหม่ในแบบรายงานการทดลอง → เพิ่มเข้ารายชื่อให้เลือก (เงียบ ๆ ไม่มีป๊อปอัป)
   function pkRemember(m) {
@@ -190,12 +197,7 @@
       ingredients: last ? last.ingredients.map(function (x) { return { name: x.name, rd: x.rd, batch: '' }; }) : [{ name: '', rd: '', batch: '' }],
       moisture: last ? last.moisture : '', packing: last ? last.packing : '', prep: last ? last.prep : '', process: last ? last.process : '', sensory: {}, result: '', trialBy: last && last.trialBy || list(S_().trialers)[0] || '', approvedBy: last && last.approvedBy || list(S_().approvers)[0] || '' };
     // เลือกชื่อผู้ทดลอง / ผู้อนุมัติจากรายชื่อในตั้งค่า (ผู้ใช้ขอ 28/11/69) · "พิมพ์ชื่ออื่น" แล้วบันทึก = เพิ่มเข้ารายชื่อให้เลือกครั้งหน้า
-    var PK = function (id, label, v, key) {
-      var names = list(S_()[key]); if (v && names.indexOf(v) < 0) names.push(v);
-      return '<div class="pf"><label for="' + id + '">' + label + '</label><select id="' + id + '" data-pk="' + key + '"><option value="">— เลือกชื่อ —</option>'
-        + names.map(function (n) { return '<option' + (n === v ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('')
-        + '<option value="__new">＋ พิมพ์ชื่ออื่น…</option></select><input id="' + id + 'X" placeholder="พิมพ์ชื่อ-นามสกุล" maxlength="120" aria-label="พิมพ์ชื่อ' + esc(label) + '" style="display:none;margin-top:6px"></div>';
-    };
+    var PK = pkSel;
     var T = function (id, label, v, rows, ph) { return '<div class="pf full"><label for="' + id + '">' + label + '</label><textarea id="' + id + '" rows="' + (rows || 3) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>' + esc(v || '') + '</textarea></div>'; };
     var I = function (id, label, v, ph) { return '<div class="pf"><label for="' + id + '">' + label + '</label><input id="' + id + '" value="' + esc(v || '') + '" maxlength="120"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; };
     var body = (isNew && last ? '<div class="rhint">ดึงส่วนผสม การบรรจุ และขั้นตอนจากครั้งที่ ' + last.round + ' มาให้แล้ว — แก้เฉพาะที่เปลี่ยน</div>' : '')
@@ -302,7 +304,7 @@
       + '<div class="pf"><label for="nEd">วันที่สิ้นสุด (กำหนดเสร็จ) *</label><input type="date" id="nEd" value="' + esc(p.endDate || '') + '"></div>'
       + '<div class="pf"><label for="nSt">สถานะ</label><select id="nSt">' + Object.keys(ST).map(function (k) { return '<option value="' + k + '"' + (p.status === k ? ' selected' : '') + '>' + ST[k] + '</option>'; }).join('') + '</select></div>'
       + '<div class="pf" id="nDw"><label for="nDd">วันที่เสร็จจริง</label><input type="date" id="nDd" value="' + esc(p.doneDate || '') + '"></div>'
-      + '<div class="pf"><label for="nO">ผู้รับผิดชอบ</label><input id="nO" value="' + esc(p.owner || '') + '" maxlength="80"></div>'
+      + pkSel('nO', 'ผู้รับผิดชอบ', isNew ? (list(S_().trialers)[0] || '') : (p.owner || ''), 'trialers')   // เลือกจากรายชื่อผู้ทดลอง R&D (ผู้ใช้ขอ 28/11/69)
       + '<div class="pf full"><label>คู่ค้าที่จะส่งขาย</label>' + (parts.length || extra.length ? '<div class="rpick">' + parts.map(function (x) {
         return '<label class="' + x.type + '"><input type="checkbox" data-pt value="' + esc(x.name) + '"' + (p.partners.indexOf(x.name) >= 0 ? ' checked' : '') + '> ' + esc(x.name) + ' <small>' + MKT[x.type] + (x.country ? ' · ' + esc(x.country) : '') + '</small></label>';
       }).join('') + extra.map(function (n) { return '<label><input type="checkbox" data-pt value="' + esc(n) + '" checked> ' + esc(n) + '</label>'; }).join('') + '</div>' : '<div class="muted" style="font-size:13px">ยังไม่มีคู่ค้า — เพิ่มได้ที่เมนู "คู่ค้า" หรือพิมพ์ชื่อด้านล่าง</div>')
@@ -311,6 +313,7 @@
       + (isNew ? '' : '<div class="pf full"><button type="button" class="btn btn-line btn-sm rdel" id="nDel">' + icon('trash', 16) + ' ลบรายการนี้</button></div>') + '</div>';
     wide({ icon: 'flask', title: isNew ? 'เพิ่มผลิตภัณฑ์ใหม่' : 'แก้ไข ' + (p.code || ''), ok: 'บันทึก', body: body,
       onOpen: function () {
+        pkBind();
         var sync = function () { var st = $('nSt').value; $('nDw').hidden = !(st === 'done' || st === 'launched'); if (!$('nDw').hidden && !$('nDd').value) $('nDd').value = t; };
         $('nSt').addEventListener('change', sync); sync();
         $('nC').addEventListener('change', function () { $('nCo').hidden = this.value !== '__o'; if (!$('nCo').hidden) $('nCo').focus(); });
@@ -330,13 +333,15 @@
         var cat = $('nC').value === '__o' ? $('nCo').value.trim() : $('nC').value;
         var m = document.querySelector('input[name="nM"]:checked');
         var o = { id: p.id, name: $('nN').value.trim(), category: cat, market: m ? m.value : 'dom', startDate: $('nSd').value, endDate: $('nEd').value,
-          status: $('nSt').value, doneDate: $('nDw').hidden ? '' : $('nDd').value, owner: $('nO').value.trim(), partners: pt, note: $('nNote').value };
+          status: $('nSt').value, doneDate: $('nDw').hidden ? '' : $('nDd').value, owner: pkVal('nO'), partners: pt, note: $('nNote').value };
         if (!o.name) return Promise.resolve('ใส่ชื่อผลิตภัณฑ์');
+        if ($('nO').value === '__new' && !o.owner) return Promise.resolve('พิมพ์ชื่อผู้รับผิดชอบในช่อง "พิมพ์ชื่ออื่น" ก่อน');
         if (!o.startDate || !o.endDate) return Promise.resolve('ใส่วันที่เริ่มและวันที่สิ้นสุด');
         if (o.endDate < o.startDate) return Promise.resolve('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม');
         if ($('nC').value === '__o' && !cat) return Promise.resolve('ระบุประเภทสินค้า');
         return call('rdSaveProduct', state.token, o).then(function (r) {
           if (!r.ok) return r.error;
+          pkRemember({ trialers: o.owner });
           upsert(H.data.products, r.product); closeModal(); toast(isNew ? 'เพิ่มแล้ว · ' + r.product.code : 'บันทึกแล้ว');
           if (isNew) H.q.npId = r.product.id; render();
         });
@@ -1199,7 +1204,7 @@
     '.rpt{font-size:12.5px;color:#5b21b6;display:flex;gap:4px;align-items:flex-start}.rpt svg{flex:none;margin-top:2px}',
     '.rpc{border-left:6px solid var(--m)}.rpc.off{opacity:.6}.rmeta{font-size:13px;color:#334155;display:flex;align-items:center;gap:4px;flex-wrap:wrap}',
     '.rprods{display:flex;flex-wrap:wrap;gap:4px}.rprods small{width:100%;color:var(--muted);font-size:12px}.rprods span{font-size:12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:2px 8px}.rprods .more{background:#ede9fe;color:#5b21b6;border-color:#ddd6fe}',
-    '.chip.rlate:not(.on){color:#b91c1c}.rseg{display:flex;gap:14px;flex-wrap:wrap;padding:8px 0}.rseg label{display:flex;align-items:center;gap:6px;font-size:14px;margin:0;color:var(--ink)}',
+    '.chip.rlate:not(.on){color:#b91c1c}.rseg{display:flex;gap:14px;flex-wrap:wrap;padding:8px 0}.rseg label{display:flex;align-items:center;gap:6px;font-size:14px;margin:0;color:var(--ink)}.rseg input{width:auto!important;min-height:0;flex:none;margin:0;accent-color:var(--c)}',
     '.rpick{display:flex;flex-wrap:wrap;gap:6px}.rpick label{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;margin:0;color:var(--ink);background:#fff}.rpick label small{color:var(--muted)}.rpick label.exp{border-color:#ddd6fe}.rpick label:has(input:checked){border-color:#111827;background:#f3f4f6}',
     '.raddp{display:flex;gap:6px;margin-top:6px}.raddp input{flex:1;min-width:0}.rdel{color:#b91c1c;border-color:#fecaca}',
     '.rbr{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 34px;gap:8px;align-items:center;padding:4px 0;font-size:13px}.rbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rbr i{display:block;height:10px;background:#f1f5f9;border-radius:99px;overflow:hidden}.rbr em{display:block;height:100%;border-radius:99px}.rbr b{text-align:right}',
