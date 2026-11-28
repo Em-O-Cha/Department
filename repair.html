@@ -138,7 +138,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
   function on(sel, ev, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { el.addEventListener(ev, function (e) { fn(el, e); }); }); }
-  function dt(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? +m[3] + '/' + +m[2] + '/' + String(+m[1] + 543).slice(-2) + (m[4] ? ' ' + m[4] + ':' + m[5] + ' น.' : '') : ''; }
+  function dt(s) { var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? +m[3] + ' ' + ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][+m[2] - 1] + ' ' + String(+m[1] + 543).slice(-2) + (m[4] ? ' ' + m[4] + ':' + m[5] : '') : String(s || ''); }   // 28 พ.ย. 69 เหมือนทุกฝ่าย
   function toast(msg, bad) { var el = document.createElement('div'); el.className = 'toastm' + (bad ? ' bad' : ''); el.textContent = msg; el.setAttribute('role', 'status'); document.body.appendChild(el); setTimeout(function () { el.remove(); }, 3200); }
   function nice(e) { var m = String((e && e.message) || e || ''); return /fetch|network|json|load failed|timeout|abort|unexpected|syntax|^error$/i.test(m) || !/[ก-๙က-႟]/.test(m) ? t('net') : m; }
   // หน้าต่าง "กำลังดำเนินการ" เมื่อรอเกิน 8 วินาที (เหมือนหน้าอื่นของระบบ)

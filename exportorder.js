@@ -12,7 +12,7 @@
   var STATUS = { '': 'รอส่ง', done: 'ส่งสินค้าแล้ว', cancel: 'ยกเลิก' };
   var DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'];
 
-  function slash(iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p.length < 3 ? '-' : p[2] + '/' + p[1] + '/' + String(+p[0] + 543).slice(2); }
+  function slash(iso) { return iso ? window.thDay(String(iso).slice(0, 10)) : '-'; }   // วันที่ไทยแบบเดียวกันทุกฝ่าย (28 พ.ย. 69)
   function dayOf(iso) { var p = String(iso).split('-'); return DAYS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
   function m2(v) { return Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function q0(v) { return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }

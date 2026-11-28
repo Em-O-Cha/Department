@@ -137,7 +137,7 @@
     if (mine) p.then(bEnd, bEnd);
     return p;
   }
-  function dmy(iso) { if (!iso) return ''; var p = iso.split('-'); return +p[2] + '/' + +p[1] + '/' + (+p[0] + 543); }
+  function dmy(iso) { if (!iso) return ''; var p = String(iso).slice(0, 10).split('-'); return +p[2] + ' ' + ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][+p[1] - 1] + ' ' + String(+p[0] + 543).slice(-2); }   // 28 พ.ย. 69 เหมือนทุกฝ่าย
   function ph(e, cls) { var src = e.photo || S.photos[e.id]; return src ? '<img class="ph ' + (cls || '') + '" src="' + src + '" alt="">' : '<span class="ph ' + (cls || '') + '">' + esc(String(e.nick || e.name).replace(/^(นาย|นางสาว|นาง|MISS\.?|MR\.?|MRS\.?)\s*/i, '').slice(0, 1)) + '</span>'; }
   function me() { return S.emp; }
   // UX 28/11/69: ไม่โชว์ข้อความภาษาอังกฤษจากระบบ (Failed to fetch / Unexpected token …)

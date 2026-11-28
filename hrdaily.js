@@ -8,7 +8,7 @@
   var C_HEAD = '#D9E1F2', C_ROLE = '#E2EFDA', C_FOOT = '#FBE5D6';
   var COMPANY_TH = 'บริษัท สปังกี้ ฟู้ด จำกัด', COMPANY_EN = 'Spunky Food Co., Ltd.';
 
-  function th(iso) { var p = String(iso).split('-'); return p[2] + '/' + p[1] + '/' + (+p[0] + 543); }
+  function th(iso) { return window.thDay(iso); }
   function n0(v) { return Number(v || 0).toLocaleString('th-TH'); }
   function on(sel, ev, fn, root) { Array.prototype.forEach.call((root || $('main')).querySelectorAll(sel), function (el) { el.addEventListener(ev, function (e) { fn(el, e); }); }); }
   function splitNames(s) { return String(s || '').split(/[,\n]+/).map(function (x) { return x.trim(); }).filter(String); }

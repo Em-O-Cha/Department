@@ -11,7 +11,7 @@
   var MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   var STATUS = { '': 'รอส่ง', done: 'ส่งสินค้าแล้ว', cancel: 'ยกเลิก' };
 
-  function slash(iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p[2] + '/' + p[1] + '/' + String(+p[0] + 543).slice(2); }
+  function slash(iso) { return iso ? window.thDay(String(iso).slice(0, 10)) : '-'; }   // วันที่ไทยแบบเดียวกันทุกฝ่าย (28 พ.ย. 69)
   function dayOf(iso) { var p = String(iso).split('-'); return DAYS[new Date(+p[0], +p[1] - 1, +p[2]).getDay()]; }
   function monthTh(ym) { var p = ym.split('-'); return MONTHS[+p[1] - 1] + ' ' + (+p[0] + 543); }
   function n0(v) { return Number(v || 0).toLocaleString('th-TH', { maximumFractionDigits: 0 }); }

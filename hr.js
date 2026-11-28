@@ -44,7 +44,7 @@
   // ---------- ตัวช่วย ----------
   function pad(n) { return ('0' + n).slice(-2); }
   function addDays(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function dd(iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + (+p[0] + 543) : esc(iso); }   // พ.ศ. (UX 28/11/69: เดิมแสดง ค.ศ.)
+  function dd(iso) { return esc(window.thDay(iso)); }   // วันที่ไทยแบบเดียวกันทุกฝ่าย (28 พ.ย. 69)
   var MONTH_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   // ตัวเลือกเดือนภาษาไทย พ.ศ. (เดิม input type=month แสดงอังกฤษ / ค.ศ. ตามเครื่อง): 24 เดือนย้อนหลัง – 6 เดือนข้างหน้า
   function monthSel(id, cur) {
@@ -54,7 +54,7 @@
     if (cur && out.indexOf(cur) < 0) out.push(cur);
     return '<select id="' + id + '" class="hsel" aria-label="เลือกเดือน">' + out.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + MONTH_TH[+k.slice(5) - 1] + ' ' + (+k.slice(0, 4) + 543) + '</option>'; }).join('') + '</select>';
   }
-  function thDate(iso) { if (!iso) return '-'; var p = String(iso).split('-'); return +p[2] + ' ' + MONTHS[+p[1] - 1] + ' ' + (+p[0] + 543); }
+  function thDate(iso) { return window.thDay(iso); }
   function days(a, b) { var p = a.split('-'), q = b.split('-'); return Math.round((new Date(+q[0], +q[1] - 1, +q[2]) - new Date(+p[0], +p[1] - 1, +p[2])) / 864e5); }
   function yrs(a) { if (!a) return ''; var n = days(a, H.data.today) / 365.25; return n < 1 ? Math.max(0, Math.round(n * 12)) + ' เดือน' : (Math.floor(n * 10) / 10) + ' ปี'; }
   function ymLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + ' ' + (+ym.slice(0, 4) + 543); }

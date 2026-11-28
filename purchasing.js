@@ -56,7 +56,8 @@
   function pad(n) { return ('0' + n).slice(-2); }
   function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function dd(iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : esc(iso); }
+  function dd(iso) { return esc(window.thDay(iso)); }
+  function lotDate(iso) { var p = String(iso || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }   // LOT อัตโนมัติคงรูปแบบเดิม (เป็นรหัส)
   function n3(v) { return v === '' || v == null ? '-' : Number(v).toLocaleString('th-TH', { maximumFractionDigits: 3 }); }
   function baht(v) { return v === '' || v == null ? '-' : '฿' + Number(v).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function days(a, b) { return Math.round((new Date(b) - new Date(a)) / 864e5); }
@@ -378,7 +379,7 @@
         if (type === 'IN' && $('mvLot')) {
           var autoLot = $('mvLot').value === dd(v('mvDate'));
           $('mvLot').addEventListener('input', function () { autoLot = false; });
-          $('mvDate').addEventListener('change', function () { if (autoLot && v('mvDate')) $('mvLot').value = dd(v('mvDate')); });
+          $('mvDate').addEventListener('change', function () { if (autoLot && v('mvDate')) $('mvLot').value = lotDate(v('mvDate')); });
         }
         var del = $('mvDel'); if (del) del.addEventListener('click', function () { confirmDelete('ลบรายการ ' + TYPE[type] + ' ' + n3(m.qty) + ' ' + unit + ' วันที่ ' + dd(m.date) + ' ?', function () { return call('purDeleteMove', state.token, m.id); }, back); });
       },

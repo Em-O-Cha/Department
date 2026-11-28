@@ -18,7 +18,7 @@
   function pad(n) { return ('0' + n).slice(-2); }
   function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(iso, n) { var p = iso.split('-'); return isoOf(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
-  function slash(iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p.length < 3 ? '-' : p[2] + '/' + p[1] + '/' + String(+p[0] + 543).slice(2); }
+  function slash(iso) { return iso ? window.thDay(String(iso).slice(0, 10)) : '-'; }   // วันที่ไทยแบบเดียวกันทุกฝ่าย (28 พ.ย. 69)
   function dotAD(iso, short) { var p = String(iso).split('-'); return p[2] + '.' + p[1] + '.' + (short ? p[0].slice(2) : p[0]); }   // แบบในไฟล์: 11.01.2027 / 10.01.27
   function m2(v) { return Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function q0(v) { return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 4 }); }

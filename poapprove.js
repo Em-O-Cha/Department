@@ -12,7 +12,7 @@
   function P() { return window.PUR; }
   function pad(n) { return ('0' + n).slice(-2); }
   function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function th(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + String(+m[1] + 543).slice(-2) : '-'; }
+  function th(iso) { return iso ? window.thDay(iso) : '-'; }
   function thT(s) { s = String(s || ''); return s ? th(s) + (s.length > 15 ? ' ' + s.slice(11, 16) + ' น.' : '') : '-'; }
   function money(v) { return v === '' || v == null ? '-' : Number(v).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' บาท'; }
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('purpo_' + k) || 'null'); localStorage.setItem('purpo_' + k, JSON.stringify(v)); } catch (e) { return null; } }

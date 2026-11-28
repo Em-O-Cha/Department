@@ -50,8 +50,8 @@
   function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function sdd(iso) { if (!iso) return ''; var p = String(iso).split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
-  function dd(iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : esc(iso); }
-  function thDate(iso) { if (!iso) return '-'; var p = String(iso).split('-'); return +p[2] + ' ' + MONTHS[+p[1] - 1] + ' ' + (+p[0] + 543 - 2500); }
+  function dd(iso) { return esc(window.thDay(iso)); }
+  function thDate(iso) { return window.thDay(iso); }
   function days(a, b) { var p = a.split('-'), q = b.split('-'); return Math.round((new Date(+q[0], +q[1] - 1, +q[2]) - new Date(+p[0], +p[1] - 1, +p[2])) / 864e5); }
   function ymLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + ' ' + (+ym.slice(0, 4) + 543); }
   function store(k, v) { try { if (v === undefined) return localStorage.getItem('she_' + k) || ''; if (v === null) localStorage.removeItem('she_' + k); else localStorage.setItem('she_' + k, v); } catch (e) { return ''; } }
@@ -890,7 +890,7 @@
       note: 'หมายเหตุ<br>(ระบุให้ชัดเจน)', ok: '✓', rows: 24, smoke: true, legend: 'ผลการตรวจสอบ :&nbsp; <b>✓</b> ปกติ ;&nbsp; <b>X</b> ผิดปกติ &nbsp;และ&nbsp; <b>-</b> ไม่มีในรายการนั้น' }
   };
   var TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-  function thd(iso) { if (!iso) return ''; var p = String(iso).split('-'); return +p[2] + '/' + +p[1] + '/' + (+p[0] + 543); }
+  function thd(iso) { return iso ? window.thDay(iso) : ''; }
   function mSym(def, c) { return c === 'P' ? def.ok : c === 'X' ? 'X' : c === 'O' ? 'O' : c === '-' ? '-' : ''; }
   function mSum(def, r) { var f = (r || []).slice(0, def.items.length); if (!f.some(String)) return ''; return f.some(function (c) { return c === 'X' || c === 'O'; }) ? 'ไม่ผ่าน' : 'ผ่าน'; }
   function monthly() {

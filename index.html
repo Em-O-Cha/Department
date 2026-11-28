@@ -479,6 +479,43 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
+  // วันที่ไทยแบบเดียวกันทุกฝ่าย (ผู้ใช้เลือก 28/11/69): "28 พ.ย. 69" (+ " 14:30" เมื่อมีเวลาและขอ) — โมดูลทุกตัวเรียก window.thDay
+  var TH_MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function thDay(v, time) {
+    if (v == null || v === '') return '-';
+    var y, mo, d, hh = '', mm = '';
+    if (v instanceof Date || typeof v === 'number') { var x = new Date(v); if (isNaN(x)) return '-'; y = x.getFullYear(); mo = x.getMonth() + 1; d = x.getDate(); hh = ('0' + x.getHours()).slice(-2); mm = ('0' + x.getMinutes()).slice(-2); }
+    else {
+      var s = String(v).trim(), m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+      if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; if (m[4] != null) { hh = ('0' + m[4]).slice(-2); mm = m[5]; } }
+      else { m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (!m) return s; d = +m[1]; mo = +m[2]; y = +m[3]; if (y > 2400) y -= 543; }
+    }
+    if (!(mo >= 1 && mo <= 12)) return String(v);
+    return d + ' ' + TH_MS[mo - 1] + ' ' + String(y + 543).slice(-2) + (time && hh ? ' ' + hh + ':' + mm : '');
+  }
+  window.thDay = thDay;
+  // ตัวช่วยกันพลาด: ข้อความวันที่แบบ 2026-11-28 (หรือ 2026-11-28 14:30) ที่โมดูลไหนแสดงตรง ๆ บนหน้าจอ → 28 พ.ย. 69 (14:30)
+  //   ไม่แตะช่องกรอก / textarea / โค้ด · ไม่แตะรหัสที่มีวันที่อยู่ข้างใน (เช่น T2026-11-18_27, ไฟล์ 2026-11-20_x.pdf)
+  var TH_ISO_RE = /(^|[^\w\-\/.])((?:19|20)\d\d)-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?)?(?![\w\-\/])/g;
+  function thFixText(n) {
+    var v = n.nodeValue; if (!v || v.indexOf('-') < 0) return;
+    TH_ISO_RE.lastIndex = 0; if (!TH_ISO_RE.test(v)) return;
+    var p = n.parentNode; if (!p || p.closest('script,style,textarea,input,code,pre,[data-raw],[contenteditable]')) return;
+    TH_ISO_RE.lastIndex = 0;
+    var out = v.replace(TH_ISO_RE, function (all, pre, y, mo, d, hh, mm) { return pre + thDay(y + '-' + mo + '-' + d + (hh ? ' ' + hh + ':' + mm : ''), !!hh); });
+    if (out !== v) n.nodeValue = out;
+  }
+  function thFixTree(el) {
+    if (el.nodeType === 3) return thFixText(el);
+    if (el.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT)$/.test(el.tagName)) return;
+    var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t, list = [];
+    while ((t = w.nextNode())) list.push(t);
+    list.forEach(thFixText);
+  }
+  try {
+    new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === 'characterData') thFixText(m.target); else Array.prototype.forEach.call(m.addedNodes, thFixTree); }); })
+      .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  } catch (e) {}
   var ICONS = {
     HR: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     ACC: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h.01M12 19h4"/>',
@@ -1268,7 +1305,7 @@
   function loadAdmin() {
     call('adminOverview', state.token).then(function (r) { state.adminData = r.depts; if (state.page === 'adm') renderPage(); }).catch(onServerError);
   }
-  function fmtDate(ms) { var d = new Date(ms); return d.getDate() + '/' + (d.getMonth() + 1) + '/' + (d.getFullYear() + 543) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function fmtDate(ms) { return thDay(ms, true); }
   function renderAdminPage() {
     // ฐานข้อมูลสำเนา (Supabase) แยกตามฝ่าย — ใส่ที่อยู่ + กุญแจจากหน้านี้ แทน Script Properties ที่ครบ 50 ช่องแล้ว (ผู้ใช้ขอ 26/11/69)
     if (state.page === 'admdb') {
@@ -1427,17 +1464,17 @@
   }).catch(function () { toast('โหลดรายชื่อแผนกไม่ได้'); });
 </script>
 <script src="dcharts.js?v=1"></script>
-<script src="purchasing.js?v=38"></script>
-<script src="poapprove.js?v=9"></script>
-<script src="safety.js?v=26"></script>
-<script src="hr.js?v=51"></script>
+<script src="purchasing.js?v=39"></script>
+<script src="poapprove.js?v=10"></script>
+<script src="safety.js?v=27"></script>
+<script src="hr.js?v=52"></script>
 <script src="hrxls.js?v=3"></script>
-<script src="hrdaily.js?v=21"></script>
-<script src="hrtime.js?v=7"></script>
+<script src="hrdaily.js?v=22"></script>
+<script src="hrtime.js?v=8"></script>
 <script src="accounting.js?v=48"></script>
-<script src="cpram.js?v=26"></script>
-<script src="exportorder.js?v=4"></script>
-<script src="payables.js?v=29"></script>
+<script src="cpram.js?v=27"></script>
+<script src="exportorder.js?v=5"></script>
+<script src="payables.js?v=30"></script>
 <script src="accpurpo.js?v=1"></script>
 <script src="quality.js?v=14"></script>
 <script src="production.js?v=38"></script>
@@ -1445,6 +1482,6 @@
 <script src="sales.js?v=4"></script>
 <script src="it.js?v=5"></script>
 <script src="mnt.js?v=3"></script>
-<script src="executive.js?v=31"></script>
+<script src="executive.js?v=32"></script>
 </body>
 </html>
