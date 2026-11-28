@@ -32,6 +32,15 @@
   function list(s) { return String(s || '').split(/[,\n]/).map(function (x) { return x.trim(); }).filter(String); }
   function on(sel, ev, fn, root) { Array.prototype.forEach.call((root || document).querySelectorAll(sel), function (el) { el.addEventListener(ev, function (e) { fn(el, e); }); }); }
   function S_() { return H.data.settings; }
+  function pkVal(id) { var s = $(id); return s.value === '__new' ? $(id + 'X').value.trim() : s.value; }
+  // ชื่อที่พิมพ์ใหม่ในแบบรายงานการทดลอง → เพิ่มเข้ารายชื่อให้เลือก (เงียบ ๆ ไม่มีป๊อปอัป)
+  function pkRemember(m) {
+    var o = {}, ch = false;
+    Object.keys(m).forEach(function (k) { var v = String(m[k] || '').trim(), l = list(S_()[k]); if (v && l.indexOf(v) < 0) { l.push(v); ch = true; } o[k] = l.join(', '); });
+    if (!ch) return;
+    call.quiet = true; var pr = call('rdSaveSettings', state.token, o); call.quiet = false;
+    pr.then(function (r) { if (r && r.ok) H.data.settings = r.settings; }).catch(function () {});
+  }
   function wide(cfg) { cfg.wide = true; cfg.color = cfg.color || state.dept.color; openModal(cfg); }
   function upsert(a, o) { var i = a.map(function (x) { return x.id; }).indexOf(o.id); if (i >= 0) a[i] = o; else a.push(o); }
   function stTag(p) {
@@ -179,7 +188,14 @@
     var isNew = !t0, tr = trialsOf(p.id), last = tr[tr.length - 1];
     var t = t0 ? JSON.parse(JSON.stringify(t0)) : { round: (last ? last.round : 0) + 1, date: H.data.today, group: last ? last.group : (p.category || ''), unit: last ? last.unit : 'กรัม',
       ingredients: last ? last.ingredients.map(function (x) { return { name: x.name, rd: x.rd, batch: '' }; }) : [{ name: '', rd: '', batch: '' }],
-      moisture: last ? last.moisture : '', packing: last ? last.packing : '', prep: last ? last.prep : '', process: last ? last.process : '', sensory: {}, result: '', trialBy: last ? last.trialBy : '', approvedBy: last ? last.approvedBy : '' };
+      moisture: last ? last.moisture : '', packing: last ? last.packing : '', prep: last ? last.prep : '', process: last ? last.process : '', sensory: {}, result: '', trialBy: last && last.trialBy || list(S_().trialers)[0] || '', approvedBy: last && last.approvedBy || list(S_().approvers)[0] || '' };
+    // เลือกชื่อผู้ทดลอง / ผู้อนุมัติจากรายชื่อในตั้งค่า (ผู้ใช้ขอ 28/11/69) · "พิมพ์ชื่ออื่น" แล้วบันทึก = เพิ่มเข้ารายชื่อให้เลือกครั้งหน้า
+    var PK = function (id, label, v, key) {
+      var names = list(S_()[key]); if (v && names.indexOf(v) < 0) names.push(v);
+      return '<div class="pf"><label for="' + id + '">' + label + '</label><select id="' + id + '" data-pk="' + key + '"><option value="">— เลือกชื่อ —</option>'
+        + names.map(function (n) { return '<option' + (n === v ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('')
+        + '<option value="__new">＋ พิมพ์ชื่ออื่น…</option></select><input id="' + id + 'X" placeholder="พิมพ์ชื่อ-นามสกุล" maxlength="120" aria-label="พิมพ์ชื่อ' + esc(label) + '" style="display:none;margin-top:6px"></div>';
+    };
     var T = function (id, label, v, rows, ph) { return '<div class="pf full"><label for="' + id + '">' + label + '</label><textarea id="' + id + '" rows="' + (rows || 3) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>' + esc(v || '') + '</textarea></div>'; };
     var I = function (id, label, v, ph) { return '<div class="pf"><label for="' + id + '">' + label + '</label><input id="' + id + '" value="' + esc(v || '') + '" maxlength="120"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '></div>'; };
     var body = (isNew && last ? '<div class="rhint">ดึงส่วนผสม การบรรจุ และขั้นตอนจากครั้งที่ ' + last.round + ' มาให้แล้ว — แก้เฉพาะที่เปลี่ยน</div>' : '')
@@ -196,7 +212,7 @@
       + '<div class="xsub2">ผลการประเมินทางประสาทสัมผัส (5 = ดีมาก · 4 = ดี · 3 = ปานกลาง · 2 = พอใช้ต้องปรับปรุง · 1 = ต้องแก้ไขอย่างเร่งด่วน)</div><div class="rsens">'
       + SENS.map(function (k) { var v = Number((t.sensory || {})[k[0]]) || 0; return '<div class="rsr"><span>' + k[1] + '</span><div>' + [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" class="rsb' + (v === n ? ' on' : '') + '" data-sk="' + k[0] + '" data-sv="' + n + '">' + n + '</button>'; }).join('') + '</div></div>'; }).join('') + '</div>'
       + '<div class="pform" style="margin-top:12px"><div class="pf full"><label>ผลการประเมิน</label><div class="rseg">' + [['pass', 'ผ่าน (ผ่านการประเมินและได้รับการยินยอมจากลูกค้า)'], ['fail', 'ไม่ผ่าน (ไม่ผ่านการประเมินหรือไม่ได้รับการยินยอมจากลูกค้า)'], ['', 'ยังไม่ประเมิน']].map(function (r) { return '<label><input type="radio" name="tRes" value="' + r[0] + '"' + ((t.result || '') === r[0] ? ' checked' : '') + '> ' + r[1] + '</label>'; }).join('') + '</div></div>'
-      + T('tC', 'ผลการประเมิน / ข้อเสนอแนะ', t.comment, 3) + I('tBy', 'ผู้ทดลอง (R&D)', t.trialBy) + I('tAp', 'ผู้อนุมัติ (หัวหน้าทีม HACCP)', t.approvedBy)
+      + T('tC', 'ผลการประเมิน / ข้อเสนอแนะ', t.comment, 3) + PK('tBy', 'ผู้ทดลอง (R&D)', t.trialBy, 'trialers') + PK('tAp', 'ผู้อนุมัติ (หัวหน้าทีม HACCP)', t.approvedBy, 'approvers')
       + (isNew ? '' : '<div class="pf full"><button type="button" class="btn btn-line btn-sm rdel" id="tDel">' + icon('trash', 16) + ' ลบการทดลองครั้งนี้</button></div>') + '</div>';
     var ing = t.ingredients.slice(), sens = Object.assign({}, t.sensory || {});
     var drawIng = function () {
@@ -213,6 +229,7 @@
     };
     wide({ icon: 'flask', title: (isNew ? 'บันทึกการทดลอง · ' : 'การทดลองครั้งที่ ' + t.round + ' · ') + p.name, ok: 'บันทึก', body: body,
       onOpen: function () {
+        Array.prototype.forEach.call(document.querySelectorAll('#mBody [data-pk]'), function (sel) { sel.addEventListener('change', function () { var x = $(sel.id + 'X'), n = sel.value === '__new'; x.style.display = n ? '' : 'none'; if (n) x.focus(); }); });
         drawIng();
         $('tIng').addEventListener('input', function (e) { var a = (e.target.getAttribute('data-ii') || '').split(':'); if (a.length < 2) return; ing[+a[0]][a[1]] = a[1] === 'name' ? e.target.value : (e.target.value.trim() === '' ? '' : Number(e.target.value.replace(/,/g, ''))); if (a[1] !== 'name') recalc(); });
         $('tIng').addEventListener('click', function (e) { var b = e.target.closest('[data-idel]'); if (!b) return; ing.splice(+b.getAttribute('data-idel'), 1); if (!ing.length) ing.push({ name: '', rd: '', batch: '' }); drawIng(); });
@@ -231,11 +248,13 @@
           ingredients: ing.filter(function (x) { return String(x.name || '').trim() || x.rd !== '' || x.batch !== ''; }),
           weightBefore: $('tWb').value, weightAfter: $('tWa').value, brixRd: $('tBr').value, brixBatch: $('tBb').value, moisture: $('tM').value,
           packing: $('tPk').value, prep: $('tPr').value, process: $('tPc').value, diff: $('tDf').value, sensory: sens, result: res ? res.value : '', comment: $('tC').value,
-          trialBy: $('tBy').value, approvedBy: $('tAp').value };
+          trialBy: pkVal('tBy'), approvedBy: pkVal('tAp') };
+        if ($('tBy').value === '__new' && !o.trialBy || $('tAp').value === '__new' && !o.approvedBy) return Promise.resolve('พิมพ์ชื่อในช่องที่เลือก "พิมพ์ชื่ออื่น" ก่อน');
         if (!o.date) return Promise.resolve('ใส่วันที่ทำการทดลอง');
         if (o.ingredients.some(function (x) { return !String(x.name || '').trim(); })) return Promise.resolve('ส่วนผสมทุกแถวต้องมีชื่อ');
         return call('rdSaveTrial', state.token, o).then(function (r) {
           if (!r.ok) return r.error;
+          pkRemember({ trialers: o.trialBy, approvers: o.approvedBy });
           upsert(H.data.trials, r.trial); closeModal(); toast(isNew ? 'บันทึกการทดลองครั้งที่ ' + r.trial.round + ' แล้ว' : 'บันทึกแล้ว'); npDetail(p);
         });
       } });
@@ -1144,10 +1163,10 @@
     var s = S_();
     var ta = function (k, label, hint) { return '<div class="pf full"><label for="s_' + k + '">' + label + '</label><textarea id="s_' + k + '" rows="2" placeholder="' + esc(hint || '') + '">' + esc(s[k] || '') + '</textarea></div>'; };
     $('main').innerHTML = '<h3>ตั้งค่า</h3><p class="lead">รายการตัวเลือก (คั่นด้วย , )</p>'
-      + '<div class="panel pbox"><div class="pform">' + ta('categories', 'ประเภทสินค้า', 'น้ำพริก, พริกน้ำมัน, ซอส, ก๋วยเตี๋ยว, ทอด') + ta('channels', 'ช่องทางขาย (ตัวเลือกในหน้าคู่ค้า)', '7-Eleven, ห้าง, ออนไลน์') + '</div>'
+      + '<div class="panel pbox"><div class="pform">' + ta('categories', 'ประเภทสินค้า', 'น้ำพริก, พริกน้ำมัน, ซอส, ก๋วยเตี๋ยว, ทอด') + ta('channels', 'ช่องทางขาย (ตัวเลือกในหน้าคู่ค้า)', '7-Eleven, ห้าง, ออนไลน์') + ta('trialers', 'รายชื่อผู้ทดลอง (R&D) — ให้เลือกในแบบรายงานการทดลอง', 'ชื่อ-นามสกุล, ชื่อ-นามสกุล') + ta('approvers', 'รายชื่อผู้อนุมัติ (หัวหน้าทีม HACCP)', 'ชื่อ-นามสกุล') + '</div>'
       + '<div class="qsave"><button class="btn btn-primary" id="sSave">' + icon('check', 18) + ' บันทึกการตั้งค่า</button></div></div>';
     $('sSave').addEventListener('click', function () {
-      var b = this, o = { categories: $('s_categories').value, channels: $('s_channels').value };
+      var b = this, o = { categories: $('s_categories').value, channels: $('s_channels').value, trialers: $('s_trialers').value, approvers: $('s_approvers').value };
       if (!list(o.categories).length) return toast('ใส่ประเภทสินค้าอย่างน้อย 1 ประเภท');
       b.disabled = true;
       call('rdSaveSettings', state.token, o).then(function (r) { b.disabled = false; if (!r.ok) return toast(r.error); H.data.settings = r.settings; toast('บันทึกแล้ว'); settings(); })

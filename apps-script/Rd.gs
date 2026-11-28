@@ -35,7 +35,8 @@ var RD_MARKETS_ = { dom: 'ในประเทศ', exp: 'ต่างประ
 var RD_STATUS_ = { dev: 'กำลังพัฒนา', done: 'พัฒนาเสร็จ', launched: 'วางจำหน่ายแล้ว', hold: 'พักไว้', cancel: 'ยกเลิก' };
 var RD_SETTINGS_DEFAULT_ = {
   categories: 'น้ำพริก, พริกน้ำมัน, ซอส, ก๋วยเตี๋ยว, ทอด',
-  channels: '7-Eleven, ห้างสรรพสินค้า, ร้านค้าส่ง, ออนไลน์, ส่งออก, OEM'
+  channels: '7-Eleven, ห้างสรรพสินค้า, ร้านค้าส่ง, ออนไลน์, ส่งออก, OEM',
+  trialers: '', approvers: ''   // รายชื่อให้เลือกในแบบรายงานการทดลอง (ค่าตั้งต้นอยู่ใน RdPeople.gs)
 };
 
 // ---------- พื้นฐาน ----------
@@ -54,6 +55,7 @@ function rdText_(v, max) { return String(v == null ? '' : v).replace(/\r/g, '').
 function rdSettings_(ss) {
   var s = {};
   Object.keys(RD_SETTINGS_DEFAULT_).forEach(function (k) { s[k] = RD_SETTINGS_DEFAULT_[k]; });
+  if (typeof RD_PEOPLE_DEFAULT_ !== 'undefined') Object.keys(RD_PEOPLE_DEFAULT_).forEach(function (k) { if (!s[k]) s[k] = RD_PEOPLE_DEFAULT_[k]; });
   purRead_(ss, 'rd_settings').forEach(function (x) { if (x.id) s[x.id] = String(x.value == null ? '' : x.value); });
   return s;
 }
