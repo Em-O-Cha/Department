@@ -953,6 +953,7 @@
         btn.disabled = false; btn.innerHTML = icon('check', 18) + label;
         if (r.dup) return ask({ title: 'บิลซ้ำ', text: r.error + ' — บันทึกซ้ำอีกใบไหม?', ok: 'บันทึกซ้ำ', cancel: 'ไม่บันทึก' }).then(function (yes) { if (yes) return send(true); });
         if (!r.ok) return toast(r.error);
+        if (po && b.purPoId) { call.quiet = true; call('accPurPoSetStatus', state.token, b.purPoId, 'plan', null, '').then(function () { if (window.ACCPO) ACCPO.dirty = true; }).catch(function () {}); call.quiet = false; }
         var round = b.payRound; P.round = round;
         if (P.queue && P.queue.indexOf(b) >= 0 && P.qi < P.queue.length - 1) return load().then(function () { queueNext('บันทึก ' + payload.vendor + ' ' + (payload.invNo || '') + ' แล้ว'); });
         P.cur = null; P.queue = null;
@@ -1277,9 +1278,24 @@
   };
 
   // ==================== หน้า: PO ล่วงหน้า (ยังไม่ได้รับบิล) ====================
+  // จากหน้า "PO จากฝ่ายจัดซื้อ" (accpurpo.js, ผู้ใช้ขอ 28/11/69): เติมผู้ขาย / รายการ / รอบจ่ายจาก PO ให้ก่อน
+  P.newPoFrom = function (x) { P.pendPur = x; P.cur = null; go('a_appo'); };
+  function poFromPur(x) {
+    var b = newBill('po'), v = vendorOf(x.vendorName), xv = x.vendor || {};
+    b.vendor = v ? v.name : x.vendorName; b.taxId = (v && v.taxId) || xv.taxId || '';
+    if (v) { b.category = v.category || ''; b.vatMode = v.vatMode || 'exc'; b.pct = Number(v.pct) || 0; b.bank = v.bank || ''; }
+    if (!b.bank) b.bank = [xv.bank, xv.bankAccount].filter(Boolean).join(' ');
+    b.creditDays = vCredit(v) != null ? vCredit(v) : (xv.creditDays !== '' && xv.creditDays != null ? xv.creditDays : '');
+    if (x.items && x.items.length) b.lines = x.items.map(function (it) { return { desc: it.name + (it.unit ? ' (' + it.unit + ')' : ''), qty: Number(it.qty) || 0, price: Number(it.price) || 0 }; });
+    b.note = 'จาก PO ' + (x.docNo || '') + ' (ฝ่ายจัดซื้อ)';
+    if (x.orderDate) { try { b.payRound = roundFor(x.orderDate, b.creditDays === '' ? 0 : b.creditDays); b.autoRound = false; } catch (e) {} }
+    b.purPoId = x.id;
+    return b;
+  }
   P.poPage = function () {
     ensure('PO ล่วงหน้า', function () {
       var d = P.data;
+      if (P.pendPur) { P.cur = poFromPur(P.pendPur); P.pendPur = null; }
       if (P.cur) return form();
       var done = billsOf(d.poDone || []).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
       var pos = billsOf(d.lines.filter(function (l) { return l.kind === 'po'; })).sort(function (a, b) { return String(a.payRound).localeCompare(String(b.payRound)) || a.vendor.localeCompare(b.vendor, 'th'); });
