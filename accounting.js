@@ -17,7 +17,6 @@
 
   var MENUS = [
     { id: 'a_dash', label: 'Dashboard ฝ่ายบัญชี', ic: 'chart' },
-    { id: 'a_mon', label: 'รายงานสรุปรายเดือน (ทุกบริษัท)', ic: 'table' },
     { section: 'รับ (เงินเข้า)', tone: 'in' },
     { group: 'ออเดอร์ 7-11' },
     { id: 'a_imp', label: 'นำเข้าไฟล์ออเดอร์ 7-11', ic: 'upload' },
@@ -101,7 +100,8 @@
     setTimeout(function () { H.autoTick(true); }, 800);   // เปิดหน้า: ข้อมูลเก่าเกิน 15 วินาที → เช็กของใหม่
     if (!fresh(H.cmpAt)) H.cmp = null;
     if (!fresh(H.monAt)) H.mon = null;   // กลับมาหน้า Dashboard = คำนวณเปรียบเทียบใหม่ (อาจมีออเดอร์ใหม่)
-    ({ a_imp: importPage, a_hist: histPage, a_dash: dash, a_mon: monthly, a_set: settings, a_cp: function () { window.ACCCP.importPage(); }, a_cpl: function () { window.ACCCP.listPage(); }, a_cps: function () { window.ACCCP.settingsPage(); }, a_ex: function () { window.ACCEX.importPage(); }, a_exl: function () { window.ACCEX.listPage(); }, a_ap_dash: function () { go('a_dash'); }, a_apin: function () { window.ACCAP.importPage(); }, a_ap: function () { window.ACCAP.roundPage(); }, a_apv: function () { window.ACCAP.vendorPage(); }, a_appo: function () { window.ACCAP.poPage(); } }[page] || importPage)();
+    ({ a_imp: importPage, a_hist: histPage, a_dash: dash, a_mon: function () { go('a_dash'); },   // เมนูสรุปรายเดือนเอาออก (ผู้ใช้ขอ 28/11/69: ซ้ำกับส่วนท้ายของ Dashboard)
+      a_set: settings, a_cp: function () { window.ACCCP.importPage(); }, a_cpl: function () { window.ACCCP.listPage(); }, a_cps: function () { window.ACCCP.settingsPage(); }, a_ex: function () { window.ACCEX.importPage(); }, a_exl: function () { window.ACCEX.listPage(); }, a_ap_dash: function () { go('a_dash'); }, a_apin: function () { window.ACCAP.importPage(); }, a_ap: function () { window.ACCAP.roundPage(); }, a_apv: function () { window.ACCAP.vendorPage(); }, a_appo: function () { window.ACCAP.poPage(); } }[page] || importPage)();
   };
 
   // ==================== รีเฟรชข้อมูลอัตโนมัติ (ผู้ใช้ขอ 23/11/69) ====================
