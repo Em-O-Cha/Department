@@ -65,6 +65,8 @@
   .app.exec-theme .topbar .icon { background: #fee2e2; color: #c62828; }
   .app.exec-theme .topbar .sub { color: var(--muted); opacity: 1; }
   .app.exec-theme .topbar .lock { color: var(--muted); }
+  .app.exec-theme .topbar .langbtn { border-color: #c62828; background: #fff; color: #c62828; }
+  .app.exec-theme .topbar .langbtn:hover { background: #fee2e2; }
   .app.exec-theme .btn-out { background: #fff; color: var(--ink); border: 1.5px solid var(--line); }
   .app.exec-theme .btn-out:hover { border-color: #94a3b8; background: #f8fafc; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -512,6 +514,8 @@
   var TH_ISO_RE = /(^|[^\w\-\/.])((?:19|20)\d\d)-(\d\d)-(\d\d)(?:[ T](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?)?(?![\w\-\/])/g;
   var TH_CHR = /[฀-๿]/, EN_MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var TH_DMY_RE = /(\d{1,2}) (ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)(?: (\d{4}|\d{2})(?!\d))?/g;
+  var TH_MF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  var TH_MY_RE = /(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)(?:\s?(\d{4}|\d{2})(?!\d))?/g;
   var TXT = new WeakMap(), NOI18N = 'script,style,textarea,code,pre,[data-raw],[contenteditable],[data-noi18n]';
   function dateFix(v) {
     if (!v || v.indexOf('-') < 0) return v;
@@ -539,10 +543,13 @@
     var D = window.I18N_EN || {}, lead = s.match(/^\s*/)[0], tail = s.match(/\s*$/)[0], core = s.trim();
     if (D[core]) return lead + D[core] + tail;
     core = core.replace(TH_DMY_RE, function (a, d, mo, y) { return d + ' ' + EN_MS[TH_MS.indexOf(mo)] + (y ? ' ' + (y.length === 2 ? 2500 + +y - 543 : +y - 543) : ''); });
+    core = core.replace(TH_MY_RE, function (a, mo, y) { var i = TH_MS.indexOf(mo); if (i < 0) i = TH_MF.indexOf(mo); return EN_MS[i] + (y ? ' ' + (y.length === 2 ? 2500 + +y - 543 : +y > 2400 ? +y - 543 : +y) : ''); });
     if (!TH_CHR.test(core)) return lead + core + tail;
     var w = trWord(core); if (w !== core) return lead + w + tail;
     var parts = core.split(/(\s*[·|•\/,:–—()\[\]]\s*|\s+-\s+|\n)/);
-    return lead + parts.map(function (p, i) { if (i % 2) return p; var t = p.trim(); return t && TH_CHR.test(t) ? p.replace(t, trWord(t)) : p; }).join('') + tail;
+    var r = parts.map(function (p, i) { if (i % 2) return p; var t = p.trim(); return t && TH_CHR.test(t) ? p.replace(t, trWord(t)) : p; }).join('');
+    if (TH_CHR.test(r)) r = r.replace(/[฀-๿][฀-๿ .%]*[฀-๿.]|[฀-๿]/g, function (run) { var k = run.trim(), U = window.I18N_UNITS || {}; var v = U[k] || D[k] || (k.slice(-1) === '.' && D[k.slice(0, -1)]); if (!v && / /.test(k)) { var ws = k.split(/ +/).map(function (w) { return D[w] || U[w] || w; }); if (ws.some(function (w, i) { return w !== k.split(/ +/)[i]; })) v = run.replace(k, ws.join(' ')); else v = ''; } else if (v) v = run.replace(k, v); return v || run; });
+    return lead + r + tail;
   }
   window.trEn = trEn;
   function fixText(n) {
@@ -550,8 +557,37 @@
     if (!orig || (!TH_CHR.test(orig) && orig.indexOf('-') < 0)) { if (rec) TXT.delete(n); return; }
     var p = n.parentNode; if (!p || !p.closest || p.closest(NOI18N)) return;
     var out = dateFix(orig); if (LANG === 'en') out = trEn(out);
+    if (LANG === 'en' && TH_CHR.test(out) && p.closest('#main.dash')) out = mtText(dateFix(orig), out);
     if (out !== cur) n.nodeValue = out;
     if (out !== orig) TXT.set(n, { o: orig, v: out }); else if (rec) TXT.delete(n);
+  }
+  // แปลอัตโนมัติ (ผู้ใช้ขอ 28/11/69: Dashboard ผู้บริหารต้องเป็นอังกฤษทั้งหมด) — บนหน้า Dashboard ในโหมด EN ข้อความที่ยังเป็นไทย
+  // (ชื่อสินค้า ปัญหาที่พิมพ์ไว้ ฯลฯ) ส่งไปแปลที่ deptTranslate (Google Translate) ครั้งละไม่เกิน 60 ข้อความ · จำผลไว้ในเครื่อง (dept_mt_v1)
+  var MTC = {}, MTQ = {}, MTF = {}, mtT = null, mtBusy = false;
+  try { MTC = JSON.parse(localStorage.getItem('dept_mt_v1') || '{}') || {}; } catch (e) { MTC = {}; }
+  function mtText(src, cur) {
+    var k = String(src).replace(/\s+/g, ' ').trim();
+    if (!k || k.length > 300 || !/[\u0E01-\u0E3A\u0E40-\u0E5B]/.test(k)) return cur;
+    if (MTC[k]) { var lead = String(src).match(/^\s*/)[0], tail = String(src).match(/\s*$/)[0]; return lead + MTC[k] + tail; }
+    if (!MTF[k]) { MTQ[k] = 1; if (!mtT) mtT = setTimeout(mtFlush, 350); }
+    return cur;
+  }
+  function mtFlush() {
+    mtT = null;
+    if (mtBusy || LANG !== 'en' || !state.token) return;
+    var keys = Object.keys(MTQ).filter(function (k) { return !MTC[k] && !MTF[k]; }).slice(0, 60);
+    keys.forEach(function (k) { delete MTQ[k]; });
+    if (!keys.length) return;
+    mtBusy = true; call.quiet = true;
+    var pr = call('deptTranslate', state.token, keys); call.quiet = false;
+    pr.then(function (r) {
+      var tr = (r && r.tr) || {};
+      keys.forEach(function (k) { if (tr[k]) MTC[k] = tr[k]; else MTF[k] = 1; });
+      try { if (Object.keys(MTC).length > 5000) MTC = {}; localStorage.setItem('dept_mt_v1', JSON.stringify(MTC)); } catch (e) {}
+      mtBusy = false;
+      var m = document.getElementById('main'); if (m && m.classList.contains('dash')) fixTree(m);
+      if (Object.keys(MTQ).length) mtT = setTimeout(mtFlush, 50);
+    }, function () { keys.forEach(function (k) { MTF[k] = 1; }); mtBusy = false; });
   }
   var I18N_ATTRS = ['placeholder', 'title', 'aria-label'];
   function fixAttrs(el) {
@@ -1543,7 +1579,7 @@
     if (state.single) openLogin(list[0].key);
   }).catch(function () { toast('โหลดรายชื่อแผนกไม่ได้'); });
 </script>
-<script src="i18n.js?v=2"></script>
+<script src="i18n.js?v=3"></script>
 <script src="dcharts.js?v=1"></script>
 <script src="purchasing.js?v=39"></script>
 <script src="poapprove.js?v=10"></script>
