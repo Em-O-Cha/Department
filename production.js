@@ -13,11 +13,15 @@
     x: '<path d="M18 6L6 18M6 6l12 12"/>', back: '<path d="M19 12H5"/><path d="M11 18l-6-6 6-6"/>', chev: '<path d="M9 18l6-6-6-6"/>'
   });
   var MENUS = [
+    { section: 'งานผลิต', tone: 'main' },
+    { group: 'ประจำวัน', color: '#EA580C' },
     { id: 'p_day', label: 'แผนผลิต / บันทึกผล', ic: 'list' },
     { id: 'p_dash', label: 'ภาพรวม / Dashboard', ic: 'chart' },
     { id: 'p_bd', label: 'Breakdown เครื่องจักร', ic: 'gear2' },
+    { group: 'สินค้า & Yield', color: '#2563EB' },
     { id: 'p_prod', label: 'สินค้า & มาตรฐาน Yield', ic: 'box' },
     { id: 'p_imp', label: 'นำเข้าไฟล์ Yield (Excel)', ic: 'upload' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'p_set', label: 'ตั้งค่า / LINE', ic: 'gear' },
     { id: 'p_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];

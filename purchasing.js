@@ -25,11 +25,15 @@
 
   var MENUS = [
     { id: 'p_dash', label: 'ภาพรวม', ic: 'home' },
+    { section: 'งานจัดซื้อ', tone: 'main' },
+    { group: 'สต๊อก & วัตถุดิบ', color: '#2563EB' },
     { id: 'p_stock', label: 'รับเข้า / จ่ายออก', ic: 'box' },
     { id: 'p_mat', label: 'วัตถุดิบ & ราคา', ic: 'tag' },
+    { group: 'PO & ผู้ขาย', color: '#7C3AED' },
     { id: 'p_poa', label: 'เอกสาร PO (อนุมัติแล้ว)', ic: 'doc' },
     { id: 'p_rfq', label: 'เปรียบเทียบราคา', ic: 'list' },
     { id: 'p_ven', label: 'ผู้ขาย (Vendor)', ic: 'phone' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'p_rep', label: 'รายงาน / พิมพ์', ic: 'chart' },
     { id: 'p_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];

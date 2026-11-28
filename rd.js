@@ -11,9 +11,11 @@
     globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10z"/>'
   });
   var MENUS = [
+    { section: 'งานวิจัยและพัฒนา', tone: 'main' },
     { id: 'r_np', label: 'ผลิตภัณฑ์ใหม่', ic: 'flask' },
     { id: 'r_partner', label: 'คู่ค้า', ic: 'users' },
     { id: 'r_dash', label: 'ภาพรวม / Dashboard', ic: 'chart' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'r_set', label: 'ตั้งค่า', ic: 'gear' },
     { id: 'r_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];

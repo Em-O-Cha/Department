@@ -174,6 +174,10 @@
   .nav button.ing.active { box-shadow: inset 4px 0 0 var(--gc); }
   .nav button.ing.active::before { display: none; }
   .nav button.t-in, .nav button.t-out { margin-left: 8px; }
+  /* หัวข้อใหญ่ทุกฝ่าย (ผู้ใช้ขอ 28/11/69 ให้เหมือนฝ่ายบัญชี): main = สีของฝ่าย, sys = รายงาน / ตั้งค่า สีเทาเข้ม */
+  .nav .navs.t-main { color: #fff; background: var(--c); font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px color-mix(in srgb, var(--c) 30%, transparent); }
+  .nav .navs.t-sys { color: #fff; background: #64748B; font-size: 14px; padding: 9px 12px; }
+  .nav button.t-main, .nav button.t-sys { margin-left: 8px; }
   /* ฝ่ายขาย: หัวข้อ ยอดขาย / สต๊อกสินค้า เป็นแถบสีทองทึบ ตัวขาว (ผู้ใช้ขอ 27/11/69 ให้หัวข้อเด่นชัด) */
   .nav .navs.t-gold { color: #fff; background: #B8860B; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(184,134,11,.3); }
   .nav button.t-gold { margin-left: 8px; }
@@ -711,7 +715,7 @@
     $('topSub').textContent = d.en;
     $('home').classList.add('hidden');
     $('app').classList.remove('hidden');
-    state.page = deptModule() ? deptModule().menus()[0].id : 'home';
+    state.page = deptModule() ? (deptModule().menus().filter(function (x) { return x.id; })[0] || {}).id : 'home';
     if (deptModule()) deptModule().reset();
     if (keep) keepApply(keep);
     renderNav(); renderPage();
@@ -1423,24 +1427,24 @@
   }).catch(function () { toast('โหลดรายชื่อแผนกไม่ได้'); });
 </script>
 <script src="dcharts.js?v=1"></script>
-<script src="purchasing.js?v=37"></script>
+<script src="purchasing.js?v=38"></script>
 <script src="poapprove.js?v=9"></script>
-<script src="safety.js?v=25"></script>
-<script src="hr.js?v=50"></script>
+<script src="safety.js?v=26"></script>
+<script src="hr.js?v=51"></script>
 <script src="hrxls.js?v=3"></script>
 <script src="hrdaily.js?v=21"></script>
 <script src="hrtime.js?v=7"></script>
-<script src="accounting.js?v=47"></script>
+<script src="accounting.js?v=48"></script>
 <script src="cpram.js?v=26"></script>
 <script src="exportorder.js?v=4"></script>
 <script src="payables.js?v=29"></script>
 <script src="accpurpo.js?v=1"></script>
-<script src="quality.js?v=13"></script>
-<script src="production.js?v=37"></script>
-<script src="rd.js?v=14"></script>
+<script src="quality.js?v=14"></script>
+<script src="production.js?v=38"></script>
+<script src="rd.js?v=15"></script>
 <script src="sales.js?v=4"></script>
 <script src="it.js?v=5"></script>
-<script src="mnt.js?v=2"></script>
+<script src="mnt.js?v=3"></script>
 <script src="executive.js?v=31"></script>
 </body>
 </html>

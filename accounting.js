@@ -33,7 +33,7 @@
     { id: 'a_appo', label: 'PO ล่วงหน้า (รอบิล)', ic: 'clock' },
     { id: 'a_ap', label: 'รายงานจ่ายตามรอบ', ic: 'table' },
     { id: 'a_apv', label: 'ผู้ขาย / ตั้งค่า (จ่าย)', ic: 'gear' },
-    { section: 'ตั้งค่า', tone: '' },
+    { section: 'ตั้งค่า', tone: 'sys' },
     { id: 'a_set', label: 'ตั้งค่าศูนย์ / สินค้า 7-11 / LINE', ic: 'gear' },
     { id: 'a_cps', label: 'ตั้งค่าคลัง / สถานที่ส่ง CP Ram', ic: 'gear' }
   ];

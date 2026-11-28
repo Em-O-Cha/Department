@@ -20,12 +20,17 @@
 
   var MENUS = [
     { id: 's_dash', label: 'ภาพรวม / Dashboard', ic: 'home' },
+    { section: 'งานความปลอดภัย', tone: 'main' },
+    { group: 'ตรวจเช็ค', color: '#EA580C' },
     { id: 's_check', label: 'ตรวจเช็คประจำวันแต่ละอาคาร', ic: 'shield' },
+    { group: 'ติดตามปัญหา', color: '#DC2626' },
     { id: 's_find', label: 'ข้อบกพร่อง / ติดตามแก้ไข', ic: 'warn' },
     { id: 's_inc', label: 'อุบัติเหตุ / เกือบเกิดเหตุ', ic: 'alert' },
     { id: 's_abn', label: 'รายงานสิ่งผิดปกติ (Abnormality)', ic: 'warn' },
+    { group: 'ตรวจประจำเดือน & เอกสาร', color: '#2563EB' },
     { id: 's_mon', label: 'ตรวจประจำเดือน (ทางออกฉุกเฉิน / แจ้งเหตุเพลิงไหม้)', ic: 'clock' },
     { id: 's_doc', label: 'แฟ้มเอกสาร (Word / Excel / PowerPoint)', ic: 'folder' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 's_rep', label: 'รายงาน / พิมพ์ PDF', ic: 'print' },
     { id: 's_set', label: 'ตั้งค่าแบบตรวจ', ic: 'gear' },
     { id: 's_log', label: 'ประวัติการแก้ไข', ic: 'clock' }

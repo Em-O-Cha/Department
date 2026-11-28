@@ -16,9 +16,13 @@
   });
   var MENUS = [
     { id: 'q_dash', label: 'ภาพรวม / Dashboard', ic: 'home' },
+    { section: 'งานประกันคุณภาพ', tone: 'main' },
+    { group: 'ลูกค้า', color: '#DC2626' },
     { id: 'q_list', label: 'ข้อร้องเรียนลูกค้า', ic: 'msg' },
+    { group: 'ตรวจวิเคราะห์ & สินค้าใหม่', color: '#2563EB' },
     { id: 'q_test', label: 'ตรวจวิเคราะห์ / ค่าใช้จ่าย', ic: 'flask' },
     { id: 'q_np', label: 'ผลิตภัณฑ์ใหม่', ic: 'box' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'q_rep', label: 'รายงาน / พิมพ์', ic: 'print' },
     { id: 'q_set', label: 'ตั้งค่า', ic: 'gear' },
     { id: 'q_log', label: 'ประวัติการแก้ไข', ic: 'clock' }

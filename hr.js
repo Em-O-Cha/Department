@@ -16,14 +16,19 @@
 
   var MENUS = [
     { id: 'h_dash', label: 'ภาพรวม / Dashboard', ic: 'home' },
+    { section: 'งานบุคคล', tone: 'main' },
+    { group: 'พนักงาน', color: '#2563EB' },
     { id: 'h_day', label: 'เช็คพนักงานรายวัน (ส่ง LINE)', ic: 'users' },
     { id: 'h_emp', label: 'ทะเบียนพนักงาน', ic: 'users' },
     { id: 'h_job', label: 'ทะเบียนพนักงาน Job', ic: 'users' },
+    { group: 'เวลาทำงาน & การลา', color: '#16A34A' },
     { id: 'h_leave', label: 'การลา / ขาด / มาสาย', ic: 'cal' },
     { id: 'h_time', label: 'ลงเวลาเข้า-ออก', ic: 'cal' },
+    { group: 'เอกสาร & อบรม', color: '#7C3AED' },
     { id: 'h_doc', label: 'เอกสาร & วันหมดอายุ', ic: 'idcard' },
     { id: 'h_train', label: 'การอบรม', ic: 'book' },
     { id: 'h_disc', label: 'วินัย / ใบเตือน', ic: 'gavel' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'h_rep', label: 'รายงาน / พิมพ์ PDF', ic: 'print' },
     { id: 'h_set', label: 'ตั้งค่า', ic: 'gear' },
     { id: 'h_log', label: 'ประวัติการแก้ไข', ic: 'clock' }

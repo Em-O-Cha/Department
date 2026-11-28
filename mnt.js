@@ -14,10 +14,15 @@
   });
   var MENUS = [
     { id: 'mt_dash', label: 'Dashboard ฝ่ายช่าง', ic: 'chart' },
+    { section: 'งานช่าง', tone: 'main' },
+    { group: 'งานซ่อม', color: '#EA580C' },
     { id: 'mt_rep', label: 'ใบแจ้งซ่อม', ic: 'wrench' },
+    { group: 'เครื่องจักร & PM', color: '#2563EB' },
     { id: 'mt_mac', label: 'ทะเบียนเครื่องจักร', ic: 'machine' },
     { id: 'mt_pm', label: 'แผนบำรุงรักษา (PM)', ic: 'calcheck' },
+    { group: 'อะไหล่', color: '#16A34A' },
     { id: 'mt_part', label: 'อะไหล่ & สต๊อก', ic: 'part' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'mt_set', label: 'ตั้งค่า & LINE แจ้งซ่อม', ic: 'gear' },
     { id: 'mt_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];
