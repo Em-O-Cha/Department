@@ -193,7 +193,16 @@
   var EMBED_ORIGIN = 'https://em-o-cha.github.io';
   function embed(d) {
     $('xOut').innerHTML = '<div class="xhead" style="--c:' + d.color + '"><span class="xi">' + icon(d.key, 20) + '</span><b>' + esc(d.name) + '</b><span>' + esc(d.en) + '</span></div>'
-      + '<div class="xframe"><iframe id="xFrame" title="' + esc(d.en || d.name) + '" src="' + esc(d.embed) + '"></iframe></div>';
+      + '<div class="xframe"><iframe id="xFrame" title="' + esc(d.en || d.name) + '" src="' + esc(d.embed + (window.LANG === 'en' ? (d.embed.indexOf('?') < 0 ? '?' : '&') + 'lang=en' : '')) + '"></iframe></div>';
+  }
+  // สลับภาษา (EN / ไทย) ขณะเปิดแท็บฝ่ายขาย / ฝ่ายการตลาด → เปิดกรอบใหม่ด้วยภาษาที่เลือก (ผู้ใช้ขอ 28/11/69)
+  window.addEventListener('deptlang', function () { if ($('xFrame') && curDept().embed) embed(curDept()); });
+  // หน้าในกรอบขอให้แปลข้อความที่ไม่มีในคำแปล (ชื่อสินค้า ผล AI) → deptTranslate (Google Translate) ด้วยตั๋วของหน้านี้
+  function mtReply(ev) {
+    var texts = (ev.data.texts || []).slice(0, 60).filter(function (t) { return typeof t === 'string' && t.length <= 1500; });
+    if (!texts.length || !state.token || window.LANG !== 'en') return;
+    call.quiet = true; var pr = call('deptTranslate', state.token, texts); call.quiet = false;
+    pr.then(function (r) { try { ev.source.postMessage({ deptI18n: 'mtr', id: ev.data.id, tr: (r && r.tr) || {} }, ev.origin); } catch (e) {} }, function () {});
   }
   // ฝ่ายการตลาด: Marketing Command Center เป็นเว็บแอป Apps Script (หน้าเว็บอยู่ในกรอบย่อยของ googleusercontent)
   // ไม่มีรหัสผ่าน เปิดในกรอบ = ดูอย่างเดียว · รับเฉพาะข้อความความสูงจากกรอบที่อยู่ใต้ xFrame ของเรา (ไม่ส่งตั๋วผู้บริหารให้)
@@ -205,6 +214,7 @@
   window.addEventListener('message', function (ev) {
     var f = $('xFrame');
     if (!f || !ev.data) return;
+    if (ev.data.deptI18n === 'mt' && ((ev.origin === EMBED_ORIGIN && ev.source === f.contentWindow) || (GAS_ORIGIN.test(ev.origin) && fromFrame(ev.source, f)))) return mtReply(ev);
     if (ev.origin === EMBED_ORIGIN && ev.source === f.contentWindow) {
       if (ev.data.type === 'meeting-ready' && state.token) f.contentWindow.postMessage({ type: 'exec-token', token: state.token }, EMBED_ORIGIN);
       if (ev.data.type === 'meeting-height') f.style.height = Math.max(600, Number(ev.data.h) || 0) + 'px';
