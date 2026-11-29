@@ -283,9 +283,7 @@ function purInsights_(ss, from, to) {
   var itemsByDoc = {}; items.forEach(function (it) { (itemsByDoc[it.docId] = itemsByDoc[it.docId] || []).push(it); });
   var pos = docs.filter(function (d) { return d.type === 'PO' && d.status !== 'cancelled'; });
   var inRange = function (dt) { return dt >= from && dt <= to; };
-  var span = Math.round((purToDate_(to) - purToDate_(from)) / 864e5) + 1;
-  var pFrom = Utilities.formatDate(new Date(purToDate_(from).getTime() - span * 864e5), PUR_TZ_, 'yyyy-MM-dd');
-  var pTo = Utilities.formatDate(new Date(purToDate_(from).getTime() - 864e5), PUR_TZ_, 'yyyy-MM-dd');
+  var pm = prevMonthRange_(from, to), pFrom = pm.from, pTo = pm.to;   // เทียบเดือนก่อน (ผู้ใช้ขอ 29/11/69)
   var vendorKey = function (d) { return d.vendorId || ('n:' + (d.vendorName || 'ไม่ระบุผู้ขาย')); };
   var vendorLabel = function (d) { return vName[d.vendorId] || d.vendorName || 'ไม่ระบุผู้ขาย'; };
 
@@ -293,7 +291,7 @@ function purInsights_(ss, from, to) {
   var cur = pos.filter(function (d) { return inRange(d.orderDate); }), prev = pos.filter(function (d) { return d.orderDate >= pFrom && d.orderDate <= pTo; });
   var sum = function (list) { return purR2_(list.reduce(function (a, d) { return a + (Number(d.total) || 0); }, 0)); };
   var invCur = invoices.filter(function (x) { return inRange(x.invoiceDate); });
-  var spend = { poTotal: sum(cur), poCount: cur.length, prevTotal: sum(prev), prevFrom: pFrom, prevTo: pTo,
+  var spend = { poTotal: sum(cur), poCount: cur.length, prevTotal: sum(prev), prevFrom: pFrom, prevTo: pTo, prevMonths: pm.months,
     invTotal: purR2_(invCur.reduce(function (a, x) { return a + (Number(x.amount) || 0); }, 0)), invCount: invCur.length };
   spend.changePct = spend.prevTotal ? Math.round((spend.poTotal - spend.prevTotal) / spend.prevTotal * 1000) / 10 : '';
 

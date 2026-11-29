@@ -844,9 +844,8 @@ function accDashboard_(dept, from, to, basis, dc) {
   // แนวโน้มรายวัน
   var days = {};
   lines.forEach(function (l) { var d = l[key]; days[d] = days[d] || { date: d, cases: 0, amount: 0 }; days[d].cases += l.cases; days[d].amount += Number(l.amount) || 0; });
-  // ช่วงก่อนหน้า (ยาวเท่ากัน) ไว้เทียบ
-  var len = Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8))) / 864e5) + 1;
-  var pFrom = accAddDays_(from, -len), pTo = accAddDays_(from, -1);
+  // เทียบเดือนก่อน (ผู้ใช้ขอ 29/11/69: ไม่เอาช่วงยาวเท่ากัน) — วันที่เดียวกันของเดือนก่อน เช่น 1–28 พ.ย. ↔ 1–28 ต.ค.
+  var pm = prevMonthRange_(from, to), pFrom = pm.from, pTo = pm.to;
   var prev = accMatrix_(map, all.filter(function (l) { var d = l[key]; return d >= pFrom && d <= pTo && (!dc || l.dc === dc); }));
   // เงินที่จะได้รับ (ตามวันครบกำหนด) — ทุกออเดอร์ที่ครบกำหนดตั้งแต่วันนี้ไป 60 วัน
   // คิดใหม่จากวันที่ส่งทุกครั้ง (ใช้เงื่อนไขล่าสุด + วันหยุดล่าสุด)
@@ -864,9 +863,23 @@ function accDashboard_(dept, from, to, basis, dc) {
   var amountByProduct = {};
   lines.forEach(function (l) { amountByProduct[l.product] = (amountByProduct[l.product] || 0) + (Number(l.amount) || 0); });
   return { ok: true, kind: 'accounting', from: from, to: to, basis: basis, dc: dc || '', map: map, matrix: m,
-    prev: { cases: prev.cases, amount: prev.amount, poCount: prev.poCount, from: pFrom, to: pTo },
+    prev: { cases: prev.cases, amount: prev.amount, poCount: prev.poCount, from: pFrom, to: pTo, months: pm.months },
     days: Object.keys(days).sort().map(function (k) { var x = days[k]; x.amount = Math.round(x.amount); return x; }),
     amountByProduct: amountByProduct,
     due: Object.keys(due).sort().map(function (k) { var x = due[k]; return { date: k, amount: Math.round(x.amount), base: x.base, from: x.from, to: x.to, poCount: Object.keys(x.po).length, why: x.why || '' }; }),
     lastImport: (purRead_(ss, 'acc_imports').sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); })[0] || {}).createdAt || '' };
+}
+
+// ช่วงเทียบ "เดือนก่อน" ของช่วงวันที่ที่เลือก (ใช้ใน Dashboard บัญชี + ฝ่ายจัดซื้อในหน้าผู้บริหาร)
+// เลื่อนย้อนไปเท่าจำนวนเดือนที่ช่วงครอบคลุม (ปกติ 1 เดือน) · วันเกินสิ้นเดือนปัดเป็นสิ้นเดือน · ถ้าเลือกถึงสิ้นเดือน ช่วงเทียบก็ถึงสิ้นเดือน
+function prevMonthRange_(from, to) {
+  var p = function (s) { return [+s.slice(0, 4), +s.slice(5, 7), +s.slice(8, 10)]; };
+  var a = p(from), b = p(to), months = Math.max(1, (b[0] - a[0]) * 12 + (b[1] - a[1]) + 1);
+  var last = function (y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+  var shift = function (d, endOfMonth) {
+    var t = d[0] * 12 + (d[1] - 1) - months, y = Math.floor(t / 12), m = t % 12 + 1, L = last(y, m);
+    var day = endOfMonth ? L : Math.min(d[2], L);
+    return y + '-' + ('0' + m).slice(-2) + '-' + ('0' + day).slice(-2);
+  };
+  return { from: shift(a, false), to: shift(b, b[2] === last(b[0], b[1])), months: months };
 }

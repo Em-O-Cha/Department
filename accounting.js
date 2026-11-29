@@ -855,15 +855,15 @@
   H.dashHtml = function (r, interactive) {
     var m = r.matrix, map = r.map, pv = r.prev;
     if (!m.cases) return '<div class="empty"><div class="icon">' + icon('chart', 28) + '</div><h4>ไม่มีออเดอร์ในช่วงนี้</h4><div>' + thDate(r.from) + ' – ' + thDate(r.to) + (r.dc ? ' · ศูนย์ ' + esc(r.dc) : '') + ' (นับ' + (r.basis === 'po' ? 'ตามวันที่สั่ง' : 'ตามวันที่ส่ง') + ')</div></div>';
-    // ช่วงก่อนหน้า = ช่วงยาวเท่ากันก่อนวันที่เลือก — บอกวันที่ให้ชัด (ผู้ใช้ขอ 29/11/69)
-    var pRng = '';
+    // เทียบเดือนก่อน (วันที่เดียวกันของเดือนก่อน · prevMonthRange_ ใน Acc.gs) — บอกวันที่ให้ชัด (ผู้ใช้ขอ 29/11/69)
+    var pName = (pv.months || 1) > 1 ? pv.months + ' เดือนก่อนหน้า' : 'เดือนก่อน', pRng = '';
     if (pv.from && pv.to) { var pa = thDate(pv.from), pb = thDate(pv.to); if (pa.slice(-3) === pb.slice(-3)) pa = pa.slice(0, -3); pRng = pa + ' – ' + pb; }
     var delta = function (now, before, fmt) {
-      var line = '<em class="a7prev">ช่วงก่อน' + (pRng ? ' (' + pRng + ')' : '') + ' · ' + (before ? fmt(before) : 'ไม่มีข้อมูล') + '</em>';
+      var line = '<em class="a7prev">' + pName + (pRng ? ' (' + pRng + ')' : '') + ' · ' + (before ? fmt(before) : 'ไม่มีข้อมูล') + '</em>';
       if (!before) return line;
-      if (window.DCH) return window.DCH.delta(now, before, { label: 'จากช่วงก่อน' }) + line;
+      if (window.DCH) return window.DCH.delta(now, before, { label: 'จาก' + pName }) + line;
       var p = Math.round((now - before) / before * 100);
-      return '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%</span> จากช่วงก่อน' + line;
+      return '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%</span> จาก' + pName + line;
     };
     var tile = function (v, label, color, sub) { return '<div class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
     var dueSum = r.due.reduce(function (s, d) { return s + d.amount; }, 0);
