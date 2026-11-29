@@ -689,9 +689,11 @@
   }
   function dash() {
     var t = (H.data && H.data.today) || bkkToday(), q = H.q;
-    if (!q.from) { q.from = t.slice(0, 8) + '01'; q.to = monthEnd(t); q.basis = 'po'; q.dc = ''; }
+    // ค่าเริ่มต้น / "เดือนนี้" = วันที่ 1 ถึงวันนี้ → เทียบกับวันที่ 1 ถึงวันเดียวกันของเดือนก่อน (ผู้ใช้ขอ 29/11/69)
+    if (!q.from) { q.from = t.slice(0, 8) + '01'; q.to = t; q.basis = 'po'; q.dc = ''; }
+    else if (q.from === t.slice(0, 8) + '01' && q.to === monthEnd(t)) q.to = t;   // ค่าเดิมที่จำไว้ (1 ถึงสิ้นเดือน) → ถึงวันนี้
     var lm = addDays(t.slice(0, 8) + '01', -1);
-    var quick = [['7 วัน', addDays(t, -6), t], ['เดือนนี้', t.slice(0, 8) + '01', monthEnd(t)], ['เดือนก่อน', lm.slice(0, 8) + '01', lm], ['3 เดือน', addDays(t.slice(0, 8) + '01', -61).slice(0, 8) + '01', monthEnd(t)], ['ปีนี้', t.slice(0, 4) + '-01-01', t.slice(0, 4) + '-12-31']];
+    var quick = [['7 วัน', addDays(t, -6), t], ['เดือนนี้', t.slice(0, 8) + '01', t], ['เดือนก่อน', lm.slice(0, 8) + '01', lm], ['3 เดือน', addDays(t.slice(0, 8) + '01', -61).slice(0, 8) + '01', t], ['ปีนี้', t.slice(0, 4) + '-01-01', t]];
     $('main').innerHTML = '<h3>Dashboard ฝ่ายบัญชี</h3><p class="lead">รับ (เงินเข้า): ยอดสั่งซื้อทุกบริษัท + ออเดอร์ 7-11 · จ่าย (เงินออก): ค่าใช้จ่ายตามรอบจ่าย — <a href="javascript:void 0" class="a7jump" onclick="document.getElementById(\'apDashBoxH\').scrollIntoView({behavior:\'smooth\'})">ไปส่วนการจ่าย ↓</a></p>'
       + '<div class="a7band in">⬇ รับ (เงินเข้า)</div>'
       + '<h4 class="a7h4">' + icon('chart', 18) + ' ออเดอร์ 7-11 ตามช่วงวันที่</h4>'
