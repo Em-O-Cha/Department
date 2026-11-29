@@ -24,6 +24,14 @@
   };
   I.reset = function () { I.cur = null; };
   I.exportFile = function () { return null; };
+  // Excel = ทุกแถวของตาราง (ช่องที่เป็นช่องกรอก อ่านจากหน้าจอไม่ได้) · UX 29/11/69
+  I.exportData = function (page) {
+    var c = I.cur; if (!c || c.page !== page) return null;
+    var head = c.d.cols.map(function (col) { return col.label; });
+    var rows = c.rows.map(function (r) { return r.v.map(function (x, j) { x = x == null ? '' : String(x); if (/^=/.test(x)) return ''; return c.d.cols[j].type !== 'text' && c.d.cols[j].type !== 'url' && /^-?\d+(\.\d+)?$/.test(x) ? Number(x) : x; }); });
+    return { sheets: [{ name: String(c.d.tab).slice(0, 31), rows: [head].concat(rows) }] };
+  };
+  function dlHide() { ['xlsBtn', 'pdfBtn'].forEach(function (id) { var b = $(id); if (b) b.classList.add('hidden'); }); }
   function dirtyGuard() { return I.cur && I.cur.dirty; }
   I.render = function (page) {
     if (dirtyGuard() && I.cur.page !== page) {
@@ -40,6 +48,7 @@
   };
   // ---------- หน้าแอดมิน Members LINE ในกรอบ ----------
   function members() {
+    dlHide();
     $('main').innerHTML = '<div id="itWrap" class="itbox"><div class="slwait" id="itWait"><span class="spinner dark"></span><div><b>กำลังเปิดระบบจัดการสมาชิก…</b><span>ครั้งแรกอาจใช้เวลา 5–10 วินาที</span></div></div></div>';
     var go_ = function () {
       if (!$('itWrap')) return;
@@ -76,10 +85,10 @@
       if (q && !r.v.join(' ').toLowerCase().includes(q)) return '';
       return '<tr data-i="' + i + '"' + (r.from < 0 ? ' class="itnew"' : '') + '><td class="itn">' + (i + 1) + '</td>' + d.cols.map(function (col, j) {
         var v = r.v[j] == null ? '' : String(r.v[j]);
-        if (col.type === 'ro') return '<td class="itro" title="' + esc(v) + '">' + esc(/^=/.test(v) ? 'คำนวณอัตโนมัติ' : fmtN(v)) + '</td>';
-        return '<td><input data-j="' + j + '" value="' + esc(col.type === 'num' ? fmtN(v) : v) + '"' + (col.type === 'num' ? ' inputmode="decimal" class="itnum"' : '') + ' aria-label="' + esc(col.label) + ' แถว ' + (i + 1) + '">'
+        if (col.type === 'ro') return '<td class="itro" data-l="' + esc(col.label) + '" title="' + esc(v) + '">' + esc(/^=/.test(v) ? 'คำนวณอัตโนมัติ' : fmtN(v)) + '</td>';
+        return '<td data-l="' + esc(col.label) + '"><input data-j="' + j + '" title="' + esc(v) + '" value="' + esc(col.type === 'num' ? fmtN(v) : v) + '"' + (col.type === 'num' ? ' inputmode="decimal" class="itnum"' : '') + ' aria-label="' + esc(col.label) + ' แถว ' + (i + 1) + '">'
           + (col.type === 'url' && /^https?:/.test(v) ? '<a class="itopen" href="' + esc(v) + '" target="_blank" rel="noopener" title="เปิดลิงก์">↗</a>' : '') + '</td>';
-      }).join('') + '<td class="itact"><button type="button" class="itbtn" data-up="' + i + '" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น">↑</button><button type="button" class="itbtn" data-dn="' + i + '" title="เลื่อนลง" aria-label="เลื่อนลง">↓</button><button type="button" class="itbtn del" data-del="' + i + '" title="ลบแถว" aria-label="ลบแถว">' + icon('trash', 15) + '</button></td></tr>';
+      }).join('') + '<td class="itact">' + (q ? '' : '<button type="button" class="itbtn" data-up="' + i + '" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น"' + (i === 0 ? ' disabled' : '') + '>↑</button><button type="button" class="itbtn" data-dn="' + i + '" title="เลื่อนลง" aria-label="เลื่อนลง"' + (i === c.rows.length - 1 ? ' disabled' : '') + '>↓</button>') + '<button type="button" class="itbtn del" data-del="' + i + '" title="ลบแถว" aria-label="ลบแถว">' + icon('trash', 15) + '</button></td></tr>';
     }).join('');
     var y = window.scrollY;
     $('main').innerHTML = '<h3>' + esc(TABLES[c.page][1]) + '</h3>'
@@ -87,13 +96,13 @@
       + '<button class="btn btn-sm" id="itReload">↻ โหลดใหม่</button><a class="btn btn-sm" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + icon('sheet', 16) + ' เปิดในชีต</a>'
       + '<span class="itstat">' + c.rows.length + ' แถว · แท็บ "' + esc(d.tab) + '"</span></div>'
       + (c.key === 'sku' ? '<div class="itnote">ใช้เฉพาะคอลัมน์ H–M · คอลัมน์ A–F และตารางขนาดกล่องด้านขวาไม่ถูกแตะ · "สต๊อกคงเหลือ" ระบบ Stock Flow เขียนให้เอง</div>' : '')
-      + '<div class="itscroll"><table class="ittab' + (/^(pay|staff|camp|ad|cust)$/.test(c.key) ? ' itleft' : '') + '"><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="' + (d.cols.length + 2) + '" class="itempty">ไม่มีข้อมูล</td></tr>') + '</tbody></table></div>'
+      + '<div class="itscroll"><table class="ittab' + (/^(pay|staff|camp|ad|cust)$/.test(c.key) ? ' itleft' : '') + '"><thead>' + head + '</thead><tbody>' + (body || '<tr><td colspan="' + (d.cols.length + 2) + '" class="itempty">' + (q ? 'ไม่พบ "' + esc(c.q.trim()) + '" ในตารางนี้ — ลองคำอื่น หรือล้างช่องค้นหา' : 'ตารางนี้ยังไม่มีข้อมูล — กด <b>เพิ่มแถว</b> เพื่อเริ่มกรอก') + '</td></tr>') + '</tbody></table></div>'
       + '<div class="itsave' + (c.dirty ? ' on' : '') + '"><span>' + (c.dirty ? '● มีการแก้ไขที่ยังไม่บันทึก' : '✓ ข้อมูลตรงกับชีตแล้ว') + '</span><button class="btn btn-primary" id="itSave"' + (c.dirty ? '' : ' disabled') + '>บันทึกลงชีต Master Data</button></div>';
     window.scrollTo(0, y);
     var mark = function () { if (!c.dirty) { c.dirty = true; var b = document.querySelector('.itsave'); if (b) { b.classList.add('on'); b.querySelector('span').textContent = '● มีการแก้ไขที่ยังไม่บันทึก'; $('itSave').disabled = false; } } };
     Array.prototype.forEach.call(document.querySelectorAll('.ittab input[data-j]'), function (el) {
       var isN = el.classList.contains('itnum');
-      el.addEventListener('input', function () { var i = +el.closest('tr').getAttribute('data-i'); c.rows[i].v[+el.getAttribute('data-j')] = isN ? el.value.replace(/,/g, '').trim() : el.value; mark(); });
+      el.addEventListener('input', function () { var i = +el.closest('tr').getAttribute('data-i'); c.rows[i].v[+el.getAttribute('data-j')] = isN ? el.value.replace(/,/g, '').trim() : el.value; el.classList.remove('itbad'); el.title = el.value; mark(); });
       if (isN) { el.addEventListener('blur', function () { el.value = fmtN(el.value.replace(/,/g, '').trim()); }); }
     });
     $('itQ').addEventListener('input', function () { c.q = $('itQ').value; clearTimeout(I.qt); I.qt = setTimeout(function () { draw(); var e = $('itQ'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }, 250); });
@@ -113,11 +122,22 @@
   }
   function on(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { fn(+b.getAttribute(sel.slice(1, -1))); }); }); }
   function save() {
-    var c = I.cur, d = c.d, btn = $('itSave');
+    var c = I.cur, d = c.d, btn = $('itSave'), bad = [];
+    c.rows.forEach(function (r, i) { d.cols.forEach(function (col, j) { var x = String(r.v[j] == null ? '' : r.v[j]).replace(/,/g, '').trim(); if (col.type === 'num' && x && !/^=/.test(x) && !isFinite(Number(x))) bad.push({ i: i, j: j, t: 'แถว ' + (i + 1) + ' · ' + col.label + ' = "' + r.v[j] + '"' }); }); });
+    if (bad.length) {
+      if (c.q) { c.q = ''; draw(); }
+      bad.forEach(function (b) { var el = document.querySelector('.ittab tr[data-i="' + b.i + '"] input[data-j="' + b.j + '"]'); if (el) el.classList.add('itbad'); });
+      var f = document.querySelector('.ittab input.itbad'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); }
+      return ask({ title: 'ช่องตัวเลขมีตัวอักษรปนอยู่', text: bad.slice(0, 5).map(function (b) { return b.t; }).join('\n') + (bad.length > 5 ? '\nและอีก ' + (bad.length - 5) + ' ช่อง' : '') + '\nแก้ช่องที่ขอบสีแดงให้เป็นตัวเลขก่อนบันทึก', ok: 'ไปแก้', cancel: 'ปิด', tone: 'warn' });
+    }
     btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
     var rows = c.rows.map(function (r) { return { from: r.from, v: r.v.filter(function (x, j) { return d.cols[j].type !== 'ro'; }) }; });
     call('itMasterSave', state.token, c.key, rows, d.sig).then(function (r) {
-      if (!r.ok) { btn.disabled = false; btn.textContent = 'บันทึกลงชีต Master Data'; return ask({ title: 'บันทึกไม่ได้', text: r.error, ok: 'ตกลง', tone: 'warn' }); }
+      if (!r.ok) {
+        btn.disabled = false; btn.textContent = 'บันทึกลงชีต Master Data';
+        if (r.conflict) return ask({ title: 'มีคนแก้ตารางนี้ไปก่อน', text: r.error + '\nถ้าโหลดใหม่ สิ่งที่คุณแก้ในหน้านี้จะหายไป (จดไว้ก่อนได้)', ok: 'โหลดข้อมูลล่าสุด', cancel: 'ยังไม่โหลด', tone: 'warn' }).then(function (ok) { if (ok) { I.cur = null; table(c.page); } });
+        return ask({ title: 'บันทึกไม่ได้', text: (r.error || 'เกิดข้อผิดพลาด') + '\nข้อมูลที่แก้ยังอยู่ในหน้านี้ ลองกดบันทึกอีกครั้ง', ok: 'ตกลง', cancel: 'ปิด', tone: 'warn' });
+      }
       d.rows = r.rows; d.sig = r.sig;
       I.cur = { page: c.page, key: c.key, d: d, rows: r.rows.map(function (v, i) { return { from: i, v: v.slice() }; }), dirty: false, q: c.q };
       draw(); toast('บันทึกลงชีตแล้ว ' + r.saved + ' แถว — ระบบอื่นจะเห็นข้อมูลใหม่ภายในไม่กี่นาที');
@@ -133,9 +153,16 @@
     + '.ittab td{border-bottom:1px solid #eef2f7;padding:4px 6px;vertical-align:middle;position:relative}.ittab tr.itnew td{background:#f0fdf4}.ittab input{width:100%;min-width:120px;padding:7px 8px;border:1px solid transparent;border-radius:8px;font:inherit;background:transparent}.ittab input:hover{border-color:#e2e8f0}.ittab input:focus{outline:none;border-color:#173B68;background:#fff;box-shadow:0 0 0 3px rgba(23,59,104,.15)}.ittab input.itnum{min-width:80px;text-align:right}'
     + '.itn{width:36px;color:#94a3b8;text-align:right;font-size:12px}.itro{color:#64748b;background:#f8fafc;font-size:13px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.itopen{position:absolute;right:10px;top:50%;transform:translateY(-50%);text-decoration:none;color:#173B68;font-weight:700}'
     + '.itact{white-space:nowrap;width:1%}.itbtn{border:1px solid #e2e8f0;background:#fff;border-radius:8px;width:30px;height:30px;margin-left:3px;cursor:pointer;color:#475569;display:inline-grid;place-items:center}.itbtn:hover{border-color:#173B68;color:#173B68}.itbtn.del:hover{border-color:#dc2626;color:#dc2626}.itempty{text-align:center;color:#94a3b8;padding:24px}'
-    + '.itsave{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;justify-content:space-between;background:#fff;border-radius:12px;padding:10px 14px;margin-top:10px;box-shadow:0 -2px 12px rgba(15,23,42,.08);color:#16a34a;font-weight:600}.itsave.on{color:#b45309;background:#fffbeb}.itsave .btn{flex:none;min-width:240px}.ittab td:nth-child(2) input{min-width:220px}.ittab td:has(.itopen) input{padding-right:26px}'
+    + '.itsave{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;justify-content:space-between;background:#fff;border-radius:12px;padding:10px 14px;margin-top:10px;box-shadow:0 -2px 12px rgba(15,23,42,.08);color:#16a34a;font-weight:600}.itsave.on{color:#b45309;background:#fffbeb}.itsave .btn{flex:none;min-width:240px}.ittab td:nth-child(2) input{min-width:260px}.ittab td.itact,.ittab th.itact{position:sticky;right:0;background:#fff;box-shadow:-6px 0 8px -6px rgba(15,23,42,.18)}.ittab th.itact{background:#173B68;z-index:2}.itbtn:disabled{opacity:.35;cursor:default}.ittab input.itbad{border-color:#dc2626;background:#fef2f2}.itempty{font-size:14px;color:#64748b}.ittab td:has(.itopen) input{padding-right:26px}'
     + '.ittab th,.ittab td,.ittab input,.ittab input.itnum,.itn,.itro{text-align:center}.ittab td:has(.itopen) input{padding-left:26px}'
     + '.itleft th,.itleft td,.itleft input{text-align:left}.itleft .itn{text-align:right}'   // Payment / Sales Name / Campaign / AD / Customer ชิดซ้ายเหมือนเดิม   // จัดกึ่งกลางทุกตาราง (ผู้ใช้ขอ 27/11/69)
-    + '@media (max-width:700px){.itstat{margin-left:0;width:100%}.itsave{flex-direction:column;align-items:stretch}}';
+    + '@media (max-width:700px){.itstat{margin-left:0;width:100%}.itsave{flex-direction:column;align-items:stretch}.itsave .btn{min-width:0;min-height:46px}'
+    // มือถือ: แต่ละแถวเป็นการ์ด หัวข้ออยู่ซ้าย ช่องกรอกเต็มความกว้าง (เดิมเลื่อนตารางข้างและชื่อสินค้าถูกตัด) · UX 29/11/69
+    + '.itscroll{max-height:none;overflow:visible;background:none;box-shadow:none}.ittab,.ittab tbody{display:block}.ittab thead{display:none}'
+    + '.ittab tr{display:block;background:#fff;border-radius:12px;box-shadow:var(--shadow);margin-bottom:10px;padding:8px 10px;position:relative}.ittab tr.itnew{box-shadow:0 0 0 2px #16a34a}'
+    + '.ittab td{display:grid;grid-template-columns:84px 1fr;align-items:center;gap:8px;border:0;padding:3px 0;text-align:left!important}.ittab td::before{content:attr(data-l);font-size:13px;color:#475569;font-weight:600;overflow-wrap:anywhere}'
+    + '.ittab td.itn{display:block;width:auto;text-align:left!important;font-weight:700;color:#173B68;font-size:13px}.ittab td.itn::before{content:"แถว "}.ittab td.itro{max-width:none;background:none;white-space:normal}'
+    + '.ittab input,.ittab td:nth-child(2) input,.ittab input.itnum{min-width:0;min-height:44px;border-color:#e2e8f0;background:#fff;text-align:left!important;font-size:15px}'
+    + '.ittab td:nth-child(2){grid-template-columns:1fr;gap:4px}.ittab td.itact{display:flex;justify-content:flex-end;gap:8px;padding-top:6px;width:auto;position:static;box-shadow:none}.ittab td.itact::before{content:none}.itbtn{width:44px;height:44px;margin:0}.itempty{display:block!important;padding:20px 8px}.itempty::before{content:none!important}}';
   document.head.appendChild(css);
 })();
