@@ -430,7 +430,7 @@
         <button type="submit" class="btn btn-primary" id="loginBtn">เข้าสู่ระบบ</button>
       </div>
       <div class="hint"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>ใส่รหัสผิด 5 ครั้ง ระบบจะล็อกแผนกนี้ 10 นาที</div>
-      <button type="button" class="link-btn" id="setupLink"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15L19 4"/><path d="M18 5l3 3"/><path d="M15 8l3 3"/></svg>ตั้ง / รีเซ็ตรหัสผ่าน (มีรหัสตั้งค่าจากผู้ดูแลระบบ)</button>
+      <button type="button" class="link-btn hidden" id="setupLink"><svg class="ic" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15L19 4"/><path d="M18 5l3 3"/><path d="M15 8l3 3"/></svg>ตั้ง / รีเซ็ตรหัสผ่าน (มีรหัสตั้งค่าจากผู้ดูแลระบบ)</button>
     </div>
   </form>
 </div>
@@ -874,6 +874,7 @@
     $('loginEn').textContent = d.en;
     $('pwInput').value = ''; $('pwInput').type = 'password';
     $('loginErr').textContent = '';
+    $('setupLink').classList.add('hidden');   // ซ่อนลิงก์ตั้ง / รีเซ็ตรหัส — แสดงเฉพาะหลังกรอกรหัสผิด (ผู้ใช้ขอ 29/11/69)
     $('loginOverlay').classList.remove('hidden');
     setTimeout(function () { $('pwInput').focus(); }, 30);
   }
@@ -893,7 +894,7 @@
     call('login', state.picked.key, pw).then(function (res) {
       if (!res.ok) {
         if (res.needSetup) { $('loginOverlay').classList.add('hidden'); openDeptSetup(state.picked, true); return; }
-        $('loginErr').textContent = res.error; $('pwInput').select(); return;
+        $('loginErr').textContent = res.error; $('setupLink').classList.remove('hidden'); $('pwInput').select(); return;
       }
       state.token = res.token; state.dept = res.dept;
       closeLogin();
