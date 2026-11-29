@@ -40,5 +40,12 @@
   function all() { Array.prototype.forEach.call(document.querySelectorAll(SEL), sync); }
   ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target && e.target.matches && e.target.matches(SEL)) sync(e.target); }, true); });
   window.addEventListener('resize', all);
+  new MutationObserver(function (ms) {   // ช่องที่เพิ่งสร้างได้ป้ายไทยก่อนจอวาด (ไม่เห็นภาษาอังกฤษแวบ) · 29/11/69
+    for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) {
+      var n = ms[i].addedNodes[j]; if (n.nodeType !== 1) continue;
+      if (n.matches(SEL)) sync(n); else if (n.firstElementChild) Array.prototype.forEach.call(n.querySelectorAll(SEL), sync);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  ['focusin', 'pointerdown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target && e.target.matches && e.target.matches(SEL)) sync(e.target); }, true); });
   setInterval(function () { if (!document.hidden) all(); }, 400);
 })();
