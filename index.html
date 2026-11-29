@@ -320,6 +320,8 @@
 
   /* ช่องวันที่ / เวลา บน iPhone (Safari / Chrome iOS) กว้างเกินกล่อง → บังคับให้อยู่ในกรอบทุกหน้า (ผู้ใช้แจ้ง 22/11/69) */
   input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  input.thdin { color: transparent !important; -webkit-text-fill-color: transparent !important; }
+  input.thdin::-webkit-datetime-edit { color: transparent; }
   @supports (-webkit-touch-callout: none) {
     input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] { -webkit-appearance: none; appearance: none; min-height: 2.6em; }
     input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value, input[type="month"]::-webkit-date-and-time-value { text-align: left; }
@@ -504,6 +506,46 @@
     return d + ' ' + TH_MS[mo - 1] + ' ' + String(y + 543).slice(-2) + (time && hh ? ' ' + hh + ':' + mm : '');
   }
   window.thDay = thDay;
+  // ช่องเลือกวันที่ / เดือน (input type=date / month / datetime-local) — เครื่องโทรศัพท์แสดงตามภาษาเครื่อง (เช่น "November 2026")
+  // ผู้ใช้ขอ 29/11/69: ให้เป็นแบบไทยเหมือนทั้งระบบ → ซ่อนตัวหนังสือของช่อง แล้ววางป้าย "29 พ.ย. 69" / "พฤศจิกายน 2569" ทับไว้ (แตะแล้วยังเปิดปฏิทินของเครื่องตามเดิม)
+  var THD_SEL = 'input[type="date"],input[type="month"],input[type="datetime-local"]', THD_MF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  function thdText(inp) {
+    var v = inp.value, t = inp.type, out;
+    if (!v) out = t === 'month' ? 'เลือกเดือน' : 'เลือกวันที่';
+    else if (t === 'month') out = THD_MF[+v.slice(5, 7) - 1] + ' ' + (+v.slice(0, 4) + 543);
+    else out = thDay(v.replace('T', ' '), t === 'datetime-local');
+    return window.LANG === 'en' && window.trEn ? window.trEn(out) : out;
+  }
+  function thdSync(inp) {
+    var ov = inp.__thd;
+    if (!ov) {
+      if (inp.closest('[data-raw],[data-noi18n]')) return;
+      var cs = getComputedStyle(inp);
+      ov = inp.__thd = document.createElement('span');
+      ov.className = 'thdov'; ov.setAttribute('aria-hidden', 'true'); ov.setAttribute('data-noi18n', '');
+      ov.style.cssText = 'position:absolute;pointer-events:none;display:flex;align-items:center;overflow:hidden;white-space:nowrap;box-sizing:border-box;z-index:1;'
+        + 'font:' + cs.fontWeight + ' ' + cs.fontSize + '/1.2 ' + cs.fontFamily + ';color:' + cs.color + ';padding-left:' + (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) + 'px';
+      inp.classList.add('thdin');
+    }
+    if (!inp.isConnected) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
+    if (ov.previousSibling !== inp) inp.insertAdjacentElement('afterend', ov);
+    if (!inp.offsetParent || inp.offsetWidth === 0) { ov.style.display = 'none'; return; }
+    ov.style.display = 'flex';
+    // ตำแหน่งเทียบกับกล่องที่ป้ายอ้างอิง (offsetParent ของป้าย) — ใช้ได้ทั้งในตาราง / หน้าต่าง / หน้าหลัก
+    var base = ov.offsetParent || document.body, r1 = inp.getBoundingClientRect(), top, left;
+    if (base === document.body && getComputedStyle(base).position === 'static') { top = r1.top + window.scrollY; left = r1.left + window.scrollX; }
+    else { var r0 = base.getBoundingClientRect(); top = r1.top - r0.top - base.clientTop + base.scrollTop; left = r1.left - r0.left - base.clientLeft + base.scrollLeft; }
+    var w = Math.max(0, r1.width - (r1.width > 120 ? 28 : 0)), st = top + '|' + left + '|' + w + '|' + r1.height;
+    if (ov.__pos !== st) { ov.__pos = st; ov.style.top = top + 'px'; ov.style.left = left + 'px'; ov.style.width = w + 'px'; ov.style.height = r1.height + 'px'; }
+    var tx = thdText(inp);
+    if (ov.textContent !== tx) ov.textContent = tx;
+    ov.style.opacity = inp.value ? '1' : '.55';
+  }
+  function thdAll() { Array.prototype.forEach.call(document.querySelectorAll(THD_SEL), thdSync); }
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target && e.target.matches && e.target.matches(THD_SEL)) thdSync(e.target); }, true); });
+  window.addEventListener('resize', thdAll);
+  setInterval(function () { if (!document.hidden) thdAll(); }, 400);
+  window.thdAll = thdAll;
   // ---------- ภาษา ไทย / English (ผู้ใช้ขอ 28/11/69: ปุ่มเปลี่ยนภาษาทั้งระบบ) ----------
   // หน้าเว็บยังเขียนเป็นภาษาไทยเหมือนเดิม — ตัวแปลนี้เปลี่ยนข้อความบนจอเป็นอังกฤษตามคำแปลใน i18n.js (window.I18N_EN) เมื่อเลือก EN
   // และแปลงวันที่ 2026-11-28 ที่โมดูลแสดงตรง ๆ เป็นวันที่ไทย (28 พ.ย. 69) ด้วย · เก็บข้อความเดิมไว้ สลับกลับไทยได้ทันทีโดยไม่โหลดหน้าใหม่
