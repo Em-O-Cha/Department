@@ -855,17 +855,21 @@
   H.dashHtml = function (r, interactive) {
     var m = r.matrix, map = r.map, pv = r.prev;
     if (!m.cases) return '<div class="empty"><div class="icon">' + icon('chart', 28) + '</div><h4>ไม่มีออเดอร์ในช่วงนี้</h4><div>' + thDate(r.from) + ' – ' + thDate(r.to) + (r.dc ? ' · ศูนย์ ' + esc(r.dc) : '') + ' (นับ' + (r.basis === 'po' ? 'ตามวันที่สั่ง' : 'ตามวันที่ส่ง') + ')</div></div>';
-    var delta = function (now, before) {
-      if (!before) return 'ช่วงก่อนหน้าไม่มีข้อมูล';
-      if (window.DCH) return window.DCH.delta(now, before, { label: 'จากช่วงก่อน' }) + ' (' + n0(before) + ')';
+    // ช่วงก่อนหน้า = ช่วงยาวเท่ากันก่อนวันที่เลือก — บอกวันที่ให้ชัด (ผู้ใช้ขอ 29/11/69)
+    var pRng = '';
+    if (pv.from && pv.to) { var pa = thDate(pv.from), pb = thDate(pv.to); if (pa.slice(-3) === pb.slice(-3)) pa = pa.slice(0, -3); pRng = pa + ' – ' + pb; }
+    var delta = function (now, before, fmt) {
+      var line = '<em class="a7prev">ช่วงก่อน' + (pRng ? ' (' + pRng + ')' : '') + ' · ' + (before ? fmt(before) : 'ไม่มีข้อมูล') + '</em>';
+      if (!before) return line;
+      if (window.DCH) return window.DCH.delta(now, before, { label: 'จากช่วงก่อน' }) + line;
       var p = Math.round((now - before) / before * 100);
-      return '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%</span> จากช่วงก่อน (' + n0(before) + ')';
+      return '<span class="' + (p >= 0 ? 'pos' : 'neg') + '">' + (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '%</span> จากช่วงก่อน' + line;
     };
     var tile = function (v, label, color, sub) { return '<div class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
     var dueSum = r.due.reduce(function (s, d) { return s + d.amount; }, 0);
     var html = '<div class="kpis a7k">'
-      + tile(n0(m.cases), 'รวมจำนวนลัง', '#059669', delta(m.cases, pv.cases))
-      + tile(baht(m.amount), 'มูลค่าสั่งซื้อ (ไม่รวม VAT)', '#7c3aed', delta(Math.round(m.amount), Math.round(pv.amount)))
+      + tile(n0(m.cases), 'รวมจำนวนลัง', '#059669', delta(m.cases, pv.cases, n0))
+      + tile(baht(m.amount), 'มูลค่าสั่งซื้อ (ไม่รวม VAT)', '#7c3aed', delta(Math.round(m.amount), Math.round(pv.amount), baht))
       + tile(n0(m.poCount), 'ใบสั่งซื้อ', '#2563eb', 'เฉลี่ย ' + n0(m.poCount ? m.cases / m.poCount : 0) + ' ลัง/ใบ')
       + tile(baht(dueSum), 'เงินที่จะได้รับ (รอบชำระที่จะถึง)', '#d97706', 'รวม VAT · ' + (r.due.length ? 'ภายใน ' + thDate(r.due[r.due.length - 1].date) : 'ประมาณการ'))
       + '</div>';
@@ -1136,7 +1140,7 @@
     '.cptab.cmtab{min-width:0}.cmnote{font-size:12.5px;margin:6px 0 0}.cmh{margin:14px 0 6px;font-size:14.5px}.cmsec{margin:16px 0 0;border:1.5px solid var(--cmc);border-radius:14px;overflow:hidden;background:#fff}.cmsec.r{--cmc:#2563EB;--cmt:#EFF6FF}.cmsec.m{--cmc:#7C3AED;--cmt:#F5F3FF}.cmsec+.cmsec{margin-top:22px}.cmsh{display:flex;align-items:center;gap:10px;background:var(--cmc);color:#fff;padding:10px 14px}.cmsh b{display:block;font-size:15px}.cmsh small{display:block;font-size:12.5px;opacity:.9}.cmno{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700}.cmsb{padding:8px 10px 10px}.cmsb .cpwrap{margin:0}.cmsec .cmtab thead th{background:var(--cmt)}.cmsec .cmtab tfoot td{background:var(--cmt)}.cmtab th small{display:block;font-weight:400;font-size:12px}.cmtab td{vertical-align:top}.cmtab td b,.cmtab td small{display:block;white-space:nowrap}.cmtab td small{color:var(--muted);font-size:12.5px;margin-top:2px}',
     '@media (max-width:700px){.cptab.cmtab{font-size:12.5px}.cmtab th,.cmtab td{padding:6px 4px}.cmtab th{white-space:normal}.cmtab td.cmn{min-width:0!important;max-width:96px;font-size:12px}.cmtab td small{font-size:11px}.a7cmp .cpwrap{overflow-x:auto}}',
     '.cmtab td.cmn{text-align:left;white-space:normal;min-width:130px}.cmtab .cmt td{background:#fef9c3;font-weight:700}.cmu{color:#15803d}.cmd{color:#dc2626}.cmz{color:var(--muted)}.cmtab td small .cmu,.cmtab td small .cmd{color:inherit}.cmtab td small .cmu{color:#15803d}.cmtab td small .cmd{color:#dc2626}',
-    '.a7checks{margin-bottom:12px}.a7k{grid-template-columns:repeat(4,1fr);margin-top:12px}.kpi small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}',
+    '.kpi em.a7prev{all:unset;display:block;margin-top:6px;font-size:12.5px;color:var(--muted);line-height:1.45;font-style:normal}.a7checks{margin-bottom:12px}.a7k{grid-template-columns:repeat(4,1fr);margin-top:12px}.kpi small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}',
     // รายงานแบบต้นแบบ
     '.a7rep{background:#fff;border-radius:14px;padding:16px;box-shadow:var(--shadow);color:#0f172a}.a7head{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}.a7logo{height:42px}',
     '.a7title{flex:1;min-width:180px}.a7title b{display:block;font-size:17px}.a7title span{font-size:12.5px;color:#475569}.a7meta{font-size:13px;text-align:right;line-height:1.6}.a7meta b{font-size:14px}',

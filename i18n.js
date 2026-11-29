@@ -1651,7 +1651,7 @@ window.I18N_EN = {
 "ส่งเข้ากลุ่มเลย": "Send to the group now",
 "ลบการนำเข้านี้?": "Delete this import?",
 "นับตามวันที่": "Counted by date",
-"จากช่วงก่อน": "vs previous period",
+"จากช่วงก่อน": "vs before",
 "ลังทั้งหมด": "Total cases",
 "จำนวนลังแยกสินค้า": "Cases by product",
 "สีคอลัมน์": "Column colour",
@@ -5829,6 +5829,9 @@ window.I18N_EN = {
 "กล่องล่าง": "bottom box",
 "ยอดรวมทั้งหมดตั้งแต่เริ่มขาย": "all-time total since launch",
 "เริ่มถามลูกค้าตั้งแต่": "asked customers since",
-"หน้าร้าน": "Storefront"
+"หน้าร้าน": "Storefront",
+"ช่วงก่อน": "Previous period",
+"มูลค่าสั่งซื้อ (ไม่รวม VAT)": "Order value (excl. VAT)",
+"เงินที่จะได้รับ (รอบชำระที่จะถึง)": "Money to receive (next pay rounds)"
 };
 window.I18N_UNITS = {"คน": "people", "รายการ": "items", "ใบ": "docs", "วัน": "days", "ครั้ง": "times", "ชม.": "hrs", "ลัง": "cases", "นาที": "min", "เดือน": "months", "บาท": "Baht", "ไฟล์": "files", "ชิ้น": "pcs", "กก.": "kg", "ปี": "years", "ราย": "entries", "หน้า": "pages", "ข้อ": "items", "จุด": "points", "สินค้า": "products", "PO": "PO", "บิล": "bills", "ผู้ขาย": "vendors", "รอบ": "rounds", "ช่อง": "cells", "ถุง": "bags", "ซอง": "sachets", "ขวด": "bottles", "แพ็ค": "packs", "ลิตร": "L", "กรัม": "g", "เรื่อง": "cases", "เส้น": "pcs", "กระปุก": "jars", "ตัว": "pcs", "อัน": "pcs", "ม้วน": "rolls", "กล่อง": "boxes", "แผ่น": "sheets", "ถัง": "tanks", "ชุด": "sets", "คู่": "pairs", "ลูก": "pcs", "ฟอง": "eggs", "หลอด": "tubes", "งาน": "jobs", "เครื่อง": "machines", "หลักสูตร": "courses", "batch": "batch", "สัปดาห์": "weeks", "ถ้วย": "cups"};

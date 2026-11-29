@@ -228,7 +228,8 @@
   // คำถามผู้บริหาร 6 ข้อ (ข้อมูลจาก purInsights_ ใน PurchasingPlus.gs)
   function insights(x, tile) {
     var s = x.spend, ch = s.changePct;
-    var chTxt = ch === '' ? 'ช่วงก่อนหน้าไม่มีข้อมูล' : (ch > 0 ? '▲ ' : ch < 0 ? '▼ ' : '') + Math.abs(ch) + '% จากช่วงก่อน (' + baht(s.prevTotal) + ')';
+    var pRng = ''; if (s.prevFrom && s.prevTo) { var pa = dd(s.prevFrom), pb = dd(s.prevTo); if (pa.slice(-3) === pb.slice(-3)) pa = pa.slice(0, -3); pRng = ' (' + pa + ' – ' + pb + ')'; }   // บอกช่วงก่อนให้ชัด (ผู้ใช้ขอ 29/11/69)
+    var chTxt = (ch === '' ? '' : (ch > 0 ? '▲ ' : ch < 0 ? '▼ ' : '') + Math.abs(ch) + '% จากช่วงก่อน · ') + 'ช่วงก่อน' + pRng + ' · ' + (ch === '' ? 'ไม่มีข้อมูล' : baht(s.prevTotal));
     var html = '<h4 class="xsec">1. ซื้อไปทั้งหมดกี่บาท?</h4><div class="kpis xk">'
       + tile(baht(s.poTotal), 'ยอดซื้อตาม PO (' + s.poCount + ' ใบ)', '#2563eb', chTxt)
       + tile(baht(s.invTotal), 'ยอดตามใบแจ้งหนี้ (' + s.invCount + ' ใบ)', '#7c3aed', 'ตามวันที่ในใบแจ้งหนี้')
