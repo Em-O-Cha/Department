@@ -5854,6 +5854,12 @@ window.I18N_EN = {
 "จาก 11 เดือนก่อนหน้า": "vs previous 11 months",
 "11 เดือนก่อนหน้า": "Previous 11 months",
 "จาก 12 เดือนก่อนหน้า": "vs previous 12 months",
-"12 เดือนก่อนหน้า": "Previous 12 months"
+"12 เดือนก่อนหน้า": "Previous 12 months",
+"แตะเพื่อเลือกไฟล์ PDF (เลือกได้หลายไฟล์)": "Tap to choose PDF files (several allowed)",
+"แตะเพื่อเลือกไฟล์ Invoice (PDF) (เลือกได้หลายไฟล์)": "Tap to choose invoice PDFs (several allowed)",
+"ข้ามไฟล์นี้ (ไม่บันทึก)": "Skip this file (don't save)",
+"บันทึกแล้วจะเปิดไฟล์ถัดไปให้": "the next file opens after saving",
+"ไฟล์ที่": "File",
+"แนบไม่ได้": "Could not attach"
 };
 window.I18N_UNITS = {"คน": "people", "รายการ": "items", "ใบ": "docs", "วัน": "days", "ครั้ง": "times", "ชม.": "hrs", "ลัง": "cases", "นาที": "min", "เดือน": "months", "บาท": "Baht", "ไฟล์": "files", "ชิ้น": "pcs", "กก.": "kg", "ปี": "years", "ราย": "entries", "หน้า": "pages", "ข้อ": "items", "จุด": "points", "สินค้า": "products", "PO": "PO", "บิล": "bills", "ผู้ขาย": "vendors", "รอบ": "rounds", "ช่อง": "cells", "ถุง": "bags", "ซอง": "sachets", "ขวด": "bottles", "แพ็ค": "packs", "ลิตร": "L", "กรัม": "g", "เรื่อง": "cases", "เส้น": "pcs", "กระปุก": "jars", "ตัว": "pcs", "อัน": "pcs", "ม้วน": "rolls", "กล่อง": "boxes", "แผ่น": "sheets", "ถัง": "tanks", "ชุด": "sets", "คู่": "pairs", "ลูก": "pcs", "ฟอง": "eggs", "หลอด": "tubes", "งาน": "jobs", "เครื่อง": "machines", "หลักสูตร": "courses", "batch": "batch", "สัปดาห์": "weeks", "ถ้วย": "cups"};

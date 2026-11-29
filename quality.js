@@ -667,19 +667,26 @@
       } });
     function bindFiles() {
       if ($('tfUp')) $('tfUp').addEventListener('click', function () {
-        var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.style.display = 'none'; document.body.appendChild(inp);
+        var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.multiple = true; inp.style.display = 'none'; document.body.appendChild(inp);
         inp.addEventListener('change', function () {
-          var file = inp.files && inp.files[0]; document.body.removeChild(inp); if (!file) return;
-          var b = $('tfUp'); b.disabled = true; b.innerHTML = '<span class="spinner dark"></span> กำลังอัปโหลด…';
-          var prep = /^image\//.test(file.type) ? shrink(file).then(function (p) { return p && { name: p.name, mime: 'image/jpeg', b64: p.b64 }; })
-            : file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024 ? new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res({ name: file.name, mime: 'application/pdf', b64: String(fr.result).split(',')[1] }); }; fr.onerror = function () { res(null); }; fr.readAsDataURL(file); })
-            : Promise.resolve(null);
-          prep.then(function (p) {
-            if (!p) { toast('แนบได้เฉพาะรูป หรือ PDF ไม่เกิน 10 MB'); $('tFiles').innerHTML = filesHtml(); bindFiles(); return; }
-            return call('qaUploadFile', state.token, t.id, 'test', p.name, p.mime, p.b64).then(function (r) {
-              if (!r.ok) toast(r.error); else { t.files = r.files; syncFiles(); toast('แนบไฟล์แล้ว'); }
-              $('tFiles').innerHTML = filesHtml(); bindFiles();
+          // แนบได้หลายไฟล์ในครั้งเดียว (ผู้ใช้ขอ 29/11/69) — อัปโหลดทีละไฟล์
+          var files = Array.prototype.slice.call(inp.files || []); document.body.removeChild(inp); if (!files.length) return;
+          var b = $('tfUp'); b.disabled = true;
+          var bad = 0, ok = 0;
+          var one = function (file, k) {
+            b.innerHTML = '<span class="spinner dark"></span> กำลังอัปโหลด' + (files.length > 1 ? ' ' + (k + 1) + '/' + files.length : '') + '…';
+            var prep = /^image\//.test(file.type) ? shrink(file).then(function (p) { return p && { name: p.name, mime: 'image/jpeg', b64: p.b64 }; })
+              : file.type === 'application/pdf' && file.size <= 10 * 1024 * 1024 ? new Promise(function (res) { var fr = new FileReader(); fr.onload = function () { res({ name: file.name, mime: 'application/pdf', b64: String(fr.result).split(',')[1] }); }; fr.onerror = function () { res(null); }; fr.readAsDataURL(file); })
+              : Promise.resolve(null);
+            return prep.then(function (p) {
+              if (!p) { bad++; return; }
+              return call('qaUploadFile', state.token, t.id, 'test', p.name, p.mime, p.b64).then(function (r) { if (!r.ok) { bad++; toast(r.error); } else { ok++; t.files = r.files; } });
             });
+          };
+          files.reduce(function (pr, f, k) { return pr.then(function () { return one(f, k); }); }, Promise.resolve()).then(function () {
+            if (ok) { syncFiles(); toast('แนบไฟล์แล้ว ' + ok + ' ไฟล์'); }
+            if (bad) toast('แนบไม่ได้ ' + bad + ' ไฟล์ — แนบได้เฉพาะรูป หรือ PDF ไม่เกิน 10 MB');
+            $('tFiles').innerHTML = filesHtml(); bindFiles();
           }).catch(onServerError);
         });
         inp.click();

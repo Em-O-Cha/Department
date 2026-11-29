@@ -221,7 +221,7 @@
       + steps(1)
       + (H.data.hasFolder ? '' : '<div class="panel status off" style="margin-bottom:12px"><div class="dot">' + icon('warn', 20) + '</div><div><b>ยังไม่ได้ตั้งโฟลเดอร์ไฟล์ของฝ่าย</b><span>นำเข้าและบันทึกได้ แต่จะสร้าง PDF / ส่ง LINE พร้อมไฟล์ได้เมื่อผู้ดูแลระบบใส่ลิงก์โฟลเดอร์ Google Drive ของฝ่ายแล้ว</span></div></div>')
       + '<label class="a7drop" id="aDrop" tabindex="0"><input type="file" id="aFile" accept=".xlsx,.xls,.csv,.pdf,application/pdf" multiple hidden>'
-      + '<span class="a7dic">' + icon('upload', 34) + '</span><b>แตะเพื่อเลือกไฟล์ Excel หรือ PDF (เลือกได้หลายไฟล์)</b><span>หรือลากไฟล์มาวางตรงนี้ · ไฟล์ .xlsx (po_export) จากระบบ 7-11 หรือใบสั่งซื้อ PDF ของ CP ALL · หลายไฟล์จะรวมเป็นรอบเดียว</span></label>'
+      + '<span class="a7dic">' + icon('upload', 34) + '</span><b>แตะเพื่อเลือกไฟล์ Excel หรือ PDF (เลือกได้หลายไฟล์)</b></label>'
       + '<div id="aMsg"></div>'
       + (H.data.imports.length ? '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('clock', 18) + ' นำเข้าล่าสุด</h4>' + H.data.imports.slice(0, 5).map(impRow).join('') + '</div>' : '');
     var inp = $('aFile'), drop = $('aDrop');

@@ -367,7 +367,7 @@
             .concat(m.lot && !lots.some(function (l) { return l.lot === m.lot; }) ? [[m.lot, m.lot]] : []), m.lot || (lots[0] && lots[0].lot))
           + staffSel('mvReq', 'ผู้เบิก', m.requester != null ? m.requester : DEF_REQUESTER) + staffSel('mvIssuer', 'ผู้จ่าย', m.issuer != null ? m.issuer : DEF_ISSUER))
       + T('mvNote', 'หมายเหตุ', m.note)
-      + (!edit && type === 'IN' ? '<div class="pf full"><label>แนบไฟล์ (ใบส่งของ / COA / รูป) — ไม่บังคับ</label><input id="mvFile" type="file" accept="image/*,application/pdf"></div>' : '')
+      + (!edit && type === 'IN' ? '<div class="pf full"><label>แนบไฟล์ (ใบส่งของ / COA / รูป) — ไม่บังคับ</label><input id="mvFile" type="file" accept="image/*,application/pdf" multiple></div>' : '')
       + '</div>'
       + '<div class="note">คงเหลือตอนนี้: <b>' + n3(mm.balance) + ' ' + esc(unit) + '</b>' + (edit ? ' · ที่มา: ' + esc(m.source || '-') : '') + '</div>';
     wide({
@@ -404,12 +404,12 @@
           requester: v('mvReq'), issuer: v('mvIssuer'), note: v('mvNote') };
         if (type === 'IN' && rec.type === 'IN') rec.requester = edit ? m.requester : '';
         if (rec.type === 'IN' && v('mvIssuer')) store('receiver', v('mvIssuer'));
-        var file = $('mvFile') && $('mvFile').files[0];
+        var file = $('mvFile') ? Array.prototype.slice.call($('mvFile').files) : []; if (!file.length) file = null;
         return call('purSaveMove', state.token, rec).then(function (r) {
           if (!r.ok) return r.error;
           var done = function () { closeModal(); reload('บันทึก' + TYPE[rec.type] + 'แล้ว').then(function () { if (back) back(); }); };
           if (!file) return done();
-          return upload('move', r.id, file, 'ใบส่งของ / COA').then(done, function (e) { closeModal(); reload('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + e.message); });
+          return uploadAll('move', r.id, file, 'ใบส่งของ / COA').then(done, function (e) { closeModal(); reload('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + e.message); });
         });
       }
     });
@@ -701,6 +701,10 @@
   P.openDoc = function (d) { docModal(d); };
   function fileLink(f) { return '<a class="flink" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + icon('clip', 14) + esc(f.label ? f.label + ': ' : '') + esc(f.name) + '</a>'; }
 
+  // แนบได้หลายไฟล์ในครั้งเดียว (ผู้ใช้ขอ 29/11/69) — อัปโหลดทีละไฟล์ตามลำดับ
+  function uploadAll(ownerType, ownerId, files, label) {
+    return files.reduce(function (p, f) { return p.then(function () { return upload(ownerType, ownerId, f, label); }); }, Promise.resolve());
+  }
   // อ่านไฟล์ → base64 (รูปใหญ่ย่อเหลือด้านยาว 2000px) → purUploadFile
   function upload(ownerType, ownerId, file, label) {
     if (file.size > 15 * 1024 * 1024) return Promise.reject(new Error('ไฟล์ใหญ่เกิน 15 MB'));
@@ -855,7 +859,7 @@
         + items.map(function (it, i) { return '<tr><td>' + esc(it.materialName) + ' <small class="muted">' + esc(it.unit || '') + '</small></td><td class="r"><input class="ivq" data-i="' + i + '" type="number" step="any" inputmode="decimal" value="' + esc(it.qty) + '"></td><td class="r"><input class="ivp" data-i="' + i + '" type="number" step="any" inputmode="decimal" value="' + esc(it.price) + '"></td></tr>'; }).join('')
         + '</tbody></table></div><div class="ptotal">รวม <b id="ivTotal"></b></div>'
         + '<div class="pform">' + F('ivAmount', 'ยอดตามใบแจ้งหนี้ (เว้นว่าง = คำนวณจากรายการ)', edit ? inv.amount : '', 'number', ' step="any" inputmode="decimal"') + T('ivNote', 'หมายเหตุ', edit ? inv.note : '')
-        + '<div class="pf full"><label>แนบไฟล์ใบแจ้งหนี้ (รูป / PDF)</label><input id="ivFile" type="file" accept="image/*,application/pdf"></div></div>'
+        + '<div class="pf full"><label>แนบไฟล์ใบแจ้งหนี้ (รูป / PDF)</label><input id="ivFile" type="file" accept="image/*,application/pdf" multiple></div></div>'
         + (edit && inv.files.length ? '<div>' + inv.files.map(fileLink).join(' ') + '</div>' : ''),
       ok: 'บันทึก', onCancel: back,
       foot: edit ? '<button type="button" class="link-btn danger" id="ivDel">' + icon('trash', 16) + 'ลบใบแจ้งหนี้นี้</button>' : '',
@@ -868,12 +872,12 @@
       },
       check: function () { return v('ivNo') ? '' : 'กรอกเลขที่ใบแจ้งหนี้'; },
       submit: function () {
-        var file = $('ivFile').files[0];
+        var file = Array.prototype.slice.call($('ivFile').files); if (!file.length) file = null;
         return call('purSaveInvoice', state.token, { id: edit ? inv.id : '', docId: d.id, invoiceNo: v('ivNo'), invoiceDate: v('ivDate'), amount: v('ivAmount'), note: v('ivNote'), items: items }).then(function (r) {
           if (!r.ok) return r.error;
           var done = function () { closeModal(); reload('บันทึกใบแจ้งหนี้แล้ว').then(back); };
           if (!file) return done();
-          return upload('invoice', r.id, file, 'ใบแจ้งหนี้ / ใบกำกับภาษี').then(done, function (e) { closeModal(); reload('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + e.message).then(back); });
+          return uploadAll('invoice', r.id, file, 'ใบแจ้งหนี้ / ใบกำกับภาษี').then(done, function (e) { closeModal(); reload('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + e.message).then(back); });
         });
       } });
   }
@@ -1168,7 +1172,7 @@
         + r.items.map(function (it) { return '<tr><td>' + esc(it.materialName) + '</td><td class="r">' + n3(it.qty) + ' ' + esc(it.unit) + '</td><td class="r"><input class="qtp" data-k="' + esc(it.key) + '" type="number" step="any" inputmode="decimal" placeholder="ไม่เสนอ = ว่าง" value="' + esc(prices[it.key] === undefined ? '' : prices[it.key]) + '"></td></tr>'; }).join('')
         + '</tbody></table></div><div class="ptotal">รวม <b id="qtTotal"></b></div>'
         + '<div class="pform">' + T('qtSpec', 'สเปก / คุณภาพ', edit ? q.spec : '') + T('qtNote', 'หมายเหตุ', edit ? q.note : '')
-        + '<div class="pf full"><label>แนบไฟล์ใบเสนอราคา (รูป / PDF)</label><input id="qtFile" type="file" accept="image/*,application/pdf"></div></div>',
+        + '<div class="pf full"><label>แนบไฟล์ใบเสนอราคา (รูป / PDF)</label><input id="qtFile" type="file" accept="image/*,application/pdf" multiple></div></div>',
       ok: 'บันทึก', onCancel: function () { rfqDetail(r.id); },
       foot: edit ? '<button type="button" class="link-btn danger" id="qtDel">' + icon('trash', 16) + 'ลบใบเสนอราคานี้</button>' : '',
       onOpen: function () {
@@ -1180,13 +1184,13 @@
       check: function () { return !v('qtVName') ? 'เลือกหรือกรอกชื่อผู้ขาย' : !Array.prototype.some.call($('mBody').querySelectorAll('.qtp'), function (el) { return el.value !== ''; }) ? 'ใส่ราคาอย่างน้อย 1 รายการ' : ''; },
       submit: function () {
         var items = Array.prototype.map.call($('mBody').querySelectorAll('.qtp'), function (el) { return { key: el.getAttribute('data-k'), price: el.value }; });
-        var file = $('qtFile').files[0];
+        var file = Array.prototype.slice.call($('qtFile').files); if (!file.length) file = null;
         return call('purSaveQuote', state.token, { id: edit ? q.id : '', rfqId: r.id, vendorId: v('qtVen'), vendorName: v('qtVName'), quoteNo: v('qtNo'), quoteDate: v('qtDate'), validUntil: v('qtValid'),
           leadDays: v('qtLead'), creditDays: v('qtCredit'), paymentTerms: v('qtTerms'), spec: v('qtSpec'), note: v('qtNote'), items: items }).then(function (res) {
           if (!res.ok) return res.error;
           var done = function () { reloadTo('บันทึกใบเสนอราคาแล้ว', 'กำลังเปรียบเทียบราคา…', 'กำลังเทียบราคาและหาผู้ขายที่แนะนำ', function () { rfqDetail(r.id); }); };
           if (!file) return done();
-          return upload('quote', res.id, file, 'ใบเสนอราคา').then(done, function (e) { closeModal(); reload('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + e.message).then(function () { rfqDetail(r.id); }); });
+          return uploadAll('quote', res.id, file, 'ใบเสนอราคา').then(done, function (e) { closeModal(); reload('บันทึกแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + e.message).then(function () { rfqDetail(r.id); }); });
         });
       } });
   }
@@ -1470,18 +1474,19 @@
     return new Promise(function (ok, fail) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = function () { fail(new Error('โหลดตัวอ่านไฟล์ Excel ไม่ได้')); }; document.head.appendChild(s); });
   }
   function importAvl() {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.style.display = 'none'; document.body.appendChild(inp);
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls'; inp.multiple = true; inp.style.display = 'none'; document.body.appendChild(inp);
     inp.addEventListener('change', function () {
-      var f = inp.files[0]; document.body.removeChild(inp); if (!f) return;
+      var fs = Array.prototype.slice.call(inp.files || []); document.body.removeChild(inp); if (!fs.length) return;
       toast('กำลังอ่านไฟล์…');
-      loadXlsx().then(function () { return f.arrayBuffer(); }).then(function (buf) {
-        var wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
-        var rows = parseAvl(wb.SheetNames.map(function (n) { return { name: n, aoa: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }) }; }));
+      loadXlsx().then(function () { return Promise.all(fs.map(function (f) { return f.arrayBuffer(); })); }).then(function (bufs) {
+        var sheets = [];   // หลายไฟล์ = รวมทุกชีตของทุกไฟล์
+        bufs.forEach(function (buf) { var wb = XLSX.read(new Uint8Array(buf), { type: 'array' }); wb.SheetNames.forEach(function (n) { sheets.push({ name: n, aoa: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '' }) }); }); });
+        var rows = parseAvl(sheets);
         if (!rows.length) return toast('ไม่พบรายชื่อผู้ขาย — ต้องเป็นไฟล์ FM-PU-01 ที่ชื่อชีตขึ้นต้นด้วย S-RM / S-PAC / S-SER / S-HYG');
         var keyOf = function (n) { return String(n || '').replace(/\s+/g, '').replace(/^(บริษัท|บจก\.?|ห้างหุ้นส่วนจำกัด|หจก\.?)/, '').replace(/(จำกัด\(มหาชน\)|จำกัด|\(มหาชน\))$/, '').toLowerCase(); };
         var have = {}; P.data.vendors.forEach(function (x) { have[keyOf(x.name)] = 1; });
         var byCat = AVL_CATS.map(function (c) { var l = rows.filter(function (r) { return r.category === c; }); return '<tr><td>' + esc(c) + '</td><td class="r">' + l.length + '</td><td class="r">' + l.filter(function (r) { return have[keyOf(r.name)]; }).length + '</td></tr>'; }).join('');
-        wide({ icon: 'list', title: 'นำเข้าทะเบียนผู้ขาย (AVL)', sub: f.name + ' · ' + rows.length + ' รายการ',
+        wide({ icon: 'list', title: 'นำเข้าทะเบียนผู้ขาย (AVL)', sub: fs.map(function (f) { return f.name; }).join(', ') + ' · ' + rows.length + ' รายการ',
           body: '<table class="ptable"><thead><tr><th>ประเภท</th><th class="r">ในไฟล์</th><th class="r">มีในระบบแล้ว</th></tr></thead><tbody>' + byCat + '</tbody></table>'
             + '<p class="muted" style="margin-top:10px">ผู้ขายที่มีอยู่แล้ว (ชื่อตรงกัน): เพิ่มประเภท / Agent / ผู้ผลิต และเติมเฉพาะช่องที่ยังว่าง ไม่ทับข้อมูลเดิม · ผู้ขายใหม่: เพิ่มเข้ารายชื่อ</p>'
             + '<div class="ptable-wrap" style="max-height:260px;overflow:auto;margin-top:8px"><table class="ptable"><thead><tr><th>#</th><th>ชื่อ</th><th>ผู้ติดต่อ</th><th>โทร</th><th>รายการที่ซื้อ</th></tr></thead><tbody>'

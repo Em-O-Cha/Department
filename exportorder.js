@@ -178,19 +178,27 @@
     var d = C.data;
     $('main').innerHTML = '<h3>นำเข้าออเดอร์ต่างประเทศ (Invoice PDF)</h3><p class="lead">เลือกไฟล์ PDF ของ Invoice (เช่น จาก PEAK) ระบบอ่านเลขที่ วันที่ ลูกค้า รายการสินค้า และยอดเงิน ให้ตรวจ / แก้ก่อนบันทึก แล้วส่งเข้ากลุ่ม LINE</p>'
       + steps(1)
-      + '<label class="a7drop" id="exDrop" tabindex="0"><input type="file" id="exFile" accept=".pdf,application/pdf" hidden>'
-      + '<span class="a7dic">' + icon('upload', 34) + '</span><b>แตะเพื่อเลือกไฟล์ Invoice (PDF)</b><span>หรือลากไฟล์มาวางตรงนี้ · ไฟล์ที่เป็นภาพก็อ่านได้ (ใช้เวลานานขึ้น)</span></label>'
+      + '<label class="a7drop" id="exDrop" tabindex="0"><input type="file" id="exFile" accept=".pdf,application/pdf" multiple hidden>'
+      + '<span class="a7dic">' + icon('upload', 34) + '</span><b>แตะเพื่อเลือกไฟล์ Invoice (PDF) (เลือกได้หลายไฟล์)</b></label>'
       + '<div id="exMsg"></div>'
       + (d.orders.length ? '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('clock', 18) + ' นำเข้าล่าสุด</h4>' + d.orders.slice(0, 5).map(function (o) {
         return '<div class="cprow"><b>' + esc(o.invNo) + '</b><span>' + esc(o.customer) + '</span><small>' + slash(o.issueDate) + ' · ' + m2(o.amount) + ' ' + esc(o.currency) + ' · ' + STATUS[o.status || ''] + '</small></div>';
       }).join('') + '</div>' : '');
     var inp = $('exFile'), drop = $('exDrop');
-    inp.addEventListener('change', function () { if (inp.files.length) readFile(inp.files[0]); inp.value = ''; });
+    inp.addEventListener('change', function () { if (inp.files.length) startFiles(inp.files); inp.value = ''; });
     drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } });
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
-    drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
+    drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) startFiles(e.dataTransfer.files); });
+    if (C.q && C.q.length) readFile(C.q.shift());   // หลายไฟล์: เปิดใบถัดไปต่อเลย
   };
+  // เลือกได้หลายไฟล์ (ผู้ใช้ขอ 29/11/69) — ตรวจ / บันทึกทีละใบ ตามลำดับ
+  function startFiles(list) {
+    var fs = Array.prototype.slice.call(list);
+    C.q = fs.slice(1); C.qN = fs.length; C.qI = 1;
+    readFile(fs[0]);
+  }
+  function nextFile() { C.imp = null; C.qI = (C.qI || 1) + 1; C.importPage(); }
 
   // ==================== หน้า 2: ตรวจ / แก้ข้อมูล ====================
   var FIELDS = [['invNo', 'เลขที่ Invoice (Doc. No.) *'], ['issueDate', 'วันที่ Invoice *', 'date'], ['customer', 'ลูกค้า *'], ['shipDate', 'วันส่งสินค้า (ETD)', 'date'],
@@ -221,6 +229,7 @@
     var head = [chk(true, 'อ่านไฟล์ได้ ' + (inv.ocr ? '(อ่านจากภาพด้วย OCR — ตรวจตัวเลขกับไฟล์ต้นฉบับด้านล่างอีกครั้ง)' : '(ตัวหนังสือในไฟล์)') + ' · ' + inv.items.length + ' รายการ'),
       chk(!!inv.invNo, inv.invNo ? 'เลขที่ Invoice (Doc. No.) ' + esc(inv.invNo) : 'ไม่พบเลขที่ Invoice (Doc. No.) — ใส่เอง'),
       chk(!!inv.issueDate, inv.issueDate ? 'วันที่ Invoice ' + slash(inv.issueDate) : 'ไม่พบวันที่ Invoice — ใส่เอง')];
+    if ((C.qN || 1) > 1) head.unshift(chk(true, '<b>ไฟล์ที่ ' + (C.qI || 1) + ' / ' + C.qN + '</b> · ' + esc(I.fileName) + ((C.q || []).length ? ' — บันทึกแล้วจะเปิดไฟล์ถัดไปให้' : '')));
     if (I.exists) head.push(chk('warn', 'Invoice เลขนี้มีในระบบแล้ว (สถานะ ' + STATUS[I.exists.status || ''] + (I.exists.sentAt ? ' · ส่ง LINE แล้ว' : '') + ') — บันทึกจะอัปเดตข้อมูลเดิม'));
     $('main').innerHTML = '<h3>ตรวจข้อมูล Invoice ก่อนบันทึก</h3><p class="lead">' + esc(I.fileName) + ' · แก้ได้ทุกช่อง ถ้าถูกต้องกดบันทึก</p>' + steps(2)
       + '<div class="panel pbox a7checks"><h4>' + icon('check', 18) + ' ผลการตรวจไฟล์</h4>' + head.join('') + '<div id="exChecks"></div></div>'
@@ -232,7 +241,7 @@
       + '<div class="panel pbox"><h4>' + icon('table', 18) + ' รายการสินค้า</h4><div id="exItems">' + itemsTable(inv) + '</div><div class="extot" id="exTot"></div></div>'
       + (inv.thumbs && inv.thumbs.length ? '<details class="panel pbox exsrc"' + (inv.ocr ? ' open' : '') + '><summary>' + icon('pdf', 18) + ' ไฟล์ต้นฉบับ (ไว้เทียบตัวเลข)</summary>' + inv.thumbs.map(function (t) { return '<img src="' + t + '" alt="">'; }).join('') + '</details>' : '')
       + '<div id="exMsg"></div>'
-      + '<div class="a7bar"><button class="btn btn-line" id="exBack">' + icon('back', 16) + ' เลือกไฟล์ใหม่</button><button class="btn btn-primary" id="exSave">' + icon('check', 18) + ' ข้อมูลถูกต้อง บันทึก</button></div>';
+      + '<div class="a7bar"><button class="btn btn-line" id="exBack">' + icon('back', 16) + ' เลือกไฟล์ใหม่</button>' + ((C.q || []).length ? '<button class="btn btn-line" id="exSkip">ข้ามไฟล์นี้ (ไม่บันทึก)</button>' : '') + '<button class="btn btn-primary" id="exSave">' + icon('check', 18) + ' ข้อมูลถูกต้อง บันทึก</button></div>';
     var refresh = function () {
       var c = checks(inv);
       $('exChecks').innerHTML = c.html;
@@ -250,7 +259,8 @@
     };
     on('[data-ef]', 'input', function (el) { inv[el.getAttribute('data-ef')] = el.value; if (el.getAttribute('data-ef') === 'currency') refresh(); });
     bindItems(); refresh();
-    $('exBack').addEventListener('click', function () { C.imp = null; C.importPage(); });
+    $('exBack').addEventListener('click', function () { C.imp = null; C.q = []; C.qN = 0; C.importPage(); });
+    if ($('exSkip')) $('exSkip').addEventListener('click', nextFile);
     $('exSave').addEventListener('click', save);
   }
   function save() {
@@ -266,6 +276,8 @@
       if (!r.ok) { b.disabled = false; b.textContent = 'บันทึก'; msg(icon('warn', 18) + ' ' + esc(r.error), 'bad'); return; }
       C.imp = null; C.data = null; C.justSaved = r.id;
       toast(r.updated ? 'อัปเดต Invoice เดิมแล้ว' : 'บันทึกแล้ว');
+      if (C.q && C.q.length) { nextFile(); return; }
+      C.qN = 0;
       var nb = document.querySelector('#nav button[data-page="a_exl"]');
       if (nb) nb.click(); else C.listPage();
     }).catch(onServerError);

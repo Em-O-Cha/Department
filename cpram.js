@@ -136,7 +136,7 @@
     $('main').innerHTML = '<h3>นำเข้าใบสั่งซื้อ CP Ram (PDF)</h3><p class="lead">เลือกไฟล์ PDF ใบสั่งซื้อจาก CPRAM (เลือกได้หลายไฟล์ · 1 หน้า = 1 ใบสั่ง) ระบบจะอ่านเลขที่ PO วันส่ง จำนวน และราคา ให้ตรวจก่อนบันทึก</p>'
       + steps(1) + linkPanel()
       + '<label class="a7drop" id="cpDrop" tabindex="0"><input type="file" id="cpFile" accept=".pdf,application/pdf" multiple hidden>'
-      + '<span class="a7dic">' + icon('upload', 34) + '</span><b>แตะเพื่อเลือกไฟล์ PDF</b><span>หรือลากไฟล์มาวางตรงนี้ · ใบสั่งซื้อ (PURCHASE ORDER) ของ CP Ram</span></label>'
+      + '<span class="a7dic">' + icon('upload', 34) + '</span><b>แตะเพื่อเลือกไฟล์ PDF (เลือกได้หลายไฟล์)</b></label>'
       + '<div id="cpMsg"></div>'
       + (d.imports.length ? '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('clock', 18) + ' นำเข้าล่าสุด</h4>' + d.imports.slice(0, 5).map(function (x) {
         return '<div class="cprow"><b>' + esc(String(x.createdAt).slice(0, 10) ? slash(String(x.createdAt).slice(0, 10)) : '') + '</b><span>' + esc(x.fileName) + '</span><small>' + n0(x.poCount) + ' ใบสั่ง · เพิ่ม ' + n0(x.added) + ' · อัปเดต ' + n0(x.changed) + '</small></div>';

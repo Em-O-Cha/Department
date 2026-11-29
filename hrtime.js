@@ -317,15 +317,19 @@
 
   // ---------- นำเข้า ----------
   function pickFile() {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.xlsx,.xls,application/pdf'; inp.style.display = 'none';
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.xlsx,.xls,application/pdf'; inp.multiple = true; inp.style.display = 'none';
     document.body.appendChild(inp);
     inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0]; document.body.removeChild(inp); if (!f) return;
-      var b = $('htImport'); b.disabled = true; b.innerHTML = '<span class="spinner"></span> กำลังอ่านไฟล์';
-      (/\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? readPdf(f) : readXlsx(f)).then(function (rows) {
+      var fs = Array.prototype.slice.call(inp.files || []); document.body.removeChild(inp); if (!fs.length) return;
+      var b = $('htImport'); b.disabled = true; b.innerHTML = '<span class="spinner"></span> กำลังอ่านไฟล์' + (fs.length > 1 ? ' (' + fs.length + ' ไฟล์)' : '');
+      // เลือกได้หลายไฟล์ (ผู้ใช้ขอ 29/11/69) — อ่านทีละไฟล์แล้วรวมเป็นชุดเดียว · วันเดียวกันซ้ำหลายไฟล์ ใช้แถวจากไฟล์หลังสุด
+      fs.reduce(function (p, f) {
+        return p.then(function (all) { return (/\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? readPdf(f) : readXlsx(f)).then(function (rows) { return all.concat(rows); }); });
+      }, Promise.resolve([])).then(function (rows) {
+        var seen = {}; rows = rows.reverse().filter(function (r) { var k = r.date + '|' + r.machineId; if (seen[k]) return false; seen[k] = 1; return true; }).reverse();
         b.disabled = false; b.innerHTML = icon('sheet', 16) + ' นำเข้าไฟล์ลงเวลา (PDF / Excel)';
         if (!rows.length) { toast('ไม่พบข้อมูลลงเวลาในไฟล์'); return; }
-        previewDialog(rows, f.name);
+        previewDialog(rows, fs.map(function (f) { return f.name; }).join(', '));
       }).catch(function (e) { b.disabled = false; b.innerHTML = icon('sheet', 16) + ' นำเข้าไฟล์ลงเวลา (PDF / Excel)'; toast(e.message || 'อ่านไฟล์ไม่ได้'); });
     });
     inp.click();
