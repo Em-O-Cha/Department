@@ -136,6 +136,14 @@
   .topbar .lock { font-size: 12px; opacity: .9; display: flex; align-items: center; gap: 6px; }
   .topbar { position: relative; }
   .topbar .pg { display: none; }
+  /* สีฝ่ายโทนสว่าง (เช่น เหลือง #FFE900 ของฝ่ายการตลาด, ผู้ใช้ขอ 30/11/69): ตัวอักษรบนพื้นสีฝ่ายเป็นสีเข้มแทนสีขาว ให้อ่านออก */
+  .lightc .topbar, .lightc .nav .navs.t-main, .lightc .btn-primary, .lightc.btn-primary { color: #1f2937; }
+  .lightc .topbar .icon { background: rgba(0, 0, 0, .08); }
+  .lightc .btn-out, .lightc .langbtn, .lightc .morebtn, .lightc .navbtn { color: #1f2937; border-color: rgba(0, 0, 0, .3); background: rgba(0, 0, 0, .05); }
+  .lightc .btn-out:hover, .lightc .langbtn:hover { background: rgba(0, 0, 0, .1); }
+  .grid .card.lightc .icon, .lightc .dialog-head .icon { color: #1f2937; }
+  .card.lightc .foot .go, .grid .card.lightc .name, .lightc .nav button.active { color: #5c5200; }
+  .lightc .nav button.active svg.ic, .lightc .tile .icon, .lightc .empty .icon, .lightc #drIcon { color: #6b5f00 !important; }
   @media (max-width: 1023px) { .topbar .lock { display: none; } .topbar .sub { display: none; } .topbar .pg { display: block; font-size: 12.5px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; } .topbar > div:nth-child(3) { min-width: 0; } }
   .topbar .lock svg.ic { width: 16px; height: 16px; }
   .topbar .dl { padding: 8px 12px; font-size: 13px; gap: 5px; white-space: nowrap; }
@@ -845,18 +853,20 @@
   }
 
   // ---------- หน้าแรก ----------
+  // สีสว่างมาก (เช่น เหลือง) → ใช้ตัวอักษรเข้มบนพื้นสีฝ่าย
+  function lightC(c) { var m = /^#?([0-9a-f]{6})$/i.exec(String(c || '').trim()); if (!m) return false; var n = parseInt(m[1], 16); return (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) > 186; }
   function renderHome() {
     // การ์ดผู้บริหาร (Dashboard ทุกฝ่าย) แยกไว้ด้านบน
     $('execSlot').innerHTML = state.depts.filter(function (d) { return d.exec; }).map(function (d) {
-      return '<button class="card exec-card" style="--c:' + d.color + '" data-key="' + d.key + '"><div class="icon">' + icon('EXEC') + '</div>'
+      return '<button class="card exec-card' + (lightC(d.color) ? ' lightc' : '') + '" style="--c:' + d.color + '" data-key="' + d.key + '"><div class="icon">' + icon('EXEC') + '</div>'
         + '<div class="meta"><p class="name">Dashboard ผู้บริหาร</p><div class="en">ดูข้อมูลสรุปของทุกฝ่าย</div></div>'
         + '<span class="go">' + icon('lock', 15) + 'ใช้รหัสผู้บริหาร ' + icon('arrow') + '</span></button>';
     }).join('');
     $('grid').innerHTML = state.depts.filter(function (d) { return !d.exec; }).map(function (d) {
       // แผนกที่ย้ายไปใช้ระบบของตัวเองแล้ว (แบบ 2) — การ์ดเป็นลิงก์ไประบบของแผนกนั้น
       var open = d.appUrl
-        ? '<a class="card" style="--c:' + d.color + '" href="' + esc(d.appUrl) + '" target="_top">'
-        : '<button class="card" style="--c:' + d.color + '" data-key="' + d.key + '">';
+        ? '<a class="card' + (lightC(d.color) ? ' lightc' : '') + '" style="--c:' + d.color + '" href="' + esc(d.appUrl) + '" target="_top">'
+        : '<button class="card' + (lightC(d.color) ? ' lightc' : '') + '" style="--c:' + d.color + '" data-key="' + d.key + '">';
       return open +
         '<div class="icon">' + icon(d.key) + '</div>' +
         '<div class="meta"><p class="name">' + esc(d.name) + '</p><div class="en">' + esc(d.en) + '</div></div>' +
@@ -877,7 +887,7 @@
     state.picked = d;
     if (d.ready === false && !force) { openDeptSetup(d, true); return; }
     var dlg = $('loginForm');
-    dlg.style.setProperty('--c', d.color);
+    dlg.style.setProperty('--c', d.color); dlg.classList.toggle('lightc', lightC(d.color));
     $('loginIcon').innerHTML = icon(d.key, 26);
     $('loginTitle').textContent = d.name;
     $('loginEn').textContent = d.en;
@@ -916,7 +926,7 @@
   // ---------- หน้าแผนก ----------
   function openApp(keep) {
     var d = state.dept;
-    $('app').style.setProperty('--c', d.color);
+    $('app').style.setProperty('--c', d.color); $('app').classList.toggle('lightc', lightC(d.color));
     $('app').classList.toggle('exec-theme', d.module === 'executive');
     $('topIcon').innerHTML = icon(d.key, 22);
     $('topTitle').textContent = d.name;
@@ -1333,7 +1343,7 @@
   function val(id) { var el = $(id); return el ? el.value : ''; }
   function openModal(cfg) {
     modalCfg = cfg;
-    $('modalForm').style.setProperty('--c', cfg.color || ADMIN_COLOR);
+    $('modalForm').style.setProperty('--c', cfg.color || ADMIN_COLOR); $('modalForm').classList.toggle('lightc', lightC(cfg.color || ADMIN_COLOR));
     $('modalForm').classList.toggle('wide', !!cfg.wide);
     $('mIcon').innerHTML = icon(cfg.icon || 'lock', 26);
     $('mTitle').textContent = cfg.title || '';
@@ -1466,7 +1476,7 @@
   }
   function openAdmin(token) {
     state.token = token; state.admin = true; state.dept = null; state.page = 'adm';
-    $('app').style.setProperty('--c', ADMIN_COLOR);
+    $('app').style.setProperty('--c', ADMIN_COLOR); $('app').classList.remove('lightc');
     $('topIcon').innerHTML = icon('gear', 22);
     $('topTitle').textContent = 'ผู้ดูแลระบบ';
     $('topSub').textContent = 'ออกรหัสตั้งค่าให้แผนก · ไม่เห็นรหัสผ่านของแผนก';
