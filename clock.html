@@ -265,8 +265,10 @@
       + '<div class="hint" id="goHint"></div>'
       + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 ขอลา / ดูวันลาคงเหลือ</a>' : '')
       + '<button type="button" class="pre" id="tTest" style="margin-top:4px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>'
+      + '<button type="button" class="pre" id="tDel">🗑 ลบข้อมูลของฉัน (ช่วงทดสอบ)</button>'
       + '</div>');
     $('tTest').onclick = function () { testIntro(false); };
+    $('tDel').onclick = delPage;
     S.stage = stage;
     tick();
     $('go').onclick = function () { scan(stage === 'in' ? 'in' : 'out'); };
@@ -513,6 +515,36 @@
   function regFail(m) {
     show('<div class="done"><div class="ck x">✕</div><h2>ลงทะเบียนไม่สำเร็จ</h2><div class="msg err" style="width:100%;text-align:left">' + esc(m) + '</div><button class="btn out" id="again">ลองใหม่</button></div>');
     $('again').onclick = regPage;
+  }
+  // ---------- ลบข้อมูลของตัวเอง (ผู้ใช้ขอ 30/11/69: ช่วงทดสอบต้องลบได้) — ทุกครั้งบันทึกในประวัติของฝ่ายบุคคล ----------
+  function delPage() {
+    var r = S.d.rec || {}, has = !!(r.timeIn || r.timeOut);
+    show('<div class="top"><small>ลงเวลาเข้า-ออกงาน</small><div class="who"><div class="av">🗑</div><div><b>ลบข้อมูลของฉัน</b><span>ใช้ตอนทดสอบระบบ · ฝ่ายบุคคลเห็นประวัติการลบ</span></div></div></div>'
+      + '<div class="bd">'
+      + '<div class="msg info"><b>1. ลบเวลาเข้า-ออกงานของวันนี้</b>' + (has ? 'วันนี้ลงไว้: เข้า ' + esc(r.timeIn || '–') + ' น. · ออก ' + esc(r.timeOut || '–') + ' น.<br>ลบแล้ว "มาสาย" ของวันนี้ก็หายด้วย และสแกนเข้างานใหม่ได้' : 'วันนี้ยังไม่ได้ลงเวลา — ไม่มีอะไรให้ลบ') + '</div>'
+      + '<button class="btn sec" id="dToday"' + (has ? '' : ' disabled') + ' style="color:#b91c1c;border-color:#fca5a5">🗑 ลบเวลาของวันนี้</button>'
+      + '<div class="msg info"><b>2. ลบใบหน้าที่ลงทะเบียนไว้</b>ลบแล้วต้องลงทะเบียนใบหน้าใหม่ (3 ท่า) ก่อนลงเวลาครั้งต่อไป · เวลาที่ลงไว้ก่อนหน้าไม่หาย</div>'
+      + '<button class="btn sec" id="dFace" style="color:#b91c1c;border-color:#fca5a5">🗑 ลบใบหน้า แล้วลงทะเบียนใหม่</button>'
+      + '<button class="btn out" id="dBack">กลับหน้าลงเวลา</button></div>');
+    $('dBack').onclick = function () { home(); };
+    $('dToday').onclick = function () { delConfirm('today'); };
+    $('dFace').onclick = function () { delConfirm('face'); };
+  }
+  function delConfirm(what) {
+    var t = what === 'today' ? 'ลบเวลาเข้า-ออกงานของวันนี้?' : 'ลบใบหน้าที่ลงทะเบียนไว้?';
+    show('<div class="done"><div class="ck x">🗑</div><h2>' + t + '</h2><div class="msg err" style="width:100%;text-align:left">' + (what === 'today' ? 'เวลาเข้า-ออกงานวันนี้และ "มาสาย" ของวันนี้จะถูกลบ กู้คืนไม่ได้' : 'ต้องลงทะเบียนใบหน้าใหม่ก่อนลงเวลาครั้งต่อไป กู้คืนไม่ได้') + '</div>'
+      + '<button class="btn sec" id="cNo">ยกเลิก ไม่ลบ</button><button class="btn" id="cYes" style="background:var(--no)">ลบเลย</button></div>');
+    $('cNo').onclick = delPage;
+    $('cYes').onclick = function () {
+      busy('กำลังลบข้อมูล…');
+      S.tokP.then(function (tok) { return call('hrClockSelfDelete', [tok, what]); }).then(function (r) {
+        unbusy();
+        if (!r || !r.ok) return show('<div class="done"><div class="ck x">✕</div><h2>ลบไม่สำเร็จ</h2><div class="msg err" style="width:100%;text-align:left">' + esc((r && r.error) || 'ลองใหม่อีกครั้ง') + '</div><button class="btn out" id="cBack">กลับ</button></div>'), $('cBack').onclick = delPage;
+        lsSet('clk_d', null);
+        if (what === 'today') { S.d.rec = null; S.d.cached = false; return home('<div class="msg info"><b>ลบเวลาของวันนี้แล้ว ✓</b>สแกนเข้างานใหม่ได้เลย</div>'); }
+        busy('กำลังเปิดหน้าลงทะเบียน…'); location.reload();
+      }).catch(function (e) { unbusy(); show('<div class="done"><div class="ck x">✕</div><h2>ลบไม่สำเร็จ</h2><div class="msg err" style="width:100%;text-align:left">' + esc(nice(e)) + '</div><button class="btn out" id="cBack">กลับ</button></div>'); $('cBack').onclick = delPage; });
+    };
   }
   // ---------- ทดสอบสแกน (ไม่บันทึกเวลา) — ให้รู้ว่าระบบจำหน้าได้จริงก่อนใช้งาน (ผู้ใช้ขอ 29/11/69) ----------
   function testIntro(fresh) {

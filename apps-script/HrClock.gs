@@ -241,6 +241,55 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 
+// ---------- ลบข้อมูล (ผู้ใช้ขอ 30/11/69: ช่วงทดสอบต้องลบได้) ----------
+// ลบแถวลงเวลา 1 แถว: รูปที่ถ่าย + มาสาย / ขาด ที่ระบบลงให้จากแถวนี้ + ตัวแถว
+function hrcDeleteTimeRow_(ss, row, now) {
+  [row.inPhoto, row.outPhoto].forEach(function (id) { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
+  if (row.empId) hrtSyncLeaves_(ss, [Object.assign({}, row, { lateMin: 0, kind: '', dayStatus: 'วันหยุด' })], now);
+  var r = row._row ? row : hrById_(purRead_(ss, 'hr_time'), row.id);
+  if (r && r._row) purSheet_(ss, 'hr_time').deleteRow(r._row);
+  hrcBump_('HRC_RV');
+}
+// พนักงานลบข้อมูลของตัวเองจากหน้าลงเวลา: what = 'today' (เวลาเข้า-ออกวันนี้) | 'face' (ใบหน้าที่ลงทะเบียน → ลงทะเบียนใหม่ได้)
+function hrClockSelfDelete(idToken, what) {
+  try {
+    var u = hrcUser_(idToken), b = hrcBook_();
+    if (what !== 'today' && what !== 'face') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
+    return purLocked_(function () {
+      var ss = b.ss; PUR_TABLES_.hr_faces = HRF_TABLE_; PUR_TABLES_.hr_time = HRT_TABLE_;
+      var me = purRead_(ss, 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
+      if (!me) return { ok: false, error: 'ไม่พบข้อมูลใบหน้าของบัญชีนี้' };
+      var now = purNow_(), who = me.name + ' · LINE ' + me.lineName;
+      if (what === 'today') {
+        var date = purToday_(), row = hrcFindRow_(ss, 'F' + date.replace(/-/g, '') + '_' + me.empId);
+        if (!row) return { ok: false, error: 'วันนี้ยังไม่มีเวลาที่ลงไว้' };
+        row.empId = me.empId; row.date = date;
+        hrcDeleteTimeRow_(ss, row, now);
+        hrcPutRec_(me.empId, date, null);
+        purLogWrite_(ss, 'ลบเวลาลงเวลาของตัวเอง (หน้าลงเวลา)', 'hr_time', row.id, who + ' · เข้า ' + (row.timeIn || '-') + ' ออก ' + (row.timeOut || '-'));
+      } else {
+        if (me.photo) try { DriveApp.getFileById(me.photo).setTrashed(true); } catch (e) {}
+        purSheet_(ss, 'hr_faces').deleteRow(me._row);
+        purLogWrite_(ss, 'ลบใบหน้าของตัวเอง (หน้าลงเวลา)', 'hr_faces', me.empId, who);
+        hrcBump_('HRC_VER');
+      }
+      rcTouchDept_('HR');
+      return { ok: true };
+    });
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+// ฝ่ายบุคคลลบแถวลงเวลา (ใบหน้า หรือ เครื่องสแกน) จากหน้าลงเวลาเข้า-ออก
+function hrTimeDelete(token, id) {
+  var dept = requireHr_(token);
+  return purLocked_(function () {
+    var ss = hrtBook_(dept), row = hrById_(purRead_(ss, 'hr_time'), String(id || ''));
+    if (!row) return { ok: false, error: 'ไม่พบรายการ (อาจถูกลบไปแล้ว)' };
+    hrcDeleteTimeRow_(ss, row, purNow_());
+    if (row.empId && row.date) hrcPutRec_(row.empId, row.date, null);
+    purLogWrite_(ss, 'ลบรายการลงเวลา', 'hr_time', row.id, (row.name || row.empId) + ' · ' + row.date + ' · เข้า ' + (row.timeIn || '-') + ' ออก ' + (row.timeOut || '-'));
+    return { ok: true };
+  });
+}
 // ---------- หน้าตั้งค่าฝ่ายบุคคล ----------
 function hrClockAdmin(token) {
   var dept = requireHr_(token), ss = hrBook_(dept); PUR_TABLES_.hr_faces = HRF_TABLE_;

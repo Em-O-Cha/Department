@@ -302,6 +302,20 @@
       ok: 'บันทึก',
       onOpen: function () {
         bindFacePhotos();
+        // ลบรายการลงเวลา (ผู้ใช้ขอ 30/11/69: ช่วงทดสอบต้องลบได้)
+        var mb = document.querySelector('#mBody .pform'); if (mb) mb.insertAdjacentHTML('afterend', '<button type="button" class="btn btn-sm" id="teDel" style="margin-top:12px;color:#b91c1c;border-color:#fca5a5">' + icon('trash', 15) + ' ลบรายการลงเวลานี้</button>');
+        var db = $('teDel'); if (db) db.addEventListener('click', function () {
+          ask({ title: 'ลบรายการลงเวลานี้?', text: p.name + ' · ' + th(r.date) + '\nเข้า ' + (r.timeIn || '–') + ' · ออก ' + (r.timeOut || '–') + (r.machineId === 'ใบหน้า' ? '\nรูปที่ถ่ายตอนลงเวลาจะถูกลบด้วย' : '') + '\n"มาสาย / ขาดงาน" ที่ระบบลงให้จากรายการนี้จะหายด้วย', ok: 'ลบรายการ', tone: 'danger' }).then(function (ok) {
+            if (!ok) return;
+            db.disabled = true; db.innerHTML = '<span class="spinner dark"></span> กำลังลบ…';
+            call('hrTimeDelete', state.token, r.id).then(function (res) {
+              if (!res.ok) { db.disabled = false; db.innerHTML = icon('trash', 15) + ' ลบรายการลงเวลานี้'; return toast(res.error); }
+              var i = T.rows.indexOf(r); if (i >= 0) T.rows.splice(i, 1);
+              closeModal(); toast('ลบรายการแล้ว'); render();
+              if (window.HRM && window.HRM.dirtyLeaves) window.HRM.dirtyLeaves();
+            }).catch(function (e) { db.disabled = false; db.innerHTML = icon('trash', 15) + ' ลบรายการลงเวลานี้'; onServerError(e); });
+          });
+        });
         $('teKind').addEventListener('change', function () { if (['absent', 'sick', 'personal', 'vacation', 'other'].indexOf(this.value) >= 0) { $('teLate').value = 0; $('teEarly').value = 0; } });
       },
       submit: function () {
