@@ -14,7 +14,10 @@
   var AB = { sick: ['ป', 'FFFCE4D6'], personal: ['ก', 'FFDDEBF7'], vacation: ['พ', 'FFE2EFDA'], birthday: ['วันเกิด', 'FFFDE9F3'], maternity: ['คลอด', 'FFEDE7F6'], paternity: ['ดูแลบุตร', 'FFEDE7F6'],
     ordain: ['บวช', 'FFEDE7F6'], military: ['ทหาร', 'FFEDE7F6'], training: ['อบรม', 'FFEDE7F6'], other: ['อื่น', 'FFEDE7F6'], absent: ['ขาด', 'FFF8CBAD'], late: ['สาย', 'FFFFF2CC'] };
   var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร', ordain: 'ลาบวช', military: 'ลารับราชการทหาร', training: 'ลาฝึกอบรม', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
-  var CAL = { maternity: 1, paternity: 1 };   // นับวันปฏิทิน (รวมเสาร์อาทิตย์)
+  var CAL = { maternity: 1, paternity: 1 };
+  // คำสั้นบนหน้าจอ (ตาราง Excel ยังใช้ชื่อเต็ม) + คำอธิบายสี
+  var SHORT = { 'ลาป่วย': 'ป่วย', 'ลากิจ': 'กิจ', 'ลาพักร้อน': 'พักร้อน', 'ลาวันเกิด': 'วันเกิด', 'ลาคลอด': 'คลอด', 'ลาดูแลบุตร': 'ดูแลบุตร', 'ลาบวช': 'บวช', 'ลารับราชการทหาร': 'ทหาร', 'ลาฝึกอบรม': 'อบรม', 'ลาอื่น ๆ': 'อื่น ๆ', 'ขาดงาน': 'ขาด', 'มาสาย': 'สาย' };
+  var LEG = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', other: 'ลาอื่น ๆ / คลอด / บวช', absent: 'ขาดงาน', late: 'มาสาย' };   // นับวันปฏิทิน (รวมเสาร์อาทิตย์)
 
   function H() { return window.HRM; }
   function lib() {
@@ -297,7 +300,8 @@
     var M0 = monthModel(ym), e = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var col = function (argb) { return '#' + String(argb).slice(2); };
     var rows = M0.people.filter(function (o) { return all || o.any; });
-    var head = '<thead><tr><th class="hmn" rowspan="2">#</th><th class="hmname" rowspan="2">ชื่อ</th><th class="hmg" rowspan="2">แผนก</th>'
+    var cols = '<colgroup><col class="cn"><col class="cname"><col class="cg">' + M0.days.map(function () { return '<col>'; }).join('') + SUM.map(function () { return '<col class="cs">'; }).join('') + '</colgroup>';
+    var head = cols + '<thead><tr><th class="hmn" rowspan="2">#</th><th class="hmname" rowspan="2">ชื่อ</th><th class="hmg" rowspan="2">แผนก</th>'
       + M0.days.map(function (dy) { return '<th class="' + (dy.we ? 'we' : '') + '">' + dy.wd + '</th>'; }).join('')
       + SUM.map(function (s) { return '<th class="hms" rowspan="2">' + e(s[1]).replace('\n', '<br>') + '</th>'; }).join('') + '</tr><tr>'
       + M0.days.map(function (dy) { return '<th class="' + (dy.we ? 'we' : '') + '">' + dy.d + '</th>'; }).join('') + '</tr></thead>';
@@ -306,7 +310,11 @@
       return '<tr><td class="hmn">' + (k + 1) + '</td><td class="hmname"><div class="hmnm">' + ph + '<div><b>' + e(o.nick || o.name) + '</b>' + (o.nick ? '<small>' + e(o.name) + '</small>' : '') + '</div></div></td><td class="hmg">' + e(o.grp) + '</td>'
         + o.cells.map(function (x) {
           if (x.resign) return '<td class="hmr">ลาออก</td>';
-          if (x.text) return '<td style="background:' + col(x.tone) + '">' + e(x.text).replace(/\n/g, '<br>') + '</td>';
+          if (x.text) {   // จอกว้าง: คำสั้น + ชั่วโมง ให้ตารางพอดีหน้าจอไม่ต้องเลื่อน (ผู้ใช้ขอ 30/11/69) · จอแคบ: ข้อความเต็มเหมือนเดิม
+            var L = String(x.text).split('\n'), sh = '';
+            for (var i = 0; i < L.length; i += 2) sh += '<span class="hmw">' + e(SHORT[L[i]] || L[i]) + '</span><span class="hmv">' + e(String(L[i + 1] || '').replace(/\s*(ชม\.|นาที)$/, '')) + '<small>' + (/นาที$/.test(L[i + 1] || '') ? 'น.' : 'ชม.') + '</small></span>';
+            return '<td class="hmc" title="' + e(x.text.replace(/\n/g, ' ')) + '" style="background:' + col(x.tone) + '"><span class="hmfull">' + e(x.text).replace(/\n/g, '<br>') + '</span><span class="hmshort">' + sh + '</span></td>';
+          }
           return '<td' + (x.we ? ' class="we"' : '') + '></td>';
         }).join('')
         + SUM.map(function (s) { var v = o.sum[s[0]]; return '<td class="hms' + (s[0] === 'total' ? ' b' : '') + '">' + (v || '') + '</td>'; }).join('') + '</tr>';
@@ -314,6 +322,7 @@
     var foot = '<tfoot><tr><td colspan="3" class="hmft">รวม (คนที่ลาในวันนั้น)</td>' + M0.days.map(function (dy) { return '<td>' + (M0.perDay[dy.d] || '') + '</td>'; }).join('')
       + SUM.map(function (s) { return '<td class="hms">' + (M0.tot[s[0]] || '') + '</td>'; }).join('') + '</tr></tfoot>';
     return { title: M0.title, shown: rows.length, total: M0.people.length,
+      legend: Object.keys(LEG).map(function (k) { return '<span class="hmlg" style="background:' + col(AB[k][1]) + '">' + LEG[k] + '</span>'; }).join(''),
       html: rows.length ? '<div class="hmwrap"><table class="hmt">' + head + '<tbody>' + body + '</tbody>' + foot + '</table></div>' : '' };
   };
 })();
