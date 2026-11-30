@@ -7,6 +7,20 @@ description: UX/UI review the user asked for on 23/11/69. Use EVERY time a syste
 
 The user asked (23/11/69): every time a system is built or changed, evaluate the UI against core UX/UI principles **before** presenting the final design. Find the problems, explain why they matter, fix them, and only then show the preview and deploy. **User needs come before looks.**
 
+## User's brief (verbatim, repeated 30/11/69 — asked again to keep it as this skill)
+
+> Before finalizing the UI design, evaluate it against core UX/UI principles:
+> * Usability: Is it intuitive, easy to understand, and easy to use?
+> * Consistency: Does it follow established design patterns and design system guidelines?
+> * Hierarchy: Is information prioritized clearly with appropriate visual hierarchy?
+> * Accessibility: Does it meet accessibility standards (contrast, readability, touch targets)?
+> * Feedback: Are system states, actions, errors, and confirmations clearly communicated?
+> * Efficiency: Does it minimize cognitive load and unnecessary user steps?
+> * Error Prevention: Does it prevent mistakes and support easy recovery?
+> * Clarity: Are labels, instructions, and CTAs clear and unambiguous?
+>
+> Identify UX issues, explain why they matter, and suggest improvements before presenting the final design. Prioritize user needs over visual aesthetics.
+
 ## When
 
 - Any new page, screen, dialog, form, dashboard, list, card, menu, LINE message card, printed form or export layout.

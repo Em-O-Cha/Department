@@ -98,7 +98,8 @@ function hrcFindRow_(ss, id) {
   o.lateMin = Number(o.lateMin) || 0; o.earlyMin = Number(o.earlyMin) || 0;
   return o;
 }
-function hrcRowOut_(r) { return r ? { timeIn: r.timeIn || '', timeOut: r.timeOut || '', lateMin: Number(r.lateMin) || 0, earlyMin: Number(r.earlyMin) || 0 } : null; }
+// inPh / outPh = มีรูปที่ถ่ายตอนลงเวลา (ให้พนักงานกด "ดูรูป" ของตัวเองได้, ผู้ใช้ขอ 30/11/69) — ไม่ส่งรหัสไฟล์ออกไป
+function hrcRowOut_(r) { return r ? { timeIn: r.timeIn || '', timeOut: r.timeOut || '', lateMin: Number(r.lateMin) || 0, earlyMin: Number(r.earlyMin) || 0, inPh: !!r.inPhoto, outPh: !!r.outPhoto } : null; }
 
 // ปุ่ม "ขอลา" ในเมนู LINE (ผู้ใช้ขอ 27/11/69): เปิดแบบฟอร์มขอลาเดิม · คนที่ลงทะเบียนหน้าแล้ว = เลือกชื่อให้เลย (e=)
 function hrcLeaveUrl_(empId) { return HR_FORM_URL_ + '?k=' + encodeURIComponent(hrFormKey_()) + (empId ? '&e=' + encodeURIComponent(empId) : ''); }
@@ -108,7 +109,7 @@ function hrClockInfo() { return { ok: true, liffId: hrcLiffId_() }; }   // LIFF 
 // (ล้างเมื่อ HR แก้ค่าตั้ง / ลงทะเบียน / ล้างใบหน้า = HRC_VER) · เวลาเข้า-ออกวันนี้จำแยก (HRCR_ · เขียนตอนสแกน · HR แก้ / นำเข้าไฟล์ = HRC_RV ใหม่)
 function hrcVer_(k) { return props_().getProperty(k) || '0'; }
 function hrcBump_(k) { try { props_().setProperty(k || 'HRC_VER', String(Date.now())); } catch (e) {} }
-function hrcRecKey_(empId, date) { return 'HRCR_' + empId + '_' + date + '_' + hrcVer_('HRC_RV'); }
+function hrcRecKey_(empId, date) { return 'HRCR2_' + empId + '_' + date + '_' + hrcVer_('HRC_RV'); }
 function hrcPutRec_(empId, date, rec) { try { CacheService.getScriptCache().put(hrcRecKey_(empId, date), rec ? JSON.stringify(rec) : '-', 21600); } catch (e) {} }
 function hrClockInit(idToken) {
   try {
@@ -197,10 +198,12 @@ function hrClockPerf(m) {
   } catch (e) {}
   return { ok: true };
 }
+// เวลาที่ประทับไว้ใช้ได้ 6 นาที: สแกน 3 นาที + ดูรูป / ถ่ายใหม่ได้โดยเวลาไม่เปลี่ยน (ผู้ใช้ขอ 30/11/69)
+var HRC_STAMP_MS_ = 360000;
 function hrClockStamp() { var t = Date.now(); return { ok: true, t: t, s: hrSign_('clk|' + t) }; }
 function hrcStampTime_(st) {
   var t = st && Number(st.t), age = Date.now() - t;
-  return t && st.s === hrSign_('clk|' + t) && age >= 0 && age <= 180000 ? new Date(t) : null;
+  return t && st.s === hrSign_('clk|' + t) && age >= 0 && age <= HRC_STAMP_MS_ ? new Date(t) : null;
 }
 // ลงเวลา: kind in | out · desc = รหัสใบหน้าตอนนี้ · geo = {lat, lng, acc} · live = กะพริบตาผ่าน (หน้าเว็บตรวจ)
 function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
@@ -238,6 +241,7 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
         row.timeIn = hm; row.inPhoto = pid; row.inGeo = geoTxt; row.inScore = hrcScore_(dist);
         var late = day.work ? hrcMin_(hm) - hrcMin_(day.inT) : 0; row.lateMin = late > 0 ? late : 0;
       } else {
+        if (row.outPhoto && pid && row.outPhoto !== pid) try { DriveApp.getFileById(row.outPhoto).setTrashed(true); } catch (e) {}   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
         row.timeOut = hm; row.outPhoto = pid; row.outGeo = geoTxt; row.outScore = hrcScore_(dist);
         var early = day.work ? hrcMin_(day.outT) - hrcMin_(hm) : 0; row.earlyMin = early > 0 ? early : 0;
       }
@@ -322,6 +326,18 @@ function hrClockReset(token, empId) {
     hrcBump_('HRC_VER');
     return { ok: true };
   });
+}
+// พนักงานดูรูปลงเวลาของตัวเองวันนี้ (เข้า / ออก) — ยืนยันตัวตนด้วย LINE ID token · เฉพาะแถวของตัวเอง (ผู้ใช้ขอ 30/11/69)
+function hrClockMyPhoto(idToken, kind) {
+  try {
+    if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
+    var u = hrcUser_(idToken), b = hrcBook_(), me = purRead_(b.rb(), 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
+    if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
+    var date = purToday_(), row = hrcFindRow_(b.ss, 'F' + date.replace(/-/g, '') + '_' + me.empId), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
+    if (!id) return { ok: false, error: 'ยังไม่มีรูป' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + 'วันนี้' };
+    var bl = DriveApp.getFileById(id).getBlob();
+    return { ok: true, date: date, time: row[kind === 'in' ? 'timeIn' : 'timeOut'] || '', url: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) };
+  } catch (e) { var m = String(e.message || e); return { ok: false, error: /[\u0E00-\u0E7F]/.test(m) ? m : 'เปิดรูปไม่ได้ — ลองใหม่อีกครั้ง' }; }
 }
 // รูปที่ถ่ายตอนลงเวลา / ลงทะเบียน (ไม่เปิดสาธารณะ) → ส่งเป็น data URL ให้หน้า HR เท่านั้น
 function hrClockPhoto(token, fileId) {

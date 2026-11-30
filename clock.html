@@ -81,6 +81,17 @@
   .pre { border: 1.5px solid #cbd5e1; border-radius: 12px; min-height: 44px; font: 700 15px Sarabun, sans-serif; color: #334155; background: #fff; width: 100%; }
   .pshot { display: flex; align-items: center; gap: 10px; justify-content: center; } .pshot img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 3px solid var(--ok); } .pshot b { color: #166534; font-size: 17px; }
   .busy b { display: block; font-size: 17px; } .busy small { color: var(--mut); }
+  /* ดูรูปก่อนบันทึก + ดูรูปลงเวลาของตัวเอง (30/11/69) */
+  .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+  .ptime { font-size: 17px; color: var(--ink); } .ptime b { font-size: 30px; font-weight: 800; color: #166534; display: block; line-height: 1.1; }
+  .ptime.late b { color: #9a3412; } .pnote { font-size: 14px; color: #475569; } .pnote.warn { color: #9a3412; font-weight: 700; }
+  .today .phb { border: 1.5px solid #93c5fd; background: #fff; color: var(--blue); border-radius: 10px; font: 700 14.5px Sarabun, sans-serif; min-height: 44px; padding: 0 12px; margin-left: 8px; cursor: pointer; }
+  .today div { align-items: center; } .today .tv { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; text-align: right; }
+  .rph { width: 150px; height: 150px; object-fit: cover; border-radius: 16px; border: 3px solid var(--ok); }
+  .phv { position: fixed; inset: 0; background: rgba(15,23,42,.82); z-index: 30; display: grid; place-items: center; padding: 16px; }
+  .phv .box { background: #fff; border-radius: 18px; padding: 14px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; text-align: center; }
+  .phv img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 12px; background: #0f172a; }
+  .phv b { font-size: 18px; }
 </style>
 </head>
 <body>
@@ -90,11 +101,13 @@
 </div>
 <div id="vCam" class="cam hidden">
   <video id="vid" playsinline muted autoplay></video>
+  <img id="shot" class="shot hidden" alt="รูปที่เพิ่งถ่าย">
   <div id="mask" class="mask"></div>
   <div class="ins"><b id="insT">กำลังเปิดกล้อง…</b><small id="insS"></small><div id="dots" class="dots hidden"></div></div>
   <div id="steps" class="steps"></div>
   <button type="button" class="cancel" id="camCancel">ยกเลิก</button>
 </div>
+<div id="vPh" class="phv hidden" role="dialog" aria-modal="true" aria-labelledby="phT"><div class="box"><b id="phT">รูปลงเวลา</b><div id="phB"></div><button type="button" class="btn sec" id="phX">ปิด</button></div></div>
 <div id="busy" class="busy hidden"><div class="box"><div class="spin"></div><b id="busyT">กำลังบันทึก…</b><small>กรุณารอสักครู่ ไม่ต้องกดซ้ำ</small></div></div>
 
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -184,7 +197,7 @@
       S.stream = st; var v = $('vid'); v.srcObject = st; return v.play().catch(function () {}).then(function () { return new Promise(function (r) { if (v.videoWidth) r(); else v.onloadedmetadata = function () { r(); }; }); });
     });
   }
-  function closeCam() { S.run++; if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; $('vCam').classList.add('hidden'); }
+  function closeCam() { S.run++; $('shot').classList.add('hidden'); $('camCancel').textContent = 'ยกเลิก'; if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; $('vCam').classList.add('hidden'); }
   function snap(maxW) {
     var v = $('vid'), w = Math.min(maxW || 480, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth), c = document.createElement('canvas');
     c.width = w; c.height = h; var x = c.getContext('2d'); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h);
@@ -304,7 +317,7 @@
     show('<div class="top"><small>ลงเวลาเข้า-ออกงาน</small><div class="who"><div class="av">' + esc((e.nick || e.name).slice(0, 1)) + '</div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div></div>'
       + '<div class="bd">' + (note || '')
       + '<div class="clock"><div class="t" id="clk">' + esc(d.now) + '</div><div class="d">' + thDate(d.today) + (day.unknown ? '' : day.work ? ' · เข้างาน ' + esc(day.inT) + ' น. · ออก ' + esc(day.outT) + ' น.' : ' · ไม่ใช่วันทำงาน (ไม่นับสาย)') + '</div></div>'
-      + '<div class="today"><b>วันนี้</b><div><span>เข้างาน</span><span>' + (r.timeIn ? esc(r.timeIn) + ' น. ' + lateTag : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div><div><span>ออกงาน</span><span>' + (r.timeOut ? esc(r.timeOut) + ' น.' + earlyTag : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div></div>'
+      + '<div class="today"><b>วันนี้</b><div><span>เข้างาน</span><span class="tv">' + (r.timeIn ? esc(r.timeIn) + ' น. ' + lateTag + phBtn('in', r) : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div><div><span>ออกงาน</span><span class="tv">' + (r.timeOut ? esc(r.timeOut) + ' น.' + earlyTag + phBtn('out', r) : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div></div>'
       + (stage === 'done' ? '<div class="msg info"><b>วันนี้ลงเวลาครบแล้ว ✓</b>ถ้าออกงานจริงช้ากว่าที่บันทึก กด "สแกนออกงานใหม่" ได้</div>' : '')
       + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
       + '<button class="btn ' + (stage === 'in' ? '' : stage === 'out' ? 'out' : 'sec') + '" id="go" disabled>📷 ' + (stage === 'in' ? 'สแกนหน้า เข้างาน' : stage === 'out' ? 'สแกนหน้า ออกงาน' : 'สแกนออกงานใหม่') + '</button>'
@@ -313,11 +326,34 @@
       + '<button type="button" class="pre" id="tTest" style="margin-top:4px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>'
       + '</div>');
     $('tTest').onclick = function () { testIntro(false); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ph]'), function (b) { b.onclick = function () { showPhoto(b.getAttribute('data-ph')); }; });
     S.stage = stage;
     tick();
     $('go').onclick = function () { scan(stage === 'in' ? 'in' : 'out'); };
     checkGps();
   }
+  // ---------- รูปลงเวลาของตัวเอง (ผู้ใช้ขอ 30/11/69: ดูรูปที่ถ่ายไปแล้วได้ ทั้งเข้าและออก) ----------
+  // รูปที่ถ่ายจากเครื่องนี้จำไว้ในเครื่อง (เฉพาะวันนี้) · ไม่มีในเครื่อง = ขอจากระบบ (เฉพาะรูปของตัวเอง)
+  function phGet(date, kind) { var c = lsGet('clk_ph'); return c && c.date === date ? c[kind] || '' : ''; }
+  function phPut(date, kind, url) { var c = lsGet('clk_ph'); if (!c || c.date !== date) c = { date: date }; c[kind] = url; lsSet('clk_ph', c); }
+  function phBtn(kind, r) { return r.timeIn && (r[kind + 'Ph'] || phGet(S.d.today, kind)) ? '<button type="button" class="phb" data-ph="' + kind + '" aria-label="ดูรูปลงเวลา' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + '">📷 ดูรูป</button>' : ''; }
+  function phView(title, body) {
+    $('phT').textContent = title; $('phB').innerHTML = body; $('vPh').classList.remove('hidden'); $('phX').focus();
+    var close = function () { $('vPh').classList.add('hidden'); document.removeEventListener('keydown', key); };
+    var key = function (e) { if (e.key === 'Escape') close(); };
+    $('phX').onclick = close; $('vPh').onclick = function (e) { if (e.target === $('vPh')) close(); }; document.addEventListener('keydown', key);
+  }
+  function showPhoto(kind) {
+    var r = S.d.rec || {}, t = (kind === 'in' ? 'รูปลงเวลาเข้างาน' : 'รูปลงเวลาออกงาน') + ' · ' + (kind === 'in' ? r.timeIn : r.timeOut) + ' น.', loc = phGet(S.d.today, kind);
+    if (loc) return phView(t, '<img src="' + loc + '" alt="' + esc(t) + '">');
+    busy('กำลังโหลดรูป…');
+    S.tokP.then(function (tok) { return call('hrClockMyPhoto', [tok, kind]); }).then(function (x) {
+      unbusy();
+      if (!x || !x.ok) return phView(t, '<div class="msg err"><b>เปิดรูปไม่ได้</b>' + esc((x && x.error) || 'ลองใหม่อีกครั้ง') + '</div>');
+      phPut(x.date || S.d.today, kind, x.url); phView(t, '<img src="' + x.url + '" alt="' + esc(t) + '">');
+    }).catch(function (e) { unbusy(); phView(t, '<div class="msg err"><b>เปิดรูปไม่ได้</b>' + esc(nice(e)) + '</div>'); });
+  }
+  function hmOf(ms) { var d = new Date(Number(ms) + 7 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
   function tick() {
     clearInterval(S.tk);
     var p = String(S.d.now).split(':'), base = Date.now(), m0 = +p[0] * 60 + +p[1];
@@ -326,7 +362,7 @@
   function meters(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); var h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return Math.round(R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))); }
   function checkGps(restart) {
     var g = S.d.geo, box = $('gps'), go = $('go');
-    var timeHint = S.stage === 'in' ? 'เวลาเข้างานนับตอนกดเมนู "ลงเวลา" (ถ้าสแกนเสร็จใน 3 นาที) — หน้าโหลดช้าไม่ทำให้สาย' : 'เวลาออกงาน = เวลาที่กดปุ่มสแกน';
+    var timeHint = S.stage === 'in' ? 'เวลาเข้างานนับตอนกดเมนู "ลงเวลา" (ถ้ากดสแกนภายใน 3 นาที) — หน้าโหลดช้า / ถ่ายใหม่ ไม่ทำให้สาย' : 'เวลาออกงาน = เวลาที่กดปุ่มสแกน';
     var set = function (cls, t, sub, ok) {
       if (!$('gps')) return;
       var retry = cls === 'bad' && g.set && G.err !== 'nogeo';
@@ -442,32 +478,62 @@
     });
     posP.catch(function () {});
     // เวลาที่บันทึก = เวลาที่กดปุ่มนี้ (เวลาของเซิร์ฟเวอร์) ไม่ใช่เวลาที่ส่งผลเสร็จ — โหลดกล้องช้าก็ไม่ทำให้สาย
-    var pressP = call('hrClockStamp').catch(function () { return null; });
-    var stampP = kind === 'in' && Date.now() - S.openAt < 170000 ? S.openStamp.then(function (st) { return st || pressP; }) : pressP;   // ออกงาน = เวลาที่กดปุ่มสแกน
+    var pressAt = Date.now(), useOpen = kind === 'in' && pressAt - S.openAt < 170000, pressP = call('hrClockStamp').catch(function () { return null; });
+    var stampP = useOpen ? S.openStamp.then(function (st) { return st || pressP; }) : pressP, stampAt = useOpen ? S.openAt : pressAt;
+    var KN = kind === 'in' ? 'เข้างาน' : 'ออกงาน';   // ออกงาน = เวลาที่กดปุ่มสแกน
     $('vCam').classList.remove('hidden'); $('dots').classList.add('hidden'); $('mask').className = 'mask';
     camUi('กำลังเปิดกล้อง…', 'ครั้งแรกอาจใช้เวลาโหลดระบบตรวจใบหน้า 5–10 วินาที'); steps([]);
     $('camCancel').onclick = function () { closeCam(); };
     var tPress = mark();
     Promise.all([loadFace(), openCam()]).then(function () {
       S.lastCam = mark() - tPress;
-      shutter(run, kind === 'in' ? 'สแกนหน้า เข้างาน' : 'สแกนหน้า ออกงาน', 'ถอดหน้ากาก · หันหน้าตรง · ให้หน้าอยู่ในวงรี', 'ถ่ายรูปลงเวลา' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน'), function (x) { send(x); });
+      var take = function () {
+        $('shot').classList.add('hidden'); $('camCancel').textContent = 'ยกเลิก';
+        var r2 = ++S.run; shutter(r2, 'สแกนหน้า ' + KN, 'ถอดหน้ากาก · หันหน้าตรง · ให้หน้าอยู่ในวงรี', 'ถ่ายรูปลงเวลา' + KN, function (x) { preview(r2, x); });
+      };
+      if (run !== S.run) return;   // กดยกเลิกระหว่างเปิดกล้อง
+      take();
+      // ดูรูปก่อนบันทึก (ผู้ใช้ขอ 30/11/69): ใช้รูปนี้ / ถ่ายใหม่ — เวลาที่บันทึกยังเป็นเวลาเดิม (เวลาที่ประทับไว้ใช้ได้ 6 นาที)
+      function preview(r2, x) {
+        if (r2 !== S.run) return;
+        var sh = $('shot'); sh.src = x.photo; sh.classList.remove('hidden'); $('mask').className = 'mask hidden'; $('camCancel').textContent = 'ยกเลิก (ไม่บันทึก)';
+        camUi('ตรวจรูปก่อนบันทึก', 'รูปนี้จะเก็บไว้ให้ฝ่ายบุคคลตรวจ');
+        poseCard('<div class="ptime" id="pvBox">🕒 เวลาที่จะบันทึก<b id="pvT">…</b></div><div class="pnote" id="pvN">ถ่ายใหม่ได้ — เวลาที่บันทึกไม่เปลี่ยน</div>'
+          + '<button type="button" class="pgo" id="pvOk">✓ ใช้รูปนี้ · บันทึกเวลา' + KN + '</button>'
+          + '<button type="button" class="pre" id="pvRe">↻ ถ่ายรูปใหม่ (เวลาเดิม)</button>');
+        var upd = function () {
+          if (r2 !== S.run || !$('pvT')) return;
+          stampP.then(function (st) {
+            if (r2 !== S.run || !$('pvT')) return;
+            var old = Date.now() - stampAt > 340000;
+            if (!st || old) { $('pvT').textContent = 'เวลาที่กดบันทึก'; $('pvBox').className = 'ptime late'; $('pvN').className = 'pnote warn'; $('pvN').textContent = st ? 'เกิน 6 นาทีแล้ว — จะบันทึกเป็นเวลาที่กดปุ่ม "ใช้รูปนี้"' : 'ระบบยังไม่ได้ประทับเวลา — จะบันทึกเป็นเวลาที่กดปุ่ม "ใช้รูปนี้"'; return; }
+            $('pvT').textContent = hmOf(st.t) + ' น.';
+            setTimeout(upd, 5000);
+          });
+        };
+        upd();
+        $('pvOk').onclick = function () { send(x); };
+        $('pvRe').onclick = function () { take(); };
+      }
       function send(x) {
         var photo = x.photo, desc = x.desc;
         closeCam(); busy(kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…');
         if (!S.pos) $('busyT').textContent = 'กำลังรอตำแหน่ง GPS…';
-        Promise.all([stampP, S.tokP, posP]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]); }).then(function (r) { unbusy(); result(!!(r && r.ok), kind, r || {}); })
+        Promise.all([stampP, S.tokP, posP]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]); }).then(function (r) { unbusy(); result(!!(r && r.ok), kind, r || {}, photo); })
           .catch(function (e) { unbusy(); result(false, kind, { error: nice(e) }); });
       }
     }).catch(function (e) { var m = camErr(e); home('<div class="msg err"><b>สแกนหน้าไม่ได้</b>' + esc(m) + '</div>'); });
   }
-  function result(ok, kind, r) {
+  function result(ok, kind, r, photo) {
     if (r && r.rec) { S.d.rec = r.rec; if (!S.d.cached) lsSet('clk_d', S.d); else { var c = lsGet('clk_d'); if (c) { c.rec = r.rec; c.today = r.date || c.today; lsSet('clk_d', c); } } }
     if (!ok) return home('<div class="msg err"><b>ลงเวลาไม่สำเร็จ</b>' + esc(r.error || 'ลองใหม่อีกครั้ง') + '</div>');
     var tag = kind === 'in' ? (!r.work ? '<span class="pill g">วันหยุด · ไม่นับสาย</span>' : r.lateMin > 0 ? '<span class="pill o">⏰ สาย ' + r.lateMin + ' นาที</span>' : '<span class="pill g">✓ ตรงเวลา</span>')
       : (r.work && r.earlyMin > 0 ? '<span class="pill o">ออกก่อนเวลา ' + r.earlyMin + ' นาที</span>' : '<span class="pill g">✓ บันทึกแล้ว</span>');
+    if (photo) phPut(r.date || S.d.today, kind, photo);
     show('<div class="done"><div class="ck">✓</div><h2>' + (kind === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว') + '</h2><div class="tm">' + esc(r.time) + ' น.</div>' + tag
       + '<div class="det">📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)<br>📅 ' + thDate(r.date) + '</div>'
-      + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · รูปที่ถ่ายเก็บไว้ให้ฝ่ายบุคคลตรวจได้</div>'
+      + (photo ? '<img class="rph" src="' + photo + '" alt="รูปที่ใช้ลงเวลา">' : '')
+      + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ที่ปุ่ม "📷 ดูรูป" ในหน้าลงเวลา</div>'
       + '<button class="btn sec" id="back">กลับหน้าลงเวลา</button><button class="btn out" id="close">ปิด</button></div>');
     $('back').onclick = function () { home(); };
     $('close').onclick = function () { try { liff.closeWindow(); } catch (e) { home(); } };
