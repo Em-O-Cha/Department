@@ -82,17 +82,18 @@
   .pshot { display: flex; align-items: center; gap: 10px; justify-content: center; } .pshot img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 3px solid var(--ok); } .pshot b { color: #166534; font-size: 17px; }
   .busy b { display: block; font-size: 17px; } .busy small { color: var(--mut); }
   /* ดูรูปก่อนบันทึก + ดูรูปลงเวลาของตัวเอง (30/11/69) */
-  .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+  .shot { position: absolute; top: calc(92px + env(safe-area-inset-top)); bottom: calc(318px + env(safe-area-inset-bottom)); left: 10px; right: 10px; width: calc(100% - 20px); height: auto; object-fit: contain; z-index: 1; }
+  .cam.pv video { visibility: hidden; }
   .ptime { font-size: 17px; color: var(--ink); } .ptime b { font-size: 30px; font-weight: 800; color: #166534; display: block; line-height: 1.1; }
   .ptime.late b { color: #9a3412; } .pnote { font-size: 14px; color: #475569; } .pnote.warn { color: #9a3412; font-weight: 700; }
   .today .phb { border: 1.5px solid #93c5fd; background: #fff; color: var(--blue); border-radius: 10px; font: 700 14.5px Sarabun, sans-serif; min-height: 44px; padding: 0 12px; margin-left: 8px; cursor: pointer; }
   .today div { align-items: center; } .today .tv { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; text-align: right; }
-  .today .phs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 0; }
+  .today .phs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 0; align-items: start; }
   .pht { border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 6px; display: flex; flex-direction: column; gap: 4px; font: 700 14px Sarabun, sans-serif; color: var(--ink); cursor: pointer; text-align: center; min-height: 44px; }
-  .pht:disabled { cursor: default; background: #f8fafc; } .pht .im { display: grid; place-items: center; width: 100%; height: 110px; border-radius: 8px; background: #e2e8f0; color: #64748b; font-weight: 400; font-size: 13px; overflow: hidden; }
-  .pht img { width: 100%; height: 100%; object-fit: cover; display: block; } .pht .im.no { border: 1.5px dashed #cbd5e1; background: #f8fafc; }
+  .pht:disabled { cursor: default; background: #f8fafc; } .pht .im { display: grid; place-items: center; width: 100%; min-height: 96px; border-radius: 8px; background: #e2e8f0; color: #64748b; font-weight: 400; font-size: 13px; overflow: hidden; }
+  .pht img { width: 100%; height: auto; display: block; } .pht .im.no { border: 1.5px dashed #cbd5e1; background: #f8fafc; }
   .pht .mini { width: 22px; height: 22px; border-width: 3px; margin: 0; }
-  .rph { width: 150px; height: 150px; object-fit: cover; border-radius: 16px; border: 3px solid var(--ok); }
+  .rph { width: min(100%, 300px); height: auto; border-radius: 16px; border: 3px solid var(--ok); }
   .phv { position: fixed; inset: 0; background: rgba(15,23,42,.82); z-index: 30; display: grid; place-items: center; padding: 16px; }
   .phv .box { background: #fff; border-radius: 18px; padding: 14px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; text-align: center; }
   .phv img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 12px; background: #0f172a; }
@@ -202,7 +203,7 @@
       S.stream = st; var v = $('vid'); v.srcObject = st; return v.play().catch(function () {}).then(function () { return new Promise(function (r) { if (v.videoWidth) r(); else v.onloadedmetadata = function () { r(); }; }); });
     });
   }
-  function closeCam() { S.run++; $('shot').classList.add('hidden'); $('camCancel').textContent = 'ยกเลิก'; if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; $('vCam').classList.add('hidden'); }
+  function closeCam() { S.run++; $('shot').classList.add('hidden'); $('vCam').classList.remove('pv'); $('camCancel').textContent = 'ยกเลิก'; if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; $('vCam').classList.add('hidden'); }
   function snap(maxW) {
     var v = $('vid'), w = Math.min(maxW || 480, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth), c = document.createElement('canvas');
     c.width = w; c.height = h; var x = c.getContext('2d'); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h);
@@ -524,7 +525,7 @@
     Promise.all([loadFace(), openCam()]).then(function () {
       S.lastCam = mark() - tPress;
       var take = function () {
-        $('shot').classList.add('hidden'); $('camCancel').textContent = 'ยกเลิก';
+        $('shot').classList.add('hidden'); $('vCam').classList.remove('pv'); $('camCancel').textContent = 'ยกเลิก';
         var r2 = ++S.run; shutter(r2, 'สแกนหน้า ' + KN, 'ถอดหน้ากาก · หันหน้าตรง · ให้หน้าอยู่ในวงรี', 'ถ่ายรูปลงเวลา' + KN, function (x) { preview(r2, x); });
       };
       if (run !== S.run) return;   // กดยกเลิกระหว่างเปิดกล้อง
@@ -532,7 +533,7 @@
       // ดูรูปก่อนบันทึก (ผู้ใช้ขอ 30/11/69): ใช้รูปนี้ / ถ่ายใหม่ — เวลาที่บันทึกยังเป็นเวลาเดิม (เวลาที่ประทับไว้ใช้ได้ 6 นาที)
       function preview(r2, x) {
         if (r2 !== S.run) return;
-        var sh = $('shot'); sh.src = x.photo; sh.classList.remove('hidden'); $('mask').className = 'mask hidden'; $('camCancel').textContent = 'ยกเลิก (ไม่บันทึก)';
+        var sh = $('shot'); sh.src = x.photo; sh.classList.remove('hidden'); $('vCam').classList.add('pv'); $('mask').className = 'mask hidden'; $('camCancel').textContent = 'ยกเลิก (ไม่บันทึก)';
         camUi('ตรวจรูปก่อนบันทึก', 'รูปนี้จะเก็บไว้ให้ฝ่ายบุคคลตรวจ');
         poseCard('<div class="ptime" id="pvBox">🕒 เวลาที่จะบันทึก<b id="pvT">…</b></div><div class="pnote" id="pvN">ถ่ายใหม่ได้ — เวลาที่บันทึกไม่เปลี่ยน</div>'
           + '<button type="button" class="pgo" id="pvOk">✓ ใช้รูปนี้ · บันทึกเวลา' + KN + '</button>'
@@ -569,7 +570,7 @@
     show('<div class="done"><div class="ck">✓</div><h2>' + (kind === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว') + '</h2><div class="tm">' + esc(r.time) + ' น.</div>' + tag
       + '<div class="det">📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)<br>📅 ' + thDate(r.date) + '</div>'
       + (photo ? '<img class="rph" src="' + photo + '" alt="รูปที่ใช้ลงเวลา">' : '')
-      + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ที่ปุ่ม "📷 ดูรูป" ในหน้าลงเวลา</div>'
+      + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ในกล่อง "วันนี้" หน้าลงเวลา</div>'
       + '<button class="btn sec" id="back">กลับหน้าลงเวลา</button><button class="btn out" id="close">ปิด</button></div>');
     $('back').onclick = function () { home(); };
     $('close').onclick = function () { try { liff.closeWindow(); } catch (e) { home(); } };
