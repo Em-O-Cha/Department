@@ -220,6 +220,7 @@
     lp.then(function (r) {
       H.polling = false;
       if (!r.ok || !H.data || !r.leaves) return;
+      H.synced();
       var sig = function (arr) { return arr.filter(inWin).map(function (l) { return l.id + ':' + l.status + ':' + (l.files || []).length + ':' + newFiles(l).length; }).sort().join(','); };
       var nsig = function (arr) { return arr.filter(function (l) { return newFiles(l).length; }).map(function (l) { return l.id + ':' + newFiles(l).length; }).sort().join(','); };
       var notes = r.notices || [];
@@ -244,22 +245,36 @@
   function keepScroll(fn) {
     var y = window.scrollY, boxes = Array.prototype.map.call(document.querySelectorAll('#main .hmwrap, #main .ptable-wrap'), function (b) { return [b.scrollLeft, b.scrollTop]; });
     fn();
+    if (H.synced) H.synced();
     window.scrollTo(0, y);
     Array.prototype.forEach.call(document.querySelectorAll('#main .hmwrap, #main .ptable-wrap'), function (b, i) { if (boxes[i]) { b.scrollLeft = boxes[i][0]; b.scrollTop = boxes[i][1]; } });
   }
   // รีเฟรชข้อมูลทุก 10 วินาที (ผู้ใช้ขอ 30/11/69): เงียบ ๆ ไม่มีหน้าต่างรอ · วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยน · ไม่ทำตอนเปิดหน้าต่าง / กำลังพิมพ์ / แท็บถูกซ่อน
-  function hrBusy() { return !$('modalOverlay').classList.contains('hidden') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || ''); }
+  // หยุดรีเฟรชเฉพาะตอนเปิดหน้าต่าง หรือกำลังพิมพ์ในช่องข้อความ (ช่องเลือก / ติ๊กไม่นับ — เดิมเลือกเรียงวันที่แล้วช่องค้างโฟกัส หน้าไม่รีเฟรชเลย 30/11/69)
+  function typing() { var a = document.activeElement || {}; return a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|date|month|time)$/i.test(a.type || '')); }
+  function hrBusy() { return !$('modalOverlay').classList.contains('hidden') || typing(); }
+  H.busy = hrBusy;
+  // ป้าย "อัปเดตอัตโนมัติทุก 10 วินาที · ล่าสุด hh:mm:ss" ใต้หัวหน้า (ให้เห็นว่ายังรีเฟรชอยู่ แม้ข้อมูลไม่เปลี่ยน)
+  H.synced = function () {
+    var t = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, txt = '🔄 อัปเดตอัตโนมัติทุก 10 วินาที · ล่าสุด ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds()) + ' น.';
+    var el = $('hrSync'); if (el) { el.textContent = txt; return; }
+    var h = document.querySelector('#main > h3'); if (!h) return;
+    h.insertAdjacentHTML('afterend', '<div id="hrSync" class="hrsync noprint" role="status">' + txt + '</div>');
+  };
   function hrSig(d) { return JSON.stringify([d.emps, d.leaves, d.docs, d.trainings, d.disc, d.settings]); }
   function hrTick() {
     var pg = String(state.page);
     if (!H.data || !state.token || document.hidden || pg.indexOf('h_') !== 0 || hrBusy()) return;
     if (pg === 'h_leave') return pollLeaves(false);
     if (pg === 'h_dash') { pollLeaves(false); return dash(true); }
+    if (pg === 'h_day') return window.HRDAILY && HRDAILY.refresh && HRDAILY.refresh();   // เช็คพนักงานรายวัน (ผู้ใช้ขอ 30/11/69)
+    if (pg === 'h_time') return window.HRTIME && HRTIME.refresh && HRTIME.refresh();     // ลงเวลาเข้า-ออก
     if (!/^h_(emp|doc|train|disc)$/.test(pg) || H.ticking) return;
     H.ticking = true; call.quiet = true;
     var pr = call('hrLoad', state.token); call.quiet = false;
     pr.then(function (d) {
       H.ticking = false;
+      if (d && d.emps && state.page === pg) H.synced();
       if (!d || !d.emps || !H.data || state.page !== pg || hrBusy() || hrSig(d) === hrSig(H.data)) return;
       H.data = d; H.idx = {}; d.emps.concat(d.jobs || []).forEach(function (e) { H.idx[e.id] = e; });
       keepScroll(function () { H.render(pg); });
@@ -390,6 +405,7 @@
       call.quiet = false;
       pr.then(function (r) {
         if (mine !== H.dseq || state.page !== 'h_dash' || !r.ok) return;
+        H.synced();
         var sig = k + JSON.stringify(r);
         H.dcache = H.dcache || {}; H.dcache[k] = { r: r, at: Date.now() };
         if (sig !== H.dashSig) { H.dashSig = sig; drawDash(r); }
@@ -1523,6 +1539,7 @@
     '@media (min-width:1000px){.hlist .hlr.hlh{display:none}.hlbody{display:grid;grid-template-columns:1fr 1fr}.hlbody>.hlr{grid-template-columns:58px minmax(0,1fr) auto;grid-template-areas:"d p s" "d m s";row-gap:4px;border-right:1px solid #eef0f3}.hlbody>.hlr:nth-child(2n){border-right:0}.hlbody>.hlr:nth-last-child(2):nth-child(odd){border-bottom:0}.hlbody .hld{grid-area:d}.hlbody .hlp{grid-area:p}.hlbody .hlm{grid-area:m;display:flex;align-items:center;gap:12px;padding-left:50px}.hlbody .hls{grid-area:s;align-self:center}}',
     '@media (max-width:760px){.hlr.hlh{display:none}.hlr{grid-template-columns:56px auto minmax(0,1fr);grid-template-areas:"d p p" "d t a" "d s s";gap:6px 10px;align-items:start}.hlr .hld{grid-area:d;align-self:stretch}.hlr .hlp{grid-area:p}.hlr .hlt{grid-area:t}.hlr .hla{grid-area:a;align-self:center}.hlr .hls{grid-area:s}}',
     '.hmph{width:34px;height:42px;border-radius:8px;object-fit:cover;flex:none;background:#e5e7eb;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#64748b}.hmnm{display:flex;align-items:center;gap:8px}.hmt .hmname{min-width:160px}',
+    '.hrsync{margin:-6px 0 12px;font-size:12.5px;color:var(--muted)}',
     '.hlcats{margin:4px 0 12px}.hlcats .chip b{margin-left:4px;font-weight:800}.hlsec{margin-bottom:14px}.hlsec>.hlist{border-left:5px solid var(--sc)}.hlsh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;border-bottom:1px solid #eef0f3}.hlsb{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:1in;min-height:38px;margin:0;padding:6px 16px;border-radius:10px;background:var(--sc);color:#fff;font-size:16px;font-weight:700;box-sizing:border-box}.hlsb span{background:rgba(255,255,255,.25);border-radius:99px;padding:0 9px;font-size:14px;font-weight:800}.hlshint{margin-left:auto;font-size:13px;color:var(--muted)}.hlempty{padding:14px;color:var(--muted);font-size:14px}@media (max-width:560px){.hlshint{margin-left:0;width:100%}}.hlnote{margin:-2px 0 8px;font-size:13px;color:#9a3412}.prow.hlate{border-left:4px solid #f97316}',
     '.hmpanel{margin-top:6px}.hmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}.hmhead h4{margin:0;flex:1;min-width:200px}.hmwrap{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:10px}.hmt{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}.hmt th,.hmt td{border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;white-space:nowrap;line-height:1.25}.hmt thead th{position:sticky;top:0;background:#ecfccb;z-index:2;font-weight:700}.hmt thead tr:nth-child(2) th{top:24px}.hmt th.we,.hmt td.we{background:#fdf2fb}.hmt thead th.we{background:#fbcfe8}.hmt .hmn{width:28px;color:var(--muted)}.hmt .hmname{position:sticky;left:0;background:#fff;z-index:1;text-align:left;min-width:120px}.hmt thead .hmname{z-index:3;background:#ecfccb}.hmt .hmname small{display:block;color:var(--muted);font-size:11px;font-weight:400}.hmt .hmg{text-align:left;color:var(--muted);max-width:110px;overflow:hidden;text-overflow:ellipsis}.hmt td{min-width:54px;height:34px}.hmt .hms{background:#fff7ed;font-weight:600;min-width:44px}.hmt thead .hms{background:#fed7aa}.hmt .hms.b{font-weight:800}.hmt td.hmr,.hmleg .hmr{background:#ef4444;color:#fff;font-weight:700;padding:1px 4px;border-radius:3px}.hmt tfoot td{position:sticky;bottom:0;background:#fbe5d6;font-weight:700;z-index:1}.hmt tfoot .hmft{text-align:right;left:0;z-index:2}.hmleg{font-size:12.5px;margin:8px 0 0}@media (max-width:700px){.hmt .hmn,.hmt .hmg{display:none}.hmt tfoot .hmft{text-align:left}}',
     '.hlsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.hlsum>div{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:8px 6px;text-align:center}.hlsum b{display:block;font-size:22px;color:#c2410c;line-height:1.2}.hlsum span{font-size:13px;color:#9a3412}.hlbar{display:block;height:6px;border-radius:4px;background:#ffedd5;margin:4px 0 3px;overflow:hidden}.hlbar em{display:block;height:100%;background:#f97316;border-radius:4px}',

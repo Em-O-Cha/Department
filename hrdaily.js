@@ -16,7 +16,10 @@
 
   function load(date) {
     $('main').innerHTML = '<h3>เช็คพนักงานรายวัน</h3><div class="panel"><span class="spinner dark"></span> กำลังโหลด…</div>';
-    return call('hrDailyLoad', state.token, date || '').then(function (r) {
+    return call('hrDailyLoad', state.token, date || '').then(apply).catch(onServerError);
+  }
+  function apply(r) {
+      D.lastSig = JSON.stringify(r);
       D.data = r; D.date = r.date; D.dirty = false;
       D.day = r.day ? r.day : {
         resign: 0, resignNames: [],
@@ -36,12 +39,28 @@
         applyRecords(D.day, r.records || []);
         if (JSON.stringify(D.day.roles) !== before) {
           D.dirty = true;
-          if (r.day) { render(); return save().then(function (ok) { if (ok) render(); }); }
+          if (r.day) { D.snap = JSON.stringify(D.day); render(); return save().then(function (ok) { if (ok) render(); }); }
         }
       }
+      D.snap = JSON.stringify(D.day);   // สภาพหลังระบบใส่ข้อมูลให้ — ถ้า HR แก้อะไรต่อ จะไม่ตรงกับอันนี้ (รีเฟรชอัตโนมัติจะไม่ทับ)
       render();
-    }).catch(onServerError);
   }
+  // รีเฟรชอัตโนมัติทุก 10 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): เงียบ ๆ · ไม่ทับสิ่งที่ HR กำลังแก้ / ยังไม่ได้บันทึก
+  D.refresh = function () {
+    if (!D.data || D.busy || state.page !== 'h_day') return;
+    var mine = function () { return !D.dirty || JSON.stringify(D.day) === D.snap; };
+    if (!mine()) return;
+    D.busy = true; call.quiet = true;
+    var pr = call('hrDailyLoad', state.token, D.date); call.quiet = false;
+    pr.then(function (r) {
+      D.busy = false;
+      if (r && r.date && state.page === 'h_day' && window.HRM && HRM.synced) HRM.synced();
+      if (!r || !r.date || r.date !== D.date || state.page !== 'h_day' || !mine() || JSON.stringify(r) === D.lastSig) return;
+      if (window.HRM && HRM.synced) HRM.synced();
+      if (window.HRM && HRM.busy && HRM.busy()) return;
+      var y = window.scrollY; apply(r); if (HRM.synced) HRM.synced(); window.scrollTo(0, y);
+    }, function () { D.busy = false; });
+  };
   function autoSave() { save().then(function (ok) { if (ok) render(); }); }
   D.page = function () { if (!D.data) return load(''); render(); };
 

@@ -140,6 +140,23 @@
       render();
     }).catch(onServerError);
   }
+  // รีเฟรชอัตโนมัติทุก 10 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): ดึงเดือนที่เปิดอยู่เงียบ ๆ · วาดใหม่เมื่อข้อมูลเปลี่ยน (เช่น มีคนสแกนหน้าเข้างาน)
+  T.refresh = function () {
+    if (!T.rows || !T.ym || T.busy || state.page !== 'h_time') return;
+    var ym = T.ym; T.busy = true; call.quiet = true;
+    var pr = call('hrTimeList', state.token, ym + '-01', endOf(ym)); call.quiet = false;
+    pr.then(function (r) {
+      T.busy = false;
+      if (r && r.ok && state.page === 'h_time' && window.HRM && HRM.synced) HRM.synced();
+      if (!r || !r.ok || T.ym !== ym || state.page !== 'h_time' || JSON.stringify(r.rows) === JSON.stringify(T.rows)) return;
+      if (window.HRM && HRM.synced) HRM.synced();
+      if (window.HRM && HRM.busy && HRM.busy()) return;
+      var follow = T.day === (uniqDays().slice(-1)[0] || '');   // ดูวันล่าสุดอยู่ → ตามไปวันใหม่ถ้ามี
+      T.rows = r.rows; T.init.map = r.map;
+      var days = uniqDays(); if (days.indexOf(T.day) < 0 || follow) T.day = days[days.length - 1] || '';
+      var y = window.scrollY; render(); if (HRM.synced) HRM.synced(); window.scrollTo(0, y);
+    }, function () { T.busy = false; });
+  };
   var MONL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   function ymLabel(ym) { var p = ym.split('-'); return MONL[+p[1] - 1] + ' ' + (+p[0] + 543); }
   function monthOpts() {   // 24 เดือนย้อนหลังถึงเดือนนี้ (พ.ศ.) · UX 28/11/69: เดิม input type=month โชว์ภาษาอังกฤษ / ค.ศ. ตามเครื่อง
