@@ -45,7 +45,7 @@ var HR_SETTINGS_DEFAULT_ = {
   hoursMonThu: '10', hoursFri: '8', hoursSat: '0',
   // สิทธิ์ลาเป็นชั่วโมง (HR ตั้งเองในหน้าตั้งค่า) — ประเภทที่ยังไม่ได้ตั้ง ใช้ quotas (วัน) × ชม. จ.–พฤ. ไปก่อน
   quotaHours: '',
-  fmRegister: '', fmProfile: '', fmLeave: ''
+  fmRegister: '', fmProfile: '', fmLeave: '', fmCard: 'FM-HR-01-12 Rev.00 เริ่มใช้วันที่ 1/11/2025'
 };
 var HR_STATUS_ = { 'ทำงาน': 1, 'ทดลองงาน': 1, 'พักงาน': 1, 'ลาออก': 1 };
 
