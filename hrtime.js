@@ -303,33 +303,51 @@
   }
 
   // ---------- รายงานการเข้า-ออกงานรายเดือน (ผู้ใช้ขอ 30/11/69): สรุปรายคน · Excel 1 แผ่นงาน = 1 เดือน · PDF 1 เดือนเริ่มหน้าใหม่ ----------
-  var REP_HEAD = ['ลำดับ', 'ชื่อ - สกุล', 'ชื่อเล่น', 'แผนก', 'ลงเวลาด้วย', 'มาทำงาน (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ลืมสแกน (ครั้ง)', 'ขาดงาน (วัน)', 'ไม่มีสแกน รอ HR เลือก (วัน)', 'ลา (ชม.)'];
-  var REP_NOTE = 'คนที่ลงเวลาทั้งสแกนหน้าและสแกนนิ้วในวันเดียวกัน นับเป็น 1 วัน: เวลาเข้า = เร็วสุด · เวลาออก = ช้าสุด · ลา (ชม.) = ใบลาที่อนุมัติแล้วในเดือนนั้น (ไม่รวมขาด / สาย)';
+  // ตารางรายคน × วันที่ 1–31: ช่องละ เวลาเข้า / เวลาออก ของวันนั้น (ผู้ใช้ขอ 30/11/69: ต้องการเวลาเข้า-ออกแต่ละวัน ไม่ใช่จำนวนวัน)
+  var REP_TOT = ['สาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ขาดงาน (วัน)', 'ลา (ชม.)'];
+  var REP_NOTE = 'ช่องวันที่ = เวลาเข้า / เวลาออก · สีส้ม = มาสาย · สีเหลือง = ออกก่อน หรือ ลืมสแกน · สีแดง = ขาดงาน · สีฟ้า = ลา (ใบลาที่อนุมัติแล้ว) · สีชมพู = วันหยุด · คนที่ลงเวลาทั้งสแกนหน้าและสแกนนิ้ว ใช้เวลาเข้าเร็วสุด / ออกช้าสุด';
+  var LVN = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'พักร้อน', birthday: 'วันเกิด', maternity: 'ลาคลอด', paternity: 'ดูแลบุตร', ordain: 'ลาบวช', military: 'ลาทหาร', training: 'อบรม', other: 'ลาอื่น ๆ' };
+  var TONE = { late: 'FFFFE0B2', early: 'FFFFF6C2', abs: 'FFF8CBAD', lv: 'FFDDEBF7', wait: 'FFFFF6C2', we: 'FFFFF0FF' };
   function repSheets(rows, months) {
-    var hrm = window.HRM || {}, idx = hrm.idx || {};
+    var hrm = window.HRM || {}, idx = hrm.idx || {}, hd = hrm.data || {}, dh = (hd.settings && Array.isArray(hd.settings.dayHours) && hd.settings.dayHours.length === 7) ? hd.settings.dayHours : [0, 10, 10, 10, 10, 8, 0];
+    var WDS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'], lvAll = (hd.leaves || []).filter(function (l) { return l.status === 'อนุมัติ' && l.type !== 'late' && l.type !== 'absent'; });
     return months.map(function (ym) {
-      var list = summarize(view(rows.filter(function (r) { return String(r.date).slice(0, 7) === ym; })));
-      var lv = window.HRXLS && HRXLS.monthSums ? HRXLS.monthSums(ym) : {};
-      list.forEach(function (x) { var e = x.r.empId && idx[x.r.empId]; x.seq = e ? (e.isJob || /Job/.test(e.group || '') ? 5000 : 0) + (Number(e.seq) || 999) : 9999; x.p = x.r.empId && person(x.r.empId); });
-      list.sort(function (a, b) { return a.seq - b.seq || String(a.p ? a.p.name : a.r.name).localeCompare(String(b.p ? b.p.name : b.r.name), 'th'); });
-      var tot = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-      var out = list.map(function (x, i) {
-        var e = x.r.empId && idx[x.r.empId], lh = x.r.empId && lv[x.r.empId] ? Number(lv[x.r.empId].total) || 0 : 0;
-        var v = [x.work, x.late, x.lateMin, x.early, x.earlyMin, x.miss, x.absent, x.wait, Math.round(lh * 100) / 100];
-        v.forEach(function (n, k) { tot[k] = Math.round((tot[k] + (Number(n) || 0)) * 100) / 100; });
-        return [i + 1, x.p ? x.p.name : x.r.name + ' (ยังไม่จับคู่)', x.p ? x.p.nick || '' : '', (e && e.group) || x.r.dept || '', Object.keys(x.src).map(function (t) { return t.replace(/^\S+\s/, ''); }).join(' + ')].concat(v.map(function (n) { return n || ''; }));
+      var y = +ym.slice(0, 4), m = +ym.slice(5, 7), nd = new Date(y, m, 0).getDate(), days = [];
+      for (var d = 1; d <= nd; d++) { var w = new Date(y, m - 1, d).getDay(); days.push({ d: d, wd: WDS[w], we: !(Number(dh[w]) > 0), iso: ym + '-' + ('0' + d).slice(-2) }); }
+      var vrows = view(rows.filter(function (r) { return String(r.date).slice(0, 7) === ym; }));
+      var sums = summarize(vrows), lv = window.HRXLS && HRXLS.monthSums ? HRXLS.monthSums(ym) : {};
+      sums.forEach(function (x) { var e = x.r.empId && idx[x.r.empId]; x.seq = e ? (e.isJob || /Job/.test(e.group || '') ? 5000 : 0) + (Number(e.seq) || 999) : 9999; x.p = x.r.empId && person(x.r.empId); x.e = e; });
+      sums.sort(function (a, b) { return a.seq - b.seq || String(a.p ? a.p.name : a.r.name).localeCompare(String(b.p ? b.p.name : b.r.name), 'th'); });
+      var people = sums.map(function (x, i) {
+        var key = x.r.empId || 'M' + x.r.machineId, byDay = {};
+        vrows.forEach(function (r) { if ((r.empId || 'M' + r.machineId) === key) byDay[r.date] = r; });
+        var cells = days.map(function (dy) {
+          var r = byDay[dy.iso];
+          if (r && (r.timeIn || r.timeOut) && !(r.kind && r.kind !== 'ok')) {
+            var t = (r.timeIn || '–') + '\n' + (r.timeOut || '–');
+            return { t: t, tone: r.lateMin > 0 ? 'late' : (r.earlyMin > 0 || !r.timeIn || !r.timeOut) ? 'early' : '' };
+          }
+          if (r && isLeave(r)) return { t: kindLabel(r.kind) || 'ลา', tone: 'lv' };
+          if (r && undecided(r)) return { t: 'ไม่มีสแกน', tone: 'wait' };
+          if (r && isAbsent(r)) return { t: 'ขาด', tone: 'abs' };
+          var l = x.r.empId && !dy.we && lvAll.filter(function (q) { return q.empId === x.r.empId && q.dateFrom <= dy.iso && (q.dateTo || q.dateFrom) >= dy.iso; })[0];
+          if (l) return { t: LVN[l.type] || 'ลา', tone: 'lv' };
+          return { t: '', tone: dy.we ? 'we' : '' };
+        });
+        var lh = x.r.empId && lv[x.r.empId] ? Math.round((Number(lv[x.r.empId].total) || 0) * 100) / 100 : 0;
+        return { no: i + 1, name: x.p ? x.p.name : x.r.name + ' (ยังไม่จับคู่)', nick: x.p ? x.p.nick || '' : '', dept: (x.e && x.e.group) || x.r.dept || '', cells: cells, tot: [x.late, x.lateMin, x.early, x.absent, lh] };
       });
-      return { ym: ym, name: ymLabel(ym), title: 'รายงานการเข้า-ออกงาน ประจำเดือน' + ymLabel(ym), sub: 'พนักงาน ' + list.length + ' คน · พิมพ์เมื่อ ' + window.thDay(new Date(), true),
-        head: REP_HEAD, rows: out, total: ['รวม', '', '', '', ''].concat(tot.map(function (n) { return n || ''; })), note: REP_NOTE };
+      return { ym: ym, name: ymLabel(ym), title: 'รายงานเวลาเข้า-ออกงาน ประจำเดือน' + ymLabel(ym), sub: 'พนักงาน ' + people.length + ' คน · พิมพ์เมื่อ ' + window.thDay(new Date(), true),
+        days: days, people: people, totHead: REP_TOT, tone: TONE, note: REP_NOTE };
     });
   }
   function monthsBetween(a, b) { var out = [], y = +a.slice(0, 4), m = +a.slice(5, 7); while (out.length < 24) { var k = y + '-' + ('0' + m).slice(-2); out.push(k); if (k >= b) break; m++; if (m > 12) { m = 1; y++; } } return out; }
   function reportDialog() {
     var cur = T.ym || ymNow();
-    openModal({ color: state.dept.color, icon: 'cal', title: 'รายงานการเข้า-ออกงานรายเดือน', sub: 'สรุปรายคน · 1 เดือน = 1 แผ่นงาน (Excel) / เริ่มหน้าใหม่ (PDF)',
+    openModal({ color: state.dept.color, icon: 'cal', title: 'รายงานเวลาเข้า-ออกงานรายเดือน', sub: '1 เดือน = 1 แผ่นงาน (Excel) / เริ่มหน้าใหม่ (PDF)',
       body: '<div class="pform"><div class="pf"><label for="rpFrom">ตั้งแต่เดือน</label><select id="rpFrom">' + monthOpts().replace(' selected', '').replace('value="' + cur + '"', 'value="' + cur + '" selected') + '</select></div>'
         + '<div class="pf"><label for="rpTo">ถึงเดือน</label><select id="rpTo">' + monthOpts().replace(' selected', '').replace('value="' + cur + '"', 'value="' + cur + '" selected') + '</select></div></div>'
-        + '<p class="muted" style="font-size:13.5px;margin:8px 0 0">' + REP_NOTE + '</p><div id="rpErr" class="msg err hidden" style="margin-top:8px"></div>'
+        + '<p class="muted" style="font-size:13.5px;margin:8px 0 0">ตารางรายคน × วันที่ 1–31 ช่องละเวลาเข้า / ออก · มีสีบอก สาย / ขาด / ลา / วันหยุด</p><div id="rpErr" class="msg err hidden" style="margin-top:8px"></div>'
         + '<div class="htrepb"><button type="button" class="btn btn-line" id="rpPdf">' + icon('dl', 16) + ' ดาวน์โหลด PDF</button></div>',
       ok: 'ดาวน์โหลด Excel',
       onOpen: function () {
@@ -347,33 +365,45 @@
       if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner dark"></span> กำลังสร้าง PDF…'; }
       return call('hrTimeList', state.token, months[0] + '-01', endOf(months[months.length - 1])).then(function (r) {
         if (!r.ok) throw new Error(r.error);
-        var sheets = repSheets(r.rows || [], months), fn = 'รายงานเข้า-ออกงาน ' + (months.length > 1 ? ymLabel(months[0]) + ' – ' + ymLabel(months[months.length - 1]) : ymLabel(months[0]));
-        if (!sheets.some(function (x) { return x.rows.length; })) throw new Error('ไม่มีข้อมูลลงเวลาในช่วงเดือนที่เลือก');
-        return (kind === 'pdf' ? repPdf(sheets, fn + '.pdf') : HRXLS.attReport(sheets, fn + '.xlsx')).then(function () { return true; });
+        var sheets = repSheets(r.rows || [], months), fn = 'รายงานเวลาเข้า-ออกงาน ' + (months.length > 1 ? ymLabel(months[0]) + ' – ' + ymLabel(months[months.length - 1]) : ymLabel(months[0]));
+        if (!sheets.some(function (x) { return x.people.length; })) throw new Error('ไม่มีข้อมูลลงเวลาในช่วงเดือนที่เลือก');
+        return (kind === 'pdf' ? repPdf(sheets, fn + '.pdf') : HRXLS.attGrid(sheets, fn + '.xlsx')).then(function () { return true; });
       }).catch(function (e) { err.textContent = (e && e.message) || 'สร้างไฟล์ไม่ได้ ลองใหม่อีกครั้ง'; err.classList.remove('hidden'); return false; })
         .then(function (ok) { if (btn) { btn.disabled = false; btn.innerHTML = icon('dl', 16) + ' ดาวน์โหลด PDF'; } return ok; });
     }
   }
-  // PDF: A4 แนวนอน · หน้าละไม่เกิน 18 คน · หัวตารางซ้ำทุกหน้า · ขึ้นเดือนใหม่ = หน้าใหม่
+  // PDF: A4 แนวนอน · 1 เดือนแบ่ง 2 หน้า (วันที่ 1–16 / 17–สิ้นเดือน) ให้ตัวอักษรอ่านได้ · หน้าละไม่เกิน 14 คน · หัวตารางทุกหน้า · เดือนใหม่ = หน้าใหม่
   function repPdf(sheets, fileName) {
     var LIB_H = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', LIB_P = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    var col = function (t) { return t ? '#' + String(t).slice(2) : '#fff'; };
     return Promise.all([window.html2canvas ? 0 : load(LIB_H), window.jspdf ? 0 : load(LIB_P)]).then(function () {
-      var pdf = new window.jspdf.jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' }), pages = [], PER = 18;
+      var pdf = new window.jspdf.jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' }), pages = [], PER = 14;
       sheets.forEach(function (sh) {
-        var n = Math.max(1, Math.ceil(sh.rows.length / PER));
-        for (var i = 0; i < n; i++) pages.push({ sh: sh, rows: sh.rows.slice(i * PER, (i + 1) * PER), last: i === n - 1, part: n > 1 ? ' (หน้า ' + (i + 1) + '/' + n + ')' : '' });
+        var halves = [[0, Math.min(16, sh.days.length)], [16, sh.days.length]], n = Math.max(1, Math.ceil(sh.people.length / PER));
+        halves.forEach(function (hv, hi) {
+          for (var i = 0; i < n; i++) pages.push({ sh: sh, ppl: sh.people.slice(i * PER, (i + 1) * PER), d0: hv[0], d1: hv[1], tot: hi === 1, last: hi === 1 && i === n - 1,
+            part: ' · วันที่ ' + (hv[0] + 1) + '–' + hv[1] + (n > 1 ? ' (หน้า ' + (i + 1) + '/' + n + ')' : '') });
+        });
       });
       var box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1120px;background:#fff;font-family:Sarabun,sans-serif;color:#111';
       document.body.appendChild(box);
-      var td = function (v, i, b) { return '<td style="border:1px solid #9ca3af;padding:5px 6px;font-size:14px;' + (i >= 5 || i === 0 ? 'text-align:center;' : '') + (b ? 'font-weight:700;background:#fbe5d6;' : '') + '">' + esc(v) + '</td>'; };
+      var B = 'border:1px solid #9ca3af;';
       var chain = Promise.resolve();
       pages.forEach(function (pg, k) {
         chain = chain.then(function () {
-          box.innerHTML = '<div style="padding:18px 22px"><div style="font-size:22px;font-weight:800">' + esc(pg.sh.title) + esc(pg.part) + '</div><div style="font-size:13px;color:#555;margin:2px 0 10px">' + esc(pg.sh.sub) + '</div>'
-            + '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup>' + [42, 190, 80, 110, 110].map(function (w) { return '<col style="width:' + w + 'px">'; }).join('') + '</colgroup><thead><tr>' + pg.sh.head.map(function (h) { return '<th style="border:1px solid #9ca3af;background:#ccff66;padding:6px 4px;font-size:13px;line-height:1.25">' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>'
-            + (pg.rows.length ? pg.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return td(v, i); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + pg.sh.head.length + '" style="padding:12px;text-align:center;color:#777">ไม่มีข้อมูลลงเวลาในเดือนนี้</td></tr>')
-            + (pg.last && pg.rows.length ? '<tr><td colspan="5" style="border:1px solid #9ca3af;padding:5px 8px;font-size:14px;font-weight:700;background:#fbe5d6;text-align:right">รวมทั้งเดือน</td>' + pg.sh.total.slice(5).map(function (v, i) { return td(v, i + 5, true); }).join('') + '</tr>' : '') + '</tbody></table>'
-            + (pg.last ? '<div style="font-size:12px;color:#555;margin-top:8px">หมายเหตุ: ' + esc(pg.sh.note) + '</div>' : '') + '</div>';
+          var ds = pg.sh.days.slice(pg.d0, pg.d1), tone = pg.sh.tone;
+          box.innerHTML = '<div style="padding:16px 20px"><div style="font-size:21px;font-weight:800">' + esc(pg.sh.title) + esc(pg.part) + '</div><div style="font-size:12.5px;color:#555;margin:2px 0 8px">' + esc(pg.sh.sub) + '</div>'
+            + '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup><col style="width:30px"><col style="width:170px">' + ds.map(function () { return '<col>'; }).join('') + (pg.tot ? pg.sh.totHead.map(function () { return '<col style="width:54px">'; }).join('') : '') + '</colgroup>'
+            + '<thead><tr><th rowspan="2" style="' + B + 'background:#ccff66;font-size:12px">#</th><th rowspan="2" style="' + B + 'background:#ccff66;font-size:13px">ชื่อ</th>'
+            + ds.map(function (dy) { return '<th style="' + B + 'background:' + (dy.we ? '#ffccff' : '#ccff66') + ';font-size:11px;font-weight:600">' + dy.wd + '</th>'; }).join('')
+            + (pg.tot ? pg.sh.totHead.map(function (h) { return '<th rowspan="2" style="' + B + 'background:#fbe5d6;font-size:11px;line-height:1.2">' + esc(h) + '</th>'; }).join('') : '') + '</tr><tr>'
+            + ds.map(function (dy) { return '<th style="' + B + 'background:' + (dy.we ? '#ffccff' : '#ccff66') + ';font-size:13px">' + dy.d + '</th>'; }).join('') + '</tr></thead><tbody>'
+            + (pg.ppl.length ? pg.ppl.map(function (o) {
+              return '<tr><td style="' + B + 'text-align:center;font-size:12px">' + o.no + '</td><td style="' + B + 'padding:3px 6px;font-size:13px;line-height:1.25"><b>' + esc(o.nick || o.name) + '</b>' + (o.nick ? '<br><span style="font-size:11px;color:#555">' + esc(o.name) + '</span>' : '') + '</td>'
+                + o.cells.slice(pg.d0, pg.d1).map(function (c) { return '<td style="' + B + 'background:' + col(tone[c.tone]) + ';text-align:center;font-size:12px;line-height:1.3;height:36px;padding:1px">' + esc(c.t).replace(/\n/g, '<br>') + '</td>'; }).join('')
+                + (pg.tot ? o.tot.map(function (v) { return '<td style="' + B + 'text-align:center;font-size:13px;font-weight:700;background:#fff7ed">' + (v || '') + '</td>'; }).join('') : '') + '</tr>';
+            }).join('') : '<tr><td colspan="40" style="padding:12px;text-align:center;color:#777">ไม่มีข้อมูลลงเวลาในเดือนนี้</td></tr>') + '</tbody></table>'
+            + '<div style="font-size:11.5px;color:#555;margin-top:6px">หมายเหตุ: ' + esc(pg.sh.note) + '</div></div>';
           return window.html2canvas(box, { scale: 2, backgroundColor: '#ffffff', logging: false });
         }).then(function (cv) {
           if (k) pdf.addPage();
@@ -382,7 +412,7 @@
           pdf.setFontSize(8); pdf.setTextColor(120); pdf.text((k + 1) + ' / ' + pages.length, 289, 205, { align: 'right' });
         });
       });
-      return chain.then(function () { pdf.save(fileName); toast('ดาวน์โหลดไฟล์ PDF แล้ว'); }, function (e) { throw e; }).then(function () { box.remove(); }, function (e) { box.remove(); throw e; });
+      return chain.then(function () { pdf.save(fileName); toast('ดาวน์โหลดไฟล์ PDF แล้ว'); box.remove(); }, function (e) { box.remove(); throw e; });
     });
   }
 

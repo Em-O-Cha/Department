@@ -259,32 +259,35 @@
     }).then(function (n) { toast('ดาวน์โหลดตารางสรุปการลา ' + MONTHS[m - 1] + ' แล้ว (' + n + ' คน)'); });
   };
   X.monthSums = function (ym) { var o = {}; monthModel(ym).people.forEach(function (x) { o[x.p.id] = x.sum; }); return o; };
-  // รายงานเข้า-ออกงานรายเดือน (hrtime.js): 1 แผ่นงาน = 1 เดือน · sheets = [{name, title, sub, head, rows, total, note}]
-  X.attReport = function (sheets, fileName) {
+  // รายงานเวลาเข้า-ออกงานรายเดือน (hrtime.js): 1 แผ่นงาน = 1 เดือน · แถว = คน · ช่องวันที่ = เวลาเข้า / ออก (สีบอก สาย / ขาด / ลา / วันหยุด) · ท้ายแถว = รวมสาย / ออกก่อน / ขาด / ลา
+  X.attGrid = function (sheets, fileName) {
     return lib().then(function () {
       var wb = new window.ExcelJS.Workbook();
       sheets.forEach(function (sh) {
-        var n = sh.head.length, ws = wb.addWorksheet(String(sh.name).slice(0, 31), { views: [{ state: 'frozen', ySplit: 3 }],
-          pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3' } });
-        ws.mergeCells(1, 1, 1, n); var t = ws.getCell(1, 1); t.value = sh.title; t.font = { name: FONT, size: 24, bold: true }; t.alignment = { vertical: 'middle' }; ws.getRow(1).height = 36;
-        ws.mergeCells(2, 1, 2, n); var u = ws.getCell(2, 1); u.value = sh.sub; u.font = { name: FONT, size: 15, color: { argb: 'FF555555' } };
-        var hr = ws.getRow(3); hr.height = 48;
-        sh.head.forEach(function (h, i) { var c = hr.getCell(i + 1); c.value = h; c.font = { name: FONT, size: 15, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; fill(c, C_HEAD); border(c); });
-        var w = sh.head.map(function (h, i) { return i < 5 ? Math.max(7, Math.min(wl(h), 14) + 3) : 11; });
-        var put = function (r, vals, bold) {
-          var row = ws.getRow(r);
-          vals.forEach(function (v, i) {
-            var c = row.getCell(i + 1); c.value = v === '' ? null : v; border(c);
-            c.font = { name: FONT, size: 16, bold: !!bold }; c.alignment = { vertical: 'middle', horizontal: i === 0 || i >= 5 ? 'center' : 'left', wrapText: true };
-            if (bold) fill(c, C_SUM);
-            if (i > 0 && i < 5) w[i] = Math.max(w[i], Math.min(wl(v), 45) * 1.05 + 3);
-          });
-        };
-        sh.rows.forEach(function (r, k) { put(k + 4, r); });
-        if (sh.rows.length) { put(sh.rows.length + 4, sh.total, true); ws.mergeCells(sh.rows.length + 4, 1, sh.rows.length + 4, 5); ws.getCell(sh.rows.length + 4, 1).value = 'รวมทั้งเดือน'; ws.getCell(sh.rows.length + 4, 1).alignment = { horizontal: 'right', vertical: 'middle' }; }
-        else { ws.mergeCells(4, 1, 4, n); var e = ws.getCell(4, 1); e.value = 'ไม่มีข้อมูลลงเวลาในเดือนนี้'; e.font = { name: FONT, size: 16, color: { argb: 'FF777777' } }; }
-        var nr = Math.max(sh.rows.length, 0) + 6; ws.mergeCells(nr, 1, nr, n); var c2 = ws.getCell(nr, 1); c2.value = 'หมายเหตุ: ' + sh.note; c2.font = { name: FONT, size: 14 }; c2.alignment = { wrapText: true, vertical: 'top' }; ws.getRow(nr).height = 40;
-        w.forEach(function (x, i) { ws.getColumn(i + 1).width = x; });
+        var nd = sh.days.length, D0 = 5, S0 = D0 + nd, last = S0 + sh.totHead.length - 1;
+        var ws = wb.addWorksheet(String(sh.name).slice(0, 31), { views: [{ state: 'frozen', xSplit: 4, ySplit: 4 }],
+          pageSetup: { orientation: 'landscape', paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:4' } });
+        ws.mergeCells(1, 1, 1, last); var t = ws.getCell(1, 1); t.value = sh.title; t.font = { name: FONT, size: 24, bold: true }; t.alignment = { vertical: 'middle' }; ws.getRow(1).height = 36;
+        ws.mergeCells(2, 1, 2, last); var u = ws.getCell(2, 1); u.value = sh.sub; u.font = { name: FONT, size: 15, color: { argb: 'FF555555' } };
+        ws.getRow(3).height = 24; ws.getRow(4).height = 26;
+        [['ลำดับ', 7], ['ชื่อ - สกุล', 28], ['ชื่อเล่น', 12], ['แผนก', 14]].forEach(function (c, i) {
+          ws.mergeCells(3, i + 1, 4, i + 1); var cell = ws.getCell(3, i + 1); cell.value = c[0]; cell.font = { name: FONT, size: 16, bold: true }; cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; fill(cell, C_HEAD); border(cell); border(ws.getCell(4, i + 1)); ws.getColumn(i + 1).width = c[1];
+        });
+        sh.days.forEach(function (dy, i) {
+          var a = ws.getCell(3, D0 + i), b = ws.getCell(4, D0 + i); a.value = dy.wd; b.value = dy.d;
+          [a, b].forEach(function (c) { c.font = { name: FONT, size: 15, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center' }; fill(c, dy.we ? C_WEEKEND : C_HEAD); border(c); });
+          ws.getColumn(D0 + i).width = 8;
+        });
+        sh.totHead.forEach(function (h, i) { ws.mergeCells(3, S0 + i, 4, S0 + i); var c = ws.getCell(3, S0 + i); c.value = h; c.font = { name: FONT, size: 14, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; fill(c, C_SUM); border(c); border(ws.getCell(4, S0 + i)); ws.getColumn(S0 + i).width = 10; });
+        sh.people.forEach(function (o, k) {
+          var row = ws.getRow(k + 5); row.height = 38;
+          [o.no, o.name, o.nick, o.dept].forEach(function (v, i) { var c = row.getCell(i + 1); c.value = v; c.font = { name: FONT, size: 16 }; c.alignment = { vertical: 'middle', horizontal: i === 0 ? 'center' : 'left', wrapText: true }; border(c); });
+          if (wl(o.name) * 1.05 + 3 > ws.getColumn(2).width) ws.getColumn(2).width = Math.min(wl(o.name) * 1.05 + 3, 42);
+          o.cells.forEach(function (x, i) { var c = row.getCell(D0 + i); c.value = x.t || null; c.font = { name: FONT, size: 14 }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; border(c); if (sh.tone[x.tone]) fill(c, sh.tone[x.tone]); });
+          o.tot.forEach(function (v, i) { var c = row.getCell(S0 + i); c.value = v || null; c.font = { name: FONT, size: 16, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center' }; border(c); });
+        });
+        if (!sh.people.length) { ws.mergeCells(5, 1, 5, last); var e = ws.getCell(5, 1); e.value = 'ไม่มีข้อมูลลงเวลาในเดือนนี้'; e.font = { name: FONT, size: 16, color: { argb: 'FF777777' } }; }
+        var nr = sh.people.length + 6; ws.mergeCells(nr, 1, nr, last); var c2 = ws.getCell(nr, 1); c2.value = 'หมายเหตุ: ' + sh.note; c2.font = { name: FONT, size: 14 }; c2.alignment = { wrapText: true, vertical: 'top' }; ws.getRow(nr).height = 40;
       });
       return save(wb, fileName);
     }).then(function () { toast('ดาวน์โหลดไฟล์ Excel แล้ว'); });
