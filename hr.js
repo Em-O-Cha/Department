@@ -1211,6 +1211,14 @@
     });
     qi.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); var o = Array.prototype.filter.call(sel.options, function (x) { return !x.hidden && x.value !== '*'; })[0]; if (o) { clearTimeout(tm); sel.value = o.value; go(); } } });
   }
+  // พิมพ์ = 1 คน 1 หน้าเสมอ (ผู้ใช้ขอ 30/11/69): ซ่อนส่วนอื่นตอนพิมพ์ + ย่อบัตรเองถ้าสูงเกินกระดาษ A4 (พื้นที่พิมพ์ ~276 มม.)
+  if (!window.__hcFit) {
+    window.__hcFit = 1;
+    window.addEventListener('beforeprint', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.hlcard'), function (c) { c.style.zoom = ''; var h = c.scrollHeight, max = 990; if (h > max) c.style.zoom = String(Math.floor(max / h * 100) / 100); });
+    });
+    window.addEventListener('afterprint', function () { Array.prototype.forEach.call(document.querySelectorAll('.hlcard'), function (c) { c.style.zoom = ''; }); });
+  }
   function cardRun() {
     var q = H.q, out = $('rOut'), y = q.rY || H.data.today.slice(0, 4);
     pageSize('portrait');
@@ -1682,7 +1690,7 @@
     '.hc-t{width:100%;border-collapse:collapse;table-layout:fixed}.hc-t th,.hc-t td{border:1px solid #000;padding:1px 2px;font-size:11px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hc-t th{font-weight:600;background:#fff;line-height:1.15;height:20px;font-size:10.5px;letter-spacing:-.2px}.hc-t th small{font-weight:400}.hc-t td{height:20px;line-height:1}.hc-t .c{text-align:center}.hc-t .b{font-weight:700}.hc-t td.on{background:#fef9c3;font-weight:700}.hc-t .why{font-size:10.5px;text-align:left}.hc-t td.rg{font-size:9.5px;letter-spacing:-.3px;text-overflow:clip}',
     '.hc-sum{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:12px}.hc-note{display:flex;gap:8px;margin-top:6px;font-size:11.5px;line-height:1.45}',
     '@media (max-width:700px){.hlcard{padding:10px;font-size:12px}.hc-top{grid-template-columns:44px 1fr}.hc-logo{width:42px;height:42px}.hc-fm{grid-column:1 / -1;text-align:left}.hc-info{grid-template-columns:1fr 70px}.hc-kv{grid-template-columns:1fr}.hc-img{width:68px;height:85px}.hc-t th,.hc-t td{font-size:9.5px;padding:1px}.hlcard{overflow-x:auto}.hc-t{min-width:640px}}',
-    '@media print{.hlcard{border:0;border-radius:0;padding:0;margin:0;max-width:none;break-after:page;font-size:10.5pt}.hlcard:last-child{break-after:auto}.hc-t th,.hc-t td{font-size:9pt}.hc-t td,.hc-t th{height:17px;font-size:8.5pt}.hc-t td.rg{font-size:7pt}.hc-info{margin-bottom:4px}.hc-title{margin:5px auto 4px}.hc-t tr{break-inside:avoid}.hc-kv,.hc-q{font-size:10pt}}',
+    '@media print{body:has(.hlcard) #main>*:not(#rOut),body:has(.hlcard) #rOut>:not(.hlcard){display:none!important}.hlcard{break-inside:avoid;page-break-inside:avoid;overflow:hidden}.hlcard{border:0;border-radius:0;padding:0;margin:0;max-width:none;break-after:page;font-size:10.5pt}.hlcard:last-child{break-after:auto}.hc-t th,.hc-t td{font-size:9pt}.hc-t td,.hc-t th{height:17px;font-size:8.5pt}.hc-t td.rg{font-size:7pt}.hc-info{margin-bottom:4px}.hc-title{margin:5px auto 4px}.hc-t tr{break-inside:avoid}.hc-kv,.hc-q{font-size:10pt}}',
     '@media print{.hrt{font-size:7.5pt}.hrt th{font-size:7pt}.hrimg{width:38px;height:48px}.hrt tr{break-inside:avoid}.hkt{font-size:9pt}.hh{font-size:10pt}}'
   ].join('\n');
   document.head.appendChild(css);
