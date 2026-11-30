@@ -81,7 +81,7 @@ function hrTimeSave(token, rows, map) {
     if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, head.length).clearContent();
     if (list.length) sh.getRange(2, 1, list.length, head.length).setValues(list.map(function (o) { return purRowValues_(sh, 'hr_time', o, head); }));
     // 3) มาสาย / ขาดงาน (+ การลาที่ HR แก้) → แท็บการลา — ใช้แถวสุดท้ายในตาราง (แถวที่ HR แก้แล้วคงไว้)
-    var res = hrtSyncLeaves_(ss, clean.map(function (r) { return all[r.id]; }), now), nLate = res.late, nAbs = res.absent, unmatched = res.unmatched;
+    var res = hrtSyncLeaves_(ss, clean.map(function (r) { return all[r.id]; }), now, list), nLate = res.late, nAbs = res.absent, unmatched = res.unmatched;
     var days = clean.map(function (r) { return r.date; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
     purLogWrite_(ss, 'นำเข้าไฟล์ลงเวลา', 'hr_time', '', days[0] + (days.length > 1 ? ' – ' + days[days.length - 1] : '') + ' · ' + clean.length + ' แถว · สาย ' + nLate + ' · ขาด ' + nAbs);
     hrcBump_('HRC_RV');   // เวลาเข้า-ออกที่หน้าลงเวลาจำไว้ใช้ไม่ได้แล้ว
@@ -90,11 +90,45 @@ function hrTimeSave(token, rows, map) {
 }
 
 // มาสาย / ขาดงาน / การลาจากหน้าลงเวลา → แท็บการลา (ช่องทาง "เครื่องสแกน", สถานะอนุมัติ) · ต้องถือ lock อยู่แล้ว
-function hrtSyncLeaves_(ss, rows, now) {
-  var leaves = purRead_(ss, 'hr_leaves'), st = hrSettings_(ss), del = [], nLate = 0, nAbs = 0, unmatched = {};
-  rows.forEach(function (r) {
-    if (!r) return;
-    if (!r.empId) { if (r.dayStatus !== 'วันหยุด') unmatched[r.machineId] = 1; return; }
+// คนเดียวกัน วันเดียวกัน มีหลายแถว (สแกนหน้า F… + สแกนนิ้ว T…) → รวมเป็นวันเดียว (ผู้ใช้เลือก 30/11/69):
+// เข้า = เร็วสุด · ออก = ช้าสุด · สาย = จากแถวที่เข้าเร็วสุด · ออกก่อน = จากแถวที่ออกช้าสุด · สถานะที่ HR เลือกเอง (kind) ใช้ก่อนเสมอ
+function hrtMergeDay_(list) {
+  list = list.filter(function (r) { return r && !r._gone; });
+  if (!list.length) return null;
+  var byIn = list.filter(function (r) { return r.timeIn; }).sort(function (a, b) { return a.timeIn < b.timeIn ? -1 : a.timeIn > b.timeIn ? 1 : 0; });
+  var byOut = list.filter(function (r) { return r.timeOut; }).sort(function (a, b) { return a.timeOut > b.timeOut ? -1 : a.timeOut < b.timeOut ? 1 : 0; });
+  var ed = list.filter(function (r) { return r.kind; }).sort(function (a, b) { return String(b.editedAt).localeCompare(String(a.editedAt)); })[0];
+  var base = ed || byIn[0] || list[0], m = Object.assign({}, base);
+  m.timeIn = byIn[0] ? byIn[0].timeIn : ''; m.timeOut = byOut[0] ? byOut[0].timeOut : '';
+  m.lateMin = ed && ed.kind ? Number(ed.lateMin) || 0 : (byIn[0] ? Number(byIn[0].lateMin) || 0 : 0);
+  m.earlyMin = byOut[0] ? Number(byOut[0].earlyMin) || 0 : 0;
+  if (byIn[0] && byIn[0].shift) m.shift = byIn[0].shift;
+  m.dayStatus = list.some(function (r) { return r.dayStatus !== 'วันหยุด'; }) ? (list.filter(function (r) { return r.dayStatus !== 'วันหยุด'; })[0].dayStatus || 'วันทำงาน') : 'วันหยุด';
+  return m;
+}
+// แถวอื่นของคนนี้วันนี้: จาก pool (ทั้งตาราง ตอนนำเข้า) หรือหาทีละรหัสในชีต (สแกนหน้า / แก้แถวเดียว)
+function hrtDayIds_(empId, date, tm) {
+  var ids = ['F' + date.replace(/-/g, '') + '_' + empId];
+  Object.keys(tm || {}).forEach(function (mid) { if (tm[mid] === empId) ids.push('T' + date + '_' + mid); });
+  return ids;
+}
+function hrtSyncLeaves_(ss, rows, now, pool) {
+  var leaves = purRead_(ss, 'hr_leaves'), st = hrSettings_(ss), del = [], nLate = 0, nAbs = 0, unmatched = {}, tm = null, done = {}, pidx = null;
+  if (pool) { pidx = {}; pool.forEach(function (r) { if (r && r.id) pidx[r.id] = r; }); }
+  rows.forEach(function (r0) {
+    if (!r0) return;
+    if (!r0.empId) { if (r0.dayStatus !== 'วันหยุด') unmatched[r0.machineId] = 1; return; }
+    var key = r0.empId + '|' + r0.date;
+    if (done[key]) return; done[key] = 1;
+    // รวมทุกแถวของคนนี้วันนี้ (แถวที่ส่งมาใช้ค่าที่ส่งมา · แถวที่กำลังลบ = _gone)
+    var mine0 = {}; rows.forEach(function (x) { if (x && x.empId === r0.empId && x.date === r0.date) mine0[x.id] = x; });
+    if (!tm) tm = hrtMap_(ss);
+    hrtDayIds_(r0.empId, r0.date, tm).forEach(function (id) {
+      if (mine0[id]) return;
+      var o = pidx ? pidx[id] : hrcFindRow_(ss, id);
+      if (o && o.empId === r0.empId) mine0[id] = o;
+    });
+    var r = hrtMergeDay_(Object.keys(mine0).map(function (k) { return mine0[k]; })) || Object.assign({}, r0, { lateMin: 0, kind: '', dayStatus: 'วันหยุด' });
     var mine = leaves.filter(function (l) { return l.empId === r.empId && l.dateFrom <= r.date && (l.dateTo || l.dateFrom) >= r.date && l.status !== 'ไม่อนุมัติ'; });
     var scan = mine.filter(function (l) { return l.source === HRT_SRC_ && l.dateFrom === r.date; });
     var other = mine.filter(function (l) { return l.source !== HRT_SRC_ && l.type !== 'late'; });

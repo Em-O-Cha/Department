@@ -184,7 +184,7 @@
     return a.join(' ');
   }
   function who(r) { var p = r.empId && person(r.empId); return p ? '<b>' + esc(p.name) + '</b>' + (p.nick ? ' <small>(' + esc(p.nick) + ')</small>' : '') + (p.job ? ' <small class="htjob">Job</small>' : '') : '<b>' + esc(r.name) + '</b> <small class="htnomap">ยังไม่จับคู่</small>'; }
-  function mid(r) { return r.machineId === 'ใบหน้า' ? '<span class="htface" title="ลงเวลาด้วยใบหน้าผ่าน LINE">📷 ใบหน้า</span>' : esc(r.machineId); }
+  function mid(r) { if (r.parts) return r.parts.map(function (p) { return '<span class="htsrc">' + esc(srcTag(p)) + '</span>'; }).join(' '); return r.machineId === 'ใบหน้า' ? '<span class="htface" title="ลงเวลาด้วยใบหน้าผ่าน LINE">📷 ใบหน้า</span>' : esc(r.machineId); }
   function rowCls(r) { return r.dayStatus === 'วันหยุด' && !r.kind ? 'off' : isAbsent(r) ? 'abs' : isLeave(r) ? 'lv' : r.lateMin > 0 ? 'late' : isMiss(r) || r.earlyMin > 0 ? 'mis' : ''; }
   // กล่องสิ่งที่ HR ต้องทำ (เด่นด้านบนตาราง) · UX 28/11/69: เดิมเป็นตัวเทาเล็กท้ายตาราง
   function notices(all) {
@@ -193,13 +193,42 @@
     if (ud) h += '<div class="htnote wait"><span>⏳ <b>' + ud + ' คน</b> ไม่มีเวลาสแกนวันนี้ (ไฟล์เขียนว่าขาดงาน) — ระบบยังไม่ลงให้ แตะแถวเพื่อเลือก ขาดงาน / ลา / มาทำงาน</span>' + (T.f !== 'absent' ? '<button class="btn btn-sm" data-f="absent">ดูเฉพาะรายการนี้</button>' : '') + '</div>';
     return h;
   }
+  // สแกนหน้า + สแกนนิ้ว คนเดียวกันวันเดียวกัน = 1 รายการ (ผู้ใช้เลือก 30/11/69): เข้าเร็วสุด / ออกช้าสุด · สาย จากแถวที่เข้าเร็วสุด · สถานะที่ HR เลือกใช้ก่อน (เหมือน hrtMergeDay_ ฝั่งระบบ)
+  function srcTag(r) { return r.machineId === 'ใบหน้า' ? '📷 ใบหน้า' : '👆 นิ้ว ' + r.machineId; }
+  function mergeOne(list) {
+    if (list.length === 1) return list[0];
+    var byIn = list.filter(function (r) { return r.timeIn; }).sort(function (a, b) { return a.timeIn < b.timeIn ? -1 : 1; });
+    var byOut = list.filter(function (r) { return r.timeOut; }).sort(function (a, b) { return a.timeOut > b.timeOut ? -1 : 1; });
+    var ed = list.filter(function (r) { return r.kind; }).sort(function (a, b) { return String(b.editedAt).localeCompare(String(a.editedAt)); })[0];
+    var base = ed || byIn[0] || list[0], m = Object.assign({}, base);
+    m.timeIn = byIn[0] ? byIn[0].timeIn : ''; m.timeOut = byOut[0] ? byOut[0].timeOut : '';
+    m.lateMin = ed ? Number(ed.lateMin) || 0 : (byIn[0] ? Number(byIn[0].lateMin) || 0 : 0);
+    m.earlyMin = byOut[0] ? Number(byOut[0].earlyMin) || 0 : 0;
+    m.dayStatus = list.some(function (r) { return r.dayStatus !== 'วันหยุด'; }) ? 'วันทำงาน' : 'วันหยุด';
+    m.remark = list.map(function (r) { return r.remark; }).filter(function (x, i, a) { return x && a.indexOf(x) === i && !(byIn[0] && /ขาดงาน|ไม่สแกน/.test(x)); }).join(' · ');
+    m.dept = list.map(function (r) { return r.dept; }).filter(String)[0] || '';
+    m.workTime = '';
+    m.parts = list;
+    return m;
+  }
+  function view(rows) {
+    var g = {}, out = [];
+    (rows || T.rows || []).forEach(function (r) {
+      if (!r.empId) { out.push(r); return; }
+      var k = r.empId + '|' + r.date;
+      if (!g[k]) { g[k] = []; out.push(k); }
+      g[k].push(r);
+    });
+    return out.map(function (x) { return typeof x === 'string' ? mergeOne(g[x]) : x; });
+  }
   function render() {
-    var days = uniqDays(), all = (T.rows || []).filter(function (r) { return r.date === T.day; });
+    var days = uniqDays(), all = view().filter(function (r) { return r.date === T.day; });
     var cnt = function (f) { return all.filter(function (r) { return pass(r, f); }).length; };
     var shown = all.filter(function (r) { return pass(r, T.f); });
     var head = '<h3>ลงเวลาเข้า-ออก</h3><p class="lead">นำเข้าไฟล์รายงานจากโปรแกรมเครื่องสแกน (PDF / Excel) · มาสาย และ ขาดงาน ระบบลงในหน้าการลาให้เป็นข้อมูล (ไม่ต้องอนุมัติ)</p>'
       + '<div class="pbar htbar"><button class="btn btn-sm btn-primary" id="htImport">' + icon('sheet', 16) + ' นำเข้าไฟล์ลงเวลา (PDF / Excel)</button>'
       + '<label class="htlb">เดือน <select id="htYm" aria-label="เลือกเดือน">' + monthOpts() + '</select></label>'
+      + '<button class="btn btn-sm btn-line" id="htRep">' + icon('dl', 16) + ' รายงานรายเดือน (Excel / PDF)</button>'
       + '<div class="htab"><button class="chip' + (T.tab === 'day' ? ' on' : '') + '" data-tab="day">รายวัน</button><button class="chip' + (T.tab === 'sum' ? ' on' : '') + '" data-tab="sum">สรุปทั้งเดือน</button></div></div>';
     if (!T.rows) { $('main').innerHTML = head + '<div class="panel"><span class="spinner dark"></span> กำลังโหลด…</div>'; bindTop(); return; }
     if (!days.length) { $('main').innerHTML = head + '<div class="panel muted">ยังไม่มีข้อมูลลงเวลาในเดือนนี้ — กด "นำเข้าไฟล์ลงเวลา"</div>'; bindTop(); return; }
@@ -214,7 +243,7 @@
       }).join('') || '<tr><td colspan="9" class="muted">ไม่มีรายการในตัวกรองนี้</td></tr>') + '</tbody></table></div>'
       + '<div class="htcards">' + (shown.map(function (r) {
         return '<button class="htc ' + rowCls(r) + '" data-tid="' + esc(r.id) + '"><div class="htch"><span>' + who(r) + '</span><span class="htce" aria-hidden="true">' + (r.empId ? '✎' : '🔗') + '</span></div>'
-          + '<div class="htcm">' + (r.machineId === 'ใบหน้า' ? mid(r) : 'รหัส ' + esc(r.machineId)) + (r.dept ? ' · ' + esc(r.dept) : '') + '</div>'
+          + '<div class="htcm">' + (r.machineId === 'ใบหน้า' || r.parts ? mid(r) : 'รหัส ' + esc(r.machineId)) + (r.dept ? ' · ' + esc(r.dept) : '') + '</div>'
           + '<div class="htct"><span>เข้า <b>' + esc(r.timeIn || '–') + '</b></span><span>ออก <b>' + esc(r.timeOut || '–') + '</b></span>' + (r.workTime ? '<span>ทำงาน <b>' + esc(r.workTime) + '</b></span>' : '') + ([r.otBefore, r.otAfter].filter(String).length ? '<span>OT <b>' + esc([r.otBefore, r.otAfter].filter(String).join(' / ')) + '</b></span>' : '') + '</div>'
           + (pills(r) ? '<div class="htcp">' + pills(r) + '</div>' : '') + '</button>';
       }).join('') || '<div class="panel muted">ไม่มีรายการในตัวกรองนี้</div>') + '</div>';
@@ -223,31 +252,39 @@
     if ($('htDay')) $('htDay').addEventListener('change', function () { T.day = this.value; render(); });
     on('[data-f]', 'click', function (el) { T.f = el.getAttribute('data-f'); render(); });
     on('[data-tid]', 'click', function (el) {
-      var r = T.rows.filter(function (x) { return x.id === el.getAttribute('data-tid'); })[0];
-      if (r && !r.empId) mapDialog(T.rows.filter(function (x) { return x.machineId === r.machineId; })); else editDialog(r);
+      var id = el.getAttribute('data-tid'), r = T.rows.filter(function (x) { return x.id === id; })[0], v = view().filter(function (x) { return x.id === id; })[0];
+      if (r && !r.empId) mapDialog(T.rows.filter(function (x) { return x.machineId === r.machineId; })); else editDialog(r, v && v.parts ? v : null);
     });
     if ($('htRemap')) $('htRemap').addEventListener('click', function () { mapDialog(T.rows.filter(function (r) { return !r.empId; }), true); });
     // ตัวกรองที่ใช้อยู่ไม่มีรายการ → แสดงทั้งหมด (กันหน้าว่างแบบงง ๆ)
   }
   function bindTop() {
     $('htImport').addEventListener('click', pickFile);
+    $('htRep').addEventListener('click', reportDialog);
     $('htYm').addEventListener('change', function () { if (this.value) { T.f = 'all'; loadMonth(this.value); } });
     on('[data-tab]', 'click', function (el) { T.tab = el.getAttribute('data-tab'); render(); });
   }
   // สรุปทั้งเดือนต่อคน
-  function sumHtml() {
+  // รหัส / ช่องทางลงเวลาของคนนั้นในเดือน (นิ้ว + หน้า)
+  function codeOf(s) { var t = {}, k0 = s.r.empId || 'M' + s.r.machineId; (T.rows || []).forEach(function (r) { if ((r.empId || 'M' + r.machineId) === k0) t[srcTag(r)] = 1; }); return Object.keys(t).map(function (x) { return '<span class="htsrc">' + esc(x) + '</span>'; }).join(' '); }
+  // สรุปต่อคน (ใช้ทั้งหน้าสรุปทั้งเดือนและรายงานรายเดือน)
+  function summarize(vrows) {
     var by = {};
-    T.rows.forEach(function (r) {
-      var k = r.empId || 'M' + r.machineId, s = by[k] = by[k] || { r: r, work: 0, late: 0, lateMin: 0, absent: 0, miss: 0, early: 0 };
+    vrows.forEach(function (r) {
+      var k = r.empId || 'M' + r.machineId, s = by[k] = by[k] || { r: r, work: 0, late: 0, lateMin: 0, absent: 0, miss: 0, early: 0, earlyMin: 0, wait: 0, leave: 0, src: {} };
+      (r.parts || [r]).forEach(function (p) { s.src[srcTag(p).replace(/ \d+$/, '')] = 1; });
       if (r.dayStatus === 'วันหยุด') return;
       if (r.timeIn || r.timeOut) s.work++;
-      if (r.lateMin > 0) { s.late++; s.lateMin += r.lateMin; }
-      if (undecided(r)) s.wait = (s.wait || 0) + 1; else if (isAbsent(r)) s.absent++;
-      if (isLeave(r)) s.leave = (s.leave || 0) + 1;
+      if (r.lateMin > 0) { s.late++; s.lateMin += Number(r.lateMin) || 0; }
+      if (undecided(r)) s.wait++; else if (isAbsent(r)) s.absent++;
+      if (isLeave(r)) s.leave++;
       if (isMiss(r)) s.miss++;
-      if (r.earlyMin > 0) s.early++;
+      if (r.earlyMin > 0) { s.early++; s.earlyMin += Number(r.earlyMin) || 0; }
     });
-    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return (b.absent * 3 + (b.wait || 0) * 3 + b.late) - (a.absent * 3 + (a.wait || 0) * 3 + a.late) || (b.absent * 3 + b.late) - (a.absent * 3 + a.late) || (Number(a.r.machineId) - Number(b.r.machineId)); });
+    return Object.keys(by).map(function (k) { return by[k]; });
+  }
+  function sumHtml() {
+    var list = summarize(view()).sort(function (a, b) { return (b.absent * 3 + (b.wait || 0) * 3 + b.late) - (a.absent * 3 + (a.wait || 0) * 3 + a.late) || (b.absent * 3 + b.late) - (a.absent * 3 + a.late) || (Number(a.r.machineId) - Number(b.r.machineId)); });
     var cards = '<div class="htcards">' + list.map(function (s) {
       var a = [pill('ok', 'มาทำงาน ' + s.work + ' วัน')];
       if (s.late) a.push(pill('late', '⏰ สาย ' + s.late + ' ครั้ง · ' + mm(s.lateMin)));
@@ -256,13 +293,97 @@
       if (s.leave) a.push(pill('lv', '🗓 ลา ' + s.leave + ' วัน'));
       if (s.miss) a.push(pill('warn', '⚠ ลืมสแกน ' + s.miss + ' ครั้ง'));
       if (s.early) a.push(pill('warn', '↩ ออกก่อน ' + s.early + ' ครั้ง'));
-      return '<div class="htc ' + (s.absent || s.wait ? 'abs' : s.late ? 'late' : '') + '"><div class="htch"><span>' + who(s.r) + '</span></div><div class="htcm">รหัส ' + esc(s.r.machineId) + '</div><div class="htcp">' + a.join(' ') + '</div></div>';
+      return '<div class="htc ' + (s.absent || s.wait ? 'abs' : s.late ? 'late' : '') + '"><div class="htch"><span>' + who(s.r) + '</span></div><div class="htcm">' + codeOf(s) + '</div><div class="htcp">' + a.join(' ') + '</div></div>';
     }).join('') + '</div>';
     return '<p class="hthint">' + ymLabel(T.ym) + ' · เรียงคนที่ขาด / สายมากที่สุดขึ้นก่อน</p>' + cards + '<div class="panel httab htdesk"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>มาทำงาน (วัน)</th><th>มาสาย</th><th>ขาดงาน</th><th>ลา</th><th>ลืมสแกน</th><th>ออกก่อน</th></tr></thead><tbody>'
       + list.map(function (s) {
-        return '<tr class="' + (s.absent ? 'abs' : s.late ? 'late' : '') + '"><td>' + esc(s.r.machineId) + '</td><td>' + who(s.r) + '</td><td>' + s.work + '</td><td>' + (s.late ? '<b class="neg">' + s.late + ' ครั้ง</b> · ' + mm(s.lateMin) : '') + '</td>'
+        return '<tr class="' + (s.absent ? 'abs' : s.late ? 'late' : '') + '"><td>' + codeOf(s) + '</td><td>' + who(s.r) + '</td><td>' + s.work + '</td><td>' + (s.late ? '<b class="neg">' + s.late + ' ครั้ง</b> · ' + mm(s.lateMin) : '') + '</td>'
           + '<td>' + (s.absent ? '<b class="neg">' + s.absent + ' วัน</b> ' : '') + (s.wait ? pill('wait', '⏳ รอเลือก ' + s.wait + ' วัน') : '') + '</td><td>' + (s.leave ? s.leave + ' วัน' : '') + '</td><td>' + (s.miss ? s.miss + ' ครั้ง' : '') + '</td><td>' + (s.early ? s.early + ' ครั้ง' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
+  }
+
+  // ---------- รายงานการเข้า-ออกงานรายเดือน (ผู้ใช้ขอ 30/11/69): สรุปรายคน · Excel 1 แผ่นงาน = 1 เดือน · PDF 1 เดือนเริ่มหน้าใหม่ ----------
+  var REP_HEAD = ['ลำดับ', 'ชื่อ - สกุล', 'ชื่อเล่น', 'แผนก', 'ลงเวลาด้วย', 'มาทำงาน (วัน)', 'มาสาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ออกก่อนรวม (นาที)', 'ลืมสแกน (ครั้ง)', 'ขาดงาน (วัน)', 'ไม่มีสแกน รอ HR เลือก (วัน)', 'ลา (ชม.)'];
+  var REP_NOTE = 'คนที่ลงเวลาทั้งสแกนหน้าและสแกนนิ้วในวันเดียวกัน นับเป็น 1 วัน: เวลาเข้า = เร็วสุด · เวลาออก = ช้าสุด · ลา (ชม.) = ใบลาที่อนุมัติแล้วในเดือนนั้น (ไม่รวมขาด / สาย)';
+  function repSheets(rows, months) {
+    var hrm = window.HRM || {}, idx = hrm.idx || {};
+    return months.map(function (ym) {
+      var list = summarize(view(rows.filter(function (r) { return String(r.date).slice(0, 7) === ym; })));
+      var lv = window.HRXLS && HRXLS.monthSums ? HRXLS.monthSums(ym) : {};
+      list.forEach(function (x) { var e = x.r.empId && idx[x.r.empId]; x.seq = e ? (e.isJob || /Job/.test(e.group || '') ? 5000 : 0) + (Number(e.seq) || 999) : 9999; x.p = x.r.empId && person(x.r.empId); });
+      list.sort(function (a, b) { return a.seq - b.seq || String(a.p ? a.p.name : a.r.name).localeCompare(String(b.p ? b.p.name : b.r.name), 'th'); });
+      var tot = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var out = list.map(function (x, i) {
+        var e = x.r.empId && idx[x.r.empId], lh = x.r.empId && lv[x.r.empId] ? Number(lv[x.r.empId].total) || 0 : 0;
+        var v = [x.work, x.late, x.lateMin, x.early, x.earlyMin, x.miss, x.absent, x.wait, Math.round(lh * 100) / 100];
+        v.forEach(function (n, k) { tot[k] = Math.round((tot[k] + (Number(n) || 0)) * 100) / 100; });
+        return [i + 1, x.p ? x.p.name : x.r.name + ' (ยังไม่จับคู่)', x.p ? x.p.nick || '' : '', (e && e.group) || x.r.dept || '', Object.keys(x.src).map(function (t) { return t.replace(/^\S+\s/, ''); }).join(' + ')].concat(v.map(function (n) { return n || ''; }));
+      });
+      return { ym: ym, name: ymLabel(ym), title: 'รายงานการเข้า-ออกงาน ประจำเดือน' + ymLabel(ym), sub: 'พนักงาน ' + list.length + ' คน · พิมพ์เมื่อ ' + window.thDay(new Date(), true),
+        head: REP_HEAD, rows: out, total: ['รวม', '', '', '', ''].concat(tot.map(function (n) { return n || ''; })), note: REP_NOTE };
+    });
+  }
+  function monthsBetween(a, b) { var out = [], y = +a.slice(0, 4), m = +a.slice(5, 7); while (out.length < 24) { var k = y + '-' + ('0' + m).slice(-2); out.push(k); if (k >= b) break; m++; if (m > 12) { m = 1; y++; } } return out; }
+  function reportDialog() {
+    var cur = T.ym || ymNow();
+    openModal({ color: state.dept.color, icon: 'cal', title: 'รายงานการเข้า-ออกงานรายเดือน', sub: 'สรุปรายคน · 1 เดือน = 1 แผ่นงาน (Excel) / เริ่มหน้าใหม่ (PDF)',
+      body: '<div class="pform"><div class="pf"><label for="rpFrom">ตั้งแต่เดือน</label><select id="rpFrom">' + monthOpts().replace(' selected', '').replace('value="' + cur + '"', 'value="' + cur + '" selected') + '</select></div>'
+        + '<div class="pf"><label for="rpTo">ถึงเดือน</label><select id="rpTo">' + monthOpts().replace(' selected', '').replace('value="' + cur + '"', 'value="' + cur + '" selected') + '</select></div></div>'
+        + '<p class="muted" style="font-size:13.5px;margin:8px 0 0">' + REP_NOTE + '</p><div id="rpErr" class="msg err hidden" style="margin-top:8px"></div>'
+        + '<div class="htrepb"><button type="button" class="btn btn-line" id="rpPdf">' + icon('dl', 16) + ' ดาวน์โหลด PDF</button></div>',
+      ok: 'ดาวน์โหลด Excel',
+      onOpen: function () {
+        $('rpPdf').addEventListener('click', function () {
+          var b = this; run('pdf', b).then(function (ok) { if (ok) closeModal(); });
+        });
+      },
+      submit: function () { return run('xlsx').then(function (ok) { if (ok) closeModal(); else return ''; }); } });
+    function run(kind, btn) {
+      var a = $('rpFrom').value, z = $('rpTo').value, err = $('rpErr');
+      if (a > z) { var t = a; a = z; z = t; }
+      var months = monthsBetween(a, z);
+      if (months.length > 12) { err.textContent = 'เลือกได้ไม่เกิน 12 เดือนต่อครั้ง'; err.classList.remove('hidden'); return Promise.resolve(false); }
+      err.classList.add('hidden');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner dark"></span> กำลังสร้าง PDF…'; }
+      return call('hrTimeList', state.token, months[0] + '-01', endOf(months[months.length - 1])).then(function (r) {
+        if (!r.ok) throw new Error(r.error);
+        var sheets = repSheets(r.rows || [], months), fn = 'รายงานเข้า-ออกงาน ' + (months.length > 1 ? ymLabel(months[0]) + ' – ' + ymLabel(months[months.length - 1]) : ymLabel(months[0]));
+        if (!sheets.some(function (x) { return x.rows.length; })) throw new Error('ไม่มีข้อมูลลงเวลาในช่วงเดือนที่เลือก');
+        return (kind === 'pdf' ? repPdf(sheets, fn + '.pdf') : HRXLS.attReport(sheets, fn + '.xlsx')).then(function () { return true; });
+      }).catch(function (e) { err.textContent = (e && e.message) || 'สร้างไฟล์ไม่ได้ ลองใหม่อีกครั้ง'; err.classList.remove('hidden'); return false; })
+        .then(function (ok) { if (btn) { btn.disabled = false; btn.innerHTML = icon('dl', 16) + ' ดาวน์โหลด PDF'; } return ok; });
+    }
+  }
+  // PDF: A4 แนวนอน · หน้าละไม่เกิน 18 คน · หัวตารางซ้ำทุกหน้า · ขึ้นเดือนใหม่ = หน้าใหม่
+  function repPdf(sheets, fileName) {
+    var LIB_H = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', LIB_P = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    return Promise.all([window.html2canvas ? 0 : load(LIB_H), window.jspdf ? 0 : load(LIB_P)]).then(function () {
+      var pdf = new window.jspdf.jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' }), pages = [], PER = 18;
+      sheets.forEach(function (sh) {
+        var n = Math.max(1, Math.ceil(sh.rows.length / PER));
+        for (var i = 0; i < n; i++) pages.push({ sh: sh, rows: sh.rows.slice(i * PER, (i + 1) * PER), last: i === n - 1, part: n > 1 ? ' (หน้า ' + (i + 1) + '/' + n + ')' : '' });
+      });
+      var box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-99999px;top:0;width:1120px;background:#fff;font-family:Sarabun,sans-serif;color:#111';
+      document.body.appendChild(box);
+      var td = function (v, i, b) { return '<td style="border:1px solid #9ca3af;padding:5px 6px;font-size:14px;' + (i >= 5 || i === 0 ? 'text-align:center;' : '') + (b ? 'font-weight:700;background:#fbe5d6;' : '') + '">' + esc(v) + '</td>'; };
+      var chain = Promise.resolve();
+      pages.forEach(function (pg, k) {
+        chain = chain.then(function () {
+          box.innerHTML = '<div style="padding:18px 22px"><div style="font-size:22px;font-weight:800">' + esc(pg.sh.title) + esc(pg.part) + '</div><div style="font-size:13px;color:#555;margin:2px 0 10px">' + esc(pg.sh.sub) + '</div>'
+            + '<table style="border-collapse:collapse;width:100%;table-layout:fixed"><colgroup>' + [42, 190, 80, 110, 110].map(function (w) { return '<col style="width:' + w + 'px">'; }).join('') + '</colgroup><thead><tr>' + pg.sh.head.map(function (h) { return '<th style="border:1px solid #9ca3af;background:#ccff66;padding:6px 4px;font-size:13px;line-height:1.25">' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>'
+            + (pg.rows.length ? pg.rows.map(function (r) { return '<tr>' + r.map(function (v, i) { return td(v, i); }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + pg.sh.head.length + '" style="padding:12px;text-align:center;color:#777">ไม่มีข้อมูลลงเวลาในเดือนนี้</td></tr>')
+            + (pg.last && pg.rows.length ? '<tr><td colspan="5" style="border:1px solid #9ca3af;padding:5px 8px;font-size:14px;font-weight:700;background:#fbe5d6;text-align:right">รวมทั้งเดือน</td>' + pg.sh.total.slice(5).map(function (v, i) { return td(v, i + 5, true); }).join('') + '</tr>' : '') + '</tbody></table>'
+            + (pg.last ? '<div style="font-size:12px;color:#555;margin-top:8px">หมายเหตุ: ' + esc(pg.sh.note) + '</div>' : '') + '</div>';
+          return window.html2canvas(box, { scale: 2, backgroundColor: '#ffffff', logging: false });
+        }).then(function (cv) {
+          if (k) pdf.addPage();
+          var w = 281, h = cv.height * w / cv.width; if (h > 194) { w = w * 194 / h; h = 194; }
+          pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 8, 8, w, h);
+          pdf.setFontSize(8); pdf.setTextColor(120); pdf.text((k + 1) + ' / ' + pages.length, 289, 205, { align: 'right' });
+        });
+      });
+      return chain.then(function () { pdf.save(fileName); toast('ดาวน์โหลดไฟล์ PDF แล้ว'); }, function (e) { throw e; }).then(function () { box.remove(); }, function (e) { box.remove(); throw e; });
+    });
   }
 
   // ---------- HR แก้ข้อมูลลงเวลา 1 แถว ----------
@@ -287,13 +408,15 @@
       });
     });
   }
-  function editDialog(r) {
+  function editDialog(r, mg) {
     if (!r) return;
+    var mergeNote = mg ? '<div class="htmg"><b>วันนี้ลงเวลา ' + mg.parts.length + ' ทาง — ระบบใช้เข้าเร็วสุด ' + esc(mg.timeIn || '–') + ' / ออกช้าสุด ' + esc(mg.timeOut || '–') + (mg.lateMin > 0 ? ' · สาย ' + mg.lateMin + ' นาที' : '') + '</b>'
+      + mg.parts.map(function (p) { return '<div>' + esc(srcTag(p)) + ': เข้า ' + esc(p.timeIn || '–') + ' · ออก ' + esc(p.timeOut || '–') + (p.id === r.id ? ' <small>(กำลังแก้รายการนี้)</small>' : '') + '</div>'; }).join('') + '</div>' : '';
     if (!r.empId) { toast('ยังไม่ได้จับคู่รายชื่อนี้กับทะเบียน — กด "จับคู่รายชื่อ" ก่อน'); return; }
     var p = person(r.empId) || { name: r.name };
     var fld = function (id, label, val, type, extra) { return '<div class="pf"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + '></div>'; };
     openModal({ color: state.dept.color, icon: 'cal', wide: true, title: 'แก้ข้อมูลลงเวลา · ' + p.name, sub: th(r.date) + ' · รหัสที่เครื่อง ' + r.machineId + (r.shift ? ' · กะ ' + r.shift : ''),
-      body: (r.machineId === 'ใบหน้า' ? faceInfo(r) : '<p class="muted" style="margin-top:0">ในไฟล์: เข้า ' + esc(r.timeIn || '–') + ' · ออก ' + esc(r.timeOut || '–') + (r.remark ? ' · ' + esc(r.remark) : '') + '</p>')
+      body: mergeNote + (r.machineId === 'ใบหน้า' ? faceInfo(r) : '<p class="muted" style="margin-top:0">ในไฟล์: เข้า ' + esc(r.timeIn || '–') + ' · ออก ' + esc(r.timeOut || '–') + (r.remark ? ' · ' + esc(r.remark) : '') + '</p>')
         + '<div class="pform">' + '<div class="pf"><label for="teKind">สถานะวันนี้</label><select id="teKind">' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + ((r.kind || '') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>'
         + fld('teIn', 'เวลาเข้า', r.timeIn, 'time') + fld('teOut', 'เวลาออก', r.timeOut, 'time')
         + fld('teLate', 'สาย (นาที)', r.lateMin || 0, 'number', ' min="0" inputmode="numeric"') + fld('teEarly', 'ออกก่อน (นาที)', r.earlyMin || 0, 'number', ' min="0" inputmode="numeric"')
@@ -304,7 +427,7 @@
         bindFacePhotos();
         // ลบรายการลงเวลา (ผู้ใช้ขอ 30/11/69: ช่วงทดสอบต้องลบได้)
         var mb = document.querySelector('#mBody .pform'); if (mb) mb.insertAdjacentHTML('afterend', '<button type="button" class="btn btn-sm" id="teDel" style="margin-top:12px;color:#b91c1c;border-color:#fca5a5">' + icon('trash', 15) + ' ลบรายการลงเวลานี้</button>');
-        var db = $('teDel'); if (db) db.addEventListener('click', function () {
+        var db = $('teDel'); if (db && mg) db.innerHTML = icon('trash', 15) + ' ลบเฉพาะรายการ ' + esc(srcTag(r)); if (db) db.addEventListener('click', function () {
           ask({ title: 'ลบรายการลงเวลานี้?', text: p.name + ' · ' + th(r.date) + '\nเข้า ' + (r.timeIn || '–') + ' · ออก ' + (r.timeOut || '–') + (r.machineId === 'ใบหน้า' ? '\nรูปที่ถ่ายตอนลงเวลาจะถูกลบด้วย' : '') + '\n"มาสาย / ขาดงาน" ที่ระบบลงให้จากรายการนี้จะหายด้วย', ok: 'ลบรายการ', tone: 'danger' }).then(function (ok) {
             if (!ok) return;
             db.disabled = true; db.innerHTML = '<span class="spinner dark"></span> กำลังลบ…';
@@ -461,6 +584,8 @@
     '.httab tr.click{cursor:pointer}.httab tr.click:hover td{background:#eef2ff}.httab tr.click:hover .htec{color:var(--c,#0891b2)}.httab tr.lv td{background:#f5f3ff}.htedit{color:#4338ca;background:#e0e7ff;border-radius:6px;padding:1px 6px}.httab tr.off td{color:#94a3b8}.httab tr.abs td{background:#fef2f2}.httab tr.late td{background:#fff7ed}.httab tr.mis td{background:#fffbeb}.htnomap{color:#b45309;background:#fef3c7;border-radius:6px;padding:1px 6px}.htjob{color:#c2410c}',
     '.htsum{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:8px}.htsum div{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.htsum b{display:block;font-size:20px}.htsum span{font-size:13px;color:#475569}.htsum .late b{color:#c2410c}.htsum .abs b{color:#dc2626}',
     '.htmap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.htmr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 10px;border-top:1px solid var(--line)}.htmr:first-child{border-top:0}.htmr.need{background:#fffbeb}.htpk{flex:1 1 300px;max-width:380px;min-width:220px}.htq{width:100%;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.htq:focus{outline:none;border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}.htmr.need .htq{border-color:#f59e0b}.htdd{margin-top:4px;max-height:260px;overflow:auto;border:1.5px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.08)}.htop{display:block;width:100%;text-align:left;border:0;border-top:1px solid #f1f5f9;background:#fff;padding:10px 12px;min-height:42px;font:inherit;cursor:pointer;color:inherit}.htop:first-child{border-top:0}.htop:hover,.htop.kb{background:#eff6ff}.htop.on{font-weight:700;color:var(--c)}.htop.none{color:#64748b;font-size:14px}.htnone{padding:10px 12px;color:#64748b;font-size:14px}@media(max-width:560px){.htpk{max-width:none;min-width:0;flex-basis:100%}}',
+    '.htrepb{margin-top:12px;display:flex;justify-content:flex-start}.htrepb .btn{min-height:44px}',
+    '.htsrc{display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;margin:1px 0}.htmg{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}.htmg b{display:block;margin-bottom:2px}',
     '.htface{display:inline-block;background:#dbeafe;color:#1e40af;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap}.htfbox{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.htfg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.htfi{display:flex;flex-direction:column;gap:3px;font-size:14px}.htfi .btn{align-self:flex-start;margin-top:4px}.htfimg img{width:100%;max-width:240px;border-radius:10px;margin-top:4px;display:block}@media (max-width:560px){.htfg{grid-template-columns:1fr}}',
     '.htp{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;margin:1px 0}.htp.ok{background:#dcfce7;color:#166534}.htp.bad{background:#fee2e2;color:#b91c1c}.htp.lv{background:#ede9fe;color:#5b21b6}.htp.late{background:#ffedd5;color:#c2410c}.htp.warn{background:#fef3c7;color:#92400e}.htp.wait{background:#fff7ed;color:#c2410c;border:1px dashed #fb923c}.htp.off{background:#f1f5f9;color:#475569}.htp.edit{background:#e0e7ff;color:#3730a3}.htrm{color:#475569;font-size:13px}',
     '.htec{width:28px;text-align:center;color:#64748b}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.hthint{margin:2px 2px 8px;color:#475569;font-size:13px}',

@@ -258,6 +258,37 @@
       return save(wb, 'สรุปการลา ขาด มาสาย ' + MONTHS[m - 1] + ' ' + (y + 543) + '.xlsx').then(function () { return people.length; });
     }).then(function (n) { toast('ดาวน์โหลดตารางสรุปการลา ' + MONTHS[m - 1] + ' แล้ว (' + n + ' คน)'); });
   };
+  X.monthSums = function (ym) { var o = {}; monthModel(ym).people.forEach(function (x) { o[x.p.id] = x.sum; }); return o; };
+  // รายงานเข้า-ออกงานรายเดือน (hrtime.js): 1 แผ่นงาน = 1 เดือน · sheets = [{name, title, sub, head, rows, total, note}]
+  X.attReport = function (sheets, fileName) {
+    return lib().then(function () {
+      var wb = new window.ExcelJS.Workbook();
+      sheets.forEach(function (sh) {
+        var n = sh.head.length, ws = wb.addWorksheet(String(sh.name).slice(0, 31), { views: [{ state: 'frozen', ySplit: 3 }],
+          pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '3:3' } });
+        ws.mergeCells(1, 1, 1, n); var t = ws.getCell(1, 1); t.value = sh.title; t.font = { name: FONT, size: 24, bold: true }; t.alignment = { vertical: 'middle' }; ws.getRow(1).height = 36;
+        ws.mergeCells(2, 1, 2, n); var u = ws.getCell(2, 1); u.value = sh.sub; u.font = { name: FONT, size: 15, color: { argb: 'FF555555' } };
+        var hr = ws.getRow(3); hr.height = 48;
+        sh.head.forEach(function (h, i) { var c = hr.getCell(i + 1); c.value = h; c.font = { name: FONT, size: 15, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; fill(c, C_HEAD); border(c); });
+        var w = sh.head.map(function (h, i) { return i < 5 ? Math.max(7, Math.min(wl(h), 14) + 3) : 11; });
+        var put = function (r, vals, bold) {
+          var row = ws.getRow(r);
+          vals.forEach(function (v, i) {
+            var c = row.getCell(i + 1); c.value = v === '' ? null : v; border(c);
+            c.font = { name: FONT, size: 16, bold: !!bold }; c.alignment = { vertical: 'middle', horizontal: i === 0 || i >= 5 ? 'center' : 'left', wrapText: true };
+            if (bold) fill(c, C_SUM);
+            if (i > 0 && i < 5) w[i] = Math.max(w[i], Math.min(wl(v), 45) * 1.05 + 3);
+          });
+        };
+        sh.rows.forEach(function (r, k) { put(k + 4, r); });
+        if (sh.rows.length) { put(sh.rows.length + 4, sh.total, true); ws.mergeCells(sh.rows.length + 4, 1, sh.rows.length + 4, 5); ws.getCell(sh.rows.length + 4, 1).value = 'รวมทั้งเดือน'; ws.getCell(sh.rows.length + 4, 1).alignment = { horizontal: 'right', vertical: 'middle' }; }
+        else { ws.mergeCells(4, 1, 4, n); var e = ws.getCell(4, 1); e.value = 'ไม่มีข้อมูลลงเวลาในเดือนนี้'; e.font = { name: FONT, size: 16, color: { argb: 'FF777777' } }; }
+        var nr = Math.max(sh.rows.length, 0) + 6; ws.mergeCells(nr, 1, nr, n); var c2 = ws.getCell(nr, 1); c2.value = 'หมายเหตุ: ' + sh.note; c2.font = { name: FONT, size: 14 }; c2.alignment = { wrapText: true, vertical: 'top' }; ws.getRow(nr).height = 40;
+        w.forEach(function (x, i) { ws.getColumn(i + 1).width = x; });
+      });
+      return save(wb, fileName);
+    }).then(function () { toast('ดาวน์โหลดไฟล์ Excel แล้ว'); });
+  };
   // ตารางเดียวกันบนหน้าจอ (ท้ายหน้าการลา / ขาด / มาสาย) · all = แสดงทุกคน (ปกติแสดงเฉพาะคนที่มีรายการในเดือนนั้น)
   X.monthHtml = function (ym, all) {
     var M0 = monthModel(ym), e = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };

@@ -255,7 +255,7 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
 // ลบแถวลงเวลา 1 แถว: รูปที่ถ่าย + มาสาย / ขาด ที่ระบบลงให้จากแถวนี้ + ตัวแถว
 function hrcDeleteTimeRow_(ss, row, now) {
   [row.inPhoto, row.outPhoto].forEach(function (id) { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
-  if (row.empId) hrtSyncLeaves_(ss, [Object.assign({}, row, { lateMin: 0, kind: '', dayStatus: 'วันหยุด' })], now);
+  if (row.empId) hrtSyncLeaves_(ss, [Object.assign({}, row, { lateMin: 0, kind: '', dayStatus: 'วันหยุด', _gone: true })], now);   // แถวอื่นของวันนั้น (สแกนนิ้ว) ยังนับต่อ
   var r = row._row ? row : hrById_(purRead_(ss, 'hr_time'), row.id);
   if (r && r._row) purSheet_(ss, 'hr_time').deleteRow(r._row);
   hrcBump_('HRC_RV');
