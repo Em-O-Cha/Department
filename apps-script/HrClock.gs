@@ -145,7 +145,8 @@ function hrClockInit(idToken) {
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 // ลงทะเบียนใบหน้าครั้งแรก: descs = รหัสใบหน้าหลายรูปที่หน้าเว็บถ่ายจนมั่นใจ (3–8 รูป)
-function hrClockEnroll(idToken, empId, descs, photo) {
+// redo = ลงทะเบียนใหม่ทับของเดิมของตัวเอง ภายใน 30 นาทีหลังลงทะเบียน (ทดสอบสแกนแล้วไม่ผ่าน, ผู้ใช้ขอ 29/11/69)
+function hrClockEnroll(idToken, empId, descs, photo, redo) {
   try {
     var u = hrcUser_(idToken), b = hrcBook_();
     var list = (Array.isArray(descs) ? descs : []).map(hrcDesc_).filter(Boolean);
@@ -157,18 +158,31 @@ function hrClockEnroll(idToken, empId, descs, photo) {
       if (cfg.emps.indexOf(String(empId)) < 0) return { ok: false, error: 'ชื่อนี้ยังไม่ได้เปิดให้ลงเวลาด้วยใบหน้า — ติดต่อฝ่ายบุคคล' };
       var emp = hrById_(purRead_(ss, 'hr_emps'), String(empId));
       if (!emp || emp.status === 'ลาออก') return { ok: false, error: 'ไม่พบชื่อนี้ในทะเบียนพนักงาน' };
-      if (faces.some(function (f) { return f.lineUserId === u.id; })) return { ok: false, error: 'บัญชี LINE นี้ลงทะเบียนไว้แล้ว — ปิดแล้วเปิดหน้าใหม่' };
-      if (faces.some(function (f) { return f.empId === emp.id; })) return { ok: false, error: 'ชื่อนี้มีคนลงทะเบียนไว้แล้ว — ถ้าไม่ใช่คุณ แจ้งฝ่ายบุคคลให้ล้างข้อมูล' };
-      var dup = faces.filter(function (f) { var fs = hrcFaces_(f); return list.some(function (d) { return hrcBest_(fs, d) < HRC_OTHER_; }); })[0];
+      var mine = faces.filter(function (f) { return f.lineUserId === u.id; })[0];
+      if (mine && !(redo && mine.empId === emp.id && hrcRecent_(mine))) return { ok: false, error: redo ? 'ลงทะเบียนใหม่ได้ภายใน 30 นาทีหลังลงทะเบียนเท่านั้น — แจ้งฝ่ายบุคคลให้ล้างข้อมูลใบหน้า' : 'บัญชี LINE นี้ลงทะเบียนไว้แล้ว — ปิดแล้วเปิดหน้าใหม่' };
+      if (!mine && faces.some(function (f) { return f.empId === emp.id; })) return { ok: false, error: 'ชื่อนี้มีคนลงทะเบียนไว้แล้ว — ถ้าไม่ใช่คุณ แจ้งฝ่ายบุคคลให้ล้างข้อมูล' };
+      var dup = faces.filter(function (f) { if (mine && f.empId === mine.empId) return false; var fs = hrcFaces_(f); return list.some(function (d) { return hrcBest_(fs, d) < HRC_OTHER_; }); })[0];
       if (dup) return { ok: false, error: 'ใบหน้านี้ลงทะเบียนเป็นชื่ออื่นไว้แล้ว — ติดต่อฝ่ายบุคคล' };
       var now = purNow_(), pid = hrcSavePhoto_(b.dept, photo, (emp.nickname || emp.fullName) + '_ลงทะเบียนใบหน้า_' + now.slice(0, 10));
       purWrite_(ss, 'hr_faces', { id: emp.id, empId: emp.id, name: emp.fullName, lineUserId: u.id, lineName: purClean_(u.name, 80),
         faces: JSON.stringify(list.map(function (d) { return d.map(function (x) { return Math.round(x * 10000) / 10000; }); })), photo: pid, enrolledAt: now, lastUsedAt: '' });
-      purLogWrite_(ss, 'ลงทะเบียนใบหน้าลงเวลา', 'hr_faces', emp.id, (emp.nickname || emp.fullName) + ' · LINE ' + u.name + ' · ' + list.length + ' รูป');
+      purLogWrite_(ss, mine ? 'ลงทะเบียนใบหน้าใหม่ (หลังทดสอบไม่ผ่าน)' : 'ลงทะเบียนใบหน้าลงเวลา', 'hr_faces', emp.id, (emp.nickname || emp.fullName) + ' · LINE ' + u.name + ' · ' + list.length + ' รูป');
       hrcBump_('HRC_VER');
       rcTouchDept_('HR');
       return { ok: true, emp: hrcEmpOut_(emp) };
     });
+  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+function hrcRecent_(f) { var t = new Date(String(f.enrolledAt || '').replace(' ', 'T') + '+07:00').getTime(); return isFinite(t) && Date.now() - t < 30 * 60000; }
+// ทดสอบสแกน (ไม่บันทึกเวลา): เทียบใบหน้ากับที่ลงทะเบียนไว้ที่เซิร์ฟเวอร์ — ให้พนักงานรู้ว่าใช้ได้จริง (ผู้ใช้ขอ 29/11/69)
+function hrClockTest(idToken, desc) {
+  try {
+    var u = hrcUser_(idToken), d = hrcDesc_(desc);
+    if (!d) return { ok: false, error: 'อ่านใบหน้าไม่ได้ — ทดสอบใหม่อีกครั้ง' };
+    var me = purRead_(hrcBook_().ss, 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
+    if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า — ปิดแล้วเปิดหน้าใหม่' };
+    var dist = hrcBest_(hrcFaces_(me), d);
+    return { ok: true, match: dist <= HRC_MATCH_, score: hrcScore_(dist), canRedo: hrcRecent_(me) };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 // เวลาตอนกดปุ่มสแกน (ผู้ใช้ห่วงว่าโหลดนานแล้วจะสาย 27/11/69): หน้าเว็บขอเวลานี้ทันทีที่กด → ลงเวลาตามเวลาที่กด ถ้าส่งผลภายใน 3 นาที

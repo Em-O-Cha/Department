@@ -67,6 +67,17 @@
   .rg { margin-top: 8px; background: #fff; color: #991b1b; border: 1.5px solid #fca5a5; border-radius: 10px; padding: 8px 12px; font: 700 15px Sarabun, sans-serif; min-height: 44px; width: 100%; }
   .nil { color: #64748b; font-size: 14px; }
   .busy .box { background: #fff; border-radius: 16px; padding: 20px 22px; text-align: center; max-width: 300px; }
+  /* ลงทะเบียนทีละท่า (29/11/69) */
+  .steps .pose div, .steps .pose span { background: none; padding: 0; border-radius: 0; }
+  .steps .pose { background: rgba(255,255,255,.97); color: var(--ink); border-radius: 16px; padding: 12px 14px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+  .pchips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; } .steps .pchips span { font-size: 13px; padding: 3px 10px; border-radius: 99px; background: #e2e8f0; color: #475569; font-weight: 700; }
+  .steps .pchips .cur { background: #dbeafe; color: #1e40af; } .steps .pchips .ok { background: #dcfce7; color: #166534; }
+  .pbig { font-size: 21px; font-weight: 800; } .psub { font-size: 15px; color: #334155; min-height: 1.4em; }
+  .pcd { font-size: 44px; font-weight: 800; color: var(--ok); line-height: 1; min-height: 44px; }
+  .steps .pose .perr { background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; border-radius: 10px; padding: 8px 10px; font-size: 14.5px; text-align: left; }
+  .pgo { border: 0; border-radius: 14px; min-height: 54px; font: 800 18px Sarabun, sans-serif; color: #fff; background: var(--ok); width: 100%; }
+  .pre { border: 1.5px solid #cbd5e1; border-radius: 12px; min-height: 44px; font: 700 15px Sarabun, sans-serif; color: #334155; background: #fff; width: 100%; }
+  .pshot { display: flex; align-items: center; gap: 10px; justify-content: center; } .pshot img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 3px solid var(--ok); } .pshot b { color: #166534; font-size: 17px; }
   .busy b { display: block; font-size: 17px; } .busy small { color: var(--mut); }
 </style>
 </head>
@@ -252,7 +263,9 @@
       + '<button class="btn ' + (stage === 'in' ? '' : stage === 'out' ? 'out' : 'sec') + '" id="go" disabled>📷 ' + (stage === 'in' ? 'สแกนหน้า เข้างาน' : stage === 'out' ? 'สแกนหน้า ออกงาน' : 'สแกนออกงานใหม่') + '</button>'
       + '<div class="hint" id="goHint"></div>'
       + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 ขอลา / ดูวันลาคงเหลือ</a>' : '')
+      + '<button type="button" class="pre" id="tTest" style="margin-top:4px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>'
       + '</div>');
+    $('tTest').onclick = function () { testIntro(false); };
     S.stage = stage;
     tick();
     $('go').onclick = function () { scan(stage === 'in' ? 'in' : 'out'); };
@@ -372,7 +385,7 @@
     show('<div class="top"><small>ลงเวลาเข้า-ออกงาน</small><div class="who"><div class="av">👤</div><div><b>ลงทะเบียนใบหน้าครั้งแรก</b><span>ทำครั้งเดียว ใช้เวลาประมาณ 1 นาที</span></div></div></div>'
       + '<div class="bd"><div><b>1. เลือกชื่อของคุณ</b></div><input class="search" id="q" placeholder="ค้นหาชื่อ / ชื่อเล่น" aria-label="ค้นหาชื่อ"><div class="plist" id="pl"></div>'
       + '<div><b>2. ยินยอมให้เก็บข้อมูลใบหน้า</b></div><label class="chk"><input type="checkbox" id="ok"><span>ข้าพเจ้ายินยอมให้บริษัทเก็บข้อมูลใบหน้าและตำแหน่ง ณ เวลาลงเวลา เพื่อใช้ยืนยันการเข้า-ออกงานเท่านั้น ข้อมูลเก็บในระบบฝ่ายบุคคล ไม่เปิดเผยต่อผู้อื่น และขอให้ลบได้ทุกเมื่อผ่านฝ่ายบุคคล</span></label>'
-      + '<button class="btn out" id="start" disabled>📷 เริ่มถ่ายหน้า</button><div class="msg info" style="font-size:14px">ถอดหน้ากาก / หมวก / แว่นกันแดด ยืนในที่สว่าง แสงอยู่ด้านหน้า ระบบจะถ่ายหลายรูปจนมั่นใจเอง</div>' + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 จะขอลา? กดที่นี่ (ไม่ต้องลงทะเบียนหน้า)</a>' : '') + '</div>');
+      + '<button class="btn out" id="start" disabled>📷 เริ่มถ่ายหน้า</button><div class="msg info" style="font-size:14px">ถอดหน้ากาก / หมวก / แว่นกันแดด ยืนในที่สว่าง แสงอยู่ด้านหน้า ถ่ายทีละท่า 3 ท่า (หน้าตรง · หันซ้าย · หันขวา) แล้วทดสอบสแกน 1 ครั้ง</div>' + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 จะขอลา? กดที่นี่ (ไม่ต้องลงทะเบียนหน้า)</a>' : '') + '</div>');
     var draw = function () {
       var q = $('q').value.trim().toLowerCase();
       $('pl').innerHTML = d.people.filter(function (p) { return !q || (p.name + ' ' + p.nick).toLowerCase().indexOf(q) >= 0; }).map(function (p) {
@@ -388,53 +401,157 @@
     $('q').oninput = draw; $('ok').onchange = upd; draw(); upd();
     $('start').onclick = function () { enroll(d.people.filter(function (p) { return p.id === sel; })[0]); };
   }
-  // ถ่ายหลายมุมจนระบบมั่นใจ: 6 รูป แต่ละรูปต้องเป็นหน้าเดียวกัน (ระยะห่างรหัสใบหน้า ≤ 0.45) ตาเปิด หน้าใหญ่พอ
-  var POSES = [['มองตรงที่กล้อง', ''], ['มองตรงที่กล้อง', 'ค้างไว้'], ['หันซ้ายเล็กน้อย', 'หันแค่นิดเดียว ให้เห็นหน้าทั้งหมด'], ['หันขวาเล็กน้อย', 'หันแค่นิดเดียว ให้เห็นหน้าทั้งหมด'], ['เงยหน้าเล็กน้อย', ''], ['มองตรงที่กล้องอีกครั้ง', 'ใกล้เสร็จแล้ว']];
-  function enroll(p) {
-    var run = ++S.run, got = [], last = 0, photo = '', tries = 0;
-    $('vCam').classList.remove('hidden'); $('mask').className = 'mask';
+  // ลงทะเบียนทีละท่า (ผู้ใช้ขอ 29/11/69: เดิมถ่ายรัว 6 รูปจนอ่านคำแนะนำไม่ทัน) — หน้าตรง → หันซ้าย → หันขวา
+  // แต่ละท่า: อ่านคำแนะนำ → กด "พร้อมแล้ว" → จัดท่าให้ถูก → นับ 3-2-1 → ถ่าย 2 รูป → เห็นรูป ✓ แล้วกด "ถัดไป" เอง · จบด้วยการทดสอบสแกน
+  var POSES = [
+    { k: 'c', ic: '🙂', t: 'หน้าตรง', s: 'มองตรงที่กล้อง ให้หน้าอยู่กลางวงรี' },
+    { k: 'l', ic: '⬅️', t: 'หันหน้าไปทางซ้ายเล็กน้อย', s: 'หันแค่นิดเดียว ยังเห็นตาทั้ง 2 ข้าง' },
+    { k: 'r', ic: '➡️', t: 'หันหน้าไปทางขวาเล็กน้อย', s: 'หันแค่นิดเดียว ยังเห็นตาทั้ง 2 ข้าง' }
+  ];
+  // หันซ้าย / ขวาแค่ไหน: ตำแหน่งปลายจมูกเทียบกึ่งกลางระหว่างตา (หารด้วยระยะห่างตา) · ใกล้ 0 = หน้าตรง
+  function yaw(lm) {
+    var p = lm.positions, avg = function (a, b) { var x = 0; for (var i = a; i < b; i++) x += p[i].x; return x / (b - a); };
+    var l = avg(36, 42), r = avg(42, 48), w = Math.abs(r - l) || 1;
+    return (p[30].x - (l + r) / 2) / w;
+  }
+  function poseCard(html) { $('steps').innerHTML = '<div class="pose">' + html + '</div>'; }
+  function poseChips(i, got) {
+    return '<div class="pchips">' + POSES.map(function (x, j) { return '<span class="' + (got[j] ? 'ok' : j === i ? 'cur' : '') + '">' + (got[j] ? '✓ ' : (j + 1) + '. ') + esc(x.t.replace('หันหน้าไปทาง', 'หัน').replace('เล็กน้อย', '')) + '</span>'; }).join('') + '</div>';
+  }
+  function enroll(p, redo) {
+    var run = ++S.run, got = [], shots = [], side = 0;
+    $('vCam').classList.remove('hidden'); $('mask').className = 'mask'; $('dots').classList.add('hidden');
     camUi('กำลังเปิดกล้อง…', 'ครั้งแรกอาจใช้เวลาโหลดระบบตรวจใบหน้า 5–10 วินาที'); steps([]);
-    var dots = function () { $('dots').classList.remove('hidden'); $('dots').innerHTML = POSES.map(function (x, i) { return '<i class="' + (i < got.length ? 'on' : '') + '"></i>'; }).join(''); };
     $('camCancel').onclick = function () { closeCam(); regPage(); };
-    Promise.all([loadFace(), openCam()]).then(function () {
-      dots();
+    Promise.all([loadFace(), openCam()]).then(function () { intro(0); }).catch(function (e) { regFail(camErr(e)); });
+    // ① คำแนะนำของท่า — ยังไม่ถ่าย จนกว่าจะกด "พร้อมแล้ว"
+    function intro(i) {
+      if (run !== S.run) return;
+      var x = POSES[i]; $('mask').className = 'mask';
+      camUi('ท่าที่ ' + (i + 1) + ' จาก ' + POSES.length, 'อ่านคำแนะนำ แล้วกด "พร้อมแล้ว"');
+      poseCard(poseChips(i, got) + '<div class="pbig">' + x.ic + ' ' + esc(x.t) + '</div><div class="psub">' + esc(x.s) + '</div>'
+        + '<button type="button" class="pgo" id="pGo">📸 พร้อมแล้ว — ถ่ายท่านี้</button>');
+      $('pGo').onclick = function () { aim(i); };
+    }
+    // ② จัดท่า: หน้าเดียว ใหญ่พอ ตาเปิด + มุมถูก ค้างไว้ → นับ 3-2-1 → ถ่าย
+    function aim(i) {
+      var x = POSES[i], okSince = 0, n = 0, t0 = Date.now(), caps = [];
+      poseCard(poseChips(i, got) + '<div class="pbig">' + x.ic + ' ' + esc(x.t) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><div class="pcd" id="pCd"></div>');
       var loop = function () {
         if (run !== S.run) return;
-        if (++tries > 900) { closeCam(); return regFail('ใช้เวลานานเกินไป — ยืนในที่สว่าง ถอดหน้ากาก แล้วลองใหม่'); }
-        var pose = POSES[got.length];
-        detect(true).then(function (x) {
+        if (Date.now() - t0 > 45000) return fail('ยังจับท่านี้ไม่ได้ — ยืนในที่สว่าง ถอดหน้ากาก แล้วกด "ลองท่านี้อีกครั้ง"');
+        detect(true).then(function (r) {
           if (run !== S.run) return;
-          if (x.err) { $('mask').className = 'mask bad'; camUi(x.err, pose[0]); return setTimeout(loop, 120); }
-          $('mask').className = 'mask good'; camUi(pose[0], pose[1] || 'ค้างไว้ ระบบจะถ่ายให้เอง');
-          if (x.ear < 0.22) { camUi('ลืมตาค้างไว้', pose[0]); return setTimeout(loop, 100); }
-          if (x.score < 0.8 || Date.now() - last < 700) return setTimeout(loop, 80);
-          var d = Array.from(x.f.descriptor);
-          var far = got.some(function (g) { return dist(g, d) > 0.45; });
-          if (far) {   // ไม่เหมือนรูปก่อนหน้า = คนละคน / ภาพเพี้ยน → เริ่มนับใหม่
-            got = []; photo = ''; dots(); camUi('เริ่มใหม่ — ให้มีคนเดียวในกล้อง', 'ภาพไม่ตรงกับรูปก่อนหน้า'); last = Date.now(); return setTimeout(loop, 400);
-          }
-          got.push(d); last = Date.now(); if (got.length === 1) photo = snap(480);
-          dots();
-          if (got.length >= POSES.length) return save();
-          setTimeout(loop, 80);
+          var bad = function (m) { okSince = 0; $('mask').className = 'mask bad'; $('pHint').textContent = m; $('pCd').textContent = ''; camUi(x.t, m); setTimeout(loop, 120); };
+          if (r.err) return bad(r.err);
+          if (r.ear < 0.22) return bad('ลืมตาค้างไว้');
+          var y = yaw(r.f.landmarks), a = Math.abs(y);
+          if (x.k === 'c' && a > 0.12) return bad('หันหน้าตรงเข้าหากล้อง');
+          if (x.k !== 'c' && a < 0.14) return bad(x.k === 'l' ? 'หันไปทางซ้ายอีกนิด' : 'หันไปทางขวาอีกนิด');
+          if (x.k !== 'c' && a > 0.6) return bad('หันมากเกินไป — หันกลับมานิดหนึ่ง');
+          if (x.k === 'r' && side && Math.sign(y) === side) return bad('หันไปอีกด้าน (ทางขวา)');
+          if (r.score < 0.75) return bad('ภาพไม่ชัด — หันหน้าเข้าหาแสง');
+          $('mask').className = 'mask good';
+          if (!okSince) okSince = Date.now();
+          var left = 3 - Math.floor((Date.now() - okSince) / 700);
+          if (left > 0) { $('pHint').textContent = 'ดีมาก ค้างไว้…'; $('pCd').textContent = left; camUi(x.t, 'ค้างไว้ กำลังจะถ่าย'); return setTimeout(loop, 80); }
+          // ถ่าย 2 รูปในท่านี้ ต้องเป็นหน้าเดียวกับท่าก่อน ๆ
+          var d = Array.from(r.f.descriptor), all = [].concat.apply([], got.filter(Boolean)).concat(caps);
+          if (all.some(function (g) { return dist(g, d) > 0.45; })) return fail('ภาพท่านี้ไม่เหมือนท่าก่อนหน้า (อาจหันมากไป หรือมีคนอื่นในกล้อง) — กด "ลองท่านี้อีกครั้ง"');
+          caps.push(d); if (!shots[i]) shots[i] = snap(360);
+          $('pCd').textContent = '📸';
+          if (caps.length < 2) return setTimeout(loop, 250);
+          got[i] = caps; if (x.k === 'l') side = Math.sign(y);
+          done(i);
         }).catch(function () { setTimeout(loop, 200); });
       };
-      var save = function () {
-        // มั่นใจ = ทุกคู่ห่างกันไม่เกิน 0.45 (ตรวจซ้ำที่เซิร์ฟเวอร์อีกชั้น)
-        closeCam(); busy('กำลังบันทึกใบหน้า…');
-        S.tokP.then(function (tok) { return call('hrClockEnroll', [tok, p.id, got, photo]); }).then(function (r) {
-          unbusy();
-          if (!r || !r.ok) return regFail((r && r.error) || 'บันทึกไม่สำเร็จ');
-          S.d.registered = true; S.d.emp = r.emp; S.d.rec = null; S.d.cached = false; lsSet('clk_d', null);
-          home('<div class="msg info"><b>ลงทะเบียนใบหน้าเรียบร้อย ✓</b>ต่อไปกด "สแกนหน้า เข้างาน" ได้เลย</div>');
-        }).catch(function (e) { unbusy(); regFail('เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่'); });
+      var fail = function (m) {
+        $('mask').className = 'mask bad'; camUi(x.t, 'ยังไม่ได้รูปท่านี้');
+        poseCard(poseChips(i, got) + '<div class="perr">' + esc(m) + '</div><button type="button" class="pgo" id="pAgain">↻ ลองท่านี้อีกครั้ง</button>');
+        $('pAgain').onclick = function () { aim(i); };
       };
       loop();
-    }).catch(function (e) { regFail(camErr(e)); });
+    }
+    // ③ ได้รูปท่านี้แล้ว — ให้เห็นรูป แล้วกดไปท่าถัดไปเอง (ไม่รีบ)
+    function done(i) {
+      var last = i === POSES.length - 1;
+      $('mask').className = 'mask good'; camUi('✓ ได้รูป "' + POSES[i].t.replace('เล็กน้อย', '') + '" แล้ว', last ? 'ครบ 3 ท่าแล้ว' : 'กดปุ่มด้านล่างเพื่อไปท่าถัดไป');
+      poseCard(poseChips(i + 1, got) + '<div class="pshot"><img src="' + shots[i] + '" alt=""><b>✓ ' + esc(POSES[i].t) + '</b></div>'
+        + '<button type="button" class="pgo" id="pNext">' + (last ? '💾 บันทึกใบหน้า แล้วทดสอบสแกน' : 'ถัดไป: ' + POSES[i + 1].ic + ' ' + esc(POSES[i + 1].t) + ' →') + '</button>'
+        + '<button type="button" class="pre" id="pRe">↻ ถ่ายท่านี้ใหม่</button>');
+      $('pRe').onclick = function () { got[i] = null; shots[i] = null; if (i === 1) side = 0; aim(i); };
+      $('pNext').onclick = function () { if (last) save(); else intro(i + 1); };
+    }
+    function save() {
+      var all = [].concat.apply([], got), photo = shots[0];
+      closeCam(); busy('กำลังบันทึกใบหน้า…');
+      S.tokP.then(function (tok) { return call('hrClockEnroll', [tok, p.id, all, photo, !!redo]); }).then(function (r) {
+        unbusy();
+        if (!r || !r.ok) return regFail((r && r.error) || 'บันทึกไม่สำเร็จ');
+        S.d.registered = true; S.d.emp = r.emp; S.d.rec = null; S.d.cached = false; lsSet('clk_d', null);
+        S.enrolled = p;
+        testIntro(true);
+      }).catch(function () { unbusy(); regFail('เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่'); });
+    }
   }
   function regFail(m) {
     show('<div class="done"><div class="ck x">✕</div><h2>ลงทะเบียนไม่สำเร็จ</h2><div class="msg err" style="width:100%;text-align:left">' + esc(m) + '</div><button class="btn out" id="again">ลองใหม่</button></div>');
     $('again').onclick = regPage;
+  }
+  // ---------- ทดสอบสแกน (ไม่บันทึกเวลา) — ให้รู้ว่าระบบจำหน้าได้จริงก่อนใช้งาน (ผู้ใช้ขอ 29/11/69) ----------
+  function testIntro(fresh) {
+    show('<div class="done">' + (fresh ? '<div class="ck">✓</div><h2>บันทึกใบหน้าแล้ว</h2>' : '<div class="ck" style="background:var(--blue)">🧪</div><h2>ทดสอบสแกนหน้า</h2>')
+      + '<div class="msg info" style="width:100%;text-align:left"><b>' + (fresh ? 'ขั้นสุดท้าย: ทดสอบว่าระบบจำหน้าคุณได้' : 'ตรวจว่าระบบจำหน้าคุณได้') + '</b>สแกนหน้า 1 ครั้งแบบตอนลงเวลาจริง (มองกล้อง แล้วกะพริบตา 1 ครั้ง)<br>การทดสอบ<u>ไม่บันทึกเวลา</u>เข้า-ออกงาน</div>'
+      + '<button class="btn out" id="tGo">📷 ทดสอบสแกนหน้า</button>'
+      + '<button class="btn sec" id="tSkip">' + (fresh ? 'ข้ามไปก่อน (ทดสอบทีหลังได้)' : 'กลับหน้าลงเวลา') + '</button></div>');
+    $('tGo').onclick = testScan;
+    $('tSkip').onclick = function () { S.enrolled = null; home(); };
+  }
+  function testScan() {
+    var run = ++S.run;
+    $('vCam').classList.remove('hidden'); $('dots').classList.add('hidden'); $('mask').className = 'mask';
+    camUi('กำลังเปิดกล้อง…', ''); steps([]);
+    $('camCancel').onclick = function () { closeCam(); testIntro(!!S.enrolled); };
+    Promise.all([loadFace(), openCam()]).then(function () {
+      var st = { open: false, closed: false, blink: false }, t0 = Date.now();
+      var loop = function () {
+        if (run !== S.run) return;
+        if (Date.now() - t0 > 30000) { closeCam(); return testResult({ ok: false, error: 'หมดเวลา — ลองใหม่ในที่สว่าง หันหน้าตรง แล้วกะพริบตา 1 ครั้ง' }); }
+        detect(st.blink).then(function (x) {
+          if (run !== S.run) return;
+          if (x.err) { $('mask').className = 'mask bad'; camUi(x.err, ''); return setTimeout(loop, 120); }
+          $('mask').className = 'mask good';
+          if (!st.blink) { if (x.ear > 0.25) { if (st.closed) st.blink = true; else st.open = true; } else if (x.ear < 0.2 && st.open) st.closed = true; }
+          else if (x.f.descriptor && x.ear > 0.24) {
+            var desc = Array.from(x.f.descriptor); closeCam(); busy('กำลังตรวจใบหน้ากับที่ลงทะเบียนไว้…');
+            return S.tokP.then(function (tok) { return call('hrClockTest', [tok, desc]); }).then(function (r) { unbusy(); testResult(r || {}); })
+              .catch(function (e) { unbusy(); testResult({ ok: false, error: nice(e) }); });
+          }
+          camUi(st.blink ? 'ดีมาก — มองกล้องค้างไว้' : 'กะพริบตา 1 ครั้ง', 'ทดสอบเท่านั้น · ไม่บันทึกเวลา');
+          steps([[true, 'พบใบหน้า'], [st.blink, st.blink ? 'กะพริบตาแล้ว' : 'รอกะพริบตา']]);
+          setTimeout(loop, 60);
+        }).catch(function () { setTimeout(loop, 200); });
+      };
+      loop();
+    }).catch(function (e) { closeCam(); testResult({ ok: false, error: camErr(e) }); });
+  }
+  function testResult(r) {
+    var p = S.enrolled, can = !!(r.canRedo && p);
+    if (r.ok && r.match) {
+      show('<div class="done"><div class="ck">✓</div><h2>ระบบจำหน้าคุณได้แล้ว</h2><div class="tm" style="font-size:34px">ตรง ' + esc(r.score) + '%</div>'
+        + '<div class="msg info" style="width:100%;text-align:left"><b>พร้อมใช้งาน ✓</b>ต่อไปกด "สแกนหน้า เข้างาน" ได้เลย (ต้องอยู่ในพื้นที่บริษัท)</div>'
+        + '<button class="btn out" id="tHome">ไปหน้าลงเวลา</button></div>');
+      S.enrolled = null; $('tHome').onclick = function () { home(); }; return;
+    }
+    var noMatch = r.ok && !r.match;
+    show('<div class="done"><div class="ck x">✕</div><h2>' + (noMatch ? 'ระบบยังจำหน้าคุณไม่ได้' : 'ทดสอบไม่สำเร็จ') + '</h2>' + (noMatch ? '<div class="tm" style="font-size:30px;color:#991b1b">ตรง ' + esc(r.score) + '%</div>' : '')
+      + '<div class="msg err" style="width:100%;text-align:left">' + (noMatch ? '<b>ลองทำแบบนี้</b>ถอดหน้ากาก / หมวก / แว่นกันแดด · ยืนในที่สว่าง แสงอยู่ด้านหน้า · หันหน้าตรง ให้หน้าเต็มวงรี' + (can ? '<br>ถ้าทดสอบแล้วยังไม่ผ่าน กด "ลงทะเบียนใบหน้าใหม่"' : '<br>ถ้ายังไม่ผ่าน แจ้งฝ่ายบุคคลให้ล้างข้อมูลใบหน้า แล้วลงทะเบียนใหม่') : esc(r.error || 'ลองใหม่อีกครั้ง')) + '</div>'
+      + '<button class="btn out" id="tAgain">↻ ทดสอบอีกครั้ง</button>'
+      + (can ? '<button class="btn sec" id="tRedo">📷 ลงทะเบียนใบหน้าใหม่</button>' : '')
+      + '<button class="btn sec" id="tHome">กลับหน้าลงเวลา</button></div>');
+    $('tAgain').onclick = testScan;
+    if (can) $('tRedo').onclick = function () { enroll(p, true); };
+    $('tHome').onclick = function () { S.enrolled = null; home(); };
   }
 
   boot();
