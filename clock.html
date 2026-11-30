@@ -87,6 +87,11 @@
   .ptime.late b { color: #9a3412; } .pnote { font-size: 14px; color: #475569; } .pnote.warn { color: #9a3412; font-weight: 700; }
   .today .phb { border: 1.5px solid #93c5fd; background: #fff; color: var(--blue); border-radius: 10px; font: 700 14.5px Sarabun, sans-serif; min-height: 44px; padding: 0 12px; margin-left: 8px; cursor: pointer; }
   .today div { align-items: center; } .today .tv { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; text-align: right; }
+  .today .phs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 0 0; }
+  .pht { border: 1.5px solid var(--line); border-radius: 12px; background: #fff; padding: 6px; display: flex; flex-direction: column; gap: 4px; font: 700 14px Sarabun, sans-serif; color: var(--ink); cursor: pointer; text-align: center; min-height: 44px; }
+  .pht:disabled { cursor: default; background: #f8fafc; } .pht .im { display: grid; place-items: center; width: 100%; height: 110px; border-radius: 8px; background: #e2e8f0; color: #64748b; font-weight: 400; font-size: 13px; overflow: hidden; }
+  .pht img { width: 100%; height: 100%; object-fit: cover; display: block; } .pht .im.no { border: 1.5px dashed #cbd5e1; background: #f8fafc; }
+  .pht .mini { width: 22px; height: 22px; border-width: 3px; margin: 0; }
   .rph { width: 150px; height: 150px; object-fit: cover; border-radius: 16px; border: 3px solid var(--ok); }
   .phv { position: fixed; inset: 0; background: rgba(15,23,42,.82); z-index: 30; display: grid; place-items: center; padding: 16px; }
   .phv .box { background: #fff; border-radius: 18px; padding: 14px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; text-align: center; }
@@ -317,7 +322,7 @@
     show('<div class="top"><small>ลงเวลาเข้า-ออกงาน</small><div class="who"><div class="av">' + esc((e.nick || e.name).slice(0, 1)) + '</div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div></div>'
       + '<div class="bd">' + (note || '')
       + '<div class="clock"><div class="t" id="clk">' + esc(d.now) + '</div><div class="d">' + thDate(d.today) + (day.unknown ? '' : day.work ? ' · เข้างาน ' + esc(day.inT) + ' น. · ออก ' + esc(day.outT) + ' น.' : ' · ไม่ใช่วันทำงาน (ไม่นับสาย)') + '</div></div>'
-      + '<div class="today"><b>วันนี้</b><div><span>เข้างาน</span><span class="tv">' + (r.timeIn ? esc(r.timeIn) + ' น. ' + lateTag + phBtn('in', r) : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div><div><span>ออกงาน</span><span class="tv">' + (r.timeOut ? esc(r.timeOut) + ' น.' + earlyTag + phBtn('out', r) : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div></div>'
+      + '<div class="today"><b>วันนี้</b><div><span>เข้างาน</span><span class="tv">' + (r.timeIn ? esc(r.timeIn) + ' น. ' + lateTag : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div><div><span>ออกงาน</span><span class="tv">' + (r.timeOut ? esc(r.timeOut) + ' น.' + earlyTag : '<span class="nil">ยังไม่ได้ลง</span>') + '</span></div>' + phStrip(r) + '</div>'
       + (stage === 'done' ? '<div class="msg info"><b>วันนี้ลงเวลาครบแล้ว ✓</b>ถ้าออกงานจริงช้ากว่าที่บันทึก กด "สแกนออกงานใหม่" ได้</div>' : '')
       + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
       + '<button class="btn ' + (stage === 'in' ? '' : stage === 'out' ? 'out' : 'sec') + '" id="go" disabled>📷 ' + (stage === 'in' ? 'สแกนหน้า เข้างาน' : stage === 'out' ? 'สแกนหน้า ออกงาน' : 'สแกนออกงานใหม่') + '</button>'
@@ -327,6 +332,7 @@
       + '</div>');
     $('tTest').onclick = function () { testIntro(false); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-ph]'), function (b) { b.onclick = function () { showPhoto(b.getAttribute('data-ph')); }; });
+    phLoad(r);
     S.stage = stage;
     tick();
     $('go').onclick = function () { scan(stage === 'in' ? 'in' : 'out'); };
@@ -336,7 +342,36 @@
   // รูปที่ถ่ายจากเครื่องนี้จำไว้ในเครื่อง (เฉพาะวันนี้) · ไม่มีในเครื่อง = ขอจากระบบ (เฉพาะรูปของตัวเอง)
   function phGet(date, kind) { var c = lsGet('clk_ph'); return c && c.date === date ? c[kind] || '' : ''; }
   function phPut(date, kind, url) { var c = lsGet('clk_ph'); if (!c || c.date !== date) c = { date: date }; c[kind] = url; lsSet('clk_ph', c); }
-  function phBtn(kind, r) { return r.timeIn && (r[kind + 'Ph'] || phGet(S.d.today, kind)) ? '<button type="button" class="phb" data-ph="' + kind + '" aria-label="ดูรูปลงเวลา' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + '">📷 ดูรูป</button>' : ''; }
+  // รูปเข้า + ออก แสดงพร้อมกันเป็นภาพเล็ก 2 ช่อง (ผู้ใช้ขอ 30/11/69) · แตะ = ดูภาพใหญ่
+  function phHas(kind, r) { return !!(r[kind === 'in' ? 'timeIn' : 'timeOut'] && (r[kind + 'Ph'] || phGet(S.d.today, kind))); }
+  function phTile(kind, r) {
+    var tm = r[kind === 'in' ? 'timeIn' : 'timeOut'], nm = kind === 'in' ? 'เข้างาน' : 'ออกงาน', loc = phGet(S.d.today, kind), im;
+    if (!tm) im = '<span class="im no">ยังไม่ได้ลง</span>';
+    else if (!phHas(kind, r)) im = '<span class="im no">ไม่มีรูป</span>';
+    else if (loc) im = '<span class="im"><img src="' + loc + '" alt="รูป' + nm + '"></span>';
+    else if (S.phErr && S.phErr[kind]) im = '<span class="im">โหลดรูปไม่ได้<br>แตะเพื่อลองใหม่</span>';
+    else im = '<span class="im"><span class="spin mini"></span></span>';
+    return '<button type="button" class="pht" data-ph="' + kind + '"' + (phHas(kind, r) ? ' aria-label="ดูรูปลงเวลา' + nm + ' ภาพใหญ่"' : ' disabled') + '>' + im + '<span>📷 ' + nm + (tm ? ' ' + esc(tm) + ' น.' : '') + '</span></button>';
+  }
+  function phStrip(r) { return r.timeIn ? '<div class="phs">' + phTile('in', r) + phTile('out', r) + '</div>' : ''; }
+  // รูปที่ไม่มีในเครื่อง → โหลดจากระบบเงียบ ๆ (ไม่ขึ้นหน้าต่างรอ) แล้วใส่ลงช่อง
+  function phLoad(r) {
+    S.phReq = S.phReq || {}; S.phErr = S.phErr || {};
+    ['in', 'out'].forEach(function (k) {
+      if (!phHas(k, r) || phGet(S.d.today, k) || S.phReq[k] || S.phErr[k]) return;
+      S.phReq[k] = S.tokP.then(function (tok) { return call('hrClockMyPhoto', [tok, k]); }).then(function (x) {
+        if (!x || !x.ok) throw new Error((x && x.error) || '');
+        phPut(x.date || S.d.today, k, x.url);
+      }).catch(function () { S.phErr[k] = 1; }).then(function () {
+        S.phReq[k] = null; phRedraw(k);
+      });
+    });
+  }
+  function phRedraw(k) {
+    var b = document.querySelector('.pht[data-ph="' + k + '"]'); if (!b) return;
+    var t = document.createElement('div'); t.innerHTML = phTile(k, S.d.rec || {}); var n = t.firstChild;
+    b.parentNode.replaceChild(n, b); n.onclick = function () { showPhoto(k); };
+  }
   function phView(title, body) {
     $('phT').textContent = title; $('phB').innerHTML = body; $('vPh').classList.remove('hidden'); $('phX').focus();
     var close = function () { $('vPh').classList.add('hidden'); document.removeEventListener('keydown', key); };
@@ -346,11 +381,12 @@
   function showPhoto(kind) {
     var r = S.d.rec || {}, t = (kind === 'in' ? 'รูปลงเวลาเข้างาน' : 'รูปลงเวลาออกงาน') + ' · ' + (kind === 'in' ? r.timeIn : r.timeOut) + ' น.', loc = phGet(S.d.today, kind);
     if (loc) return phView(t, '<img src="' + loc + '" alt="' + esc(t) + '">');
+    if (S.phErr) S.phErr[kind] = 0;
     busy('กำลังโหลดรูป…');
     S.tokP.then(function (tok) { return call('hrClockMyPhoto', [tok, kind]); }).then(function (x) {
       unbusy();
       if (!x || !x.ok) return phView(t, '<div class="msg err"><b>เปิดรูปไม่ได้</b>' + esc((x && x.error) || 'ลองใหม่อีกครั้ง') + '</div>');
-      phPut(x.date || S.d.today, kind, x.url); phView(t, '<img src="' + x.url + '" alt="' + esc(t) + '">');
+      phPut(x.date || S.d.today, kind, x.url); phRedraw(kind); phView(t, '<img src="' + x.url + '" alt="' + esc(t) + '">');
     }).catch(function (e) { unbusy(); phView(t, '<div class="msg err"><b>เปิดรูปไม่ได้</b>' + esc(nice(e)) + '</div>'); });
   }
   function hmOf(ms) { var d = new Date(Number(ms) + 7 * 3600000); return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2); }
