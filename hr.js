@@ -1096,7 +1096,9 @@
     else if (q.rep === 'profile') ctl = '<select id="rEmp">' + H.data.emps.map(function (e) { return '<option value="' + e.id + '"' + (q.rEmp === e.id ? ' selected' : '') + '>' + esc(empLabel(e)) + '</option>'; }).join('') + '</select>';
     else if (q.rep === 'card') {
       var ty = +t.slice(0, 4); q.rY = q.rY || String(ty);
-      ctl = '<select id="rEmp" aria-label="พนักงาน"><option value="*"' + (q.rEmp === '*' ? ' selected' : '') + '>ทุกคนที่ทำงานอยู่ (1 คน / หน้า)</option>' + H.data.emps.filter(function (e) { return e.status !== 'ลาออก' || e.id === q.rEmp; }).map(function (e) { return '<option value="' + e.id + '"' + (q.rEmp === e.id ? ' selected' : '') + '>' + esc(empLabel(e)) + '</option>'; }).join('') + '</select>'
+      if (!q.rEmp || (q.rEmp !== '*' && !emp(q.rEmp))) q.rEmp = (active()[0] || {}).id || '*';
+      ctl = '<input type="search" id="rQ" class="hcq" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / รหัส / แผนก" aria-label="ค้นหาพนักงาน" autocomplete="off">'
+        + '<select id="rEmp" aria-label="พนักงาน"><option value="*"' + (q.rEmp === '*' ? ' selected' : '') + '>ทุกคนที่ทำงานอยู่ (1 คน / หน้า)</option>' + H.data.emps.filter(function (e) { return e.status !== 'ลาออก' || e.id === q.rEmp; }).map(function (e) { return '<option value="' + e.id + '" data-k="' + esc(cardKey(e)) + '"' + (q.rEmp === e.id ? ' selected' : '') + '>' + esc(empLabel(e)) + (e.group ? ' · ' + esc(e.group) : '') + '</option>'; }).join('') + '</select>'
         + '<select id="rY" aria-label="ปี">' + [ty + 1, ty, ty - 1, ty - 2].map(function (y) { return '<option value="' + y + '"' + (q.rY === String(y) ? ' selected' : '') + '>ปี ' + (y + 543) + '</option>'; }).join('') + '</select>';
     }
     else if (q.rep !== 'docs') ctl = '<label class="pchk">ตั้งแต่ <input type="date" id="rFrom" value="' + q.rFrom + '"></label><label class="pchk">ถึง <input type="date" id="rTo" value="' + q.rTo + '"></label>';
@@ -1107,6 +1109,7 @@
     on('[data-rep]', 'click', function (el) { q.rep = el.getAttribute('data-rep'); report(); }, $('main'));
     var read = function () { ['rSt', 'rG', 'rB', 'rEmp', 'rFrom', 'rTo', 'rY'].forEach(function (id) { if ($(id)) q[id] = v(id); }); if ($('rAll')) q.rAll = $('rAll').checked; };
     $('rGo').addEventListener('click', function () { read(); run(); });
+    if (q.rep === 'card') cardBind(read);
     $('rPrint').addEventListener('click', function () {
       var old = document.title; document.title = 'HR_' + (REPS.filter(function (r) { return r[0] === q.rep; })[0] || [])[1] + '_' + t;
       window.print(); setTimeout(function () { document.title = old; }, 1500);
@@ -1188,6 +1191,26 @@
   }
   // ==================== บัตรบันทึกการลา FM-HR-01-12 (ผู้ใช้ส่งแบบฟอร์ม Excel 30/11/69) ====================
   // เปิดดูทุกครั้ง = ดึงข้อมูลพนักงาน + การลาของปีนั้นจากระบบใหม่ (ไม่ใช้ของที่ค้างในหน้า) · นับเฉพาะใบลาที่อนุมัติแล้ว
+  // ค้นหาพนักงานในบัตรบันทึกการลา (ผู้ใช้ขอ 30/11/69): พิมพ์แล้วกรองรายชื่อ เลือกคนแรกที่ตรงและแสดงบัตรทันที · เปลี่ยนชื่อ / ปี = แสดงทันที (ไม่ต้องกดดูรายงาน)
+  function cardNorm(t) { return String(t || '').toLowerCase().replace(/[\s.()\-_/·]+/g, '').replace(/[ัิ-ฺ็-๎]/g, ''); }
+  function cardKey(e) { return cardNorm([e.fullName, e.nickname, e.code, e.group, e.position].join(' ')); }
+  function cardBind(read) {
+    var sel = $('rEmp'), qi = $('rQ'), tm = null, go = function () { read(); run(); };
+    sel.addEventListener('change', go); $('rY').addEventListener('change', go);
+    qi.addEventListener('input', function () {
+      var k = cardNorm(qi.value), first = null, n = 0;
+      Array.prototype.forEach.call(sel.options, function (o) {
+        var hit = o.value === '*' ? !k : (!k || o.getAttribute('data-k').indexOf(k) >= 0);
+        o.hidden = !hit; o.disabled = !hit; if (hit && o.value !== '*') { n++; if (!first) first = o; }
+      });
+      qi.classList.toggle('none', !!k && !n);
+      qi.title = k ? (n ? 'พบ ' + n + ' คน' : 'ไม่พบชื่อนี้') : '';
+      clearTimeout(tm);
+      if (!k || !first || (sel.selectedOptions[0] && !sel.selectedOptions[0].hidden && sel.value !== '*')) return;
+      tm = setTimeout(function () { sel.value = first.value; go(); }, 350);
+    });
+    qi.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); var o = Array.prototype.filter.call(sel.options, function (x) { return !x.hidden && x.value !== '*'; })[0]; if (o) { clearTimeout(tm); sel.value = o.value; go(); } } });
+  }
   function cardRun() {
     var q = H.q, out = $('rOut'), y = q.rY || H.data.today.slice(0, 4);
     pageSize('portrait');
@@ -1209,6 +1232,13 @@
         + (list.map(function (e) { return cardHtml(e, y, r.leaves); }).join('') || '<div class="panel">ยังไม่มีพนักงาน</div>');
     }).catch(onServerError);
   }
+  // ช่วงวันที่สั้น ๆ ให้อยู่ในช่องเดียว: "12–13 เม.ย. 69" / "28 เม.ย.–2 พ.ค. 69"
+  var THM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function cardRange(a, b) {
+    var p = function (x) { return { d: +x.slice(8, 10), m: +x.slice(5, 7) - 1, y: String(+x.slice(0, 4) + 543).slice(2) }; }, A = p(a), B = p(b);
+    if (A.y !== B.y) return A.d + ' ' + THM[A.m] + A.y + '–' + B.d + ' ' + THM[B.m] + B.y;
+    return A.d + (A.m !== B.m ? ' ' + THM[A.m] : '') + '–' + B.d + ' ' + THM[B.m] + ' ' + B.y;
+  }
   function nextWorkDay(iso) { var dh = dayHrs(), d = iso; for (var i = 0; i < 14; i++) { d = addDays(d, 1); var w = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)).getDay(); if (dh[w] > 0) return d; } return addDays(iso, 1); }
   var CARD_COL = { personal: 'ก', sick: 'ป', vacation: 'พ', absent: 'ข' };
   function cardHtml(e, y, all) {
@@ -1221,15 +1251,15 @@
       var back = Number(l.minutes) > 0 ? l.dateFrom : nextWorkDay(l.dateTo || l.dateFrom), multi = l.dateTo && l.dateTo !== l.dateFrom;
       var why = (CARD_COL[l.type] ? '' : LT[l.type] || l.type) + (l.reason ? (CARD_COL[l.type] ? '' : ' · ') + l.reason : '');
       if (l.type === 'absent' && !l.reason) why = 'ขาดงาน';
-      return '<tr><td class="c">' + th(l.dateFrom) + (multi ? '<small>ถึง ' + th(l.dateTo) + '</small>' : '') + '</td><td class="c">' + th(back) + '</td><td class="c b">' + r2(h) + '</td>'
+      return '<tr><td class="c' + (multi ? ' rg' : '') + '" title="' + esc(th(l.dateFrom) + (multi ? ' – ' + th(l.dateTo) : '')) + '">' + (multi ? cardRange(l.dateFrom, l.dateTo) : th(l.dateFrom)) + '</td><td class="c">' + th(back) + '</td><td class="c b">' + r2(h) + '</td>'
         + ['personal', 'sick', 'vacation', 'absent'].map(function (k) { return '<td class="c' + (l.type === k ? ' on' : '') + '">' + (l.type === k || cum[k] ? r2(cum[k]) : '') + '</td>'; }).join('')
-        + '<td></td><td></td><td></td><td></td><td class="why">' + esc(why) + '</td></tr>';
+        + '<td></td><td></td><td></td><td></td><td class="why" title="' + esc(why) + '">' + esc(why) + '</td></tr>';
     });
     var PER = 30, pages = [], i = 0;
     do { pages.push(rows.slice(i, i + PER)); i += PER; } while (i < rows.length);
     var qd = function (k) { var h = quotaOf(e, k, y); return h == null ? null : h; };
     var vac = qd('vacation'), vd = vac == null ? null : Math.floor(vac / std + 1e-9), vh = vac == null ? null : r2(vac - vd * std);
-    var dayTxt = function (k, label) { var h = qd(k); return label + ' ' + (h == null ? '–' : r2(h / std)) + ' วัน/ปี'; };
+    var dayTxt = function (k, label) { var h = qd(k); return label + ' ' + (h == null ? '–' : r2(h / std) + ' วัน (' + r2(h) + ' ชม.)') + '/ปี'; };
     var et = String(e.empType || ''), daily = /รายวัน/.test(et), monthly = /รายเดือน/.test(et);
     var fm = H.data.settings.fmCard || 'FM-HR-01-12 Rev.00 เริ่มใช้วันที่ 1/11/2025';
     var left = function (k) { var h = qd(k); if (h == null) return ''; var rem = r2(h - cum[k]); return '<span>' + LT[k] + ' ใช้ ' + r2(cum[k]) + ' / ' + r2(h) + ' ชม. · <b class="' + (rem < 0 ? 'neg' : '') + '">' + (rem < 0 ? 'เกิน ' + r2(-rem) : 'เหลือ ' + r2(rem)) + ' ชม.</b></span>'; };
@@ -1242,11 +1272,11 @@
         + '<div class="hc-info"><div class="hc-kv">'
         + '<div><span>ชื่อ - สกุล :</span><b>' + esc(e.fullName) + (e.nickname ? ' (' + esc(e.nickname) + ')' : '') + '</b></div><div><span>ตำแหน่ง :</span><b>' + esc(e.position || '') + '</b></div>'
         + '<div><span>วันที่เริ่มปฏิบัติงาน :</span><b>' + th(e.startDate) + '</b></div><div><span>แผนก :</span><b>' + esc([e.group, e.building].filter(Boolean).join(' / ')) + '</b></div>'
-        + '<div><span>ที่อยู่บริษัท :</span><b>62/54-56 ม.3 ต.คลองหนึ่ง อ.คลองหลวง จ.ปทุมธานี</b></div><div><span>ลาออก :</span><b>' + (e.endDate ? th(e.endDate) : '') + '</b></div>'
+        + '<div><span>ที่อยู่บริษัท :</span><b>62/54-56 ม.3 ต.คลองหนึ่ง อ.คลองหลวง ปทุมธานี</b></div><div><span>ลาออก :</span><b>' + (e.endDate ? th(e.endDate) : '') + '</b></div>'
         + '<div><span>เบอร์โทรศัพท์ :</span><b>' + esc(e.phone || '') + '</b></div><div class="hc-pay"><span>' + (daily ? '☑' : '☐') + ' รายวัน</span><span>' + (monthly ? '☑' : '☐') + ' รายเดือน</span></div>'
         + '<div class="hc-q"><span>ลาพักผ่อนได้ <u>' + (vd == null ? '&nbsp;–&nbsp;' : vd) + '</u> วัน <u>' + (vh == null ? '&nbsp;–&nbsp;' : vh) + '</u> ชั่วโมง</span><span>' + dayTxt('sick', 'ลาป่วย') + '</span><span>' + dayTxt('personal', 'ลากิจ') + '</span></div>'
         + '</div><div class="hc-ph">' + photo(e, 'hc-img') + '</div></div>'
-        + '<table class="hc-t"><colgroup><col style="width:11%"><col style="width:10%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col></colgroup>'
+        + '<table class="hc-t"><colgroup><col style="width:10.5%"><col style="width:9.5%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:5%"><col style="width:6%"><col style="width:9.5%"><col style="width:9.5%"><col style="width:9%"><col></colgroup>'
         + '<thead><tr><th rowspan="2">วันที่เริ่มลา</th><th>กำหนดวันมา</th><th>ลาครั้งนี้</th><th colspan="5"><u>รวมลาตั้งแต่ต้นปี</u> <small>(ชม.)</small></th><th>ลายมือชื่อ</th><th>ลายมือชื่อ</th><th>ลายมือชื่อ</th><th rowspan="2">สาเหตุที่ลา</th></tr>'
         + '<tr><th>ปฏิบัติงาน</th><th>(ชั่วโมง)</th><th>ก</th><th>ป</th><th>พ</th><th>ข</th><th>W-F-H</th><th>พนักงาน</th><th>หัวหน้างาน</th><th>กรรมการ</th></tr></thead>'
         + '<tbody>' + pr.join('') + blanks + '</tbody></table>'
@@ -1641,17 +1671,18 @@
     '.hpr{display:flex;gap:16px;align-items:flex-start;margin:8px 0}.hprimg{width:130px;height:163px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;display:inline-grid;place-items:center;background:#e2e8f0;font-size:40px;color:#64748b}',
     '.hkt{border-collapse:collapse;font-size:12.5px;flex:1}.hkt.full{width:100%}.hkt th{text-align:left;font-weight:600;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;padding:4px 8px;width:30%}.hkt td{border:1px solid #cbd5e1;padding:4px 8px}.hh{font-size:13px;margin:12px 0 4px;padding-left:8px;border-left:4px solid var(--c)}',
     '@media (max-width:700px){.hkvs{grid-template-columns:1fr}.hquota{grid-template-columns:repeat(3,1fr)}.hgrid{grid-template-columns:1fr}}',
+    '.hcq{min-width:260px;flex:1 1 260px;max-width:420px}.hcq.none{border-color:#dc2626!important;background:#fef2f2}',
     '.hcnote{background:#ecfdf5;border:1px solid #86efac;color:#166534;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}',
     '.hlcard{background:#fff;color:#000;max-width:800px;margin:0 auto 18px;padding:18px 20px;border:1px solid #cbd5e1;border-radius:6px;font-family:Sarabun,"TH Sarabun New",sans-serif;font-size:13px}',
     '.hc-top{display:grid;grid-template-columns:62px 1fr auto;gap:10px;align-items:start;border-bottom:1.5px solid #000;padding-bottom:6px}.hc-logo{width:60px;height:60px;object-fit:contain}.hc-co{display:flex;flex-direction:column;line-height:1.35;font-size:12.5px}.hc-co b{font-size:15px}',
     '.hc-fm{text-align:right;display:flex;flex-direction:column;gap:2px;font-size:11.5px}.hc-fm b{font-size:14px}.hc-title{text-align:center;font-weight:700;font-size:17px;margin:8px auto 6px;border:1.5px solid #16a34a;border-radius:8px;width:max-content;padding:2px 26px}',
-    '.hc-info{display:grid;grid-template-columns:1fr 96px;gap:10px;align-items:start;margin-bottom:6px}.hc-kv{display:grid;grid-template-columns:1.25fr 1fr;gap:3px 14px}.hc-kv>div{display:flex;gap:6px;align-items:baseline;min-width:0}.hc-kv span{font-weight:700;white-space:nowrap}.hc-kv b{font-weight:400;border-bottom:1px dotted #64748b;flex:1;min-height:1.2em;overflow-wrap:anywhere}',
-    '.hc-pay{gap:16px!important}.hc-pay span{font-weight:400!important}.hc-q{grid-column:1 / -1;display:flex;gap:18px;flex-wrap:wrap}.hc-q span{font-weight:700}.hc-q u{display:inline-block;min-width:26px;text-align:center;font-weight:400}',
+    '.hc-info{display:grid;grid-template-columns:1fr 96px;gap:10px;align-items:start;margin-bottom:6px}.hc-kv{display:grid;grid-template-columns:1.45fr 1fr;gap:3px 14px}.hc-kv>div{display:flex;gap:6px;align-items:baseline;min-width:0}.hc-kv span{font-weight:700;white-space:nowrap}.hc-kv b{font-weight:400;border-bottom:1px dotted #64748b;flex:1;min-width:0;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.hc-pay{gap:16px!important}.hc-pay span{font-weight:400!important}.hc-q{grid-column:1 / -1;display:flex;gap:14px;white-space:nowrap}.hc-q span{font-weight:700}.hc-q u{display:inline-block;min-width:26px;text-align:center;font-weight:400}',
     '.hc-img{width:92px;height:115px;object-fit:cover;border:1px solid #94a3b8;display:inline-grid;place-items:center;background:#f1f5f9;font-size:28px;color:#64748b}',
-    '.hc-t{width:100%;border-collapse:collapse;table-layout:fixed}.hc-t th,.hc-t td{border:1px solid #000;padding:2px 3px;font-size:11.5px;vertical-align:middle}.hc-t th{font-weight:600;background:#fff;line-height:1.2}.hc-t th small{font-weight:400}.hc-t td{height:21px}.hc-t td small{display:block;font-size:9.5px;color:#334155}.hc-t .c{text-align:center}.hc-t .b{font-weight:700}.hc-t td.on{background:#fef9c3;font-weight:700}.hc-t .why{font-size:10.5px;line-height:1.2;overflow-wrap:anywhere}',
+    '.hc-t{width:100%;border-collapse:collapse;table-layout:fixed}.hc-t th,.hc-t td{border:1px solid #000;padding:1px 2px;font-size:11px;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hc-t th{font-weight:600;background:#fff;line-height:1.15;height:20px;font-size:10.5px;letter-spacing:-.2px}.hc-t th small{font-weight:400}.hc-t td{height:20px;line-height:1}.hc-t .c{text-align:center}.hc-t .b{font-weight:700}.hc-t td.on{background:#fef9c3;font-weight:700}.hc-t .why{font-size:10.5px;text-align:left}.hc-t td.rg{font-size:9.5px;letter-spacing:-.3px;text-overflow:clip}',
     '.hc-sum{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:12px}.hc-note{display:flex;gap:8px;margin-top:6px;font-size:11.5px;line-height:1.45}',
     '@media (max-width:700px){.hlcard{padding:10px;font-size:12px}.hc-top{grid-template-columns:44px 1fr}.hc-logo{width:42px;height:42px}.hc-fm{grid-column:1 / -1;text-align:left}.hc-info{grid-template-columns:1fr 70px}.hc-kv{grid-template-columns:1fr}.hc-img{width:68px;height:85px}.hc-t th,.hc-t td{font-size:9.5px;padding:1px}.hlcard{overflow-x:auto}.hc-t{min-width:640px}}',
-    '@media print{.hlcard{border:0;border-radius:0;padding:0;margin:0;max-width:none;break-after:page;font-size:10.5pt}.hlcard:last-child{break-after:auto}.hc-t th,.hc-t td{font-size:9pt}.hc-t td{height:17px}.hc-info{margin-bottom:4px}.hc-title{margin:5px auto 4px}.hc-t tr{break-inside:avoid}.hc-kv,.hc-q{font-size:10.5pt}}',
+    '@media print{.hlcard{border:0;border-radius:0;padding:0;margin:0;max-width:none;break-after:page;font-size:10.5pt}.hlcard:last-child{break-after:auto}.hc-t th,.hc-t td{font-size:9pt}.hc-t td,.hc-t th{height:17px;font-size:8.5pt}.hc-t td.rg{font-size:7pt}.hc-info{margin-bottom:4px}.hc-title{margin:5px auto 4px}.hc-t tr{break-inside:avoid}.hc-kv,.hc-q{font-size:10pt}}',
     '@media print{.hrt{font-size:7.5pt}.hrt th{font-size:7pt}.hrimg{width:38px;height:48px}.hrt tr{break-inside:avoid}.hkt{font-size:9pt}.hh{font-size:10pt}}'
   ].join('\n');
   document.head.appendChild(css);
