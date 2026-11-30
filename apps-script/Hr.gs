@@ -523,20 +523,26 @@ function hrDashboard_(dept, from, to) {
   pendAll.forEach(function (l) { if (!(l.dateFrom <= to && (l.dateTo || l.dateFrom) >= from)) return; var pt = hrLeavePart_(l, st, from, to); pend.n++; pend.h = Math.round((pend.h + pt.h) * 100) / 100; pend.d = Math.round((pend.d + pt.d) * 100) / 100; });
   var leaves = allApproved.filter(function (l) { return l.dateFrom <= to && (l.dateTo || l.dateFrom) >= from; });
   var r2 = function (x) { return Math.round(x * 100) / 100; };
-  var byType = {}, perEmp = {}, pidx = null;
+  var byType = {}, perEmp = {}, pidx = null, lateEmp = {}, lateSum = { times: 0, minutes: 0 };
+  var pOf = function (id) { if (!pidx) { pidx = {}; hrPeople_(ss).forEach(function (e) { pidx[e.id] = e; }); } return pidx[id] || {}; };
   leaves.forEach(function (l) {
     var k = HR_LEAVE_TYPES_[l.type] || l.type;
     var pt = hrLeavePart_(l, st, from, to);
-    if (l.type !== 'late' && !pt.h && !pt.d) return;   // ไม่มีวันทำงานในช่วง (เช่น ตรงวันหยุด)
+    // มาสาย แยกเป็นตารางของตัวเอง ไม่ปนกับการลา / ขาด (ผู้ใช้ขอ 30/11/69)
+    if (l.type === 'late') {
+      var lp = pOf(l.empId), lo = lateEmp[l.empId] = lateEmp[l.empId] || { id: l.empId, name: (lp.fullName || '-') + (lp.isJob ? ' (Job)' : ''), times: 0, minutes: 0 };
+      lo.times++; lo.minutes += Number(l.minutes) || 0; lateSum.times++; lateSum.minutes += Number(l.minutes) || 0;
+      return;
+    }
+    if (!pt.h && !pt.d) return;   // ไม่มีวันทำงานในช่วง (เช่น ตรงวันหยุด)
     byType[k] = byType[k] || { name: k, days: 0, dayN: 0, hours: 0, times: 0, minutes: 0 };
     byType[k].days += Number(l.days) || 0; byType[k].dayN = r2(byType[k].dayN + pt.d); byType[k].hours = r2(byType[k].hours + pt.h); byType[k].times++; byType[k].minutes += Number(l.minutes) || 0;
-    if (l.type === 'sick' || l.type === 'personal' || l.type === 'absent' || l.type === 'late') {
-      if (!pidx) { pidx = {}; hrPeople_(ss).forEach(function (e) { pidx[e.id] = e; }); }   // รวมพนักงาน Job (เดิมขึ้น "-")
-      var pe = pidx[l.empId] || {};
+    if (l.type === 'sick' || l.type === 'personal' || l.type === 'absent') {
+      var pe = pOf(l.empId);   // รวมพนักงาน Job (เดิมขึ้น "-")
       var o = perEmp[l.empId] = perEmp[l.empId] || { id: l.empId, name: (pe.fullName || '-') + (pe.isJob ? ' (Job)' : ''), sick: 0, personal: 0, absent: 0, late: 0, days: 0, n: { sick: 0, personal: 0, absent: 0 }, times: 0 };
-      o[l.type] = r2(o[l.type] + (l.type === 'late' ? 1 : pt.h));   // ป่วย / กิจ / ขาด เป็นชั่วโมง · มาสาย = ครั้ง
-      if (l.type !== 'late') o.days = r2(o.days + pt.d);
-      if (l.type !== 'late') { o.n[l.type]++; } o.times++;   // จำนวนครั้ง (ลา / ขาด / สาย) — ใช้เรียงอันดับ (ผู้ใช้ขอ 23/11/69)
+      o[l.type] = r2(o[l.type] + pt.h);   // ป่วย / กิจ / ขาด เป็นชั่วโมง
+      o.days = r2(o.days + pt.d);
+      o.n[l.type]++; o.times++;   // จำนวนครั้ง (ลา / ขาด) — ใช้เรียงอันดับ (ผู้ใช้ขอ 23/11/69)
     }
   });
   var upto = to < today ? to : today, workHoursInRange = from <= upto ? hrRangeHours_(from, upto, st) : 0;
@@ -584,6 +590,7 @@ function hrDashboard_(dept, from, to) {
   // เรียงตามจำนวนครั้งก่อน (ลาบ่อย) แล้วจึงชั่วโมงรวม (ผู้ใช้ขอ 23/11/69)
   var topLeave = Object.keys(perEmp).map(function (k) { return perEmp[k]; }).sort(function (a, b) { return (b.times - a.times) || ((b.sick + b.personal + b.absent) - (a.sick + a.personal + a.absent)); });
   if (topLeave[0] && topLeave[0].days >= 3) insights.push({ level: 'warn', text: 'ลา/ขาดมากสุด: ' + topLeave[0].name + ' (ป่วย ' + topLeave[0].sick + ' · กิจ ' + topLeave[0].personal + ' · ขาด ' + topLeave[0].absent + ' ชม. · รวม ' + topLeave[0].days + ' วัน)' });
+  if (lateSum.times) insights.push({ level: lateSum.times > 10 ? 'warn' : 'ok', text: 'มาสาย ' + lateSum.times + ' ครั้ง · ' + Object.keys(lateEmp).length + ' คน' + (lateSum.minutes ? ' · รวม ' + lateSum.minutes + ' นาที' : '') });
   if (disc.length) insights.push({ level: 'warn', text: 'มีการลงโทษทางวินัย ' + disc.length + ' ครั้ง' });
   if (trains.length) insights.push({ level: 'ok', text: 'อบรม ' + trains.length + ' หลักสูตร · ' + Object.keys(trained).length + ' คน · รวม ' + trainHours + ' ชั่วโมง-คน' });
   else insights.push({ level: 'warn', text: 'ยังไม่มีการอบรมในช่วงนี้' });
@@ -601,7 +608,9 @@ function hrDashboard_(dept, from, to) {
       hireList: hires.map(function (e) { return { name: e.fullName, position: e.position, date: e.startDate }; }),
       exitList: exits.map(function (e) { return { name: e.fullName, position: e.position, date: e.endDate, reason: e.endReason }; }) },
     leave: { byType: Object.keys(byType).map(function (k) { return byType[k]; }).sort(function (a, b) { return b.hours - a.hours || b.times - a.times; }), absenteeism: absenteeism, stdHours: st.stdHours,
-      top: topLeave.slice(0, 8), pending: pend },
+      top: topLeave.slice(0, 8), pending: pend,
+      late: { times: lateSum.times, minutes: lateSum.minutes, people: Object.keys(lateEmp).length,
+        top: Object.keys(lateEmp).map(function (k) { return lateEmp[k]; }).sort(function (a, b) { return (b.times - a.times) || (b.minutes - a.minutes); }).slice(0, 8) } },
     docs: { expiring: exp.slice(0, 30), expired: expired.length, soon: exp.length - expired.length, alertDays: alertDays, noWorkPermit: noWP.length },
     training: { sessions: trains.length, people: Object.keys(trained).length, hours: trainHours, coverage: active.length ? Math.round(Object.keys(trained).filter(function (id) { return idx[id] && hrActive_(idx[id]); }).length / active.length * 100) : null,
       list: trains.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 8).map(function (t) { return { title: t.title, date: t.date, hours: t.hours, n: sheJson_(t.attendees, []).length }; }) },

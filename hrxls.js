@@ -157,26 +157,54 @@
     if (l.type === 'late') return a + (p.m ? '\n' + p.m + ' นาที' : '');
     return a + '\n' + r2(p.h) + ' ชม.';
   }
+  // ข้อมูลตารางสรุปรายเดือน — ใช้ทั้งไฟล์ Excel และตารางท้ายหน้าการลา (ผู้ใช้ขอ 30/11/69)
+  var SUM = [['sick', 'ป่วย\n(ชม.)'], ['personal', 'กิจ\n(ชม.)'], ['vacation', 'พักร้อน\n(ชม.)'], ['otherH', 'ลาอื่น ๆ\n(ชม.)'], ['absent', 'ขาด\n(ครั้ง)'], ['late', 'สาย\n(ครั้ง)'], ['total', 'รวมลา\n(ชม.)']];
+  function monthModel(ym) {
+    var h = H(), y = +ym.slice(0, 4), m = +ym.slice(5, 7), nd = new Date(y, m, 0).getDate(), first = ym + '-01', last = ym + '-' + pad(nd), dh = dayHrs();
+    var inMonth = function (p) { return (!p.startDate || String(p.startDate) <= last) && !(p.endDate && String(p.endDate) < first) && !(p.status === 'ลาออก' && !p.endDate); };
+    var staff = h.data.emps.filter(inMonth).sort(function (a, b) { return (Number(a.seq) || 9999) - (Number(b.seq) || 9999); });
+    var jb = (h.data.jobs || []).filter(inMonth).sort(function (a, b) { return (Number(a.seq) || 9999) - (Number(b.seq) || 9999); });
+    var people = staff.map(function (e) { return { p: e, name: e.fullName, nick: e.nickname, grp: e.group || e.position || '' }; })
+      .concat(jb.map(function (j) { return { p: j, name: j.fullName || j.name || '', nick: j.nickname, grp: 'Job' + (j.building ? ' · ' + j.building : '') }; }));
+    var lv = h.data.leaves.filter(function (l) { return l.status === 'อนุมัติ' && String(l.dateFrom).slice(0, 10) <= last && String(l.dateTo || l.dateFrom).slice(0, 10) >= first; });
+    var byEmp = {}; lv.forEach(function (l) { (byEmp[l.empId] = byEmp[l.empId] || []).push(l); });
+    var weekend = function (d) { return !(Number(dh[new Date(y, m - 1, d).getDay()]) > 0); };
+    var days = []; for (var d = 1; d <= nd; d++) days.push({ d: d, wd: WD[new Date(y, m - 1, d).getDay()], we: weekend(d) });
+    var perDay = []; for (var q = 0; q <= nd; q++) perDay.push(0);
+    var tot = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 };
+    people.forEach(function (o) {
+      var p = o.p, sum = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 }, seen = {}, cells = [], any = false;
+      var resignFrom = p.endDate && String(p.endDate).slice(0, 7) === ym ? +String(p.endDate).slice(8, 10) : 0;
+      for (var d = 1; d <= nd; d++) {
+        var day = ym + '-' + pad(d), texts = [], tone = null;
+        if (resignFrom && d >= resignFrom) { cells.push({ resign: true }); any = true; continue; }
+        (byEmp[p.id] || []).forEach(function (l) {
+          var part = partOf(l, day); if (!part) return;
+          texts.push(cellText(l, part)); tone = tone || (AB[l.type] || AB.other)[1]; any = true;
+          if (l.type === 'late') { if (!seen[l.id]) { sum.late++; seen[l.id] = 1; } return; }
+          if (l.type === 'absent') { if (!seen[l.id]) { sum.absent++; seen[l.id] = 1; } }
+          var key = l.type === 'sick' || l.type === 'personal' || l.type === 'vacation' ? l.type : l.type === 'absent' ? null : 'otherH';
+          if (key) sum[key] = r2(sum[key] + part.h);
+          if (l.type !== 'absent') sum.total = r2(sum.total + part.h);
+          perDay[d]++;
+        });
+        cells.push({ text: texts.join('\n'), tone: tone, we: weekend(d) });
+      }
+      SUM.forEach(function (s) { tot[s[0]] = r2(tot[s[0]] + (sum[s[0]] || 0)); });
+      o.cells = cells; o.sum = sum; o.any = any;
+    });
+    return { y: y, m: m, nd: nd, days: days, people: people, perDay: perDay, tot: tot, title: 'ตารางพนักงานลาหยุด เดือน' + MONTHS[m - 1] + ' ' + (y + 543) };
+  }
   X.leaveMonth = function (ym) {
-    var h = H(), y = +ym.slice(0, 4), m = +ym.slice(5, 7), nd = new Date(y, m, 0).getDate(), first = ym + '-01', last = ym + '-' + pad(nd);
+    var M0 = monthModel(ym), y = M0.y, m = M0.m, nd = M0.nd, people = M0.people;
     return Promise.all([lib(), photos()]).then(function (x) {
-      var wb = new window.ExcelJS.Workbook(), dh = dayHrs();
-      var inMonth = function (p) { return (!p.startDate || String(p.startDate) <= last) && !(p.endDate && String(p.endDate) < first) && !(p.status === 'ลาออก' && !p.endDate); };
-      var staff = h.data.emps.filter(inMonth).sort(function (a, b) { return (Number(a.seq) || 9999) - (Number(b.seq) || 9999); });
-      var jb = (h.data.jobs || []).filter(inMonth).sort(function (a, b) { return (Number(a.seq) || 9999) - (Number(b.seq) || 9999); });
-      var people = staff.map(function (e) { return { p: e, name: e.fullName, nick: e.nickname, grp: e.group || e.position || '' }; })
-        .concat(jb.map(function (j) { return { p: j, name: j.fullName || j.name || '', nick: j.nickname, grp: 'Job' + (j.building ? ' · ' + j.building : '') }; }));
-      var lv = h.data.leaves.filter(function (l) { return l.status === 'อนุมัติ' && String(l.dateFrom).slice(0, 10) <= last && String(l.dateTo || l.dateFrom).slice(0, 10) >= first; });
-      var byEmp = {}; lv.forEach(function (l) { (byEmp[l.empId] = byEmp[l.empId] || []).push(l); });
-      var title = 'ตารางพนักงานลาหยุด เดือน' + MONTHS[m - 1] + ' ' + (y + 543);
+      var wb = new window.ExcelJS.Workbook();
       var ws = wb.addWorksheet(MONTHS[m - 1] + ' ' + (y + 543), { views: [{ state: 'frozen', xSplit: 5, ySplit: 3 }],
         pageSetup: { orientation: 'landscape', paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '2:3' } });
-      var D0 = 6, SUM = [['sick', 'ป่วย\n(ชม.)'], ['personal', 'กิจ\n(ชม.)'], ['vacation', 'พักร้อน\n(ชม.)'], ['otherH', 'ลาอื่น ๆ\n(ชม.)'], ['absent', 'ขาด\n(ครั้ง)'], ['late', 'สาย\n(ครั้ง)'], ['total', 'รวมลา\n(ชม.)']];
-      var S0 = D0 + nd, lastCol = S0 + SUM.length - 1;
-      var weekend = function (d) { return !(Number(dh[new Date(y, m - 1, d).getDay()]) > 0); };
+      var D0 = 6, S0 = D0 + nd, lastCol = S0 + SUM.length - 1;
       // แถว 1 ชื่อตาราง
       ws.mergeCells(1, 1, 1, lastCol);
-      var t = ws.getCell(1, 1); t.value = title + '   (นับเฉพาะใบลาที่อนุมัติแล้ว)'; t.font = { name: FONT, size: 26, bold: true }; t.alignment = { vertical: 'middle' }; ws.getRow(1).height = 40;
+      var t = ws.getCell(1, 1); t.value = M0.title + '   (นับเฉพาะใบลาที่อนุมัติแล้ว)'; t.font = { name: FONT, size: 26, bold: true }; t.alignment = { vertical: 'middle' }; ws.getRow(1).height = 40;
       // แถว 2 วันในสัปดาห์ · แถว 3 หัวตาราง
       var r2w = ws.getRow(2), r3 = ws.getRow(3); r2w.height = 24; r3.height = 40;
       [['ลำดับ', 7], ['ชื่อ - สกุล', 30], ['ชื่อเล่น', 16], ['แผนก', 16], ['รูป', PH_W]].forEach(function (c, i) {
@@ -184,43 +212,30 @@
         var cell = ws.getCell(2, i + 1); cell.value = c[0]; cell.font = { name: FONT, size: 16, bold: true }; cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; fill(cell, C_HEAD); border(cell); border(ws.getCell(3, i + 1));
         ws.getColumn(i + 1).width = c[1];
       });
-      for (var d = 1; d <= nd; d++) {
-        var col = D0 + d - 1, we = weekend(d), a = ws.getCell(2, col), b = ws.getCell(3, col);
-        a.value = WD[new Date(y, m - 1, d).getDay()]; b.value = d;
-        [a, b].forEach(function (c) { c.font = { name: FONT, size: 16, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center' }; fill(c, we ? C_WEEKEND : C_HEAD); border(c); });
+      M0.days.forEach(function (dy) {
+        var col = D0 + dy.d - 1, a = ws.getCell(2, col), b = ws.getCell(3, col);
+        a.value = dy.wd; b.value = dy.d;
+        [a, b].forEach(function (c) { c.font = { name: FONT, size: 16, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center' }; fill(c, dy.we ? C_WEEKEND : C_HEAD); border(c); });
         ws.getColumn(col).width = 12;
-      }
+      });
       SUM.forEach(function (s, i) {
         ws.mergeCells(2, S0 + i, 3, S0 + i);
         var c = ws.getCell(2, S0 + i); c.value = s[1]; c.font = { name: FONT, size: 15, bold: true }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; fill(c, C_SUM); border(c); border(ws.getCell(3, S0 + i));
         ws.getColumn(S0 + i).width = 9;
       });
-      var perDay = []; for (var q = 0; q <= nd; q++) perDay.push(0);
-      var tot = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 };
       people.forEach(function (o, k) {
-        var r = k + 4, row = ws.getRow(r), p = o.p, sum = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 }, seen = {};
+        var r = k + 4, row = ws.getRow(r), p = o.p;
         [k + 1, o.name, o.nick || '', o.grp, ''].forEach(function (v, i) {
           var c = row.getCell(i + 1); c.value = v; c.font = { name: FONT, size: 16 }; c.alignment = { vertical: 'middle', horizontal: i === 0 || i === 4 ? 'center' : 'left', wrapText: true }; border(c);
         });
-        var resignFrom = p.endDate && String(p.endDate).slice(0, 7) === ym ? +String(p.endDate).slice(8, 10) : 0;
-        for (var d = 1; d <= nd; d++) {
-          var c = row.getCell(D0 + d - 1), day = ym + '-' + pad(d), texts = [], tone = null;
+        o.cells.forEach(function (x, i) {
+          var c = row.getCell(D0 + i);
           c.font = { name: FONT, size: 14 }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; border(c);
-          if (resignFrom && d >= resignFrom) { c.value = 'ลาออก'; c.font = { name: FONT, size: 14, bold: true, color: { argb: 'FFFFFFFF' } }; fill(c, C_RESIGN); continue; }
-          (byEmp[p.id] || []).forEach(function (l) {
-            var part = partOf(l, day); if (!part) return;
-            texts.push(cellText(l, part)); tone = tone || (AB[l.type] || AB.other)[1];
-            if (l.type === 'late') { if (!seen[l.id]) { sum.late++; seen[l.id] = 1; } return; }
-            if (l.type === 'absent') { if (!seen[l.id]) { sum.absent++; seen[l.id] = 1; } }
-            var key = l.type === 'sick' || l.type === 'personal' || l.type === 'vacation' ? l.type : l.type === 'absent' ? null : 'otherH';
-            if (key) sum[key] = r2(sum[key] + part.h);
-            if (l.type !== 'absent') sum.total = r2(sum.total + part.h);
-            perDay[d]++;
-          });
-          if (texts.length) { c.value = texts.join('\n'); fill(c, tone); }
-          else if (weekend(d)) fill(c, 'FFFFF0FF');
-        }
-        SUM.forEach(function (s, i) { var c = row.getCell(S0 + i); c.value = sum[s[0]] || ''; c.font = { name: FONT, size: 16, bold: s[0] === 'total' }; c.alignment = { vertical: 'middle', horizontal: 'center' }; border(c); tot[s[0]] = r2(tot[s[0]] + (sum[s[0]] || 0)); });
+          if (x.resign) { c.value = 'ลาออก'; c.font = { name: FONT, size: 14, bold: true, color: { argb: 'FFFFFFFF' } }; fill(c, C_RESIGN); return; }
+          if (x.text) { c.value = x.text; fill(c, x.tone); }
+          else if (x.we) fill(c, 'FFFFF0FF');
+        });
+        SUM.forEach(function (s, i) { var c = row.getCell(S0 + i); c.value = o.sum[s[0]] || ''; c.font = { name: FONT, size: 16, bold: s[0] === 'total' }; c.alignment = { vertical: 'middle', horizontal: 'center' }; border(c); });
         var pic = imgOf(wb, p.photoThumb || x[1][p.id]);
         row.height = pic != null ? PH_ROW : 30;
         if (pic != null) ws.addImage(pic, { tl: { col: 4 + 0.08, row: r - 1 + 0.05 }, ext: { width: 84, height: 104 }, editAs: 'oneCell' });
@@ -232,8 +247,8 @@
       ws.mergeCells(people.length + 4, 1, people.length + 4, 5);
       var lab = rr.getCell(1); lab.value = 'รวม (คนที่ลาในวันนั้น)'; lab.font = { name: FONT, size: 16, bold: true }; lab.alignment = { vertical: 'middle', horizontal: 'right' };
       for (var c = 1; c <= lastCol; c++) { var cc = rr.getCell(c); fill(cc, C_SUM); border(cc); if (c > 5) { cc.font = { name: FONT, size: 16, bold: true }; cc.alignment = { vertical: 'middle', horizontal: 'center' }; } }
-      for (var d2 = 1; d2 <= nd; d2++) rr.getCell(D0 + d2 - 1).value = perDay[d2] || '';
-      SUM.forEach(function (s, i) { rr.getCell(S0 + i).value = tot[s[0]] || ''; });
+      for (var d2 = 1; d2 <= nd; d2++) rr.getCell(D0 + d2 - 1).value = M0.perDay[d2] || '';
+      SUM.forEach(function (s, i) { rr.getCell(S0 + i).value = M0.tot[s[0]] || ''; });
       // คำอธิบายตัวย่อ
       var lg = people.length + 6;
       ws.mergeCells(lg, 1, lg, lastCol);
@@ -242,5 +257,28 @@
       lc.font = { name: FONT, size: 15 }; lc.alignment = { wrapText: true, vertical: 'top' }; ws.getRow(lg).height = 30;
       return save(wb, 'สรุปการลา ขาด มาสาย ' + MONTHS[m - 1] + ' ' + (y + 543) + '.xlsx').then(function () { return people.length; });
     }).then(function (n) { toast('ดาวน์โหลดตารางสรุปการลา ' + MONTHS[m - 1] + ' แล้ว (' + n + ' คน)'); });
+  };
+  // ตารางเดียวกันบนหน้าจอ (ท้ายหน้าการลา / ขาด / มาสาย) · all = แสดงทุกคน (ปกติแสดงเฉพาะคนที่มีรายการในเดือนนั้น)
+  X.monthHtml = function (ym, all) {
+    var M0 = monthModel(ym), e = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var col = function (argb) { return '#' + String(argb).slice(2); };
+    var rows = M0.people.filter(function (o) { return all || o.any; });
+    var head = '<thead><tr><th class="hmn" rowspan="2">#</th><th class="hmname" rowspan="2">ชื่อ</th><th class="hmg" rowspan="2">แผนก</th>'
+      + M0.days.map(function (dy) { return '<th class="' + (dy.we ? 'we' : '') + '">' + dy.wd + '</th>'; }).join('')
+      + SUM.map(function (s) { return '<th class="hms" rowspan="2">' + e(s[1]).replace('\n', '<br>') + '</th>'; }).join('') + '</tr><tr>'
+      + M0.days.map(function (dy) { return '<th class="' + (dy.we ? 'we' : '') + '">' + dy.d + '</th>'; }).join('') + '</tr></thead>';
+    var body = rows.map(function (o, k) {
+      return '<tr><td class="hmn">' + (k + 1) + '</td><td class="hmname"><b>' + e(o.nick || o.name) + '</b>' + (o.nick ? '<small>' + e(o.name) + '</small>' : '') + '</td><td class="hmg">' + e(o.grp) + '</td>'
+        + o.cells.map(function (x) {
+          if (x.resign) return '<td class="hmr">ลาออก</td>';
+          if (x.text) return '<td style="background:' + col(x.tone) + '">' + e(x.text).replace(/\n/g, '<br>') + '</td>';
+          return '<td' + (x.we ? ' class="we"' : '') + '></td>';
+        }).join('')
+        + SUM.map(function (s) { var v = o.sum[s[0]]; return '<td class="hms' + (s[0] === 'total' ? ' b' : '') + '">' + (v || '') + '</td>'; }).join('') + '</tr>';
+    }).join('');
+    var foot = '<tfoot><tr><td colspan="3" class="hmft">รวม (คนที่ลาในวันนั้น)</td>' + M0.days.map(function (dy) { return '<td>' + (M0.perDay[dy.d] || '') + '</td>'; }).join('')
+      + SUM.map(function (s) { return '<td class="hms">' + (M0.tot[s[0]] || '') + '</td>'; }).join('') + '</tr></tfoot>';
+    return { title: M0.title, shown: rows.length, total: M0.people.length,
+      html: rows.length ? '<div class="hmwrap"><table class="hmt">' + head + '<tbody>' + body + '</tbody>' + foot + '</table></div>' : '' };
   };
 })();
