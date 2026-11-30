@@ -1,6 +1,10 @@
 // คำแปลภาษาอังกฤษของระบบงานองค์กร (สร้างจากข้อความในหน้าเว็บ 28/11/69) — ปุ่ม TH / EN ใน index.html ใช้ไฟล์นี้
 // เพิ่มคำ: ใส่คู่ "ข้อความไทย": "English" ใน window.I18N_EN (ตรงตัวทั้งข้อความ หลังตัดช่องว่างหัวท้าย)
 window.I18N_EN = {
+  "ฝ่าย Graphic Design": "Graphic Design", "Graphic Design · งานออกแบบ": "Graphic Design", "Marketing · การตลาด": "Marketing", "IT · ระบบจัดการองค์กร": "IT · Organization system", "Maintenance · ซ่อมบำรุง": "Maintenance",
+  "งานออกแบบ (สั่งงาน / ติดตามงาน)": "Design jobs (request / track)", "งานออกแบบ": "Design jobs", "สั่งงาน": "Request a job", "ติดตามงาน": "Track jobs",
+  "ปฏิทินงาน & กำหนดส่ง": "Job calendar & deadlines", "ปฏิทินงาน": "Job calendar", "คลังไฟล์งาน & แบรนด์": "Design files & brand assets", "รายงานผลงาน": "Work report",
+  "Dashboard การตลาด": "Marketing dashboard", "แผนคอนเทนต์ & โพสต์": "Content & post plan", "LINE OA / Broadcast": "LINE OA / Broadcast", "KOL / Influencer": "KOL / Influencer",
 "รอบิลจริง": "waiting for the real bill",
 "จ่ายรอบ 10 ธ.ค.": "pay round 10 Dec",
 "ลงเป็น PO ล่วงหน้า (รอบิล)": "Add as advance PO (awaiting bill)",
