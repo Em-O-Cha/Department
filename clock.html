@@ -14,9 +14,12 @@
   .wrap { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; display: flex; flex-direction: column; }
   .hidden { display: none !important; }
   /* โลโก้ + ชื่อบริษัท ด้านบนทุกหน้า (ผู้ใช้ขอ 30/11/69) */
-  .brandbar { display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: #fff; border-bottom: 1px solid var(--line); }
-  .brandbar img { height: 40px; width: auto; flex: none; } .brandbar b { display: block; font-size: 16px; line-height: 1.25; } .brandbar small { font-size: 13px; color: var(--mut); }
-  .top { background: var(--blue); color: #fff; padding: 14px 16px 16px; }
+  /* อยู่ในแถบสีน้ำเงินด้านบน (ผู้ใช้ขอ 30/11/69) · โลโก้วางบนพื้นขาวมน ให้สีโลโก้ชัดบนพื้นน้ำเงิน */
+  .brandbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--blue); color: #fff; }
+  .brandbar img { height: 34px; width: auto; flex: none; background: #fff; border-radius: 10px; padding: 3px 5px; box-sizing: content-box; }
+  .brandbar b { display: block; font-size: 16px; line-height: 1.25; } .brandbar small { font-size: 13px; opacity: .92; }
+  .brandbar + #vLoad, .brandbar ~ #vMain > .top { border-top: 1px solid rgba(255,255,255,.22); }
+  .top { background: var(--blue); color: #fff; padding: 12px 16px 16px; }
   .top small { opacity: .9; font-size: 13px; }
   .who { display: flex; gap: 12px; align-items: center; }
   .av { width: 46px; height: 46px; border-radius: 50%; background: #dbeafe; color: var(--blue); display: grid; place-items: center; font-weight: 800; font-size: 20px; border: 2px solid #fff; flex: none; }
