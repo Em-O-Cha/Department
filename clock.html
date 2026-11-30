@@ -365,37 +365,29 @@
   // ---------- สแกนหน้าลงเวลา (กดปุ่มถ่ายรูป) ----------
   // กดปุ่มถ่ายรูป (ผู้ใช้ขอ 30/11/69: เลิกใช้กะพริบตา — กะพริบแล้วไม่เกิดอะไรขึ้น)
   // ปุ่มกดได้เมื่อเห็นหน้าชัด → กดแล้วเก็บรหัสใบหน้า 3 เฟรมด้วยภาพละเอียดขึ้น แล้วเฉลี่ย = แม่นกว่าเฟรมเดียว
-  // ยืนยันว่าเป็นคนจริง ไม่ใช่รูปถ่าย (ผู้ใช้ขอ 30/11/69): กะพริบตา 1 ครั้ง หรือ หันหน้าไปซ้าย / ขวาแล้วกลับมาตรง — อย่างใดอย่างหนึ่ง
-  // กะพริบตา: เทียบกับระดับตาเปิดของคนนั้นเอง (ไม่ใช้ค่าตายตัว — เดิมค่าตายตัวทำให้กะพริบแล้วไม่ผ่านบนมือถือ) · ตรวจถี่ ภาพเล็ก (224) ให้จับจังหวะกะพริบทัน
+  // ยืนยันว่าเป็นคนจริง ไม่ใช่รูปถ่าย (ผู้ใช้ขอ 30/11/69): หันหน้าไปซ้ายหรือขวา แล้วกลับมาตรง (เอากะพริบตาออก — บนมือถือจริงกะพริบแล้วไม่ผ่าน)
   function liveCheck(run, title, done) {
-    poseCard('<div class="pbig">' + esc(title) + '</div><div class="plv"><div><b>👁️ กะพริบตา 1 ครั้ง</b></div><div class="por">หรือ</div><div><b>↔️ หันหน้าไปซ้ายหรือขวา แล้วหันกลับมาตรง</b></div></div><div class="psub" id="pHint">ทำอย่างใดอย่างหนึ่ง เพื่อยืนยันว่าไม่ใช่รูปถ่าย</div>');
-    var opt = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }), hist = [], closed = false, turned = 0, t0 = Date.now(), help = false;
+    poseCard('<div class="pbig">' + esc(title) + '</div><div class="plv"><div><b>↔️ หันหน้าไปซ้าย หรือ ขวา<br>แล้วหันกลับมาตรง</b></div></div><div class="psub" id="pHint">เพื่อยืนยันว่าไม่ใช่รูปถ่าย</div>');
+    var opt = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }), turned = 0, t0 = Date.now(), help = false;
     var hint = function (t, good) { var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); };
-    camUi('ขั้นที่ 1: ยืนยันว่าเป็นคนจริง', 'กะพริบตา หรือ หันหน้าซ้าย / ขวา แล้วจึงถ่ายรูป');
+    camUi('ขั้นที่ 1: ยืนยันว่าเป็นคนจริง', 'หันหน้าซ้าย หรือ ขวา แล้วจึงถ่ายรูป');
     var pass = function (how) {
       if (run !== S.run) return;
       $('mask').className = 'mask good';
-      poseCard('<div class="pbig">✓ ยืนยันแล้วว่าเป็นคนจริง</div><div class="psub">' + (how === 'blink' ? 'ตรวจพบการกะพริบตา' : 'ตรวจพบการหันหน้า') + '</div>');
+      poseCard('<div class="pbig">✓ ยืนยันแล้วว่าเป็นคนจริง</div><div class="psub">ตรวจพบการหันหน้า</div>');
       setTimeout(function () { if (run === S.run) done(how); }, 650);
     };
     (function tick() {
       if (run !== S.run) return;
       faceapi.detectSingleFace($('vid'), opt).withFaceLandmarks().then(function (f) {
         if (run !== S.run) return;
-        if (!help && Date.now() - t0 > 15000) { help = true; camUi(title, 'ลองกะพริบตาช้า ๆ ให้ปิดสนิท หรือหันหน้าไปด้านข้างช้า ๆ แล้วหันกลับ'); }
+        if (!help && Date.now() - t0 > 15000) { help = true; camUi(title, 'หันหน้าไปด้านข้างให้มากขึ้นอีกนิด แล้วหันกลับมาตรง'); }
         if (!f) { hint('ไม่พบใบหน้า — ให้หน้าอยู่ในวงรี ในที่สว่าง', false); return setTimeout(tick, 60); }
         var e = eyes(f.landmarks), y = yaw(f.landmarks);
         // หันหน้า: ไปด้านข้าง (|yaw| > 0.17) แล้วกลับมาตรง (< 0.09)
         if (Math.abs(y) > 0.17) { turned = y > 0 ? 1 : -1; hint('ดีมาก — หันกลับมาตรง', true); }
         else if (turned && Math.abs(y) < 0.09) return pass('turn');
-        // กะพริบตา: ตาเปิดปกติของคนนี้ = ค่าสูงช่วงหลัง ๆ · ปิด = ต่ำกว่า 72% · เปิดกลับ = เกิน 88%
-        if (Math.abs(y) < 0.14) {
-          hist.push(e); if (hist.length > 20) hist.shift();
-          var base = hist.slice().sort(function (a, b) { return b - a; })[Math.min(3, hist.length - 1)] || e;
-          if (hist.length >= 4 && e < base * 0.72) closed = true;
-          else if (closed && e > base * 0.88) return pass('blink');
-          if (!turned) hint(closed ? 'ลืมตาได้เลย' : 'กะพริบตา 1 ครั้ง หรือ หันหน้าซ้าย / ขวา', true);
-        }
+        if (!turned) hint('หันหน้าไปซ้าย หรือ ขวา', true);
         setTimeout(tick, 30);
       }).catch(function () { setTimeout(tick, 150); });
     })();
