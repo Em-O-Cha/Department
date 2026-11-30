@@ -65,6 +65,10 @@ var DEPARTMENTS = [
   { key: 'MNT', name: 'ฝ่ายช่าง', en: 'Maintenance · ซ่อมบำรุง', color: '#475569',
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['แจ้งซ่อม', 'ทะเบียนเครื่องจักร', 'แผนบำรุงรักษา (PM)', 'อะไหล่ & ค่าใช้จ่าย'] },
+  // ฝ่าย Graphic Design (ผู้ใช้ขอ 30/11/69): สร้างการ์ดไว้ก่อน รอผู้ใช้ส่งรายละเอียดระบบ · ยังไม่มีโมดูล / Dashboard (ไม่อยู่ในหน้าผู้บริหารจนกว่าจะมี)
+  { key: 'GD', name: 'ฝ่าย Graphic Design', en: 'Graphic Design · งานออกแบบ', color: '#FF3EB5', noExec: true,
+    sheetId: '', ownerEmail: '', appUrl: '',
+    menus: ['งานออกแบบ (สั่งงาน / ติดตามงาน)', 'ปฏิทินงาน & กำหนดส่ง', 'คลังไฟล์งาน & แบรนด์', 'รายงานผลงาน'] },
   // ผู้บริหาร: ไม่ใช่แผนก — ดู Dashboard ของทุกฝ่ายได้อย่างเดียว (Executive.gs) · ตั้งรหัสผ่านเองด้วยรหัสตั้งค่าจากผู้ดูแลระบบ
   { key: 'EXEC', name: 'ผู้บริหาร',            en: 'Executive Dashboard', color: '#c62828', exec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
