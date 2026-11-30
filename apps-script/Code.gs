@@ -58,7 +58,7 @@ var DEPARTMENTS = [
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: [] },
   // ฝ่าย IT (ผู้ใช้ขอ 27/11/69): ระบบจัดการองค์กรที่ผู้ใช้เข้าเอง — แอดมินสมาชิก · Master Data Sales · Stripe (It.gs)
-  { key: 'IT', name: 'ฝ่าย IT', en: 'IT · ระบบจัดการองค์กร', color: '#173B68', noExec: true,
+  { key: 'IT', name: 'ฝ่าย IT', en: 'IT · ระบบจัดการองค์กร', color: '#1F51FF', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: [] },
   // ฝ่ายช่าง (ผู้ใช้ขอ 28/11/69): แจ้งซ่อมผ่าน LINE OA ของฝ่ายช่าง / QR · ทะเบียนเครื่องจักร · แผน PM · อะไหล่ & ค่าใช้จ่าย (Mnt.gs / MntLine.gs)
