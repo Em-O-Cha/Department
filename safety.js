@@ -748,7 +748,11 @@
       + '<tr><td>กำหนดแล้วเสร็จ: ' + line(x.dueDate ? thDate(x.dueDate) : '') + '</td><td>วันที่แก้ไขเสร็จ: ' + line(x.doneDate ? thDate(x.doneDate) : '') + '</td></tr>'
       + h('8. ผลการตรวจสอบและปิดรายงาน') + row(bx(x.result === 'ok') + ' แก้ไขเรียบร้อย &nbsp; ' + bx(x.result === 'fail') + ' ยังไม่เรียบร้อย / ต้องแก้ไขเพิ่มเติม')
       + '<tr><td>ผู้ตรวจสอบ: ' + line(x.verifier) + '</td><td>วันที่: ' + line(x.verifyDate ? thDate(x.verifyDate) : '') + '</td></tr>'
-      + '</table><p class="sabnote2">หมายเหตุ: หากพบเหตุฉุกเฉินหรืออันตรายร้ายแรง ให้แจ้งหัวหน้างานและผู้เกี่ยวข้องทันที ไม่ต้องรอการบันทึกในระบบ</p></div>';
+      + '</table><p class="sabnote2">หมายเหตุ: หากพบเหตุฉุกเฉินหรืออันตรายร้ายแรง ให้แจ้งหัวหน้างานและผู้เกี่ยวข้องทันที ไม่ต้องรอการบันทึกในระบบ</p>'
+      // ช่องลงนามท้ายแบบรายงาน (ผู้ใช้ขอ 30/11/69): จป.วิชาชีพ · ผู้จัดการ · เจ้าของพื้นที่
+      + '<div class="sabsign">' + ['จป.วิชาชีพ', 'ผู้จัดการ', 'เจ้าของพื้นที่'].map(function (r) {
+        return '<div><span class="sabsl">ลงชื่อ<i></i></span><span class="sabsn">(.......................................................)</span><b>' + r + '</b><span class="sabsd">วันที่ ........ / ........ / ........</span></div>';
+      }).join('') + '</div></div>';
   }
 
   // ==================== รายงาน / พิมพ์ PDF ====================
@@ -1558,6 +1562,7 @@
     '.sabform{max-width:820px;margin-left:auto;margin-right:auto;font-size:14px}.sabtitle{text-align:center;margin-bottom:8px}.sabtitle b{display:block;font-size:22px}.sabtitle span{font-family:Arial,sans-serif;font-weight:700;font-size:13px}',
     '.sabt{width:100%;border-collapse:collapse;table-layout:fixed}.sabt td,.sabt th{border:1px solid #a6b0ba;padding:6px 8px;vertical-align:top;text-align:left;line-height:1.6}.sabt th{background:#dbe5f1;color:#1f3864;font-weight:700}.sabx{font-size:16px}',
     '.sabdot{display:inline-block;min-width:160px;border-bottom:1px dotted #475569;height:1em}.sabbox{min-height:70px;white-space:pre-wrap}.sabpics{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}.sabpics img{width:100%;max-height:200px;object-fit:contain;border:1px solid #e2e8f0}.sabnote2{font-style:italic;font-size:12.5px;margin:8px 0 0;text-align:center}',
+    '.sabsign{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #a6b0ba;border-top:0;margin-top:10px;border-top:1px solid #a6b0ba;break-inside:avoid;page-break-inside:avoid}.sabsign>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;text-align:center;font-size:13.5px}.sabsign>div+div{border-left:1px solid #a6b0ba}.sabsl{display:flex;align-items:flex-end;gap:6px;width:90%;height:40px;color:#334155}.sabsl i{flex:1;border-bottom:1px dotted #475569;height:1em}.sabsign b{color:#1f3864;font-size:14.5px}.sabsn,.sabsd{color:#334155;white-space:nowrap}@media(max-width:560px){.sabsign{grid-template-columns:1fr}.sabsign>div+div{border-left:0;border-top:1px solid #a6b0ba}}',
     '@media print{.sabform{font-size:11pt;max-width:none}.sabpics img{max-height:55mm}.sabt tr{break-inside:avoid}}',
     '.sreport{background:#fff;border-radius:14px;padding:18px;margin-top:14px;box-shadow:var(--shadow);color:#0f172a;overflow-x:auto}',
     '.shead{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px;border:1px solid #0f172a;padding:8px 10px}.slogo{height:52px}.sco b{display:block;font-size:13px}.sco span{font-size:12px;color:#334155}',
