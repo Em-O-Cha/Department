@@ -76,6 +76,7 @@
   .pcd { font-size: 44px; font-weight: 800; color: var(--ok); line-height: 1; min-height: 44px; }
   .steps .pose .perr { background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; border-radius: 10px; padding: 8px 10px; font-size: 14.5px; text-align: left; }
   .pgo { border: 0; border-radius: 14px; min-height: 54px; font: 800 18px Sarabun, sans-serif; color: #fff; background: var(--ok); width: 100%; }
+  .pgo:disabled { background: #cbd5e1; color: #64748b; }
   .pre { border: 1.5px solid #cbd5e1; border-radius: 12px; min-height: 44px; font: 700 15px Sarabun, sans-serif; color: #334155; background: #fff; width: 100%; }
   .pshot { display: flex; align-items: center; gap: 10px; justify-content: center; } .pshot img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 3px solid var(--ok); } .pshot b { color: #166534; font-size: 17px; }
   .busy b { display: block; font-size: 17px; } .busy small { color: var(--mut); }
@@ -156,8 +157,8 @@
   function camUi(t, s) { $('insT').textContent = t; $('insS').textContent = s || ''; }
   function steps(list) { $('steps').innerHTML = list.map(function (x) { return '<div class="' + (x[0] ? 'ok' : '') + '">' + (x[0] ? '✓ ' : '⏳ ') + esc(x[1]) + '</div>'; }).join(''); }
   // ตรวจภาพ 1 เฟรม: หน้าเดียว ใหญ่พอ อยู่กลางวงรี
-  function detect(withDesc) {
-    var v = $('vid'), opt = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+  function detect(withDesc, size) {
+    var v = $('vid'), opt = new faceapi.TinyFaceDetectorOptions({ inputSize: size || 320, scoreThreshold: 0.5 });
     var q = faceapi.detectAllFaces(v, opt).withFaceLandmarks();
     if (withDesc) q = q.withFaceDescriptors();
     return q.then(function (all) {
@@ -315,7 +316,41 @@
     judge(false);
     G.to = setTimeout(function () { judge(true); }, Math.max(1000, 20000 - (Date.now() - G.t0)));
   }
-  // ---------- สแกนหน้าลงเวลา (กะพริบตา 1 ครั้ง = คนจริง) ----------
+  // ---------- สแกนหน้าลงเวลา (กดปุ่มถ่ายรูป) ----------
+  // กดปุ่มถ่ายรูป (ผู้ใช้ขอ 30/11/69: เลิกใช้กะพริบตา — กะพริบแล้วไม่เกิดอะไรขึ้น)
+  // ปุ่มกดได้เมื่อเห็นหน้าชัด → กดแล้วเก็บรหัสใบหน้า 3 เฟรมด้วยภาพละเอียดขึ้น แล้วเฉลี่ย = แม่นกว่าเฟรมเดียว
+  function shutter(run, title, sub, btn, onShot) {
+    var ok = false, busyShot = false;
+    poseCard('<div class="pbig">' + esc(title) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><button type="button" class="pgo" id="pShot" disabled>📸 ' + esc(btn) + '</button>');
+    var setHint = function (t, good) { var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); var b = $('pShot'); if (b && !busyShot) b.disabled = !good; };
+    var loop = function () {
+      if (run !== S.run || busyShot) return;
+      detect(false).then(function (x) {
+        if (run !== S.run || busyShot) return;
+        ok = !x.err; setHint(ok ? 'เห็นหน้าชัดแล้ว — กดปุ่มถ่ายรูปได้เลย' : x.err, ok);
+        camUi(title, ok ? sub : x.err);
+        setTimeout(loop, 150);
+      }).catch(function () { setTimeout(loop, 250); });
+    };
+    $('pShot').onclick = function () {
+      if (busyShot) return; busyShot = true;
+      var b = $('pShot'), caps = [], photo = '', tries = 0; b.disabled = true; b.textContent = '📸 กำลังถ่าย… ค้างไว้';
+      var grab = function () {
+        if (run !== S.run) return;
+        if (++tries > 25) { busyShot = false; b.textContent = '📸 ' + btn; setHint('ถ่ายไม่สำเร็จ — หันหน้าตรง ให้หน้าอยู่ในวงรี แล้วกดใหม่', false); return loop(); }
+        detect(true, 416).then(function (x) {
+          if (run !== S.run) return;
+          if (x.err || !x.f.descriptor) return setTimeout(grab, 80);
+          caps.push(Array.from(x.f.descriptor)); if (!photo) photo = snap(480);
+          if (caps.length < 3) return setTimeout(grab, 120);
+          var m = caps[0].map(function (_, i) { return (caps[0][i] + caps[1][i] + caps[2][i]) / 3; });
+          onShot({ desc: m, photo: photo, caps: caps });
+        }).catch(function () { setTimeout(grab, 200); });
+      };
+      grab();
+    };
+    loop();
+  }
   function scan(kind) {
     var run = ++S.run;
     // รอตำแหน่งที่ผ่าน (ถ้ายังไม่ได้ตอนกด) ไปพร้อมกับการสแกนหน้า · ไม่ผ่านแน่ / เกิน 25 วินาที = แจ้งเหตุผล
@@ -337,32 +372,14 @@
     camUi('กำลังเปิดกล้อง…', 'ครั้งแรกอาจใช้เวลาโหลดระบบตรวจใบหน้า 5–10 วินาที'); steps([]);
     $('camCancel').onclick = function () { closeCam(); };
     Promise.all([loadFace(), openCam()]).then(function () {
-      var st = { found: false, open: false, closed: false, blink: false }, t0 = Date.now(), best = null;
-      var loop = function () {
-        if (run !== S.run) return;
-        if (Date.now() - t0 > 30000) { closeCam(); return result(false, kind, { error: 'หมดเวลา — ลองใหม่ในที่สว่าง หันหน้าตรง แล้วกะพริบตา 1 ครั้ง' }); }
-        detect(st.blink).then(function (x) {
-          if (run !== S.run) return;
-          if (x.err) { $('mask').className = 'mask bad'; camUi(x.err, ''); return setTimeout(loop, 120); }
-          st.found = true; $('mask').className = 'mask good';
-          if (!st.blink) {
-            if (x.ear > 0.25) { if (st.closed) st.blink = true; else st.open = true; }
-            else if (x.ear < 0.2 && st.open) st.closed = true;
-          } else if (x.f.descriptor && x.ear > 0.24) { best = x; }
-          camUi(st.blink ? 'ดีมาก — มองกล้องค้างไว้' : 'กะพริบตา 1 ครั้ง', 'ถอดหน้ากาก · หันหน้าตรง · ให้หน้าอยู่ในวงรี');
-          steps([[true, 'พบใบหน้า'], [st.blink, st.blink ? 'กะพริบตาแล้ว (เช็คว่าเป็นคนจริง)' : 'รอกะพริบตา (เช็คว่าเป็นคนจริง)']]);
-          if (best) return send(best);
-          setTimeout(loop, 60);
-        }).catch(function () { setTimeout(loop, 200); });
-      };
-      var send = function (x) {
-        var photo = snap(480), desc = Array.from(x.f.descriptor);
+      shutter(run, kind === 'in' ? 'สแกนหน้า เข้างาน' : 'สแกนหน้า ออกงาน', 'ถอดหน้ากาก · หันหน้าตรง · ให้หน้าอยู่ในวงรี', 'ถ่ายรูปลงเวลา' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน'), function (x) { send(x); });
+      function send(x) {
+        var photo = x.photo, desc = x.desc;
         closeCam(); busy(kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…');
         if (!S.pos) $('busyT').textContent = 'กำลังรอตำแหน่ง GPS…';
         Promise.all([stampP, S.tokP, posP]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], true, a[0]]); }).then(function (r) { unbusy(); result(!!(r && r.ok), kind, r || {}); })
           .catch(function (e) { unbusy(); result(false, kind, { error: nice(e) }); });
-      };
-      loop();
+      }
     }).catch(function (e) { var m = camErr(e); home('<div class="msg err"><b>สแกนหน้าไม่ได้</b>' + esc(m) + '</div>'); });
   }
   function result(ok, kind, r) {
@@ -440,11 +457,10 @@
       var loop = function () {
         if (run !== S.run) return;
         if (Date.now() - t0 > 45000) return fail('ยังจับท่านี้ไม่ได้ — ยืนในที่สว่าง ถอดหน้ากาก แล้วกด "ลองท่านี้อีกครั้ง"');
-        detect(true).then(function (r) {
+        detect(true, 416).then(function (r) {
           if (run !== S.run) return;
           var bad = function (m) { okSince = 0; $('mask').className = 'mask bad'; $('pHint').textContent = m; $('pCd').textContent = ''; camUi(x.t, m); setTimeout(loop, 120); };
           if (r.err) return bad(r.err);
-          if (r.ear < 0.22) return bad('ลืมตาค้างไว้');
           var y = yaw(r.f.landmarks), a = Math.abs(y);
           if (x.k === 'c' && a > 0.12) return bad('หันหน้าตรงเข้าหากล้อง');
           if (x.k !== 'c' && a < 0.14) return bad(x.k === 'l' ? 'หันไปทางซ้ายอีกนิด' : 'หันไปทางขวาอีกนิด');
@@ -501,7 +517,7 @@
   // ---------- ทดสอบสแกน (ไม่บันทึกเวลา) — ให้รู้ว่าระบบจำหน้าได้จริงก่อนใช้งาน (ผู้ใช้ขอ 29/11/69) ----------
   function testIntro(fresh) {
     show('<div class="done">' + (fresh ? '<div class="ck">✓</div><h2>บันทึกใบหน้าแล้ว</h2>' : '<div class="ck" style="background:var(--blue)">🧪</div><h2>ทดสอบสแกนหน้า</h2>')
-      + '<div class="msg info" style="width:100%;text-align:left"><b>' + (fresh ? 'ขั้นสุดท้าย: ทดสอบว่าระบบจำหน้าคุณได้' : 'ตรวจว่าระบบจำหน้าคุณได้') + '</b>สแกนหน้า 1 ครั้งแบบตอนลงเวลาจริง (มองกล้อง แล้วกะพริบตา 1 ครั้ง)<br>การทดสอบ<u>ไม่บันทึกเวลา</u>เข้า-ออกงาน</div>'
+      + '<div class="msg info" style="width:100%;text-align:left"><b>' + (fresh ? 'ขั้นสุดท้าย: ทดสอบว่าระบบจำหน้าคุณได้' : 'ตรวจว่าระบบจำหน้าคุณได้') + '</b>ถ่ายรูปหน้า 1 ครั้งแบบตอนลงเวลาจริง (มองกล้อง แล้วกดปุ่มถ่ายรูป)<br>การทดสอบ<u>ไม่บันทึกเวลา</u>เข้า-ออกงาน</div>'
       + '<button class="btn out" id="tGo">📷 ทดสอบสแกนหน้า</button>'
       + '<button class="btn sec" id="tSkip">' + (fresh ? 'ข้ามไปก่อน (ทดสอบทีหลังได้)' : 'กลับหน้าลงเวลา') + '</button></div>');
     $('tGo').onclick = testScan;
@@ -513,26 +529,11 @@
     camUi('กำลังเปิดกล้อง…', ''); steps([]);
     $('camCancel').onclick = function () { closeCam(); testIntro(!!S.enrolled); };
     Promise.all([loadFace(), openCam()]).then(function () {
-      var st = { open: false, closed: false, blink: false }, t0 = Date.now();
-      var loop = function () {
-        if (run !== S.run) return;
-        if (Date.now() - t0 > 30000) { closeCam(); return testResult({ ok: false, error: 'หมดเวลา — ลองใหม่ในที่สว่าง หันหน้าตรง แล้วกะพริบตา 1 ครั้ง' }); }
-        detect(st.blink).then(function (x) {
-          if (run !== S.run) return;
-          if (x.err) { $('mask').className = 'mask bad'; camUi(x.err, ''); return setTimeout(loop, 120); }
-          $('mask').className = 'mask good';
-          if (!st.blink) { if (x.ear > 0.25) { if (st.closed) st.blink = true; else st.open = true; } else if (x.ear < 0.2 && st.open) st.closed = true; }
-          else if (x.f.descriptor && x.ear > 0.24) {
-            var desc = Array.from(x.f.descriptor); closeCam(); busy('กำลังตรวจใบหน้ากับที่ลงทะเบียนไว้…');
-            return S.tokP.then(function (tok) { return call('hrClockTest', [tok, desc]); }).then(function (r) { unbusy(); testResult(r || {}); })
-              .catch(function (e) { unbusy(); testResult({ ok: false, error: nice(e) }); });
-          }
-          camUi(st.blink ? 'ดีมาก — มองกล้องค้างไว้' : 'กะพริบตา 1 ครั้ง', 'ทดสอบเท่านั้น · ไม่บันทึกเวลา');
-          steps([[true, 'พบใบหน้า'], [st.blink, st.blink ? 'กะพริบตาแล้ว' : 'รอกะพริบตา']]);
-          setTimeout(loop, 60);
-        }).catch(function () { setTimeout(loop, 200); });
-      };
-      loop();
+      shutter(run, 'ทดสอบสแกนหน้า', 'ทดสอบเท่านั้น · ไม่บันทึกเวลา', 'ถ่ายรูปทดสอบ', function (x) {
+        closeCam(); busy('กำลังตรวจใบหน้ากับที่ลงทะเบียนไว้…');
+        S.tokP.then(function (tok) { return call('hrClockTest', [tok, x.desc]); }).then(function (r) { unbusy(); testResult(r || {}); })
+          .catch(function (e) { unbusy(); testResult({ ok: false, error: nice(e) }); });
+      });
     }).catch(function (e) { closeCam(); testResult({ ok: false, error: camErr(e) }); });
   }
   function testResult(r) {
