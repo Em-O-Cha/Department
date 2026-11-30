@@ -187,6 +187,16 @@ function hrClockTest(idToken, desc) {
 }
 // เวลาตอนกดปุ่มสแกน (ผู้ใช้ห่วงว่าโหลดนานแล้วจะสาย 27/11/69): หน้าเว็บขอเวลานี้ทันทีที่กด → ลงเวลาตามเวลาที่กด ถ้าส่งผลภายใน 3 นาที
 // เวลามาจากเซิร์ฟเวอร์ + ลายเซ็น (แก้เวลาในมือถือไม่ได้)
+// เวลาที่หน้าลงเวลาใช้บนมือถือ (ผู้ใช้ถามว่าทำไมเข้าช้า 30/11/69) — ตัวเลขเวลาเท่านั้น ไม่มีข้อมูลส่วนตัว
+function hrClockPerf(m) {
+  try {
+    var o = { at: Utilities.formatDate(new Date(), PUR_TZ_, 'dd/MM HH:mm:ss') };
+    Object.keys(m || {}).slice(0, 20).forEach(function (k) { if (/^[a-zA-Z]{1,12}$/.test(k)) { var v = m[k]; o[k] = typeof v === 'number' ? Math.round(v) : String(v).slice(0, 40); } });
+    var c = CacheService.getScriptCache(), list = JSON.parse(c.get('CLK_PERF') || '[]');
+    list.unshift(o); c.put('CLK_PERF', JSON.stringify(list.slice(0, 30)), 21600);
+  } catch (e) {}
+  return { ok: true };
+}
 function hrClockStamp() { var t = Date.now(); return { ok: true, t: t, s: hrSign_('clk|' + t) }; }
 function hrcStampTime_(st) {
   var t = st && Number(st.t), age = Date.now() - t;

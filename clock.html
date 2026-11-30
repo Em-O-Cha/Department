@@ -123,15 +123,56 @@
   function fatal(t, sub) { show('<div class="bd"><div class="msg err"><b>' + esc(t) + '</b>' + esc(sub || '') + '</div><button class="btn sec" onclick="location.reload()">↻ ลองใหม่</button></div>'); }
 
   // ---------- ใบหน้า (face-api.js: หาใบหน้า + จุดบนหน้า 68 จุด + รหัสใบหน้า 128 ค่า) ----------
+  // เก็บไฟล์ระบบตรวจใบหน้า (~8 MB) ไว้ในมือถือ (Cache Storage) — เปิดครั้งต่อไปไม่ต้องโหลดใหม่ (ผู้ใช้ถามว่าทำไมเข้าช้า 30/11/69)
+  var FACE_CACHE = 'clk-face-1.7.13';
+  function cfetch(url, init) {
+    var net = function () { return S.ofetch(url, init); };
+    try {
+      if (!window.caches || String(url).indexOf(FACE_MODELS) !== 0 && url !== FACE_JS) return net();
+      return caches.open(FACE_CACHE).then(function (c) {
+        return c.match(url).then(function (hit) {
+          if (hit) { PF.hit = (PF.hit || 0) + 1; return hit; }
+          return net().then(function (r) { if (r && r.ok) { PF.miss = (PF.miss || 0) + 1; c.put(url, r.clone()).catch(function () {}); } return r; });
+        });
+      }).catch(net);
+    } catch (e) { return net(); }
+  }
   function loadFace() {
     if (S.faceReady) return S.faceReady;
-    S.faceReady = new Promise(function (ok, no) { var s = document.createElement('script'); s.src = FACE_JS; s.onload = ok; s.onerror = function () { no(new Error('โหลดระบบตรวจใบหน้าไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่')); }; document.head.appendChild(s); })
+    if (!S.ofetch) { S.ofetch = window.fetch.bind(window); window.fetch = function (u, i) { return cfetch(typeof u === 'string' ? u : (u && u.url) || u, i); }; }
+    var tag = function (src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); };
+    S.faceReady = cfetch(FACE_JS).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+      .then(function (b) { var u = URL.createObjectURL(new Blob([b], { type: 'text/javascript' })); return tag(u); })
+      .catch(function () { return tag(FACE_JS); })
+      .catch(function () { throw new Error('โหลดระบบตรวจใบหน้าไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่'); })
       .then(function () {
+        PF.js = mark();
         var n = faceapi.nets;
         return Promise.all([n.tinyFaceDetector.loadFromUri(FACE_MODELS), n.faceLandmark68Net.loadFromUri(FACE_MODELS), n.faceRecognitionNet.loadFromUri(FACE_MODELS)]);
-      });
+      }).then(function (x) { PF.models = mark(); setTimeout(warm, 200); return x; });
     S.faceReady.catch(function () { S.faceReady = null; });
     return S.faceReady;
+  }
+  // อุ่นเครื่อง: ให้มือถือเตรียมการคำนวณไว้ก่อนผู้ใช้กดสแกน (ครั้งแรกที่ใช้ปกติช้า 1–3 วินาที)
+  function warm() {
+    if (S.warmed) return; S.warmed = 1;
+    try {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 150; var g = cv.getContext('2d'); g.fillStyle = '#888'; g.fillRect(0, 0, 150, 150);
+      var n = faceapi.nets;
+      Promise.resolve(n.tinyFaceDetector.locateFaces(cv, new faceapi.TinyFaceDetectorOptions({ inputSize: 416 })))
+        .then(function () { return n.faceLandmark68Net.detectLandmarks(cv); })
+        .then(function (l) { try { l && l.dispose && l.dispose(); } catch (e) {} return n.faceRecognitionNet.computeFaceDescriptor(cv); })
+        .then(function () { PF.warm = mark(); perfSend(); }, function () { PF.warm = -1; perfSend(); });
+    } catch (e) { perfSend(); }
+  }
+  // เวลาที่ใช้แต่ละขั้น (มิลลิวินาทีนับจากเริ่มเปิดหน้า) ส่งให้ระบบครั้งเดียว — ไว้ดูว่าช้าตรงไหน
+  var PF = {};
+  function mark() { return Math.round(window.performance && performance.now ? performance.now() : 0); }
+  function perfSend() {
+    if (S.pfSent) return; S.pfSent = 1;
+    PF.dev = /iPhone|iPad/.test(navigator.userAgent) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'other';
+    PF.net = (navigator.connection && navigator.connection.effectiveType) || '';
+    call('hrClockPerf', [PF]).catch(function () {});
   }
   function ear(p) { var d = function (a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }; return (d(p[1], p[5]) + d(p[2], p[4])) / (2 * d(p[0], p[3]) || 1); }
   function eyes(lm) { var pts = lm.positions; return (ear(pts.slice(36, 42)) + ear(pts.slice(42, 48))) / 2; }
@@ -211,6 +252,8 @@
     if (!S.goLeave) { gpsStart(); loadFace().catch(function () {}); }   // ตำแหน่ง + โมเดลใบหน้าเริ่มโหลดทันทีที่เปิดหน้า
     var cache = !S.goLeave && lsGet('clk_d');
     if (cache && !cache.blocked) { S.d = fromCache(cache); if (cache.registered) home(); else if (cache.people && cache.people.length) regPage(); }
+    PF.start = mark(); PF.fromCache = cache && !cache.blocked ? 1 : 0;
+    if (!S.goLeave) setTimeout(perfSend, 45000);
     // เวลาตอนกดเมนู "ลงเวลา" (เปิดหน้านี้) — ใช้เป็นเวลาเข้างานถ้าสแกนเสร็จภายใน 3 นาที (ผู้ใช้ห่วงว่าเปิดหน้าช้าแล้วจะสาย 27/11/69)
     S.openAt = Date.now(); S.openStamp = S.goLeave ? Promise.resolve(null) : call('hrClockStamp').catch(function () { return null; });
     var getId = lid ? Promise.resolve({ liffId: lid }) : call('hrClockInfo');
@@ -218,12 +261,14 @@
     getId.then(function (i) {
       if (!i || !i.liffId) throw new Error('ฝ่ายบุคคลยังไม่ได้ตั้งค่าหน้าลงเวลา');
       lsSet('clk_lid', i.liffId);   // ครั้งต่อไปไม่ต้องถามระบบ
-      return liff.init({ liffId: i.liffId });
+      PF.lid = mark(); return liff.init({ liffId: i.liffId });
     }).then(function () {
+      PF.liff = mark();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       S.tok = liff.getIDToken(); tokOk(S.tok);
       return call('hrClockInit', [S.tok]);
     }).then(function (d) {
+      PF.init = mark();
       if (!d || !d.ok) throw new Error((d && d.error) || 'โหลดข้อมูลไม่สำเร็จ');
       if (d.leaveUrl) lsSet('clk_leave', d.leaveUrl);
       if (S.goLeave && d.leaveUrl) { location.replace(d.leaveUrl); return; }
@@ -371,7 +416,9 @@
     $('vCam').classList.remove('hidden'); $('dots').classList.add('hidden'); $('mask').className = 'mask';
     camUi('กำลังเปิดกล้อง…', 'ครั้งแรกอาจใช้เวลาโหลดระบบตรวจใบหน้า 5–10 วินาที'); steps([]);
     $('camCancel').onclick = function () { closeCam(); };
+    var tPress = mark();
     Promise.all([loadFace(), openCam()]).then(function () {
+      S.lastCam = mark() - tPress;
       shutter(run, kind === 'in' ? 'สแกนหน้า เข้างาน' : 'สแกนหน้า ออกงาน', 'ถอดหน้ากาก · หันหน้าตรง · ให้หน้าอยู่ในวงรี', 'ถ่ายรูปลงเวลา' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน'), function (x) { send(x); });
       function send(x) {
         var photo = x.photo, desc = x.desc;

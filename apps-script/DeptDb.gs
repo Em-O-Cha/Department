@@ -302,7 +302,7 @@ function perfEnd_() {
   PERF_ = null;
 }
 // สาธารณะ (ไม่มีข้อมูลลับ): ชื่อคำสั่ง + เวลาที่ใช้ล่าสุด 60 รายการ
-function deptPerfLog() { return { ok: true, log: JSON.parse(CacheService.getScriptCache().get('PERF_LOG') || '[]') }; }
+function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]') }; }
 // สมุดย่อย CP Ram / ค่าใช้จ่าย ของสมุดเสมือน
 function dbSubBook_(main, book, id, prep) {
   var d = main.__db;
