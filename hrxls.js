@@ -299,7 +299,8 @@
       + SUM.map(function (s) { return '<th class="hms" rowspan="2">' + e(s[1]).replace('\n', '<br>') + '</th>'; }).join('') + '</tr><tr>'
       + M0.days.map(function (dy) { return '<th class="' + (dy.we ? 'we' : '') + '">' + dy.d + '</th>'; }).join('') + '</tr></thead>';
     var body = rows.map(function (o, k) {
-      return '<tr><td class="hmn">' + (k + 1) + '</td><td class="hmname"><b>' + e(o.nick || o.name) + '</b>' + (o.nick ? '<small>' + e(o.name) + '</small>' : '') + '</td><td class="hmg">' + e(o.grp) + '</td>'
+      var ph = window.HRM && HRM.photoHtml ? (o.p.photoThumb ? '<img class="hmph" src="' + o.p.photoThumb + '" alt="">' : HRM.photoHtml(o.p, 'hmph')) : '';
+      return '<tr><td class="hmn">' + (k + 1) + '</td><td class="hmname"><div class="hmnm">' + ph + '<div><b>' + e(o.nick || o.name) + '</b>' + (o.nick ? '<small>' + e(o.name) + '</small>' : '') + '</div></div></td><td class="hmg">' + e(o.grp) + '</td>'
         + o.cells.map(function (x) {
           if (x.resign) return '<td class="hmr">ลาออก</td>';
           if (x.text) return '<td style="background:' + col(x.tone) + '">' + e(x.text).replace(/\n/g, '<br>') + '</td>';

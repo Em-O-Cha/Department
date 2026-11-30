@@ -102,6 +102,7 @@
   function active() { return H.data.emps.filter(function (e) { return e.status !== 'ลาออก'; }); }
   function uniq(arr) { return arr.filter(function (x, i, a) { return x && a.indexOf(x) === i; }); }
   function confirmBox(msg, fn) { openModal({ color: '#dc2626', icon: 'warn', title: 'ยืนยัน', body: '<p>' + esc(msg) + '</p>', ok: 'ยืนยัน', submit: fn }); }
+  H.photoHtml = function (e, cls) { return photo(e, cls); };
   function photo(e, cls) {
     var src = e && H.photos[e.id];
     return src ? '<img class="' + (cls || 'hph') + '" src="' + src + '" alt="">' : '<span class="' + (cls || 'hph') + ' none">' + esc(String((e && (e.nickname || e.fullName)) || '?').replace(/^(นาย|นางสาว|นาง|คุณ|MISS\.?|MR\.?|MRS\.?)\s*/i, '').slice(0, 1)) + '</span>';
@@ -459,13 +460,7 @@
       + (h.natGender ? box(icon('users', 18) + ' สัญชาติ แยกชาย / หญิง <small class="muted">(รวม Job)</small>', h.natGender.length ? [(window.DCH ? window.DCH.donut(h.natGender.map(function (x) { return { name: x.name, n: x.n, color: /ไทย/.test(x.name) ? '#16a34a' : /Job/.test(x.name) ? '#f59e0b' : /เมียนมา|พม่า/.test(x.name) ? '#f97316' : null }; }), { center: h.natGender.reduce(function (s2, x) { return s2 + x.n; }, 0), sub: 'คนทั้งหมด', unit: ' คน', title: 'สัดส่วนสัญชาติ' }) + '<div class="xsep" style="margin:14px 0 6px"></div>' : '') + natTable(h.natGender)] : [], 'ยังไม่มีข้อมูล')
         : box(icon('users', 18) + ' สัญชาติ / เพศ', bars(h.byNationality, '#7c3aed', ' คน').concat(['<div class="xsep"></div>']).concat(bars(h.byGender, '#db2777', ' คน')), 'ยังไม่มีข้อมูล'))
       + box(icon('cal', 18) + ' การลาแยกประเภท <small class="muted">(ช่วงนี้ · อนุมัติแล้ว)</small>', L.byType.filter(function (x) { return x.name !== 'มาสาย'; }).map(function (x) { var hv = function (y) { return y.name === 'มาสาย' ? y.times : (y.hours != null ? y.hours : y.days); }; return bar(x.name, hv(x), Math.max.apply(null, L.byType.map(hv).concat([1])), x.name === 'ขาดงาน' ? '#dc2626' : '#d97706', x.name === 'มาสาย' ? x.times + ' ครั้ง' + (x.minutes ? ' · ' + x.minutes + ' นาที' : '') : (x.dayN != null ? fhN(x.hours, x.dayN) : x.hours != null ? fhD(x.hours, L.stdHours) : x.days + ' วัน') + ' · ' + x.times + ' ครั้ง'); }).concat(L.pending && L.pending.all ? ['<div class="hpendl' + (state.dept && state.dept.module === 'hr' ? ' click' : '') + '" data-golv="1">⏳ รออนุมัติในช่วงนี้ <b>' + L.pending.n + ' ใบ</b>' + (L.pending.n ? ' · ' + fhN(L.pending.h, L.pending.d) : '') + ' — ยังไม่นับในตัวเลขด้านบน' + (L.pending.all !== L.pending.n ? '<br><small>รออนุมัติทั้งหมด ' + L.pending.all + ' ใบ (รวมวันอื่น)</small>' : '') + '</div>'] : []), 'ไม่มีการลาที่อนุมัติแล้วในช่วงนี้')
-      + box(icon('warn', 18) + ' ลา / ขาด มากที่สุด <small class="muted">(เรียงตามจำนวนครั้ง)</small>', L.top.filter(function (x) { return x.sick || x.personal || x.absent; }).map(function (x) {   // ตัวเลขที่มีการลา / ขาด / สาย เป็นตัวแดง (ผู้ใช้ขอ 19/11/69) · เรียงตามจำนวนครั้ง (23/11/69)
-        var n = x.n || {};
-        var rd = function (label, v, cnt) { return v ? '<b class="hred">' + label + ' ' + v + ' ชม.' + (cnt ? ' (' + cnt + ' ครั้ง)' : '') + '</b>' : label + ' 0'; };
-        var tot = Math.round((x.sick + x.personal + x.absent) * 100) / 100;   // ชั่วโมง (20/11/69)
-        var times = L.late ? x.times : ((n.sick || 0) + (n.personal || 0) + (n.absent || 0));   // ข้อมูลเก่า (ยังนับสายรวม) = นับใหม่เฉพาะลา / ขาด
-        return '<div class="li click" data-emp="' + esc(x.id) + '"><span>' + esc(x.name) + '</span><b class="hred">' + times + ' ครั้ง</b><small>' + (tot ? 'รวม ' + (x.days != null ? fhN(tot, x.days) : fhD(tot, L.stdHours)) + ' · ' : '') + rd('ป่วย', x.sick, n.sick) + ' · ' + rd('กิจ', x.personal, n.personal) + ' · ' + rd('ขาด', x.absent, n.absent) + '</small></div>'; }), 'ไม่มีการลา / ขาดงานในช่วงนี้')
-      // มาสาย แยกเป็นตารางของตัวเอง (ผู้ใช้ขอ 30/11/69)
+      // มาสาย (ต่อจากกล่องการลา — ผู้ใช้ขอ 30/11/69) แยกเป็นตารางของตัวเอง (ผู้ใช้ขอ 30/11/69)
       + (function (lt) {
         lt = lt || { times: 0, minutes: 0, people: 0, top: [] };
         var mx = Math.max.apply(null, lt.top.map(function (x) { return x.times; }).concat([1]));
@@ -474,6 +469,13 @@
           .concat(lt.top.map(function (x) { return '<div class="li click" data-emp="' + esc(x.id) + '"><span>' + esc(x.name) + '</span><b class="hred">' + x.times + ' ครั้ง</b><small><i class="hlbar"><em style="width:' + Math.max(4, Math.round(x.times / mx * 100)) + '%"></em></i>รวม ' + x.minutes + ' นาที' + (x.times ? ' · เฉลี่ย ' + Math.round(x.minutes / x.times) + ' นาที/ครั้ง' : '') + '</small></div>'; })),
           'ไม่มีคนมาสายในช่วงนี้ 🎉');
       })(L.late)
+      + box(icon('warn', 18) + ' ลา / ขาด มากที่สุด <small class="muted">(เรียงตามจำนวนครั้ง)</small>', L.top.filter(function (x) { return x.sick || x.personal || x.absent; }).map(function (x) {   // ตัวเลขที่มีการลา / ขาด / สาย เป็นตัวแดง (ผู้ใช้ขอ 19/11/69) · เรียงตามจำนวนครั้ง (23/11/69)
+        var n = x.n || {};
+        var rd = function (label, v, cnt) { return v ? '<b class="hred">' + label + ' ' + v + ' ชม.' + (cnt ? ' (' + cnt + ' ครั้ง)' : '') + '</b>' : label + ' 0'; };
+        var tot = Math.round((x.sick + x.personal + x.absent) * 100) / 100;   // ชั่วโมง (20/11/69)
+        var times = L.late ? x.times : ((n.sick || 0) + (n.personal || 0) + (n.absent || 0));   // ข้อมูลเก่า (ยังนับสายรวม) = นับใหม่เฉพาะลา / ขาด
+        return '<div class="li click" data-emp="' + esc(x.id) + '"><span>' + esc(x.name) + '</span><b class="hred">' + times + ' ครั้ง</b><small>' + (tot ? 'รวม ' + (x.days != null ? fhN(tot, x.days) : fhD(tot, L.stdHours)) + ' · ' : '') + rd('ป่วย', x.sick, n.sick) + ' · ' + rd('กิจ', x.personal, n.personal) + ' · ' + rd('ขาด', x.absent, n.absent) + '</small></div>'; }), 'ไม่มีการลา / ขาดงานในช่วงนี้')
+
       + box(icon('idcard', 18) + ' เอกสารหมดอายุ / ใกล้หมดอายุ', D.expiring.map(function (x) { return '<div class="li click" data-emp="' + esc(x.empId) + '"><span>' + esc(x.name) + '</span><b class="' + (x.left < 0 ? 'neg' : 'warn') + '">' + (x.left < 0 ? 'หมดแล้ว ' + (-x.left) + ' วัน' : 'อีก ' + x.left + ' วัน') + '</b><small>' + esc(x.type) + (x.number ? ' ' + esc(x.number) : '') + ' · หมด ' + dd(x.expiryDate) + '</small></div>'; }), 'ไม่มีเอกสารที่หมดอายุใน ' + D.alertDays + ' วัน')
       + (window.DCH ? (function () {   // กราฟเส้นแบบใหม่ (21/11/69): จำนวนพนักงาน + วันลา / เข้า-ออก รายเดือน
         var T = r.trend, lab = T.map(function (m) { return ymShort(m.ym); }), last = T[T.length - 1] || {}, prev = T[T.length - 2] || {};
@@ -728,12 +730,25 @@
   // หน้าการลา: แยกหมวด การลา / ขาดงาน / มาสาย + เรียงตามวันที่ + ตารางสรุปเดือนท้ายหน้า (ผู้ใช้ขอ 30/11/69)
   var LCAT = [['leave', '📅 การลา', '#2563eb'], ['absent', '✕ ขาดงาน', '#dc2626'], ['late', '⏰ มาสาย', '#ea580c']];
   function lcat(l) { return l.type === 'late' ? 'late' : l.type === 'absent' ? 'absent' : 'leave'; }
+  // แถวรายการแบบตาราง (ผู้ใช้ขอ 30/11/69: การ์ด 2 คอลัมน์ + ป้าย "อนุมัติแล้ว" บนขาดงาน / มาสาย ดูสับสน)
+  // วันที่ | พนักงาน | ประเภท | จำนวน | สถานะ — ขาดงาน / มาสายไม่ใช่คำขอ → ไม่มีป้ายอนุมัติ แต่บอกว่าใครบันทึก
+  var MSHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function dBlock(l) {
+    var f = String(l.dateFrom), t = String(l.dateTo || l.dateFrom), mo = MSHORT[+f.slice(5, 7) - 1] + ' ' + String(+f.slice(0, 4) + 543).slice(2);
+    return '<div class="hld"><b>' + (+f.slice(8, 10)) + '</b><span>' + mo + '</span>' + (t !== f ? '<small>ถึง ' + (+t.slice(8, 10)) + ' ' + MSHORT[+t.slice(5, 7) - 1] + '</small>' : '') + '</div>';
+  }
+  function srcTag2(l) {
+    var sc = /สแกน/.test(String(l.source || '') + String(l.approver || '')) && !/HR/.test(String(l.approver || ''));
+    return '<span class="hsrc">' + (sc ? '🖐 บันทึกจากการสแกน' : '✎ HR บันทึก') + '</span>';
+  }
   function lvRow(l) {
-    var e = emp(l.empId) || { fullName: '(ไม่พบพนักงาน)' }, late = l.type === 'late';
-    var src = /สแกน/.test(String(l.source || '') + String(l.approver || '')) ? 'จากการสแกน' : 'HR บันทึก';
-    return '<button class="prow click hlv' + (late ? ' hlate' : '') + '" data-lv="' + l.id + '">' + photo(e, 'hph sm') + '<div class="pinfo"><b>' + esc(e.fullName) + (e.nickname ? ' (' + esc(e.nickname) + ')' : '') + '</b><small>' + dd(l.dateFrom) + (l.dateTo && l.dateTo !== l.dateFrom ? ' – ' + dd(l.dateTo) : '')
-      + (late ? ' · ' + src : (l.reason ? ' · ' + esc(l.reason) : '') + (l.filledBy ? ' · ' + esc(byShort(l.filledBy)) : l.supervisor ? ' · หัวหน้างาน ' + esc(String(l.supervisor).replace(/\s*\(.*\)\s*$/, '')) : '')) + '</small>' + (late ? '' : attTag(l)) + '</div>'
-      + '<div class="pprice"><span class="htype ' + l.type + '">' + LT[l.type] + '</span><small>' + lvLen(l) + '</small>' + (late ? '' : stTag(l)) + '</div></button>';   // มาสาย = บันทึกอัตโนมัติ ไม่ใช่ใบลา → ไม่มีป้าย "อนุมัติแล้ว"
+    var e = emp(l.empId) || { fullName: '(ไม่พบพนักงาน)' }, c = lcat(l), req = c === 'leave';
+    var sub = c === 'late' ? 'สแกนเข้างานช้ากว่าเวลา' : c === 'absent' ? (l.reason || 'ไม่มาทำงาน') : [l.reason, l.filledBy ? byShort(l.filledBy) : l.supervisor ? 'หัวหน้างาน ' + String(l.supervisor).replace(/\s*\(.*\)\s*$/, '') : ''].filter(String).join(' · ');
+    return '<button class="hlr c-' + c + '" data-lv="' + l.id + '">' + dBlock(l)
+      + '<div class="hlp">' + photo(e, 'hph sm') + '<div><b>' + esc(e.fullName) + (e.nickname ? ' <span class="hnk">(' + esc(e.nickname) + ')</span>' : '') + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + (req ? attTag(l) : '') + '</div></div>'
+      + '<div class="hlt"><span class="htype ' + l.type + '">' + LT[l.type] + '</span></div>'
+      + '<div class="hla">' + (c === 'late' ? 'สาย <b>' + (Number(l.minutes) || 0) + '</b> นาที' : '<b>' + esc(lvLen(l)) + '</b>') + '</div>'
+      + '<div class="hls">' + (req ? stTag(l) : srcTag2(l)) + '</div></button>';
   }
   function leaves() {
     var q = H.q, t = H.data.today;
@@ -755,8 +770,8 @@
       var list = rows.filter(function (l) { return lcat(l) === c[0]; });
       if (!list.length && q.lc === 'all') return '';
       return '<div class="hlsec" style="--sc:' + c[2] + '"><h4>' + c[1] + ' <span>' + list.length + ' รายการ</span></h4>'
-        + (c[0] === 'late' ? '<p class="hlnote">บันทึกอัตโนมัติจากการสแกนเข้างานช้ากว่าเวลา — ไม่ใช่ใบลา ไม่ต้องอนุมัติ</p>' : '')
-        + '<div class="plist hlvgrid">' + (list.map(lvRow).join('') || '<div class="panel muted">ไม่มีรายการในเดือนนี้</div>') + '</div></div>';
+        + (c[0] !== 'leave' ? '<p class="hlnote">' + (c[0] === 'late' ? 'บันทึกอัตโนมัติจากการสแกนเข้างานช้ากว่าเวลา' : 'บันทึกจากหน้าลงเวลา / HR') + ' — ไม่ใช่ใบลา ไม่ต้องอนุมัติ</p>' : '')
+        + (list.length ? '<div class="hlist"><div class="hlr hlh" aria-hidden="true"><span>วันที่</span><span>พนักงาน</span><span>ประเภท</span><span>' + (c[0] === 'late' ? 'สาย' : 'จำนวน') + '</span><span>' + (c[0] === 'leave' ? 'สถานะใบลา' : 'ผู้บันทึก') + '</span></div>' + list.map(lvRow).join('') + '</div>' : '<div class="panel muted">ไม่มีรายการในเดือนนี้</div>') + '</div>';
     }).join('');
     $('main').innerHTML = '<h3>การลา / ขาดงาน / มาสาย</h3>'
       + (over.length ? '<div class="panel sins" style="margin-bottom:12px"><div class="sin bad">ลาเกินสิทธิ์ปี ' + (+y + 543) + ': ' + over.map(function (id) { return esc((emp(id) || {}).fullName || id); }).join(', ') + '</div></div>' : '')
@@ -1499,6 +1514,11 @@
     '@media (max-width:560px){.hpcs{grid-template-columns:1fr}}',
     '.hsex{display:block;font-weight:600;color:var(--ink)}.hnat{width:100%;border-collapse:collapse;font-size:14.5px}.hnat th,.hnat td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}.hnat th:first-child,.hnat td:first-child{text-align:left}',
     '.hnat th{font-size:13px;color:var(--muted);font-weight:600}.hnat .m{color:#2563eb}.hnat .f{color:#db2777}.hnat .u{color:#64748b}.hnat tr.tot td{border-bottom:0;border-top:2px solid var(--line);font-weight:700}',
+    '.hlist{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.hlr{display:grid;grid-template-columns:64px minmax(0,1fr) 130px 140px 170px;gap:12px;align-items:center;width:100%;padding:10px 14px;border:0;border-bottom:1px solid #eef0f3;background:#fff;text-align:left;font:inherit;color:inherit;cursor:pointer}.hlist>.hlr:last-child{border-bottom:0}.hlr:hover{background:#f8fafc}.hlr.hlh{background:#f8fafc;cursor:default;font-size:12.5px;font-weight:700;color:var(--muted);padding:8px 14px}',
+    '.hld{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50px;border-radius:10px;background:#f1f5f9;line-height:1.1;padding:4px 2px}.hld b{font-size:21px}.hld span{font-size:12px;color:var(--muted)}.hld small{font-size:10.5px;color:var(--muted);margin-top:2px}.hlr.c-absent .hld{background:#fee2e2}.hlr.c-late .hld{background:#ffedd5}.hlr.c-leave .hld{background:#dbeafe}',
+    '.hlp{display:flex;align-items:center;gap:10px;min-width:0}.hlp>div{min-width:0}.hlp b{display:block;font-size:15px;line-height:1.3}.hlp .hnk{font-weight:500;color:var(--muted)}.hlp small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hla{font-size:14px;color:#334155}.hla b{font-size:15px}.hls .hst{margin:0}.hsrc{display:inline-block;font-size:12.5px;color:#475569;background:#f1f5f9;border:1px dashed #cbd5e1;border-radius:99px;padding:2px 9px;white-space:nowrap}',
+    '@media (max-width:760px){.hlr.hlh{display:none}.hlr{grid-template-columns:56px auto minmax(0,1fr);grid-template-areas:"d p p" "d t a" "d s s";gap:6px 10px;align-items:start}.hlr .hld{grid-area:d;align-self:stretch}.hlr .hlp{grid-area:p}.hlr .hlt{grid-area:t}.hlr .hla{grid-area:a;align-self:center}.hlr .hls{grid-area:s}}',
+    '.hmph{width:34px;height:42px;border-radius:8px;object-fit:cover;flex:none;background:#e5e7eb;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#64748b}.hmnm{display:flex;align-items:center;gap:8px}.hmt .hmname{min-width:160px}',
     '.hlcats{margin:4px 0 12px}.hlcats .chip b{margin-left:4px;font-weight:800}.hlsec{margin-bottom:16px}.hlsec>h4{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:8px 12px;border-radius:10px;background:var(--sc);color:#fff;font-size:15.5px}.hlsec>h4 span{margin-left:auto;font-size:13px;font-weight:600;opacity:.95}.hlnote{margin:-2px 0 8px;font-size:13px;color:#9a3412}.prow.hlate{border-left:4px solid #f97316}',
     '.hmpanel{margin-top:6px}.hmhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}.hmhead h4{margin:0;flex:1;min-width:200px}.hmwrap{overflow:auto;max-height:75vh;border:1px solid var(--line);border-radius:10px}.hmt{border-collapse:separate;border-spacing:0;font-size:12px;min-width:100%}.hmt th,.hmt td{border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;white-space:nowrap;line-height:1.25}.hmt thead th{position:sticky;top:0;background:#ecfccb;z-index:2;font-weight:700}.hmt thead tr:nth-child(2) th{top:24px}.hmt th.we,.hmt td.we{background:#fdf2fb}.hmt thead th.we{background:#fbcfe8}.hmt .hmn{width:28px;color:var(--muted)}.hmt .hmname{position:sticky;left:0;background:#fff;z-index:1;text-align:left;min-width:120px}.hmt thead .hmname{z-index:3;background:#ecfccb}.hmt .hmname small{display:block;color:var(--muted);font-size:11px;font-weight:400}.hmt .hmg{text-align:left;color:var(--muted);max-width:110px;overflow:hidden;text-overflow:ellipsis}.hmt td{min-width:54px;height:34px}.hmt .hms{background:#fff7ed;font-weight:600;min-width:44px}.hmt thead .hms{background:#fed7aa}.hmt .hms.b{font-weight:800}.hmt td.hmr,.hmleg .hmr{background:#ef4444;color:#fff;font-weight:700;padding:1px 4px;border-radius:3px}.hmt tfoot td{position:sticky;bottom:0;background:#fbe5d6;font-weight:700;z-index:1}.hmt tfoot .hmft{text-align:right;left:0;z-index:2}.hmleg{font-size:12.5px;margin:8px 0 0}@media (max-width:700px){.hmt .hmn,.hmt .hmg{display:none}.hmt tfoot .hmft{text-align:left}}',
     '.hlsum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.hlsum>div{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:8px 6px;text-align:center}.hlsum b{display:block;font-size:22px;color:#c2410c;line-height:1.2}.hlsum span{font-size:13px;color:#9a3412}.hlbar{display:block;height:6px;border-radius:4px;background:#ffedd5;margin:4px 0 3px;overflow:hidden}.hlbar em{display:block;height:100%;background:#f97316;border-radius:4px}',
