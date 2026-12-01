@@ -293,7 +293,7 @@
       + '<div class="gdsec">3. ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></div>'
       + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button>'
       + '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
-      + '<div class="gd' + (isL ? '3' : '2') + '"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"></label>'
+      + '<div class="gd' + (isL ? '3' : '2') + '"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>'
       + (isL ? '<label class="gdf"><span>วันที่ส่งโรงพิมพ์</span><input type="date" id="gPrint" value="' + esc(j.printDate || '') + '"></label>' : '') + '</div>'
       + (isL ? '<div class="gdf"><span>เอกสารลูกค้าเซ็น Approve <small>(รูป หรือ PDF)</small></span><div class="gdgal" id="gGalA">' + gal('approve') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddA">✍ ＋ แนบเอกสาร Approve</button></div>' : '')
       + '<label class="gdf"><span>หมายเหตุ</span><textarea id="gNote" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></label>'
@@ -353,11 +353,12 @@
         if ($('gAddA')) $('gAddA').addEventListener('click', function () { addFiles('approve'); });
         on('input[name="gSt"]', 'change', function (r) {
           Array.prototype.forEach.call(r.closest('.gdseg').querySelectorAll('.gdsg'), function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
-          if (r.value === 'done' && !$('gDone').value) { $('gDone').value = t; $('gDone').dispatchEvent(new Event('input')); toast('ใส่วันที่เสร็จจริงเป็นวันนี้ให้แล้ว — แก้ได้'); }
+          if (r.value === 'done' && !$('gDone').value) { $('gDone').value = t; $('gDone').dispatchEvent(new Event('input')); $('gDoneHint').classList.remove('hidden'); }   // บอกใต้ช่องเลย ไม่ใช้ป้ายลอยด้านล่าง (ผู้ใช้ 1/12/69: ลอยตามเวลาเลื่อนหน้า)
           warn();
         }, $('mBody'));
         on('input[name="gUrg"]', 'change', function (r) { Array.prototype.forEach.call(r.closest('.gdseg').querySelectorAll('.gdsg'), function (l) { l.classList.toggle('on', l.querySelector('input').checked); }); }, $('mBody'));
         if ($('gPrint')) $('gPrint').addEventListener('change', warn);
+        $('gDone').addEventListener('change', function () { $('gDoneHint').classList.add('hidden'); });
         on('#gName,#gRecv,#gDue', 'input', function (el) { el.classList.remove('gdbadin'); }, $('mBody'));
         if ($('gDel')) $('gDel').addEventListener('click', function () {
           ask({ title: 'ลบงาน ' + old.code + '?', text: '"' + old.name + '" และไฟล์ทั้งหมดในงานนี้จะถูกลบ (ไฟล์ไปอยู่ในถังขยะของ Drive)', ok: 'ลบงาน', tone: 'danger' }).then(function (yes) {
@@ -465,6 +466,7 @@
     '.gdf{display:flex;flex-direction:column;gap:5px;margin-top:10px;min-width:0}.gdf>span{font-weight:700;font-size:14px;color:#334155}.gdf>span small{font-weight:400;color:var(--muted)}',
     '.gdf input,.gdf textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink);min-height:44px}.gdf textarea{resize:vertical;line-height:1.5}',
     '.gdf input:focus,.gdf textarea:focus{outline:none;border-color:#be185d;box-shadow:0 0 0 3px rgba(190,24,93,.15)}.req{color:#dc2626}',
+    '.gdhint{color:#15803d;font-size:12.5px;font-weight:700}',
     '.gdsub{font-weight:700;font-size:13.5px;color:#334155;margin:4px 0 6px}',
     '.gd2,.gd3{display:grid;gap:0 12px;align-items:start}.gd2{grid-template-columns:repeat(2,minmax(0,1fr))}.gd3{grid-template-columns:repeat(3,minmax(0,1fr))}',
     '.gdchips{display:flex;flex-wrap:wrap;gap:6px}.gdpk{min-height:40px;border:1.5px solid var(--line);border-radius:99px;background:#fff;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;color:#334155}',
