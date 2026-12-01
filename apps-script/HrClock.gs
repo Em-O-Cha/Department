@@ -236,12 +236,12 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
       row.name = emp.fullName; row.dept = emp.group || ''; row.dayStatus = day.work ? 'วันทำงาน' : 'วันหยุด';
       row.shift = day.work ? day.inT + '-' + day.outT : ''; row.importedAt = now;
       var tag = (emp.nickname || emp.fullName) + '_' + date + '_' + (kind === 'in' ? 'เข้า' : 'ออก') + '_' + hm.replace(':', '');
-      var pid = hrcSavePhoto_(b.dept, photo, tag), geoTxt = lat.toFixed(6) + ',' + lng.toFixed(6) + ' ±' + acc + ' ม. · ห่าง ' + m + ' ม.';
+      var pid = hrcSavePunchPhoto_(b.dept, photo, tag, row.id + '_' + kind), geoTxt = lat.toFixed(6) + ',' + lng.toFixed(6) + ' ±' + acc + ' ม. · ห่าง ' + m + ' ม.';
       if (kind === 'in') {
         row.timeIn = hm; row.inPhoto = pid; row.inGeo = geoTxt; row.inScore = hrcScore_(dist);
         var late = day.work ? hrcMin_(hm) - hrcMin_(day.inT) : 0; row.lateMin = late > 0 ? late : 0;
       } else {
-        if (row.outPhoto && pid && row.outPhoto !== pid) try { DriveApp.getFileById(row.outPhoto).setTrashed(true); } catch (e) {}   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
+        if (row.outPhoto && pid && row.outPhoto !== pid) hrcTrashPhoto_(row.outPhoto);   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
         row.timeOut = hm; row.outPhoto = pid; row.outGeo = geoTxt; row.outScore = hrcScore_(dist);
         var early = day.work ? hrcMin_(day.outT) - hrcMin_(hm) : 0; row.earlyMin = early > 0 ? early : 0;
       }
@@ -258,7 +258,7 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
 // ---------- ลบข้อมูล (ผู้ใช้ขอ 30/11/69: ช่วงทดสอบต้องลบได้) ----------
 // ลบแถวลงเวลา 1 แถว: รูปที่ถ่าย + มาสาย / ขาด ที่ระบบลงให้จากแถวนี้ + ตัวแถว
 function hrcDeleteTimeRow_(ss, row, now) {
-  [row.inPhoto, row.outPhoto].forEach(function (id) { if (id) try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
+  [row.inPhoto, row.outPhoto].forEach(hrcTrashPhoto_);
   if (row.empId) hrtSyncLeaves_(ss, [Object.assign({}, row, { lateMin: 0, kind: '', dayStatus: 'วันหยุด', _gone: true })], now);   // แถวอื่นของวันนั้น (สแกนนิ้ว) ยังนับต่อ
   var r = row._row ? row : hrById_(purRead_(ss, 'hr_time'), row.id);
   if (r && r._row) purSheet_(ss, 'hr_time').deleteRow(r._row);
@@ -335,17 +335,18 @@ function hrClockMyPhoto(idToken, kind) {
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
     var date = purToday_(), row = hrcFindRow_(b.ss, 'F' + date.replace(/-/g, '') + '_' + me.empId), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
     if (!id) return { ok: false, error: 'ยังไม่มีรูป' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + 'วันนี้' };
-    var bl = DriveApp.getFileById(id).getBlob();
+    var bl = hrcPhotoBlob_(id);
+    if (!bl) return { ok: false, error: 'เปิดรูปไม่ได้ — ลองใหม่อีกครั้ง' };
     return { ok: true, date: date, time: row[kind === 'in' ? 'timeIn' : 'timeOut'] || '', url: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) };
   } catch (e) { var m = String(e.message || e); return { ok: false, error: /[\u0E00-\u0E7F]/.test(m) ? m : 'เปิดรูปไม่ได้ — ลองใหม่อีกครั้ง' }; }
 }
 // รูปที่ถ่ายตอนลงเวลา / ลงทะเบียน (ไม่เปิดสาธารณะ) → ส่งเป็น data URL ให้หน้า HR เท่านั้น
 function hrClockPhoto(token, fileId) {
   var dept = requireHr_(token), id = String(fileId || '');
-  if (!/^[A-Za-z0-9_-]{20,}$/.test(id)) return { ok: false, error: 'ไม่พบรูป' };
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(id) && !hrcIsSb_(id)) return { ok: false, error: 'ไม่พบรูป' };
   var ss = hrBook_(dept); PUR_TABLES_.hr_time = HRT_TABLE_; PUR_TABLES_.hr_faces = HRF_TABLE_;
   var known = purRead_(ss, 'hr_time').some(function (r) { return r.inPhoto === id || r.outPhoto === id; }) || purRead_(ss, 'hr_faces').some(function (f) { return f.photo === id; });
   if (!known) return { ok: false, error: 'ไม่พบรูป' };
-  try { var bl = DriveApp.getFileById(id).getBlob(); return { ok: true, url: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) }; }
+  try { var bl = hrcPhotoBlob_(id); if (!bl) throw new Error('x'); return { ok: true, url: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) }; }
   catch (e) { return { ok: false, error: 'เปิดรูปไม่ได้ (อาจถูกลบแล้ว)' }; }
 }
