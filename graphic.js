@@ -29,7 +29,7 @@
   var STC = { wait: '#64748b', doing: '#2563eb', approve: '#d97706', done: '#16a34a', hold: '#7c3aed', cancel: '#94a3b8' };
   var STI = { wait: '⏳', doing: '✏️', approve: '✍️', done: '✓', hold: '⏸', cancel: '✕' };
   var URG = { low: 'ไม่เร่ง', normal: 'ปกติ', high: 'ด่วน', urgent: 'ด่วนมาก' }, URGC = { low: '#0277bd', normal: '#15803d', high: '#ea580c', urgent: '#dc2626' };   // ไม่เร่ง = ฟ้า · ปกติ = เขียว (ผู้ใช้ขอ 1/12/69) · เฉดเข้มพอให้ตัวหนังสือขาวอ่านชัด
-  var MAX_MB = 20, MAXN = { files: 30, approve: 5, briefFiles: 10 };   // จำนวนไฟล์สูงสุดต่องาน ต้องตรงกับ Gd.gs (Artwork 30 ไฟล์ · ผู้ใช้ขอ 1/12/69)
+  var MAX_MB = 20, MAXN = { files: 30, approve: 5, briefFiles: 10, final1: 5, final2: 5, final3: 5, final4: 5, final5: 5 }, MAX_FIN = 5;   // จำนวนไฟล์สูงสุดต่องาน ต้องตรงกับ Gd.gs (Artwork 30 ไฟล์ · ผู้ใช้ขอ 1/12/69)
 
   // ---------- ตัวช่วย ----------
   function pad(n) { return ('0' + n).slice(-2); }
@@ -110,11 +110,13 @@
     var kind = page === 'gd_ad' ? 'ad' : 'label';
     var head = ['เลขที่งาน', 'ชื่องาน', 'แบรนด์', kind === 'ad' ? 'แพลตฟอร์ม' : 'กลุ่มลูกค้า'].concat(kind === 'label' ? ['ชื่อสินค้า', 'ขนาด / น้ำหนัก'] : [])
       .concat(['ความเร่งด่วน', 'สถานะ', 'วันที่รับงาน', 'กำหนดเสร็จ', 'วันที่เสร็จจริง']).concat(kind === 'label' ? ['วันที่ส่งโรงพิมพ์', 'เอกสาร Approve'] : [])
-      .concat(['ภาพประกอบ Brief', 'ไฟล์ Artwork', 'ผู้สั่งงาน', 'ผู้ออกแบบ', 'รายละเอียด Brief', 'หมายเหตุ']);
+      .concat(['ภาพประกอบ Brief', 'ไฟล์ Artwork', 'ส่ง Artwork Final (ครั้ง)', 'ส่ง Final: วันที่ · สิ่งที่แก้ไข', 'ผู้สั่งงาน', 'ผู้ออกแบบ', 'รายละเอียด Brief', 'หมายเหตุ']);
     var rows = sortJobs(H.data.jobs.filter(function (j) { return j.kind === kind; })).map(function (j) {
       return [j.code, j.name, j.brand, (kind === 'ad' ? j.platforms : j.customers).join(', ')].concat(kind === 'label' ? [j.product, j.size] : [])
         .concat([URG[j.urgency], ST[j.status], j.recvDate, j.dueDate, j.doneDate]).concat(kind === 'label' ? [j.printDate, j.approve.length ? 'มี ' + j.approve.length + ' ไฟล์' : '-'] : [])
-        .concat([(j.briefFiles || []).length, j.files.length, j.requester, j.designer, j.brief, j.note]);
+        .concat([(j.briefFiles || []).length, j.files.length, (j.finals || []).length,
+          (j.finals || []).map(function (f, i) { return 'ครั้งที่ ' + (i + 1) + ' ' + (window.thDay ? window.thDay(f.date) : f.date) + (f.note ? ': ' + f.note : '') + (f.files && f.files.length ? ' (' + f.files.length + ' ภาพ)' : ''); }).join('\n'),
+          j.requester, j.designer, j.brief, j.note]);
     });
     return { sheets: [{ name: KIND[kind], rows: [head].concat(rows) }] };
   };
@@ -251,7 +253,7 @@
       + '<small>' + esc([j.brand, j.product, j.size].filter(String).join(' · ') || 'ยังไม่ระบุแบรนด์') + '</small>'
       + (grp.length || j.urgency === 'high' || j.urgency === 'urgent' ? '<span class="gdtags">' + grp.map(function (x) { return '<em>' + esc(x) + '</em>'; }).join('') + urgTag(j.urgency) + '</span>' : '')
       + '<small class="gddates">' + dates.join(' · ') + (due ? ' · ' + due : '') + '</small>'
-      + '<small class="gdmeta">' + (j.briefFiles && j.briefFiles.length ? '📎 ภาพ Brief ' + j.briefFiles.length + ' · ' : '') + '🖼 Artwork ' + j.files.length + (j.kind === 'label' ? ' · ' + (j.approve.length ? '<b class="gdok">✍ มีเอกสาร Approve</b>' : '✍ ยังไม่มี Approve') : '') + (j.designer ? ' · 👤 ' + esc(j.designer) : '') + '</small>'
+      + '<small class="gdmeta">' + (j.briefFiles && j.briefFiles.length ? '📎 ภาพ Brief ' + j.briefFiles.length + ' · ' : '') + '🖼 Artwork ' + j.files.length + (j.finals && j.finals.length ? ' · <b class="gdfint">🔁 ส่ง Final ' + j.finals.length + ' ครั้ง</b>' : '') + (j.kind === 'label' ? ' · ' + (j.approve.length ? '<b class="gdok">✍ มีเอกสาร Approve</b>' : '✍ ยังไม่มี Approve') : '') + (j.designer ? ' · 👤 ' + esc(j.designer) : '') + '</small>'
       + '</span></button>';
   }
 
@@ -309,14 +311,19 @@
   }
   function openJob(kind, id) {
     var old = id ? jobOf(id) : null, t = H.data.today, s = S_();
-    var j = old ? JSON.parse(JSON.stringify(old)) : { kind: kind, recvDate: t, dueDate: '', urgency: 'normal', status: 'wait', customers: [], platforms: [], files: [], approve: [], briefFiles: [], brand: '' };
-    var pend = { files: [], approve: [], briefFiles: [] }, pk = 0, isL = kind === 'label';
-    var GAL = { files: 'gGalF', approve: 'gGalA', briefFiles: 'gGalB' };
+    var j = old ? JSON.parse(JSON.stringify(old)) : { kind: kind, recvDate: t, dueDate: '', urgency: 'normal', status: 'wait', customers: [], platforms: [], files: [], approve: [], briefFiles: [], finals: [], brand: '' };
+    j.finals = j.finals || [];
+    var pend = { files: [], approve: [], briefFiles: [], final1: [], final2: [], final3: [], final4: [], final5: [] }, pk = 0, isL = kind === 'label';
+    var GAL = { files: 'gGalF', approve: 'gGalA', briefFiles: 'gGalB', final1: 'gGalR1', final2: 'gGalR2', final3: 'gGalR3', final4: 'gGalR4', final5: 'gGalR5' };
+    // ส่ง Artwork Final (ผู้ใช้ขอ 1/12/69): ครั้งที่ 1–5 · วันที่ + สิ่งที่แก้ไข + ภาพไม่เกิน 5 ภาพ · ช่องไฟล์ final1 … final5
+    var fin = function (slot) { var m = /^final(\d)$/.exec(slot); return m ? +m[1] - 1 : -1; };
+    var fget = function (o, slot) { var i = fin(slot); return i < 0 ? (o[slot] || []) : (((o.finals || [])[i] || {}).files || []); };
+    var fset = function (o, slot, files) { var i = fin(slot); if (i < 0) o[slot] = files; else { o.finals = o.finals || []; if (o.finals[i]) o.finals[i].files = files; } };
     // รายชื่อผู้สั่งงาน / ผู้ออกแบบ แยกตามประเภทงาน (ผู้ใช้ขอ 1/12/69) · งานใหม่: ฉลาก = พี่เก้ / มิ้ว, โฆษณา = ผู้ออกแบบชื่อแรก (ผู้สั่งงานมีหลายคน ให้เลือกเอง)
     var PK = isL ? { req: 'reqLabel', des: 'desLabel' } : { req: 'reqAd', des: 'desAd' };
     var pre = old ? { req: j.requester || '', des: j.designer || '' } : { req: isL ? (list(s[PK.req])[0] || '') : (list(s[PK.req]).length === 1 ? list(s[PK.req])[0] : ''), des: list(s[PK.des])[0] || '' };
     var seg = function (name, obj, cur, colors) { return '<div class="gdseg" role="radiogroup">' + Object.keys(obj).map(function (k) { return '<label class="gdsg' + (cur === k ? ' on' : '') + '" style="--s:' + (colors ? colors[k] : '#475569') + '"><input type="radio" name="' + name + '" value="' + k + '"' + (cur === k ? ' checked' : '') + '>' + (name === 'gSt' ? STI[k] + ' ' : '') + esc(obj[k]) + '</label>'; }).join('') + '</div>'; };
-    var gal = function (slot) { return (j[slot] || []).map(function (f) { return fileTile(f, slot); }).join('') + pend[slot].map(function (p) { return fileTile(null, slot, p); }).join(''); };
+    var gal = function (slot) { return fget(j, slot).map(function (f) { return fileTile(f, slot); }).join('') + pend[slot].map(function (p) { return fileTile(null, slot, p); }).join(''); };
     var body = '<div class="gdsec">1. ' + (isL ? 'รับ Brief งาน' : 'ข้อมูลงาน') + '</div>'
       + '<label class="gdf"><span>ชื่องาน <b class="req">*</b></span><input id="gName" maxlength="150" value="' + esc(j.name || '') + '" placeholder="' + (isL ? 'เช่น ฉลากน้ำพริกหนังไก่ 50g (7-11)' : 'เช่น โปสเตอร์โปรปีใหม่ 2570') + '"></label>'
       + '<div class="gdf"><span>แบรนด์</span>' + chipField('brand', list(s.brands), j.brand ? [j.brand] : [], false, '＋ เพิ่มแบรนด์') + '</div>'
@@ -332,25 +339,63 @@
       + '<div class="gdf"><span>ภาพประกอบ Brief <small>(PNG / JPG · เช่น รูปสินค้า ฉลากเดิม แบบตัวอย่างที่ลูกค้าส่งมา)</small></span><div class="gdgal" id="gGalB">' + gal('briefFiles') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddB">' + icon('image', 16) + ' ＋ เพิ่มภาพประกอบ Brief</button></div>'
       + '<div class="gdsec">2. สถานะงาน</div>' + seg('gSt', ST, j.status, STC)
       + '<div class="gdf" style="margin-top:10px"><span>ผู้ออกแบบ</span>' + chipField('designer', list(s[PK.des]), pre.des ? [pre.des] : [], false, '＋ ชื่ออื่น') + '</div>'
-      + '<div class="gdsec">3. ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · สูงสุด ' + MAXN.files + ' ไฟล์ · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></div>'
-      + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button>'
+      + '<div class="gdsec">3. ออกแบบเสร็จสิ้น</div>'
+      + '<div class="gdf"><span>ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · สูงสุด ' + MAXN.files + ' ไฟล์ · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></span>'
+      + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button></div>'
+      + '<div class="gdfin"><div class="gdfinh">🔁 ส่ง Artwork Final <small>(แก้ไขได้สูงสุด ' + MAX_FIN + ' ครั้ง · ครั้งละไม่เกิน 5 ภาพ — เก็บว่าแต่ละครั้งแก้อะไรไปบ้าง)</small></div><div id="gFins"></div></div>'
       + '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
       + '<div class="gd' + (isL ? '3' : '2') + '"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>'
       + (isL ? '<label class="gdf"><span>วันที่ส่งโรงพิมพ์</span><input type="date" id="gPrint" value="' + esc(j.printDate || '') + '"></label>' : '') + '</div>'
       + (isL ? '<div class="gdf"><span>เอกสารลูกค้าเซ็น Approve <small>(รูป หรือ PDF)</small></span><div class="gdgal" id="gGalA">' + gal('approve') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddA">✍ ＋ แนบเอกสาร Approve</button></div>' : '')
       + '<label class="gdf"><span>หมายเหตุ</span><textarea id="gNote" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></label>'
       + '<div id="gWarn"></div>';
+    var finSync = function () {   // เก็บค่าที่พิมพ์ในช่องของแต่ละครั้งไว้ก่อนวาดใหม่
+      Array.prototype.forEach.call($('mBody').querySelectorAll('.gdfr'), function (box) {
+        var i = +box.getAttribute('data-r'); if (!j.finals[i]) return;
+        j.finals[i].date = box.querySelector('[data-fd]').value; j.finals[i].note = box.querySelector('[data-fn]').value;
+      });
+    };
+    var finHtml = function () {
+      var n = j.finals.length;
+      return j.finals.map(function (r, i) {
+        var slot = 'final' + (i + 1), last = i === n - 1;
+        return '<div class="gdfr" data-r="' + i + '"><div class="gdfrh"><b>ส่ง Final ครั้งที่ ' + (i + 1) + '</b>'
+          + (last ? '<button type="button" class="gdfrdel" data-frdel="' + i + '">🗑 ลบครั้งนี้</button>' : '') + '</div>'
+          + '<div class="gdfrg"><label class="gdf"><span>วันที่ส่ง <b class="req">*</b></span><input type="date" data-fd value="' + esc(r.date || '') + '"></label>'
+          + '<label class="gdf"><span>สิ่งที่แก้ไขในครั้งนี้</span><textarea data-fn rows="2" maxlength="1000" placeholder="' + (i ? 'เช่น แก้สีโลโก้ตามที่ลูกค้าขอ · เปลี่ยนรูปสินค้า' : 'เช่น ส่งแบบ Final ครั้งแรกให้ลูกค้า') + '">' + esc(r.note || '') + '</textarea></label></div>'
+          + '<div class="gdf"><span>ภาพ <small>(PNG / JPG · ไม่เกิน 5 ภาพ)</small></span><div class="gdgal" id="' + GAL[slot] + '">' + gal(slot) + '</div>'
+          + '<button type="button" class="btn btn-line btn-sm gdaddf" data-fradd="' + slot + '">' + icon('image', 16) + ' ＋ เพิ่มภาพครั้งที่ ' + (i + 1) + '</button></div></div>';
+      }).join('') + (n < MAX_FIN ? '<button type="button" class="btn btn-line btn-sm gdfinadd" id="gFinAdd">＋ เพิ่มการส่ง Final ครั้งที่ ' + (n + 1) + '</button>'
+        : '<div class="gdfinmax">ครบ ' + MAX_FIN + ' ครั้งแล้ว</div>');
+    };
+    var finDraw = function () {
+      var box = $('gFins'); if (!box) return;
+      box.innerHTML = finHtml();
+      j.finals.forEach(function (r, i) { bindGal('final' + (i + 1)); });
+      on('[data-fradd]', 'click', function (b) { addFiles(b.getAttribute('data-fradd')); }, box);
+      on('[data-fd]', 'input', function (el) { el.classList.remove('gdbadin'); }, box);
+      if ($('gFinAdd')) $('gFinAdd').addEventListener('click', function () {
+        finSync(); j.finals.push({ date: t, note: '', files: [] }); finDraw();
+        var last = box.querySelector('.gdfr:last-of-type textarea'); if (last) { last.scrollIntoView({ block: 'center', behavior: 'smooth' }); last.focus(); }
+      });
+      on('[data-frdel]', 'click', function (b) {
+        var i = +b.getAttribute('data-frdel'), slot = 'final' + (i + 1), nSaved = ((j.finals[i] || {}).files || []).length;
+        var go = function () { finSync(); pend[slot].forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); }); pend[slot] = []; j.finals.splice(i, 1); finDraw(); };
+        if (!nSaved && !pend[slot].length && !(j.finals[i].note || '').trim()) return go();
+        ask({ title: 'ลบการส่ง Final ครั้งที่ ' + (i + 1) + '?', text: 'วันที่ สิ่งที่แก้ไข' + (nSaved ? ' และภาพ ' + nSaved + ' ภาพ (ภาพไปอยู่ในถังขยะของ Drive เมื่อกดบันทึก)' : '') + ' ของครั้งนี้จะถูกลบ', ok: 'ลบครั้งนี้', tone: 'danger' }).then(function (yes) { if (yes) go(); });
+      }, box);
+    };
     var redrawGal = function (slot) { var el = $(GAL[slot]); if (el) { el.innerHTML = gal(slot); bindGal(slot); } warn(); };
     var bindGal = function (slot) {
       var root = $(GAL[slot]); if (!root) return;
       on('[data-unpend]', 'click', function (b) { var p = b.getAttribute('data-unpend').split('|'); pend[p[0]] = pend[p[0]].filter(function (x) { if (String(x.k) === p[1] && x.url) URL.revokeObjectURL(x.url); return String(x.k) !== p[1]; }); redrawGal(p[0]); }, root);
       on('[data-rm]', 'click', function (b) {
-        var p = b.getAttribute('data-rm').split('|'), f = j[p[0]].filter(function (x) { return x.id === p[1]; })[0];
+        var p = b.getAttribute('data-rm').split('|'), f = fget(j, p[0]).filter(function (x) { return x.id === p[1]; })[0];
         ask({ title: 'ลบไฟล์นี้?', text: '"' + (f ? f.name : '') + '" จะถูกลบออกจากงานนี้และย้ายไปถังขยะใน Drive', ok: 'ลบไฟล์', tone: 'danger' }).then(function (yes) {
           if (!yes) return;
           call('gdRemoveFile', state.token, j.id, p[0], p[1]).then(function (r) {
             if (!r.ok) return toast(r.error);
-            j[p[0]] = r.files; var o = jobOf(j.id); if (o) o[p[0]] = r.files; redrawGal(p[0]); toast('ลบไฟล์แล้ว');
+            fset(j, p[0], r.files); var o = jobOf(j.id); if (o) fset(o, p[0], r.files); redrawGal(p[0]); toast('ลบไฟล์แล้ว');
           }).catch(onServerError);
         });
       }, root);
@@ -365,12 +410,12 @@
           var okType = slot === 'approve' ? /^(image\/(png|jpeg)|application\/pdf)$/.test(f.type) : /^image\/(png|jpeg)$/.test(f.type);
           if (!okType) return bad.push(f.name + ' (ชนิดไฟล์ไม่รองรับ)');
           if (f.size > MAX_MB * 1048576) return bad.push(f.name + ' (ใหญ่เกิน ' + MAX_MB + ' MB)');
-          if ((j[slot] || []).length + pend[slot].length >= MAXN[slot]) return over.push(f.name);
+          if (fget(j, slot).length + pend[slot].length >= MAXN[slot]) return over.push(f.name);
           pend[slot].push({ k: ++pk, file: f, name: f.name, type: f.type, size: f.size, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : '' });
         });
         document.body.removeChild(inp);
         if (bad.length) toast('ข้ามไฟล์: ' + bad.join(', '));
-        if (over.length) ask({ title: 'ใส่ได้สูงสุด ' + MAXN[slot] + ' ไฟล์ต่องาน', text: 'ไม่ได้เพิ่ม ' + over.length + ' ไฟล์: ' + over.slice(0, 5).join(', ') + (over.length > 5 ? ' และอีก ' + (over.length - 5) + ' ไฟล์' : '') + ' — ลบไฟล์เก่าที่ไม่ใช้ออกก่อน แล้วค่อยเพิ่มใหม่', ok: 'เข้าใจแล้ว', cancel: false, tone: 'info' });
+        if (over.length) ask({ title: 'ใส่ได้สูงสุด ' + MAXN[slot] + (fin(slot) >= 0 ? ' ภาพต่อครั้ง' : ' ไฟล์ต่องาน'), text: 'ไม่ได้เพิ่ม ' + over.length + ' ไฟล์: ' + over.slice(0, 5).join(', ') + (over.length > 5 ? ' และอีก ' + (over.length - 5) + ' ไฟล์' : '') + ' — ลบไฟล์เก่าที่ไม่ใช้ออกก่อน แล้วค่อยเพิ่มใหม่', ok: 'เข้าใจแล้ว', cancel: false, tone: 'info' });
         redrawGal(slot);
       });
       inp.click();
@@ -392,7 +437,7 @@
       foot: old ? '<button type="button" class="btn btn-line btn-sm gddel" id="gDel" style="width:auto">' + icon('trash', 15) + ' ลบงานนี้</button>' : '',
       onOpen: function () {
         bindChips(function () { var f = $('gPlatF'); if (f) f.classList.remove('gdneed'); }, { requester: PK.req, designer: PK.des });
-        bindGal('files'); bindGal('approve'); bindGal('briefFiles');
+        bindGal('files'); bindGal('approve'); bindGal('briefFiles'); finDraw();
         $('gAddB').addEventListener('click', function () { addFiles('briefFiles'); });
         $('gAddF').addEventListener('click', function () { addFiles('files'); });
         if ($('gAddA')) $('gAddA').addEventListener('click', function () { addFiles('approve'); });
@@ -428,28 +473,35 @@
         if (d && d < r) return 'กำหนดเสร็จต้องไม่ก่อนวันที่รับงาน';
         if (dn && dn < r) return 'วันที่เสร็จจริงต้องไม่ก่อนวันที่รับงาน';
         if (pr && pr < r) return 'วันที่ส่งโรงพิมพ์ต้องไม่ก่อนวันที่รับงาน';
+        finSync();
+        for (var fi = 0; fi < j.finals.length; fi++) {
+          var fdEl = $('mBody').querySelector('.gdfr[data-r="' + fi + '"] [data-fd]'), fd = j.finals[fi].date;
+          if (!fd || fd < r) { if (fdEl) { fdEl.classList.add('gdbadin'); fdEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); fdEl.focus(); }
+            return 'ส่ง Artwork Final ครั้งที่ ' + (fi + 1) + (fd ? ': วันที่ต้องไม่ก่อนวันที่รับงาน' : ': ใส่วันที่ส่ง'); }
+        }
         return '';
       },
       submit: function () {
         var rec = { id: j.id || '', kind: kind, name: $('gName').value, brand: pickedOf('brand')[0] || '', customers: isL ? pickedOf('customers') : [], platforms: isL ? [] : pickedOf('platforms'),
           urgency: ($('mBody').querySelector('input[name="gUrg"]:checked') || {}).value || 'normal', recvDate: $('gRecv').value, dueDate: $('gDue').value,
           requester: pickedOf('requester')[0] || '', product: $('gProd') ? $('gProd').value : '', size: $('gSize') ? $('gSize').value : '', brief: $('gBrief').value,
-          status: stNow(), designer: pickedOf('designer')[0] || '', doneDate: $('gDone').value, printDate: $('gPrint') ? $('gPrint').value : '', note: $('gNote').value };
+          status: stNow(), designer: pickedOf('designer')[0] || '', doneDate: $('gDone').value, printDate: $('gPrint') ? $('gPrint').value : '', note: $('gNote').value,
+          finals: (finSync(), j.finals.map(function (x) { return { date: x.date, note: x.note }; })) };
         return call('gdSaveJob', state.token, rec).then(function (r) {
           if (!r.ok) return r.error;
           var job = r.job; upsert(H.data.jobs, job); j.id = job.id;
-          var queue = pend.briefFiles.map(function (p) { return ['briefFiles', p]; }).concat(pend.files.map(function (p) { return ['files', p]; }), pend.approve.map(function (p) { return ['approve', p]; }));
+          var queue = []; ['briefFiles', 'files', 'approve', 'final1', 'final2', 'final3', 'final4', 'final5'].forEach(function (sl) { pend[sl].forEach(function (p) { queue.push([sl, p]); }); });
           var fails = 0, i = 0;
           var next = function () {
             if (i >= queue.length) return Promise.resolve();
             var it = queue[i++]; $('mOk').innerHTML = '<span class="spinner"></span>กำลังอัปโหลดไฟล์ ' + i + ' / ' + queue.length;
             return readB64(it[1].file).then(function (b64) { return call('gdUploadFile', state.token, job.id, it[0], it[1].name, it[1].type, b64); })
-              .then(function (u) { if (u && u.ok) { job[it[0]] = u.files; pend[it[0]] = pend[it[0]].filter(function (x) { return x !== it[1]; }); if (it[1].url) URL.revokeObjectURL(it[1].url); } else fails++; }, function () { fails++; })
+              .then(function (u) { if (u && u.ok) { fset(job, it[0], u.files); pend[it[0]] = pend[it[0]].filter(function (x) { return x !== it[1]; }); if (it[1].url) URL.revokeObjectURL(it[1].url); } else fails++; }, function () { fails++; })
               .then(next);
           };
           return next().then(function () {
             upsert(H.data.jobs, job);
-            if (fails) { j.files = job.files; j.approve = job.approve; j.briefFiles = job.briefFiles; redrawGal('files'); redrawGal('approve'); redrawGal('briefFiles'); $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + job.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
+            if (fails) { j.files = job.files; j.approve = job.approve; j.briefFiles = job.briefFiles; j.finals = job.finals || []; redrawGal('files'); redrawGal('approve'); redrawGal('briefFiles'); finDraw(); $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + job.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
             closeModal(); renderNav(); H.render(state.page);
             toast(old ? 'บันทึกแล้ว' : 'บันทึกงานแล้ว เลขที่ ' + job.code);
           });
@@ -508,7 +560,7 @@
     '.gdci{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}.gdci>b{font-size:15.5px;line-height:1.35}.gdci>small{color:var(--muted);font-size:12.5px}',
     '.gdch{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.gdcode{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.3px}',
     '.gdtags{display:flex;flex-wrap:wrap;gap:4px}.gdtags em{font-style:normal;font-size:12px;background:#f1f5f9;color:#334155;border-radius:99px;padding:1px 8px}',
-    '.gddates{color:#334155!important}.gdmeta{color:#475569!important}.gdbad{color:#b91c1c}.gdwarn{color:#c2410c}.gdok{color:#15803d}',
+    '.gdfint{color:#9d174d}.gddates{color:#334155!important}.gdmeta{color:#475569!important}.gdbad{color:#b91c1c}.gdwarn{color:#c2410c}.gdok{color:#15803d}',
     '.gdsec{font-weight:800;font-size:15px;color:#0f172a;border-top:1px solid var(--line);padding-top:12px;margin:14px 0 8px}.gdsec:first-child{border-top:0;padding-top:0;margin-top:0}.gdsec small{font-weight:400;color:var(--muted);font-size:12.5px}',
     '.gdf{display:flex;flex-direction:column;gap:5px;margin-top:10px;min-width:0}.gdf>span{font-weight:700;font-size:14px;color:#334155}.gdf>span small{font-weight:400;color:var(--muted)}',
     '.gdf input,.gdf textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink);min-height:44px}.gdf textarea{resize:vertical;line-height:1.5}',
@@ -527,6 +579,11 @@
     '.gdpdf{display:grid;place-items:center;font-weight:700;color:#b91c1c;font-size:15px}.gdft small{font-size:11.5px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.gdft.pend img,.gdft.pend .gdpdf{outline:2px dashed #f59e0b;outline-offset:-2px}.gdnew{font-style:normal;font-size:11px;color:#b45309;font-weight:700}',
     '.gdx{position:absolute;top:-6px;right:-6px;width:28px;height:28px;border-radius:50%;border:1.5px solid #fecaca;background:#fff;color:#b91c1c;font-weight:800;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}',
+    '.gdfin{margin-top:14px;border:1px solid #f9a8d4;border-radius:14px;padding:12px;background:#fff7fb}.gdfinh{font-weight:800;color:#9d174d;margin-bottom:8px}.gdfinh small{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:2px}',
+    '.gdfr{background:#fff;border:1px solid var(--line);border-left:4px solid #FF3EB5;border-radius:12px;padding:10px 12px;margin-bottom:10px}.gdfrh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.gdfrh b{color:#9d174d}',
+    '.gdfrdel{border:1px solid #fecaca;background:#fff;color:#b91c1c;border-radius:10px;min-height:36px;padding:0 10px;font:inherit;font-size:13px;cursor:pointer}',
+    '.gdfrg{display:grid;grid-template-columns:180px minmax(0,1fr);gap:0 12px;align-items:start}@media(max-width:640px){.gdfrg{grid-template-columns:1fr}}',
+    '.gdfinadd{width:auto!important;border-style:dashed!important;color:#be185d!important;border-color:#f9a8d4!important;min-height:44px}.gdfinmax{color:var(--muted);font-size:13px}',
     '.gdaddf{width:auto!important;align-self:flex-start}.gddel{color:#b91c1c!important;border-color:#fecaca!important}',
     '.gdwbox{background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;margin-top:6px}.gdwbox small{display:block;color:#9a3412;font-size:12px}',
     '.gdbadin{border-color:#dc2626!important;background:#fef2f2!important}.gdneed .gdchips{outline:2px solid #dc2626;outline-offset:4px;border-radius:12px}',

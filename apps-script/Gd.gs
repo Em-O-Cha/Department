@@ -14,6 +14,7 @@ var GD_TABLES_ = {
     ['recvDate', 'วันที่รับงาน'], ['dueDate', 'กำหนดเสร็จ'], ['doneDate', 'วันที่เสร็จจริง'], ['printDate', 'วันที่ส่งโรงพิมพ์'],
     ['status', 'สถานะ'], ['designer', 'ผู้ออกแบบ'], ['requester', 'ผู้สั่งงาน'],
     ['files', 'ไฟล์ Artwork'], ['approve', 'เอกสาร Approve'], ['note', 'หมายเหตุ'], ['briefFiles', 'ภาพประกอบ Brief'],
+    ['finals', 'ส่ง Artwork Final'],
     ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
   gd_settings: { tab: 'ตั้งค่า', cols: [['id', 'รายการ'], ['value', 'ค่า']] }
 };
@@ -29,6 +30,22 @@ var GD_SETTINGS_DEFAULT_ = {
   reqLabel: '', desLabel: '', reqAd: '', desAd: ''
 };
 var GD_MAX_ART_ = 30, GD_MAX_APPROVE_ = 5, GD_MAX_BRIEF_ = 10, GD_MAX_MB_ = 20;
+// ส่ง Artwork Final (ผู้ใช้ขอ 1/12/69): เสร็จครั้งแรกแล้วอาจต้องแก้อีกหลายรอบ → เก็บได้ 5 ครั้ง แต่ละครั้ง = วันที่ + สิ่งที่แก้ไข + ภาพไม่เกิน 5 ภาพ
+// คอลัมน์ finals = JSON [{date, note, files: [...]}] ตามลำดับครั้ง · ช่องแนบไฟล์ = final1 … final5
+var GD_MAX_FINALS_ = 5, GD_MAX_FINAL_IMG_ = 5;
+function gdFinals_(v) {
+  var a; try { a = typeof v === 'string' ? JSON.parse(v || '[]') : v; } catch (e) { a = []; }
+  return (Array.isArray(a) ? a : []).slice(0, GD_MAX_FINALS_).map(function (r) {
+    r = r || {};
+    return { date: purDate_(r.date) || '', note: gdText_(r.note, 1000), files: Array.isArray(r.files) ? r.files : purParseFiles_(r.files) };
+  });
+}
+// ช่องแนบไฟล์ → { key: files | approve | briefFiles } หรือ { fin: index ของครั้งที่ (0–4) }
+function gdSlot_(slot) {
+  var m = /^final([1-5])$/.exec(String(slot || ''));
+  if (m) return { fin: +m[1] - 1 };
+  return { key: slot === 'approve' ? 'approve' : slot === 'briefFiles' ? 'briefFiles' : 'files' };
+}
 
 // ---------- พื้นฐาน ----------
 function requireGd_(token) {
@@ -64,6 +81,7 @@ function gdNextCode_(list, kind, date) {
 function gdOut_(j, today) {
   j.customers = gdLines_(j.customers, 20); j.platforms = gdLines_(j.platforms, 30);
   j.files = purParseFiles_(j.files); j.approve = purParseFiles_(j.approve); j.briefFiles = purParseFiles_(j.briefFiles);
+  j.finals = gdFinals_(j.finals);
   j.kind = j.kind === 'ad' ? 'ad' : 'label';
   j.status = GD_STATUS_[j.status] ? j.status : 'wait';
   j.urgency = GD_URG_[j.urgency] ? j.urgency : 'normal';
@@ -136,11 +154,21 @@ function gdSaveJob(token, j) {
   var st = GD_STATUS_[j.status] ? j.status : 'wait';
   if (st === 'done' && !done) done = purToday_();
   if (kind === 'ad' && !gdLines_(j.platforms).length) return { ok: false, error: 'เลือกแพลตฟอร์มอย่างน้อย 1 ช่องทาง' };
+  var finIn = (Array.isArray(j.finals) ? j.finals : []).slice(0, GD_MAX_FINALS_);
+  for (var fi = 0; fi < finIn.length; fi++) {
+    var fd = purDate_((finIn[fi] || {}).date);
+    if (!fd) return { ok: false, error: 'ส่ง Artwork Final ครั้งที่ ' + (fi + 1) + ': ใส่วันที่ส่ง' };
+    if (fd < recv) return { ok: false, error: 'ส่ง Artwork Final ครั้งที่ ' + (fi + 1) + ': วันที่ต้องไม่ก่อนวันที่รับงาน' };
+  }
   return purLocked_(function () {
     var ss = gdBook_(dept), list = purRead_(ss, 'gd_jobs'), now = purNow_();
     var old = j.id ? list.filter(function (x) { return x.id === j.id; })[0] : null;
     if (j.id && !old) return { ok: false, error: 'ไม่พบงานนี้ (อาจถูกลบไปแล้ว)' };
-    var o = old || { id: purId_('GD'), code: gdNextCode_(list, kind, recv), kind: kind, files: '[]', approve: '[]', briefFiles: '[]', createdAt: now };
+    var o = old || { id: purId_('GD'), code: gdNextCode_(list, kind, recv), kind: kind, files: '[]', approve: '[]', briefFiles: '[]', finals: '[]', createdAt: now };
+    // ครั้งที่ส่ง Final: วันที่ / สิ่งที่แก้ไข มาจากฟอร์ม · ภาพของแต่ละครั้งคงไว้ตามลำดับ · ครั้งที่ถูกลบออก (ท้ายรายการ) → ภาพไปถังขยะ
+    var finOld = gdFinals_(old ? old.finals : '[]');
+    var finNew = finIn.map(function (r, i) { return { date: purDate_(r.date), note: gdText_(r.note, 1000), files: (finOld[i] || {}).files || [] }; });
+    finOld.slice(finNew.length).forEach(function (r) { gdTrash_(r.files); });
     var prevSt = old ? old.status : '';
     o.name = name; o.brand = purClean_(j.brand, 80);
     o.customers = kind === 'label' ? gdLines_(j.customers, 20).join('\n') : '';
@@ -150,9 +178,11 @@ function gdSaveJob(token, j) {
     o.recvDate = recv; o.dueDate = due; o.doneDate = done; o.printDate = kind === 'label' ? print : '';
     o.status = st; o.designer = purClean_(j.designer, 80); o.requester = purClean_(j.requester, 80);
     o.note = gdText_(j.note, 1000); o.updatedAt = now;
+    o.finals = JSON.stringify(finNew);
     purWrite_(ss, 'gd_jobs', o);
     purLogWrite_(ss, old ? 'แก้งานออกแบบ' : 'เพิ่มงานออกแบบ', 'gd_jobs', o.id,
-      o.code + ' ' + o.name + ' · ' + GD_STATUS_[st] + (old && prevSt !== st ? ' (เดิม ' + (GD_STATUS_[prevSt] || prevSt) + ')' : ''));
+      o.code + ' ' + o.name + ' · ' + GD_STATUS_[st] + (old && prevSt !== st ? ' (เดิม ' + (GD_STATUS_[prevSt] || prevSt) + ')' : '')
+      + (finNew.length !== finOld.length ? ' · ส่ง Final ' + finNew.length + ' ครั้ง' : ''));
     var row = purRead_(ss, 'gd_jobs').filter(function (x) { return x.id === o.id; })[0];
     return { ok: true, job: gdOut_(row, purToday_()) };
   });
@@ -163,6 +193,7 @@ function gdDeleteJob(token, id) {
     var ss = gdBook_(dept), row = purRead_(ss, 'gd_jobs').filter(function (x) { return x.id === id; })[0];
     if (!row) return { ok: false, error: 'ไม่พบงานนี้' };
     gdTrash_(purParseFiles_(row.files).concat(purParseFiles_(row.approve), purParseFiles_(row.briefFiles)));
+    gdFinals_(row.finals).forEach(function (r) { gdTrash_(r.files); });
     purSheet_(ss, 'gd_jobs').deleteRow(row._row);
     purLogWrite_(ss, 'ลบงานออกแบบ', 'gd_jobs', id, row.code + ' ' + row.name);
     return { ok: true };
@@ -172,46 +203,64 @@ function gdDeleteJob(token, id) {
 // ---------- แนบไฟล์ ----------
 // slot = files (Artwork: PNG / JPG) | approve (เอกสารลูกค้าเซ็น Approve: รูป / PDF) | briefFiles (ภาพประกอบ Brief: PNG / JPG, ผู้ใช้ขอ 1/12/69) · ส่งไฟล์จริงไม่ย่อ (≤ 20 MB)
 function gdUploadFile(token, id, slot, name, mime, b64) {
-  var dept = requireGd_(token);
-  slot = slot === 'approve' ? 'approve' : slot === 'briefFiles' ? 'briefFiles' : 'files';
+  var dept = requireGd_(token), sl = gdSlot_(slot), fin = sl.fin;
   mime = String(mime || '');
-  if (slot === 'files' && !/^image\/(png|jpeg)$/.test(mime)) return { ok: false, error: 'ไฟล์ Artwork ต้องเป็น PNG หรือ JPG' };
-  if (slot === 'briefFiles' && !/^image\/(png|jpeg)$/.test(mime)) return { ok: false, error: 'ภาพประกอบ Brief ต้องเป็น PNG หรือ JPG' };
-  if (slot === 'approve' && !/^(image\/(png|jpeg)|application\/pdf)$/.test(mime)) return { ok: false, error: 'เอกสาร Approve ต้องเป็นรูป (PNG / JPG) หรือ PDF' };
+  var isImg = /^image\/(png|jpeg)$/.test(mime);
+  if (sl.key === 'files' && !isImg) return { ok: false, error: 'ไฟล์ Artwork ต้องเป็น PNG หรือ JPG' };
+  if (sl.key === 'briefFiles' && !isImg) return { ok: false, error: 'ภาพประกอบ Brief ต้องเป็น PNG หรือ JPG' };
+  if (fin != null && !isImg) return { ok: false, error: 'ภาพส่ง Artwork Final ต้องเป็น PNG หรือ JPG' };
+  if (sl.key === 'approve' && !/^(image\/(png|jpeg)|application\/pdf)$/.test(mime)) return { ok: false, error: 'เอกสาร Approve ต้องเป็นรูป (PNG / JPG) หรือ PDF' };
   var bytes = Utilities.base64Decode(String(b64 || '').replace(/^data:[^,]+,/, ''));
   if (!bytes.length) return { ok: false, error: 'ไฟล์ว่าง' };
   if (bytes.length > GD_MAX_MB_ * 1024 * 1024) return { ok: false, error: 'ไฟล์ใหญ่เกิน ' + GD_MAX_MB_ + ' MB' };
   var cur = purRead_(gdBook_(dept), 'gd_jobs').filter(function (x) { return x.id === id; })[0];
   if (!cur) return { ok: false, error: 'บันทึกงานก่อน แล้วค่อยแนบไฟล์' };
-  var max = slot === 'approve' ? GD_MAX_APPROVE_ : slot === 'briefFiles' ? GD_MAX_BRIEF_ : GD_MAX_ART_;
-  if (purParseFiles_(cur[slot]).length >= max) return { ok: false, error: 'แนบได้สูงสุด ' + max + ' ไฟล์' };
-  var safe = purClean_(name, 80).replace(/[\\/:*?"<>|]/g, '_') || (slot === 'approve' ? 'approve' : slot === 'briefFiles' ? 'brief' : 'artwork');
-  var folder = slot === 'approve' ? 'เอกสาร Approve ลูกค้า' : slot === 'briefFiles' ? 'ภาพประกอบ Brief' : (cur.kind === 'ad' ? 'Artwork โฆษณา' : 'Artwork ฉลาก & สินค้า');
-  var file = gdShare_(gdFolder_(dept, folder).createFile(Utilities.newBlob(bytes, mime, cur.code + '_' + safe)));
+  var curFiles, max;
+  if (fin != null) {
+    var cf = gdFinals_(cur.finals)[fin];
+    if (!cf) return { ok: false, error: 'บันทึกการส่ง Final ครั้งที่ ' + (fin + 1) + ' ก่อน แล้วค่อยแนบภาพ' };
+    curFiles = cf.files; max = GD_MAX_FINAL_IMG_;
+  } else {
+    curFiles = purParseFiles_(cur[sl.key]);
+    max = sl.key === 'approve' ? GD_MAX_APPROVE_ : sl.key === 'briefFiles' ? GD_MAX_BRIEF_ : GD_MAX_ART_;
+  }
+  if (curFiles.length >= max) return { ok: false, error: 'แนบได้สูงสุด ' + max + ' ไฟล์' };
+  var safe = purClean_(name, 80).replace(/[\\/:*?"<>|]/g, '_') || (fin != null ? 'final' + (fin + 1) : sl.key === 'approve' ? 'approve' : sl.key === 'briefFiles' ? 'brief' : 'artwork');
+  var folder = fin != null ? 'Artwork Final (ส่งแก้ไข)' : sl.key === 'approve' ? 'เอกสาร Approve ลูกค้า' : sl.key === 'briefFiles' ? 'ภาพประกอบ Brief' : (cur.kind === 'ad' ? 'Artwork โฆษณา' : 'Artwork ฉลาก & สินค้า');
+  var file = gdShare_(gdFolder_(dept, folder).createFile(Utilities.newBlob(bytes, mime, cur.code + (fin != null ? '_Final' + (fin + 1) : '') + '_' + safe)));
   var f = { id: file.getId(), name: safe, mime: mime, size: bytes.length, url: 'https://lh3.googleusercontent.com/d/' + file.getId(), at: purNow_() };
   return purLocked_(function () {
     var ss = gdBook_(dept), o = purRead_(ss, 'gd_jobs').filter(function (x) { return x.id === id; })[0];
     if (!o) { gdTrash_([f]); return { ok: false, error: 'ไม่พบงานนี้' }; }
-    var files = purParseFiles_(o[slot]); files.push(f);
-    o[slot] = JSON.stringify(files); o.updatedAt = purNow_();
+    var files;
+    if (fin != null) {
+      var fl = gdFinals_(o.finals);
+      if (!fl[fin]) { gdTrash_([f]); return { ok: false, error: 'ไม่พบการส่ง Final ครั้งที่ ' + (fin + 1) }; }
+      fl[fin].files.push(f); files = fl[fin].files; o.finals = JSON.stringify(fl);
+    } else {
+      files = purParseFiles_(o[sl.key]); files.push(f); o[sl.key] = JSON.stringify(files);
+    }
+    o.updatedAt = purNow_();
     purWrite_(ss, 'gd_jobs', o);
-    purLogWrite_(ss, slot === 'approve' ? 'แนบเอกสาร Approve' : slot === 'briefFiles' ? 'แนบภาพประกอบ Brief' : 'แนบไฟล์ Artwork', 'gd_jobs', id, o.code + ' · ' + safe);
+    purLogWrite_(ss, fin != null ? 'แนบภาพส่ง Final ครั้งที่ ' + (fin + 1) : sl.key === 'approve' ? 'แนบเอกสาร Approve' : sl.key === 'briefFiles' ? 'แนบภาพประกอบ Brief' : 'แนบไฟล์ Artwork', 'gd_jobs', id, o.code + ' · ' + safe);
     return { ok: true, files: files };
   });
 }
 function gdRemoveFile(token, id, slot, fileId) {
-  var dept = requireGd_(token);
-  slot = slot === 'approve' ? 'approve' : slot === 'briefFiles' ? 'briefFiles' : 'files';
+  var dept = requireGd_(token), sl = gdSlot_(slot), fin = sl.fin;
   return purLocked_(function () {
     var ss = gdBook_(dept), o = purRead_(ss, 'gd_jobs').filter(function (x) { return x.id === id; })[0];
     if (!o) return { ok: false, error: 'ไม่พบงานนี้' };
-    var all = purParseFiles_(o[slot]), gone = all.filter(function (x) { return x.id === fileId; })[0];
+    var fl = fin != null ? gdFinals_(o.finals) : null;
+    if (fin != null && !fl[fin]) return { ok: false, error: 'ไม่พบการส่ง Final ครั้งที่ ' + (fin + 1) };
+    var all = fin != null ? fl[fin].files : purParseFiles_(o[sl.key]), gone = all.filter(function (x) { return x.id === fileId; })[0];
     if (!gone) return { ok: false, error: 'ไม่พบไฟล์นี้' };
     var files = all.filter(function (x) { return x.id !== fileId; });
-    o[slot] = JSON.stringify(files); o.updatedAt = purNow_();
+    if (fin != null) { fl[fin].files = files; o.finals = JSON.stringify(fl); } else o[sl.key] = JSON.stringify(files);
+    o.updatedAt = purNow_();
     purWrite_(ss, 'gd_jobs', o);
     gdTrash_([gone]);
-    purLogWrite_(ss, slot === 'approve' ? 'ลบเอกสาร Approve' : slot === 'briefFiles' ? 'ลบภาพประกอบ Brief' : 'ลบไฟล์ Artwork', 'gd_jobs', id, o.code + ' · ' + gone.name);
+    purLogWrite_(ss, fin != null ? 'ลบภาพส่ง Final ครั้งที่ ' + (fin + 1) : sl.key === 'approve' ? 'ลบเอกสาร Approve' : sl.key === 'briefFiles' ? 'ลบภาพประกอบ Brief' : 'ลบไฟล์ Artwork', 'gd_jobs', id, o.code + ' · ' + gone.name);
     return { ok: true, files: files };
   });
 }
