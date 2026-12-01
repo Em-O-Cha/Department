@@ -160,7 +160,6 @@
     var rangeTxt = from || to ? (from ? dd(from) : 'เริ่มต้น') + ' – ' + (to ? dd(to) : 'ล่าสุด') : 'ทุกช่วงเวลา';
     var recvR = jobs.filter(function (j) { return inR(j.recvDate); });
     var open = jobs.filter(function (j) { return j.open; }), over = open.filter(function (j) { return j.overdue; });
-    var appr = jobs.filter(function (j) { return j.status === 'approve'; });
     var doneM = jobs.filter(function (j) { return j.status === 'done' && inR(j.doneDate); });
     var onTime = doneM.filter(function (j) { return j.dueDate && j.doneDate <= j.dueDate; }).length, withDue = doneM.filter(function (j) { return j.dueDate; }).length;
     // ส่ง Artwork Final ในช่วงวันที่ (นับครั้ง + จำนวนงาน) แทนกล่องส่งโรงพิมพ์ / เอกสาร Approve ที่เอาออกจากงานฉลาก (ผู้ใช้ขอ 1/12/69)
@@ -191,13 +190,13 @@
     var follow = sortJobs(open), latest = doneM.slice().sort(function (a, b) { return String(b.doneDate).localeCompare(String(a.doneDate)); });
     // แสดง n แรก ที่เหลือกด "ดูอีก x งาน" เปิดในที่เดิม (ผู้ใช้ 1/12/69: หัวข้อบอก 10 แต่ขึ้น 8)
     var more = function (arr, n) { return arr.slice(0, n).map(row).join('') + (arr.length > n ? '<details class="gdmore"><summary>ดูอีก ' + (arr.length - n) + ' งาน</summary>' + arr.slice(n).map(row).join('') + '</details>' : ''); };
-    return '<div class="gdrnote">กล่อง 3 ช่องแรก = งานตอนนี้ · ตัวเลขอื่น = ช่วง <b>' + rangeTxt + '</b></div>'
+    return '<div class="gdrnote">กล่อง 2 ช่องแรก = งานตอนนี้ · ตัวเลขอื่น = ช่วง <b>' + rangeTxt + '</b></div>'
       + (!jobs.length ? (ck ? '<div class="panel empty"><div>ยังไม่มีงานออกแบบ — เริ่มที่เมนู "งานออกแบบฉลาก & สินค้า" หรือ "งาน Artwork โฆษณา"</div><div class="gdrow" style="justify-content:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-new="label" style="width:auto">＋ รับ Brief งานฉลากใหม่</button><button class="btn btn-line btn-sm" data-new="ad" style="width:auto">＋ งาน Artwork โฆษณาใหม่</button></div></div>' : '<div class="panel empty"><div>ฝ่าย Graphic Design ยังไม่มีงานออกแบบในระบบ</div></div>') : '')
       + '<div class="kpis">'
       // กดกล่องแล้วไปหน้าของงานประเภทนั้นจริง + ตัวกรองตรงกับกล่อง (ผู้ใช้ 1/12/69: งานค้างเป็นโฆษณา แต่กดแล้วไปหน้าฉลาก)
       + ktile(open, 'งานที่ยังไม่เสร็จ', open.length ? '#2563eb' : '#16a34a', 'open', open.length ? '' : 'ไม่มีงานค้าง')
       + ktile(over, 'เกินกำหนด', over.length ? '#dc2626' : '#16a34a', 'over', over.length ? '' : 'ไม่มีงานเกินกำหนด')
-      + ktile(appr, 'รอลูกค้าเซ็น Approve', appr.length ? '#d97706' : '#16a34a', 'approve', appr.length ? '' : 'ไม่มีงานรอ')
+      // กล่อง "รอลูกค้าเซ็น Approve" เอาออก (ผู้ใช้ 1/12/69: จริง ๆ ฝ่าย QA เป็นผู้ Approve ไม่ใช่ลูกค้า)
       + tile(recvR.length, 'รับงานเข้ามาในช่วงนี้', '#FF3EB5', 'ฉลาก ' + recvR.filter(function (j) { return j.kind === 'label'; }).length + ' · โฆษณา ' + recvR.filter(function (j) { return j.kind === 'ad'; }).length)
       + tile(doneM.length, 'ออกแบบเสร็จในช่วงนี้', '#16a34a', withDue ? 'ทันกำหนด ' + onTime + ' จาก ' + withDue : '')
       + tile(finN, 'ส่ง Artwork Final ในช่วงนี้ (ครั้ง)', '#be185d', finN ? finJobs + ' งาน' : 'ยังไม่มีการส่ง Final')
