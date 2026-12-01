@@ -121,12 +121,19 @@
 
   // ==================== Dashboard ====================
   function dash() {
-    var d = H.data, t = d.today, ym = t.slice(0, 7), jobs = d.jobs;
+    var d = H.data, t = d.today, jobs = d.jobs, q = H.q;
+    // ช่วงวันที่ (ผู้ใช้ขอ 1/12/69): ค่าเริ่มต้น = ต้นเดือนนี้ → วันนี้ · "ทั้งหมด" = ไม่กรองวันที่
+    if (q.dFrom == null) { q.dFrom = t.slice(0, 8) + '01'; q.dTo = t; }
+    var inR = function (x) { return !!x && (!q.dFrom || x >= q.dFrom) && (!q.dTo || x <= q.dTo); };
+    var addD = function (iso, n) { var p = iso.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2] + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+    var quick = [['เดือนนี้', t.slice(0, 8) + '01', t], ['3 เดือน', addD(t, -89), t], ['ปีนี้', t.slice(0, 4) + '-01-01', t], ['12 เดือน', addD(t, -364), t], ['ทั้งหมด', '', '']];
+    var rangeTxt = q.dFrom || q.dTo ? (q.dFrom ? dd(q.dFrom) : 'เริ่มต้น') + ' – ' + (q.dTo ? dd(q.dTo) : 'ล่าสุด') : 'ทุกช่วงเวลา';
+    var recvR = jobs.filter(function (j) { return inR(j.recvDate); });
     var open = jobs.filter(function (j) { return j.open; }), over = open.filter(function (j) { return j.overdue; });
     var appr = jobs.filter(function (j) { return j.status === 'approve'; });
-    var doneM = jobs.filter(function (j) { return j.status === 'done' && String(j.doneDate).slice(0, 7) === ym; });
+    var doneM = jobs.filter(function (j) { return j.status === 'done' && inR(j.doneDate); });
     var onTime = doneM.filter(function (j) { return j.dueDate && j.doneDate <= j.dueDate; }).length, withDue = doneM.filter(function (j) { return j.dueDate; }).length;
-    var printM = jobs.filter(function (j) { return j.kind === 'label' && String(j.printDate).slice(0, 7) === ym; });
+    var printM = jobs.filter(function (j) { return j.kind === 'label' && inR(j.printDate); });
     var noAppr = jobs.filter(function (j) { return j.kind === 'label' && j.status === 'done' && !j.approve.length; });
     var tile = function (v, label, color, sub, go2) { return '<' + (go2 ? 'button type="button" data-go="' + go2 + '"' : 'div') + ' class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</' + (go2 ? 'button' : 'div') + '>'; };
     // กล่องตัวเลขที่พาไปหน้ารายการ: มีงานประเภทเดียว = กดทั้งกล่อง · มี 2 ประเภท = ปุ่มแยก ฉลาก / โฆษณา
@@ -142,37 +149,47 @@
       var mx = Math.max.apply(null, arr.map(function (x) { return x.n; }).concat([1]));
       return arr.length ? arr.map(function (x) { return '<div class="gdbr"><span>' + esc(x.name) + '</span><i><em style="width:' + Math.max(4, x.n / mx * 100) + '%;background:' + (x.c || color) + '"></em></i><b>' + x.n + '</b></div>'; }).join('') : '<div class="muted">ยังไม่มีข้อมูล</div>';
     };
-    var stBars = function (kind) { return bars(STK.map(function (s) { return { name: STI[s] + ' ' + ST[s], n: jobs.filter(function (j) { return j.kind === kind && j.status === s; }).length, c: STC[s] }; }).filter(function (x) { return x.n; })); };
+    var stBars = function (kind) { return bars(STK.map(function (s) { return { name: STI[s] + ' ' + ST[s], n: recvR.filter(function (j) { return j.kind === kind && j.status === s; }).length, c: STC[s] }; }).filter(function (x) { return x.n; })); };
     var row = function (j) {
       var f = j.files[0];
       return '<div class="li gdli tap" data-job="' + esc(j.id) + '" role="button" tabindex="0">' + (f ? '<img class="gdth" src="' + thumb(f, 160) + '" alt="" loading="lazy">' : '<span class="gdth gdnoph">' + icon(j.kind === 'ad' ? 'mega' : 'tag', 22) + '</span>')
         + '<span><b>' + esc(j.name) + '</b><small>' + esc([j.code, KIND[j.kind], j.brand].filter(String).join(' · ')) + '</small><small>' + stTag(j.status) + ' ' + urgTag(j.urgency) + '</small></span>'
         + '<b class="gdd">' + (j.dueDate ? 'กำหนด ' + dd(j.dueDate) : 'รับ ' + dd(j.recvDate)) + '<small>' + dueInfo(j, t) + '</small></b></div>';
     };
-    var follow = sortJobs(open).slice(0, 12), latest = jobs.filter(function (j) { return j.status === 'done'; }).sort(function (a, b) { return String(b.doneDate).localeCompare(String(a.doneDate)); }).slice(0, 8);
+    var follow = sortJobs(open).slice(0, 12), latest = doneM.slice().sort(function (a, b) { return String(b.doneDate).localeCompare(String(a.doneDate)); }).slice(0, 8);
     $('main').innerHTML = '<h3>Dashboard งานออกแบบ</h3>'
+      + '<div class="pbar noprint gdrange"><div class="pchips" style="margin:0">' + quick.map(function (x) { return '<button type="button" class="chip' + (q.dFrom === x[1] && q.dTo === x[2] ? ' on' : '') + '" data-dq="' + x[1] + '|' + x[2] + '">' + x[0] + '</button>'; }).join('') + '</div>'
+      + '<span class="gdrin"><input type="date" id="gdFrom" value="' + esc(q.dFrom || '') + '" aria-label="ตั้งแต่วันที่"> – <input type="date" id="gdTo" value="' + esc(q.dTo || '') + '" aria-label="ถึงวันที่"></span></div>'
+      + '<div class="gdrnote">กล่อง 3 ช่องแรก = งานตอนนี้ · ตัวเลขอื่น = ช่วง <b>' + rangeTxt + '</b></div>'
       + (!jobs.length ? '<div class="panel empty"><div>ยังไม่มีงานออกแบบ — เริ่มที่เมนู "งานออกแบบฉลาก & สินค้า" หรือ "งาน Artwork โฆษณา"</div><div class="gdrow" style="justify-content:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-new="label" style="width:auto">＋ รับ Brief งานฉลากใหม่</button><button class="btn btn-line btn-sm" data-new="ad" style="width:auto">＋ งาน Artwork โฆษณาใหม่</button></div></div>' : '')
       + '<div class="kpis">'
       // กดกล่องแล้วไปหน้าของงานประเภทนั้นจริง + ตัวกรองตรงกับกล่อง (ผู้ใช้ 1/12/69: งานค้างเป็นโฆษณา แต่กดแล้วไปหน้าฉลาก)
       + ktile(open, 'งานที่ยังไม่เสร็จ', open.length ? '#2563eb' : '#16a34a', 'open', open.length ? '' : 'ไม่มีงานค้าง')
       + ktile(over, 'เกินกำหนด', over.length ? '#dc2626' : '#16a34a', 'over', over.length ? '' : 'ไม่มีงานเกินกำหนด')
       + ktile(appr, 'รอลูกค้าเซ็น Approve', appr.length ? '#d97706' : '#16a34a', 'approve', appr.length ? '' : 'ไม่มีงานรอ')
-      + tile(doneM.length, 'ออกแบบเสร็จเดือนนี้', '#16a34a', withDue ? 'ทันกำหนด ' + onTime + ' จาก ' + withDue : '')
-      + tile(printM.length, 'ส่งโรงพิมพ์เดือนนี้', '#0891b2', 'งานฉลาก & สินค้า')
+      + tile(recvR.length, 'รับงานเข้ามาในช่วงนี้', '#FF3EB5', 'ฉลาก ' + recvR.filter(function (j) { return j.kind === 'label'; }).length + ' · โฆษณา ' + recvR.filter(function (j) { return j.kind === 'ad'; }).length)
+      + tile(doneM.length, 'ออกแบบเสร็จในช่วงนี้', '#16a34a', withDue ? 'ทันกำหนด ' + onTime + ' จาก ' + withDue : '')
+      + tile(printM.length, 'ส่งโรงพิมพ์ในช่วงนี้', '#0891b2', 'งานฉลาก & สินค้า')
       + tile(noAppr.length, 'เสร็จแล้ว แต่ไม่มีเอกสาร Approve', noAppr.length ? '#ea580c' : '#16a34a', noAppr.length ? 'แนบเอกสารที่ลูกค้าเซ็น' : 'ครบทุกงาน')
       + '</div><div class="pgrid">'
       + '<div class="panel pbox"><h4>' + icon('clock', 18) + ' งานที่ต้องตามต่อ (' + open.length + ')</h4>' + (follow.length ? follow.map(row).join('') + (open.length > 12 ? '<div class="muted" style="margin-top:6px">และอีก ' + (open.length - 12) + ' งาน</div>' : '') : '<div class="gdokbox">✓ ไม่มีงานค้าง</div>') + '</div>'
-      + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' สถานะงาน</h4><div class="xsub2">ฉลาก & สินค้า</div>' + stBars('label') + '<div class="xsub2">Artwork โฆษณา</div>' + stBars('ad') + '</div>'
-      + '<div class="panel pbox"><h4>' + icon('tag', 18) + ' แยกแบรนด์ (ทุกงาน)</h4>' + bars(cnt(jobs, function (j) { return [j.brand || 'ไม่ระบุแบรนด์']; }), '#FF3EB5') + '</div>'
-      + '<div class="panel pbox"><h4>' + icon('users', 18) + ' กลุ่มลูกค้า (งานฉลาก)</h4>' + bars(cnt(jobs.filter(function (j) { return j.kind === 'label'; }), function (j) { return j.customers.length ? j.customers : ['ไม่ระบุ']; }), '#2563eb')
-      + '<h4 style="margin-top:16px">' + icon('mega', 18) + ' แพลตฟอร์ม (งานโฆษณา)</h4>' + bars(cnt(jobs.filter(function (j) { return j.kind === 'ad'; }), function (j) { return j.platforms; }), '#7c3aed') + '</div>'
-      + (latest.length ? '<div class="panel pbox"><h4>' + icon('check', 18) + ' ออกแบบเสร็จล่าสุด</h4>' + latest.map(row).join('') + '</div>' : '')
+      + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' สถานะงานที่รับเข้ามาในช่วงนี้ (' + recvR.length + ')</h4><div class="xsub2">ฉลาก & สินค้า</div>' + stBars('label') + '<div class="xsub2">Artwork โฆษณา</div>' + stBars('ad') + '</div>'
+      + '<div class="panel pbox"><h4>' + icon('tag', 18) + ' แยกแบรนด์ (รับงานในช่วงนี้)</h4>' + bars(cnt(recvR, function (j) { return [j.brand || 'ไม่ระบุแบรนด์']; }), '#FF3EB5') + '</div>'
+      + '<div class="panel pbox"><h4>' + icon('users', 18) + ' กลุ่มลูกค้า (งานฉลาก ในช่วงนี้)</h4>' + bars(cnt(recvR.filter(function (j) { return j.kind === 'label'; }), function (j) { return j.customers.length ? j.customers : ['ไม่ระบุ']; }), '#2563eb')
+      + '<h4 style="margin-top:16px">' + icon('mega', 18) + ' แพลตฟอร์ม (งานโฆษณา ในช่วงนี้)</h4>' + bars(cnt(recvR.filter(function (j) { return j.kind === 'ad'; }), function (j) { return j.platforms; }), '#7c3aed') + '</div>'
+      + (latest.length ? '<div class="panel pbox"><h4>' + icon('check', 18) + ' ออกแบบเสร็จในช่วงนี้ (' + doneM.length + ')</h4>' + latest.map(row).join('') + '</div>' : '')
       + '</div>';
     on('[data-job]', 'click', function (el) { var j = jobOf(el.getAttribute('data-job')); if (j) openJob(j.kind, j.id); }, $('main'));
     on('[data-job]', 'keydown', function (el, e) { if (e.key === 'Enter') el.click(); }, $('main'));
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
     on('[data-gok]', 'click', function (el) { var p = el.getAttribute('data-gok').split('|'); H.q[p[0] + 'St'] = p[1]; H.q[p[0] + 'Q'] = ''; H.q[p[0] + 'B'] = ''; H.q[p[0] + 'F'] = ''; go(p[0] === 'ad' ? 'gd_ad' : 'gd_label'); }, $('main'));
     on('[data-new]', 'click', function (el) { openJob(el.getAttribute('data-new')); }, $('main'));
+    on('[data-dq]', 'click', function (el) { var p = el.getAttribute('data-dq').split('|'); q.dFrom = p[0]; q.dTo = p[1]; dash(); }, $('main'));
+    ['gdFrom', 'gdTo'].forEach(function (id) { $(id).addEventListener('change', function () {
+      var a = $('gdFrom').value, b = $('gdTo').value;
+      if (a && b && a > b) { toast('วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด'); $(id).value = id === 'gdFrom' ? q.dFrom : q.dTo; return; }
+      q.dFrom = a; q.dTo = b; dash();
+    }); });
   }
   function jobOf(id) { return H.data.jobs.filter(function (j) { return j.id === id; })[0]; }
 
@@ -485,6 +502,7 @@
     '.gdf input,.gdf textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink);min-height:44px}.gdf textarea{resize:vertical;line-height:1.5}',
     '.gdf input:focus,.gdf textarea:focus{outline:none;border-color:#be185d;box-shadow:0 0 0 3px rgba(190,24,93,.15)}.req{color:#dc2626}',
     '.gdkls{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.gdkl{border:1.5px solid var(--line);background:#fff;border-radius:99px;min-height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer}.gdkl:hover{border-color:#be185d;color:#be185d}',
+    '.gdrange{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.gdrin{display:inline-flex;gap:6px;align-items:center}.gdrin input{min-height:42px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;background:#fff;max-width:165px}.gdrnote{font-size:13px;color:#475569;margin:2px 0 10px}',
     '.gdhint{color:#15803d;font-size:12.5px;font-weight:700}',
     '.gdsub{font-weight:700;font-size:13.5px;color:#334155;margin:16px 0 0}',
     '.gd2,.gd3{display:grid;gap:0 12px;align-items:start}.gd2{grid-template-columns:repeat(2,minmax(0,1fr))}.gd3{grid-template-columns:repeat(3,minmax(0,1fr))}',
@@ -503,7 +521,7 @@
     '.gdbr{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 34px;gap:8px;align-items:center;padding:4px 0;font-size:13px}.gdbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gdbr i{display:block;height:10px;background:#f1f5f9;border-radius:99px;overflow:hidden}.gdbr em{display:block;height:100%;border-radius:99px}.gdbr b{text-align:right}',
     '.li.gdli{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}.gdth{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc}.gdth.gdnoph{display:grid;place-items:center}',
     '.gdd{text-align:right;font-size:13px}.gdd small{display:block;font-weight:400}.gdokbox{color:#15803d;font-weight:700;padding:6px 0}.gdrow{display:flex;gap:8px;flex-wrap:wrap}',
-    '@media (max-width:760px){.gd2,.gd3{grid-template-columns:minmax(0,1fr)}.gdcards{grid-template-columns:minmax(0,1fr)}.gdcimg{width:80px;height:80px}.gdtool select{flex:1 1 45%;max-width:none}.gdtool .btn{flex:1 1 100%}}'
+    '@media (max-width:760px){.gdrin{width:100%}.gdrin input{flex:1;min-width:0;max-width:none}.gd2,.gd3{grid-template-columns:minmax(0,1fr)}.gdcards{grid-template-columns:minmax(0,1fr)}.gdcimg{width:80px;height:80px}.gdtool select{flex:1 1 45%;max-width:none}.gdtool .btn{flex:1 1 100%}}'
   ].join('\n');
   document.head.appendChild(css);
 })();
