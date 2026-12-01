@@ -125,6 +125,10 @@
           (j.finals || []).map(function (f, i) { return 'ครั้งที่ ' + (i + 1) + ' ' + (window.thDay ? window.thDay(f.date) : f.date) + (f.note ? ': ' + f.note : '') + (f.files && f.files.length ? ' (' + f.files.length + ' ภาพ)' : ''); }).join('\n'),
           j.requester, j.designer, j.brief, j.note]);
     });
+    if (kind === 'ad') {   // งานโฆษณาไม่มีการส่ง Artwork Final (ผู้ใช้ 1/12/69) → ตัด 2 คอลัมน์นี้ออก
+      var fi = head.indexOf('ส่ง Artwork Final (ครั้ง)');
+      if (fi >= 0) { head.splice(fi, 2); rows.forEach(function (r) { r.splice(fi, 2); }); }
+    }
     return { sheets: [{ name: KIND[kind], rows: [head].concat(rows) }] };
   };
 
@@ -351,10 +355,10 @@
       + (!isL ? '<div class="gdf"><span>ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · สูงสุด ' + MAXN.files + ' ไฟล์ · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></span>'
         + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button></div>'
         : (j.files || []).length ? '<div class="gdf"><span>ไฟล์ Artwork ที่แนบไว้ก่อนหน้า</span><div class="gdgal" id="gGalF">' + gal('files') + '</div></div>' : '')
-      + '<div class="gdfin"><div class="gdfinh">🔁 ส่ง Artwork Final <small>(แก้ไขได้สูงสุด ' + MAX_FIN + ' ครั้ง · ครั้งละไม่เกิน 5 ภาพ — เก็บว่าแต่ละครั้งแก้อะไรไปบ้าง)</small></div><div id="gFins"></div></div>'
+      + (isL ? '<div class="gdfin"><div class="gdfinh">🔁 ส่ง Artwork Final <small>(แก้ไขได้สูงสุด ' + MAX_FIN + ' ครั้ง · ครั้งละไม่เกิน 5 ภาพ — เก็บว่าแต่ละครั้งแก้อะไรไปบ้าง)</small></div><div id="gFins"></div></div>' : '')   // ส่ง Artwork Final เฉพาะงานฉลาก (ผู้ใช้ 1/12/69: งานโฆษณาคนละแบบ)
       + (isL && (j.approve || []).length ? '<div class="gdf"><span>เอกสาร Approve ที่แนบไว้ก่อนหน้า</span><div class="gdgal" id="gGalA">' + gal('approve') + '</div></div>' : '')
-      + (!isL ? '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
-        + '<div class="gd2"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>' + '</div>' : '')
+      + ('<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
+        + '<div class="gd2"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>' + '</div>')
       + '<label class="gdf"><span>หมายเหตุ</span><textarea id="gNote" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></label>'
       + '<div id="gWarn"></div>';
     var finSync = function () {   // เก็บค่าที่พิมพ์ในช่องของแต่ละครั้งไว้ก่อนวาดใหม่
@@ -502,7 +506,7 @@
           urgency: ($('mBody').querySelector('input[name="gUrg"]:checked') || {}).value || 'normal', recvDate: $('gRecv').value, dueDate: $('gDue').value,
           requester: pickedOf('requester')[0] || '', product: $('gProd') ? $('gProd').value : '', size: $('gSize') ? $('gSize').value : '', brief: $('gBrief').value,
           status: stNow(), designer: pickedOf('designer')[0] || '', doneDate: $('gDone') ? $('gDone').value : (stNow() === 'done' ? (j.doneDate || '') : ''), printDate: $('gPrint') ? $('gPrint').value : (j.printDate || ''), note: $('gNote').value,
-          finals: (finSync(), j.finals.map(function (x) { return { date: x.date, note: x.note }; })) };
+          finals: (finSync(), (j.finals || []).map(function (x) { return { date: x.date, note: x.note }; })) };   // งานโฆษณา: ไม่มีกล่อง Final → ส่งค่าเดิมกลับ ไม่ลบของเก่า
         return call('gdSaveJob', state.token, rec).then(function (r) {
           if (!r.ok) return r.error;
           var job = r.job; upsert(H.data.jobs, job); j.id = job.id;
