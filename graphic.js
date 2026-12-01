@@ -45,7 +45,7 @@
   function thumb(f, w) { return f && f.url ? esc(f.url) + '=w' + (w || 320) : ''; }
   function view(f) { return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view'; }
   function isImg(f) { return !f.mime || /^image\//.test(f.mime); }
-  function mb(n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
+  function mb(n) { return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
   function dueInfo(j, today) {
     if (!j.dueDate) return '';
     if (j.open) {
@@ -110,11 +110,11 @@
     var kind = page === 'gd_ad' ? 'ad' : 'label';
     var head = ['เลขที่งาน', 'ชื่องาน', 'แบรนด์', kind === 'ad' ? 'แพลตฟอร์ม' : 'กลุ่มลูกค้า'].concat(kind === 'label' ? ['ชื่อสินค้า', 'ขนาด / น้ำหนัก'] : [])
       .concat(['ความเร่งด่วน', 'สถานะ', 'วันที่รับงาน', 'กำหนดเสร็จ', 'วันที่เสร็จจริง']).concat(kind === 'label' ? ['วันที่ส่งโรงพิมพ์', 'เอกสาร Approve'] : [])
-      .concat(['ไฟล์ Artwork', 'ผู้สั่งงาน', 'ผู้ออกแบบ', 'รายละเอียด Brief', 'หมายเหตุ']);
+      .concat(['ภาพประกอบ Brief', 'ไฟล์ Artwork', 'ผู้สั่งงาน', 'ผู้ออกแบบ', 'รายละเอียด Brief', 'หมายเหตุ']);
     var rows = sortJobs(H.data.jobs.filter(function (j) { return j.kind === kind; })).map(function (j) {
       return [j.code, j.name, j.brand, (kind === 'ad' ? j.platforms : j.customers).join(', ')].concat(kind === 'label' ? [j.product, j.size] : [])
         .concat([URG[j.urgency], ST[j.status], j.recvDate, j.dueDate, j.doneDate]).concat(kind === 'label' ? [j.printDate, j.approve.length ? 'มี ' + j.approve.length + ' ไฟล์' : '-'] : [])
-        .concat([j.files.length, j.requester, j.designer, j.brief, j.note]);
+        .concat([(j.briefFiles || []).length, j.files.length, j.requester, j.designer, j.brief, j.note]);
     });
     return { sheets: [{ name: KIND[kind], rows: [head].concat(rows) }] };
   };
@@ -214,7 +214,7 @@
       + '<small>' + esc([j.brand, j.product, j.size].filter(String).join(' · ') || 'ยังไม่ระบุแบรนด์') + '</small>'
       + (grp.length || j.urgency === 'high' || j.urgency === 'urgent' ? '<span class="gdtags">' + grp.map(function (x) { return '<em>' + esc(x) + '</em>'; }).join('') + urgTag(j.urgency) + '</span>' : '')
       + '<small class="gddates">' + dates.join(' · ') + (due ? ' · ' + due : '') + '</small>'
-      + '<small class="gdmeta">🖼 Artwork ' + j.files.length + (j.kind === 'label' ? ' · ' + (j.approve.length ? '<b class="gdok">✍ มีเอกสาร Approve</b>' : '✍ ยังไม่มี Approve') : '') + (j.designer ? ' · 👤 ' + esc(j.designer) : '') + '</small>'
+      + '<small class="gdmeta">' + (j.briefFiles && j.briefFiles.length ? '📎 ภาพ Brief ' + j.briefFiles.length + ' · ' : '') + '🖼 Artwork ' + j.files.length + (j.kind === 'label' ? ' · ' + (j.approve.length ? '<b class="gdok">✍ มีเอกสาร Approve</b>' : '✍ ยังไม่มี Approve') : '') + (j.designer ? ' · 👤 ' + esc(j.designer) : '') + '</small>'
       + '</span></button>';
   }
 
@@ -272,8 +272,9 @@
   }
   function openJob(kind, id) {
     var old = id ? jobOf(id) : null, t = H.data.today, s = S_();
-    var j = old ? JSON.parse(JSON.stringify(old)) : { kind: kind, recvDate: t, dueDate: '', urgency: 'normal', status: 'wait', customers: [], platforms: [], files: [], approve: [], brand: '' };
-    var pend = { files: [], approve: [] }, pk = 0, isL = kind === 'label';
+    var j = old ? JSON.parse(JSON.stringify(old)) : { kind: kind, recvDate: t, dueDate: '', urgency: 'normal', status: 'wait', customers: [], platforms: [], files: [], approve: [], briefFiles: [], brand: '' };
+    var pend = { files: [], approve: [], briefFiles: [] }, pk = 0, isL = kind === 'label';
+    var GAL = { files: 'gGalF', approve: 'gGalA', briefFiles: 'gGalB' };
     var seg = function (name, obj, cur, colors) { return '<div class="gdseg" role="radiogroup">' + Object.keys(obj).map(function (k) { return '<label class="gdsg' + (cur === k ? ' on' : '') + '" style="--s:' + (colors ? colors[k] : '#475569') + '"><input type="radio" name="' + name + '" value="' + k + '"' + (cur === k ? ' checked' : '') + '>' + (name === 'gSt' ? STI[k] + ' ' : '') + esc(obj[k]) + '</label>'; }).join('') + '</div>'; };
     var gal = function (slot) { return (j[slot] || []).map(function (f) { return fileTile(f, slot); }).join('') + pend[slot].map(function (p) { return fileTile(null, slot, p); }).join(''); };
     var body = '<div class="gdsec">1. ' + (isL ? 'รับ Brief งาน' : 'ข้อมูลงาน') + '</div>'
@@ -288,6 +289,7 @@
       + (isL ? '<div class="gdsub">ข้อมูลฉลากและสินค้า</div><div class="gd2"><label class="gdf"><span>ชื่อสินค้า</span><input id="gProd" maxlength="150" value="' + esc(j.product || '') + '"></label>'
         + '<label class="gdf"><span>ขนาด / น้ำหนัก</span><input id="gSize" maxlength="80" value="' + esc(j.size || '') + '" placeholder="เช่น 50 กรัม"></label></div>' : '')
       + '<label class="gdf"><span>' + (isL ? 'ข้อมูลบนฉลาก / รายละเอียด Brief' : 'รายละเอียด Brief') + '</span><textarea id="gBrief" rows="4" maxlength="3000" placeholder="' + (isL ? 'เช่น ส่วนประกอบ · เลข อย. · บาร์โค้ด · ข้อความบังคับ · สีที่ต้องการ · ขนาดฉลาก' : 'เช่น ข้อความโปร · ขนาดภาพ · โทนสี · วันที่ลงโฆษณา') + '">' + esc(j.brief || '') + '</textarea></label>'
+      + '<div class="gdf"><span>ภาพประกอบ Brief <small>(PNG / JPG · เช่น รูปสินค้า ฉลากเดิม แบบตัวอย่างที่ลูกค้าส่งมา)</small></span><div class="gdgal" id="gGalB">' + gal('briefFiles') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddB">' + icon('image', 16) + ' ＋ เพิ่มภาพประกอบ Brief</button></div>'
       + '<div class="gdsec">2. สถานะงาน</div>' + seg('gSt', ST, j.status, STC)
       + '<div class="gd2" style="margin-top:8px"><label class="gdf"><span>ผู้ออกแบบ</span><input id="gDes" list="gDesL" maxlength="80" value="' + esc(j.designer || '') + '"><datalist id="gDesL">' + list(s.designers).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></label></div>'
       + '<div class="gdsec">3. ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></div>'
@@ -298,9 +300,9 @@
       + (isL ? '<div class="gdf"><span>เอกสารลูกค้าเซ็น Approve <small>(รูป หรือ PDF)</small></span><div class="gdgal" id="gGalA">' + gal('approve') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddA">✍ ＋ แนบเอกสาร Approve</button></div>' : '')
       + '<label class="gdf"><span>หมายเหตุ</span><textarea id="gNote" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></label>'
       + '<div id="gWarn"></div>';
-    var redrawGal = function (slot) { var el = $(slot === 'approve' ? 'gGalA' : 'gGalF'); if (el) { el.innerHTML = gal(slot); bindGal(slot); } warn(); };
+    var redrawGal = function (slot) { var el = $(GAL[slot]); if (el) { el.innerHTML = gal(slot); bindGal(slot); } warn(); };
     var bindGal = function (slot) {
-      var root = $(slot === 'approve' ? 'gGalA' : 'gGalF'); if (!root) return;
+      var root = $(GAL[slot]); if (!root) return;
       on('[data-unpend]', 'click', function (b) { var p = b.getAttribute('data-unpend').split('|'); pend[p[0]] = pend[p[0]].filter(function (x) { if (String(x.k) === p[1] && x.url) URL.revokeObjectURL(x.url); return String(x.k) !== p[1]; }); redrawGal(p[0]); }, root);
       on('[data-rm]', 'click', function (b) {
         var p = b.getAttribute('data-rm').split('|'), f = j[p[0]].filter(function (x) { return x.id === p[1]; })[0];
@@ -348,7 +350,8 @@
       foot: old ? '<button type="button" class="btn btn-line btn-sm gddel" id="gDel" style="width:auto">' + icon('trash', 15) + ' ลบงานนี้</button>' : '',
       onOpen: function () {
         bindChips(function () { var f = $('gPlatF'); if (f) f.classList.remove('gdneed'); });
-        bindGal('files'); bindGal('approve');
+        bindGal('files'); bindGal('approve'); bindGal('briefFiles');
+        $('gAddB').addEventListener('click', function () { addFiles('briefFiles'); });
         $('gAddF').addEventListener('click', function () { addFiles('files'); });
         if ($('gAddA')) $('gAddA').addEventListener('click', function () { addFiles('approve'); });
         on('input[name="gSt"]', 'change', function (r) {
@@ -386,14 +389,14 @@
         return '';
       },
       submit: function () {
-        var rec = { id: old ? old.id : '', kind: kind, name: $('gName').value, brand: pickedOf('brand')[0] || '', customers: isL ? pickedOf('customers') : [], platforms: isL ? [] : pickedOf('platforms'),
+        var rec = { id: j.id || '', kind: kind, name: $('gName').value, brand: pickedOf('brand')[0] || '', customers: isL ? pickedOf('customers') : [], platforms: isL ? [] : pickedOf('platforms'),
           urgency: ($('mBody').querySelector('input[name="gUrg"]:checked') || {}).value || 'normal', recvDate: $('gRecv').value, dueDate: $('gDue').value,
           requester: $('gReq').value, product: $('gProd') ? $('gProd').value : '', size: $('gSize') ? $('gSize').value : '', brief: $('gBrief').value,
           status: stNow(), designer: $('gDes').value, doneDate: $('gDone').value, printDate: $('gPrint') ? $('gPrint').value : '', note: $('gNote').value };
         return call('gdSaveJob', state.token, rec).then(function (r) {
           if (!r.ok) return r.error;
           var job = r.job; upsert(H.data.jobs, job); j.id = job.id;
-          var queue = pend.files.map(function (p) { return ['files', p]; }).concat(pend.approve.map(function (p) { return ['approve', p]; }));
+          var queue = pend.briefFiles.map(function (p) { return ['briefFiles', p]; }).concat(pend.files.map(function (p) { return ['files', p]; }), pend.approve.map(function (p) { return ['approve', p]; }));
           var fails = 0, i = 0;
           var next = function () {
             if (i >= queue.length) return Promise.resolve();
@@ -404,7 +407,7 @@
           };
           return next().then(function () {
             upsert(H.data.jobs, job);
-            if (fails) { j.files = job.files; j.approve = job.approve; redrawGal('files'); redrawGal('approve'); $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + job.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
+            if (fails) { j.files = job.files; j.approve = job.approve; j.briefFiles = job.briefFiles; redrawGal('files'); redrawGal('approve'); redrawGal('briefFiles'); $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + job.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
             closeModal(); renderNav(); H.render(state.page);
             toast(old ? 'บันทึกแล้ว' : 'บันทึกงานแล้ว เลขที่ ' + job.code);
           });
