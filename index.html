@@ -780,8 +780,55 @@
     if (window.dashCall.refresh(done)) return;
     if (m && m.autoRefresh) m.autoRefresh(done);
   }
-  setInterval(dashAuto, 60000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - dashAutoAt > 60000) setTimeout(dashAuto, 500); });
+  setInterval(dashAuto, 5000);   // ทุก 5 วินาที (ผู้ใช้ขอ 1/12/69: ทุกหน้าของระบบองค์กร) · เดิม 1 นาที
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - dashAutoAt > 5000) setTimeout(function () { dashAuto(); liveTick(); }, 500); });
+
+  // ==================== หน้ารายการทุกฝ่าย: เช็กข้อมูลใหม่ทุก 5 วินาที (ผู้ใช้ขอ 1/12/69) ====================
+  // เฉพาะหน้าที่ "ดูข้อมูล" (รายการ) — หน้าฟอร์ม / นำเข้าไฟล์ / ตรวจเช็ค ไม่รีเฟรช (กันข้อมูลที่กรอกค้างหาย)
+  // HR (hr.js) และฝ่ายบัญชี (accounting.js) มีตัวรีเฟรชของตัวเองแล้ว (ทุก 5 วินาทีเช่นกัน) · Dashboard ใช้ dashAuto ด้านบน
+  var LIVE_PAGES = {
+    purchasing: { p_mat: 1, p_poa: 1, p_ven: 1 }, safety: { s_find: 1, s_inc: 1, s_abn: 1 }, quality: { q_list: 1, q_test: 1, q_np: 1 },
+    rd: { r_np: 1, r_partner: 1 }, maintenance: { mt_rep: 1, mt_mac: 1, mt_pm: 1, mt_part: 1 }, graphic: { gd_label: 1, gd_ad: 1 }
+  };
+  // มีอะไรที่ผู้ใช้พิมพ์ / เลือกค้างไว้ในหน้า (ค่าไม่ตรงกับตอนวาดหน้า) = ไม่วาดทับ
+  function mainDirty() {
+    var els = $('main').querySelectorAll('input,textarea,select');
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (e.tagName === 'SELECT') {
+        var o = e.options, def = -1; for (var k = 0; k < o.length; k++) if (o[k].defaultSelected) { def = k; if (!e.multiple) break; }
+        if (e.multiple) { for (k = 0; k < o.length; k++) if (o[k].selected !== o[k].defaultSelected) return true; }
+        else if (e.selectedIndex !== (def < 0 ? 0 : def)) return true;
+      } else if (e.type === 'checkbox' || e.type === 'radio') { if (e.checked !== e.defaultChecked) return true; }
+      else if (e.type === 'file') { if (e.value) return true; }
+      else if (e.value !== e.defaultValue) return true;
+    }
+    return false;
+  }
+  var liveRun = false;
+  function liveTick() {
+    if (!state.dept || state.admin || document.hidden || liveRun) return;
+    var m = deptModule(), mod = state.dept.module, page = state.page;
+    if (!m || !LIVE_PAGES[mod] || !LIVE_PAGES[mod][page] || !m.load || !m.data) return;
+    if (!$('modalOverlay').classList.contains('hidden') || document.querySelector('.askov,.busyov')) return;
+    var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('main').contains(a)) return;
+    if (m.cur || mainDirty()) return;   // เปิดฟอร์มในหน้า (เช่น เคสข้อร้องเรียน) หรือมีค่าที่กรอกค้าง
+    var old = JSON.stringify(m.data), keep = m.data;
+    liveRun = true; m.loading = null;
+    call.quiet = true; var p = m.load(); call.quiet = false;
+    p.then(function () {
+      liveRun = false;
+      if (JSON.stringify(m.data) === old) return;
+      if (state.page !== page || deptModule() !== m || !$('modalOverlay').classList.contains('hidden') || m.cur || mainDirty()) return;   // ระหว่างรอ ผู้ใช้เปลี่ยนหน้า / เปิดฟอร์ม → ไว้รอบหน้า
+      var y = window.scrollY, all0 = $('main').querySelectorAll('*'), sel = [];
+      for (var i = 0; i < all0.length; i++) if (all0[i].scrollTop || all0[i].scrollLeft) sel.push([i, all0[i].scrollTop, all0[i].scrollLeft]);   // ตำแหน่งเลื่อนของกล่องตาราง
+      renderNav(); m.render(page);
+      var all = $('main').querySelectorAll('*'); sel.forEach(function (b) { var e = all[b[0]]; if (e) { e.scrollTop = b[1]; e.scrollLeft = b[2]; } });
+      window.scrollTo(0, y);
+      toast('มีข้อมูลใหม่ — อัปเดตหน้าแล้ว');
+    }, function () { liveRun = false; if (!m.data) m.data = keep; });
+  }
+  setInterval(liveTick, 5000);
 
   function call(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
@@ -1661,11 +1708,11 @@
 <script src="purchasing.js?v=40"></script>
 <script src="poapprove.js?v=10"></script>
 <script src="safety.js?v=28"></script>
-<script src="hr.js?v=62"></script>
+<script src="hr.js?v=63"></script>
 <script src="hrxls.js?v=8"></script>
-<script src="hrdaily.js?v=25"></script>
-<script src="hrtime.js?v=16"></script>
-<script src="accounting.js?v=52"></script>
+<script src="hrdaily.js?v=26"></script>
+<script src="hrtime.js?v=17"></script>
+<script src="accounting.js?v=53"></script>
 <script src="cpram.js?v=28"></script>
 <script src="exportorder.js?v=6"></script>
 <script src="payables.js?v=30"></script>

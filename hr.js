@@ -200,7 +200,7 @@
     if (H.loading) return H.loading;
     H.loading = call('hrLoad', state.token).then(function (d) {
       H.data = d; H.idx = {}; d.emps.concat(d.jobs || []).forEach(function (e) { H.idx[e.id] = e; }); H.loading = null;   // jobs = พนักงาน Job (ใช้ในการลาเท่านั้น)
-      if (!H.pollT) H.pollT = setInterval(hrTick, 10000);   // ทุก 10 วินาที (ผู้ใช้ขอ 30/11/69; เดิม 1 นาที)
+      if (!H.pollT) H.pollT = setInterval(hrTick, 5000);   // ทุก 5 วินาที (ผู้ใช้ขอ 1/12/69 ทุกหน้า) · เดิมทุก 10 วินาที (ผู้ใช้ขอ 30/11/69; เดิม 1 นาที)
       if (!H.photosLoaded) { H.photosLoaded = true; call('hrPhotos', state.token).then(function (r) { if (r.ok) { H.photos = r.photos; if (String(state.page).indexOf('h_') === 0 && state.page !== 'h_dash') H.render(state.page); } }).catch(function () { H.photosLoaded = false; }); }
       return d;
     }, function (e) { H.loading = null; throw e; });
@@ -249,14 +249,14 @@
     window.scrollTo(0, y);
     Array.prototype.forEach.call(document.querySelectorAll('#main .hmwrap, #main .ptable-wrap'), function (b, i) { if (boxes[i]) { b.scrollLeft = boxes[i][0]; b.scrollTop = boxes[i][1]; } });
   }
-  // รีเฟรชข้อมูลทุก 10 วินาที (ผู้ใช้ขอ 30/11/69): เงียบ ๆ ไม่มีหน้าต่างรอ · วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยน · ไม่ทำตอนเปิดหน้าต่าง / กำลังพิมพ์ / แท็บถูกซ่อน
+  // รีเฟรชข้อมูลทุก 5 วินาที (ผู้ใช้ขอ 30/11/69): เงียบ ๆ ไม่มีหน้าต่างรอ · วาดใหม่เฉพาะเมื่อข้อมูลเปลี่ยน · ไม่ทำตอนเปิดหน้าต่าง / กำลังพิมพ์ / แท็บถูกซ่อน
   // หยุดรีเฟรชเฉพาะตอนเปิดหน้าต่าง หรือกำลังพิมพ์ในช่องข้อความ (ช่องเลือก / ติ๊กไม่นับ — เดิมเลือกเรียงวันที่แล้วช่องค้างโฟกัส หน้าไม่รีเฟรชเลย 30/11/69)
   function typing() { var a = document.activeElement || {}; return a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|date|month|time)$/i.test(a.type || '')); }
   function hrBusy() { return !$('modalOverlay').classList.contains('hidden') || typing(); }
   H.busy = hrBusy;
-  // ป้าย "อัปเดตอัตโนมัติทุก 10 วินาที · ล่าสุด hh:mm:ss" ใต้หัวหน้า (ให้เห็นว่ายังรีเฟรชอยู่ แม้ข้อมูลไม่เปลี่ยน)
+  // ป้าย "อัปเดตอัตโนมัติทุก 5 วินาที · ล่าสุด hh:mm:ss" ใต้หัวหน้า (ให้เห็นว่ายังรีเฟรชอยู่ แม้ข้อมูลไม่เปลี่ยน)
   H.synced = function () {
-    var t = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, txt = '🔄 อัปเดตอัตโนมัติทุก 10 วินาที · ล่าสุด ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds()) + ' น.';
+    var t = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; }, txt = '🔄 อัปเดตอัตโนมัติทุก 5 วินาที · ล่าสุด ' + p2(t.getHours()) + ':' + p2(t.getMinutes()) + ':' + p2(t.getSeconds()) + ' น.';
     var el = $('hrSync'); if (el) { el.textContent = txt; return; }
     var h = document.querySelector('#main > h3'); if (!h) return;
     h.insertAdjacentHTML('afterend', '<div id="hrSync" class="hrsync noprint" role="status">' + txt + '</div>');

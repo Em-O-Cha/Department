@@ -160,7 +160,7 @@
       render();
     }).catch(function (e) { T.stale = false; if (!quick) onServerError(e); });
   }
-  // รีเฟรชอัตโนมัติทุก 10 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): ดึงเดือนที่เปิดอยู่เงียบ ๆ · วาดใหม่เมื่อข้อมูลเปลี่ยน (เช่น มีคนสแกนหน้าเข้างาน)
+  // รีเฟรชอัตโนมัติทุก 5 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): ดึงเดือนที่เปิดอยู่เงียบ ๆ · วาดใหม่เมื่อข้อมูลเปลี่ยน (เช่น มีคนสแกนหน้าเข้างาน)
   T.refresh = function () {
     if (!T.rows || !T.ym || T.busy || state.page !== 'h_time') return;
     var ym = T.ym; T.busy = true; call.quiet = true;

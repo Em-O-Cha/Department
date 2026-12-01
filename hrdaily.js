@@ -45,7 +45,7 @@
       D.snap = JSON.stringify(D.day);   // สภาพหลังระบบใส่ข้อมูลให้ — ถ้า HR แก้อะไรต่อ จะไม่ตรงกับอันนี้ (รีเฟรชอัตโนมัติจะไม่ทับ)
       render();
   }
-  // รีเฟรชอัตโนมัติทุก 10 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): เงียบ ๆ · ไม่ทับสิ่งที่ HR กำลังแก้ / ยังไม่ได้บันทึก
+  // รีเฟรชอัตโนมัติทุก 5 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): เงียบ ๆ · ไม่ทับสิ่งที่ HR กำลังแก้ / ยังไม่ได้บันทึก
   D.refresh = function () {
     if (!D.data || D.busy || state.page !== 'h_day') return;
     var mine = function () { return !D.dirty || JSON.stringify(D.day) === D.snap; };

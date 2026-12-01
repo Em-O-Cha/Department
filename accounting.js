@@ -152,7 +152,7 @@
       toast('มีข้อมูลใหม่ — อัปเดตหน้าแล้ว');
     }).catch(function () { H.autoRun = false; });   // เน็ตหลุด / หมดเวลา: ข้ามรอบนี้เงียบ ๆ
   };
-  if (!H.autoTimer) H.autoTimer = setInterval(function () { if (state.dept && state.dept.module === 'accounting') H.autoTick(false); }, 60000);
+  if (!H.autoTimer) H.autoTimer = setInterval(function () { if (state.dept && state.dept.module === 'accounting') H.autoTick(false); }, 5000);   // ทุก 5 วินาที (ผู้ใช้ขอ 1/12/69) · เดิม 1 นาที
   document.addEventListener('visibilitychange', function () { if (!document.hidden && state.dept && state.dept.module === 'accounting') H.autoTick(true); });
 
   // ==================== ตาราง "ต้นแบบรับออเดอร์ 7-11" ====================
