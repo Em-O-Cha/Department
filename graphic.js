@@ -28,7 +28,7 @@
   var STK = ['wait', 'doing', 'approve', 'done', 'hold', 'cancel'];
   var STC = { wait: '#64748b', doing: '#2563eb', approve: '#d97706', done: '#16a34a', hold: '#7c3aed', cancel: '#94a3b8' };
   var STI = { wait: '⏳', doing: '✏️', approve: '✍️', done: '✓', hold: '⏸', cancel: '✕' };
-  var URG = { low: 'ไม่เร่ง', normal: 'ปกติ', high: 'ด่วน', urgent: 'ด่วนมาก' }, URGC = { low: '#64748b', normal: '#475569', high: '#ea580c', urgent: '#dc2626' };
+  var URG = { low: 'ไม่เร่ง', normal: 'ปกติ', high: 'ด่วน', urgent: 'ด่วนมาก' }, URGC = { low: '#0277bd', normal: '#15803d', high: '#ea580c', urgent: '#dc2626' };   // ไม่เร่ง = ฟ้า · ปกติ = เขียว (ผู้ใช้ขอ 1/12/69) · เฉดเข้มพอให้ตัวหนังสือขาวอ่านชัด
   var MAX_MB = 20;
 
   // ---------- ตัวช่วย ----------
