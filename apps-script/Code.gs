@@ -53,14 +53,14 @@ var DEPARTMENTS = [
   { key: 'COST', name: 'ต้นทุนสินค้า',        en: 'Product Costing',     color: '#dc2626',
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['ต้นทุนสินค้า'] },
-  // ฝ่ายขาย (ผู้ใช้ขอ 27/11/69): เปิดระบบ Revenue Spunky Online เดิมในหน้าเดียวกัน (Sales.gs) · ไม่อยู่ในหน้าผู้บริหาร (มีแท็บ ฝ่ายขาย = Meeting Dashboard แล้ว)
-  { key: 'SALES', name: 'ฝ่ายขาย',            en: 'Sales · Revenue Spunky Online', color: '#B8860B', noExec: true,
-    sheetId: '', ownerEmail: '', appUrl: '',
-    menus: [] },
   // ฝ่ายช่าง (ผู้ใช้ขอ 28/11/69): แจ้งซ่อมผ่าน LINE OA ของฝ่ายช่าง / QR · ทะเบียนเครื่องจักร · แผน PM · อะไหล่ & ค่าใช้จ่าย (Mnt.gs / MntLine.gs)
   { key: 'MNT', name: 'ฝ่ายช่าง', en: 'Maintenance · ซ่อมบำรุง', color: '#475569',
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['แจ้งซ่อม', 'ทะเบียนเครื่องจักร', 'แผนบำรุงรักษา (PM)', 'อะไหล่ & ค่าใช้จ่าย'] },
+  // ฝ่ายขาย (ผู้ใช้ขอ 27/11/69): เปิดระบบ Revenue Spunky Online เดิมในหน้าเดียวกัน (Sales.gs) · ไม่อยู่ในหน้าผู้บริหาร (มีแท็บ ฝ่ายขาย = Meeting Dashboard แล้ว)
+  { key: 'SALES', name: 'ฝ่ายขาย',            en: 'Sales · Revenue Spunky Online', color: '#B8860B', noExec: true,
+    sheetId: '', ownerEmail: '', appUrl: '',
+    menus: [] },
   // ฝ่ายการตลาด (ผู้ใช้ขอ 30/11/69, สีเหลือง #FFE900 → ตัวอักษรเข้มบนพื้นสีฝ่าย lightC ใน index.html): การ์ดไว้ก่อน รอรายละเอียด · ไม่อยู่ในหน้าผู้บริหาร (มีแท็บ ฝ่ายการตลาด = Marketing Command Center แล้ว)
   { key: 'MKT', name: 'ฝ่ายการตลาด', en: 'Marketing · การตลาด', color: '#FFE900', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
