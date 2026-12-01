@@ -194,6 +194,35 @@ function logSaveItem(token, it) {
     return { ok: true, item: logItemOut_(purRead_(ss, 'log_items').filter(function (x) { return x.id === o.id; })[0]) };
   });
 }
+// ตั้งยอดขั้นต่ำหลายรายการพร้อมกัน (หน้า "ตั้งยอดขั้นต่ำ (Minimum)", ผู้ใช้ขอ 1/12/69) · list = [{id, minStock ('' = ไม่เตือน)}]
+function logSaveMins(token, list) {
+  var dept = requireLog_(token);
+  list = Array.isArray(list) ? list.slice(0, 2000) : [];
+  if (!list.length) throw new Error('ยังไม่มีรายการที่เปลี่ยน');
+  var want = {};
+  list.forEach(function (x) {
+    if (!x || !x.id) return;
+    var v = x.minStock;
+    if (v === '' || v == null) { want[x.id] = ''; return; }
+    v = Number(v);
+    if (!isFinite(v) || v < 0) throw new Error('ยอดขั้นต่ำต้องเป็นตัวเลข 0 ขึ้นไป');
+    want[x.id] = v;
+  });
+  return purLocked_(function () {
+    var ss = logBook_(dept), items = purRead_(ss, 'log_items'), n = 0, now = purNow_();
+    items.forEach(function (it) {
+      if (!(it.id in want)) return;
+      var old = it.minStock === '' || it.minStock == null ? '' : Number(it.minStock);
+      if (old === want[it.id]) return;
+      it.minStock = want[it.id]; it.updatedAt = now; n++;
+    });
+    if (n) {
+      logRewrite_(ss, 'log_items', items.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (k !== '_row') o[k] = x[k]; }); return o; }));
+      purLogWrite_(ss, 'ตั้งยอดขั้นต่ำ', 'log_items', '', n + ' รายการ');
+    }
+    return { ok: true, saved: n, items: purRead_(ss, 'log_items').map(logItemOut_) };
+  });
+}
 function logDeleteItem(token, id) {
   var dept = requireLog_(token);
   return purLocked_(function () {

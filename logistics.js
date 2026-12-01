@@ -9,12 +9,16 @@
     box: '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
     card: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+    gauge: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M4 21h16"/>',
+    printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'
   });
   var MENUS = [
     { id: 'lg_dash', label: 'Dashboard คลังวัสดุ', ic: 'chart' },
     { section: 'สต๊อกการ์ด (FM-WH-01-01)', tone: 'main' },
     { id: 'lg_card', label: 'Package ภายในประเทศ', ic: 'card' },   // แทนที่ด้วยกลุ่มจริงใน H.menus()
+    { id: 'lg_low', label: 'รายงานต่ำกว่าขั้นต่ำ', ic: 'warn' },
+    { id: 'lg_min', label: 'ตั้งยอดขั้นต่ำ (Minimum)', ic: 'gauge' },
     { id: 'lg_imp', label: 'นำเข้าไฟล์ Excel สต๊อกการ์ด', ic: 'upload' },
     { id: 'lg_dl', label: 'ดาวน์โหลด Excel / PDF', ic: 'download' },
     { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
@@ -111,7 +115,18 @@
     return 'raw';
   }
   function itemById(id) { return (H.data.items || []).filter(function (x) { return x.id === id; })[0]; }
-  function low(it) { return isNum(it.bal) && (it.bal <= 0 || (it.minStock !== '' && it.minStock != null && it.bal <= it.minStock)); }
+  // สถานะเติมสต๊อก (ผู้ใช้ขอ 1/12/69): zero = หมด / ติดลบ · low = ต่ำกว่าขั้นต่ำ (คงเหลือ ≤ ยอดขั้นต่ำ) · '' = ปกติ
+  function hasMin(it) { return it.minStock !== '' && it.minStock != null && isNum(+it.minStock); }
+  function lowKind(it) { return !isNum(it.bal) ? '' : it.bal <= 0 ? 'zero' : hasMin(it) && it.bal <= it.minStock ? 'low' : ''; }
+  function low(it) { return !!lowKind(it); }
+  function shortOf(it) { return hasMin(it) && isNum(it.bal) ? Math.max(0, it.minStock - it.bal) : null; }
+  function lowBanner(items, ck) {
+    var z = items.filter(function (it) { return lowKind(it) === 'zero'; }).length, l = items.filter(function (it) { return lowKind(it) === 'low'; }).length;
+    if (!z && !l) return '';
+    var t = '<span class="lgbi">' + icon('warn', 20) + '</span><span><b>ต้องเติมสต๊อก ' + (z + l) + ' รายการ</b><small>' + [z ? '⛔ หมด / ติดลบ ' + z : '', l ? '⚠ ต่ำกว่าขั้นต่ำ ' + l : ''].filter(String).join(' · ') + '</small></span>';
+    return ck ? '<button type="button" class="lgban" data-lglow="1">' + t + '<em>ดูรายงาน ›</em></button>' : '<div class="lgban">' + t + '</div>';
+  }
+  function bindBanner(root) { on('[data-lglow]', 'click', function () { H.q.lf = 'need'; go('lg_low'); }, root); }
   function sortItems(a) { return a.slice().sort(function (x, y) { return (x.cat > y.cat ? 1 : x.cat < y.cat ? -1 : 0) || (x.sort || 0) - (y.sort || 0) || String(x.name).localeCompare(String(y.name), 'th'); }); }
   function namesOf(col, extra) {
     var c = {};
@@ -145,6 +160,7 @@
   H.menus = function () {
     var out = [];
     MENUS.forEach(function (m) {
+      if (m.id === 'lg_low') { var nl = H.data ? H.data.items.filter(low).length : 0; out.push(Object.assign({}, m, { label: m.label + (nl ? ' 🔴 ' + nl : '') })); return; }
       if (m.id !== 'lg_card') { out.push(m); return; }
       (H.data ? groups(H.data.cats) : [GRP0]).forEach(function (g, i) {
         var ids = H.data ? catsOfGroup(i).map(function (c) { return c.id; }) : [];
@@ -164,7 +180,7 @@
       return;
     }
     if (grpOfPage(page) >= 0) { cardList(grpOfPage(page)); return; }
-    ({ lg_dash: dash, lg_item: itemPage, lg_imp: importPage, lg_dl: dlPage, lg_set: setPage, lg_log: logPage }[page] || dash)();
+    ({ lg_dash: dash, lg_item: itemPage, lg_low: lowPage, lg_min: minPage, lg_imp: importPage, lg_dl: dlPage, lg_set: setPage, lg_log: logPage }[page] || dash)();
   };
   H.autoRefresh = function (done) {
     call.quiet = true; var p = call('logLoad', state.token); call.quiet = false;
@@ -200,8 +216,8 @@
     items.forEach(function (it) { byId[it.id] = it; });
     var mv = (d.moves || []).map(function (m) { return { itemId: m.itemId, iso: isoOf(m.a), b: isNum(m.b) ? m.b : 0, c: isNum(m.c) ? m.c : 0 }; }).filter(function (m) { return inR(m.iso); });
     var ins = mv.filter(function (m) { return m.b > 0; }), outs = mv.filter(function (m) { return m.c > 0; });
-    var lows = items.filter(function (it) { return isNum(it.bal) && it.bal > 0 && it.minStock !== '' && it.minStock != null && it.bal <= it.minStock; });
-    var zero = items.filter(function (it) { return isNum(it.bal) && it.bal <= 0; });
+    var lows = items.filter(function (it) { return lowKind(it) === 'low'; }), zero = items.filter(function (it) { return lowKind(it) === 'zero'; });
+    var noMin = items.filter(function (it) { return !hasMin(it); }).length;
     var rangeTxt = from || to ? (from ? dd(from) : 'เริ่มต้น') + ' – ' + (to ? dd(to) : 'ล่าสุด') : 'ทุกช่วงเวลา';
     var tile = function (v, label, color, sub, go2) { var g = ck && go2; return '<' + (g ? 'button type="button" data-lgo="' + go2 + '"' : 'div') + ' class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</' + (g ? 'button' : 'div') + '>'; };
     var sumBy = function (arr, key) { var o = {}; arr.forEach(function (m) { o[m.itemId] = (o[m.itemId] || 0) + m[key]; }); return Object.keys(o).filter(function (k) { return byId[k]; }).map(function (k) { return { it: byId[k], n: o[k] }; }).sort(function (a, b) { return b.n - a.n; }); };
@@ -218,21 +234,21 @@
     var gl = []; cats.forEach(function (c) { var g = c.group || 'Package ภายในประเทศ'; if (gl.indexOf(g) < 0) gl.push(g); });
     var catTbl = gl.map(function (g) { return '<tr class="lggr"><td colspan="6">📦 ' + esc(g) + '</td></tr>' + cats.filter(function (c) { return (c.group || 'Package ภายในประเทศ') === g; }).map(function (c) {
       var its = items.filter(function (it) { return it.cat === c.id; });
-      return '<tr><td>' + esc(c.name) + '</td><td class="n">' + its.length + '</td><td class="n">' + its.filter(function (it) { return isNum(it.bal) && it.bal <= 0; }).length + '</td><td class="n">' + its.filter(function (it) { return isNum(it.bal) && it.bal > 0 && it.minStock !== '' && it.bal <= it.minStock; }).length + '</td>'
+      return '<tr><td>' + esc(c.name) + '</td><td class="n">' + its.length + '</td><td class="n">' + its.filter(function (it) { return isNum(it.bal) && it.bal <= 0; }).length + '</td><td class="n">' + its.filter(function (it) { return lowKind(it) === 'low'; }).length + '</td>'
         + '<td class="n">' + mv.filter(function (m) { return m.b > 0 && byId[m.itemId] && byId[m.itemId].cat === c.id; }).length + '</td><td class="n">' + mv.filter(function (m) { return m.c > 0 && byId[m.itemId] && byId[m.itemId].cat === c.id; }).length + '</td></tr>';
     }).join(''); }).join('');
-    return '<div class="lgrnote">กล่อง "หมด / ใกล้หมด" = ยอดตอนนี้ · ตัวเลขรับเข้า / จ่ายออก = ช่วง <b>' + rangeTxt + '</b></div>'
+    return lowBanner(items, ck) + '<div class="lgrnote">กล่อง "หมด / ต่ำกว่าขั้นต่ำ" = ยอดตอนนี้ · ตัวเลขรับเข้า / จ่ายออก = ช่วง <b>' + rangeTxt + '</b></div>'
       + (!items.length ? '<div class="panel empty">' + (ck ? 'ยังไม่มีสต๊อกการ์ดในระบบ — เริ่มที่เมนู "นำเข้าไฟล์ Excel สต๊อกการ์ด"' : 'ฝ่ายขนส่งและคลังยังไม่มีสต๊อกการ์ดในระบบ') + '</div>' : '')
       + '<div class="kpis">'
       + tile(items.length, 'รายการในสต๊อกการ์ด', '#db2777', gl.join(' · ') + ' · ' + cats.length + ' หมวด', 'all')
       + tile(zero.length, 'หมด / ติดลบ', zero.length ? '#dc2626' : '#16a34a', zero.length ? 'ต้องตรวจ / เติมของ' : 'ไม่มีรายการที่หมด', 'zero')
-      + tile(lows.length, 'ใกล้หมด (ถึงยอดขั้นต่ำ)', lows.length ? '#ea580c' : '#16a34a', lows.length ? '' : 'ตั้งยอดขั้นต่ำได้ที่แต่ละรายการ', 'low')
+      + tile(lows.length, 'ต่ำกว่าขั้นต่ำ (Minimum)', lows.length ? '#ea580c' : '#16a34a', noMin ? 'ยังไม่ได้ตั้งขั้นต่ำ ' + noMin + ' รายการ' : 'ตั้งขั้นต่ำครบทุกรายการ', 'low')
       + tile(ins.length, 'รับเข้าในช่วงนี้ (ครั้ง)', '#d97706', ins.length ? new Set(ins.map(function (m) { return m.itemId; })).size + ' รายการ' : '')
       + tile(outs.length, 'จ่ายออกในช่วงนี้ (ครั้ง)', '#2563eb', outs.length ? new Set(outs.map(function (m) { return m.itemId; })).size + ' รายการ' : '')
       + '</div><div class="pgrid">'
-      + '<div class="panel pbox"><h4>' + icon('warn', 18) + ' ต้องเติมสต๊อก (' + (zero.length + lows.length) + ')</h4>' + (zero.length + lows.length ? zero.concat(lows).slice(0, 12).map(function (it) { return irow(it, it.bal <= 0 ? 'หมด / ติดลบ' : 'ขั้นต่ำ ' + nf(it.minStock)); }).join('') : '<div class="lgok">✓ ไม่มีรายการที่หมดหรือใกล้หมด</div>') + '</div>'
+      + '<div class="panel pbox"><h4>' + icon('warn', 18) + ' ต้องเติมสต๊อก (' + (zero.length + lows.length) + ')</h4>' + (zero.length + lows.length ? zero.concat(lows).slice(0, 12).map(function (it) { return irow(it, it.bal <= 0 ? 'หมด / ติดลบ' : 'ขั้นต่ำ ' + nf(it.minStock) + ' · ขาด ' + nf(shortOf(it))); }).join('') + (zero.length + lows.length > 12 ? '<div class="lgmuted">และอีก ' + (zero.length + lows.length - 12) + ' รายการ — ดูทั้งหมดที่ "รายงานต่ำกว่าขั้นต่ำ"</div>' : '') : '<div class="lgok">✓ ไม่มีรายการที่หมดหรือต่ำกว่าขั้นต่ำ</div>') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' จ่ายออกมากที่สุดในช่วงนี้</h4>' + bars(sumBy(outs, 'c'), '#2563eb') + '</div>'
-      + '<div class="panel pbox"><h4>' + icon('box', 18) + ' สรุปตามหมวด</h4><div class="lgtw"><table class="tbl lgct"><thead><tr><th>หมวด</th><th>รายการ</th><th>หมด</th><th>ใกล้หมด</th><th>รับเข้า</th><th>จ่ายออก</th></tr></thead><tbody>' + catTbl + '</tbody></table></div></div>'
+      + '<div class="panel pbox"><h4>' + icon('box', 18) + ' สรุปตามหมวด</h4><div class="lgtw"><table class="tbl lgct"><thead><tr><th>หมวด</th><th>รายการ</th><th>หมด</th><th>ต่ำกว่าขั้นต่ำ</th><th>รับเข้า</th><th>จ่ายออก</th></tr></thead><tbody>' + catTbl + '</tbody></table></div></div>'
       + '<div class="panel pbox"><h4>' + icon('clock', 18) + ' เคลื่อนไหวล่าสุด</h4>' + (latest.length ? latest.map(function (x) {
         var it = byId[x.m.itemId], isIn = isNum(x.m.b) && x.m.b > 0;
         return '<div class="li lgli' + (ck ? ' tap' : '') + '"' + (ck ? ' data-item="' + esc(it.id) + '" role="button" tabindex="0"' : '') + '><span><b>' + esc(it.name) + '</b><small>' + dd(x.iso) + (x.m.f ? ' · ผู้เบิก ' + esc(x.m.f) : '') + '</small></span><b class="lgmv ' + (isIn ? 'in' : 'out') + '">' + (isIn ? '+ ' + nf(x.m.b) : '− ' + nf(x.m.c)) + '</b></div>';
@@ -251,8 +267,8 @@
       + H.dashHtml(d, { from: q.dFrom, to: q.dTo, click: true });
     on('[data-dq]', 'click', function (b) { var p = b.getAttribute('data-dq').split('|'); q.dFrom = p[0]; q.dTo = p[1]; dash(); });
     on('#lgFrom, #lgTo', 'change', function () { q.dFrom = $('lgFrom').value; q.dTo = $('lgTo').value; dash(); });
-    on('[data-lgo]', 'click', function (b) { H.q.cat = 'all'; H.q.f = b.getAttribute('data-lgo'); go('lg_card'); });   // กลุ่มแรก (Package ภายในประเทศ)
-    bindItemLinks($('main'));
+    on('[data-lgo]', 'click', function (b) { var f = b.getAttribute('data-lgo'); if (f === 'low' || f === 'zero') { H.q.lf = f; go('lg_low'); return; } H.q.cat = 'all'; H.q.f = f; go('lg_card'); });   // กลุ่มแรก (Package ภายในประเทศ)
+    bindItemLinks($('main')); bindBanner($('main'));
   }
   function bindItemLinks(root) {
     on('[data-item]', 'click', function (el) { H.q.item = el.getAttribute('data-item'); go('lg_item'); }, root);
@@ -268,7 +284,7 @@
     var allCats = d.cats || [];
     var items = sortItems(d.items.filter(function (it) { return cids.indexOf(it.cat) >= 0 || (gi === 0 && !allCats.some(function (c) { return c.id === it.cat; })); })), s = norm(q.s);
     var inCat = items.filter(function (it) { return q.cat === 'all' || it.cat === q.cat; });
-    var fz = { all: function () { return true; }, zero: function (it) { return isNum(it.bal) && it.bal <= 0; }, low: function (it) { return isNum(it.bal) && it.bal > 0 && it.minStock !== '' && it.minStock != null && it.bal <= it.minStock; } };
+    var fz = { all: function () { return true; }, zero: function (it) { return lowKind(it) === 'zero'; }, low: function (it) { return lowKind(it) === 'low'; } };
     var shown = inCat.filter(fz[q.f] || fz.all).filter(function (it) { return !s || norm(it.name + ' ' + it.sheet + ' ' + it.title).indexOf(s) >= 0; });
     var chip = function (id, label, n) { return '<button type="button" class="chip' + (q.cat === id ? ' on' : '') + '" data-cat="' + id + '">' + esc(label) + ' <em>' + n + '</em></button>'; };
     var fchip = function (id, label, n) { return '<button type="button" class="chip' + (q.f === id ? ' on' : '') + '" data-f="' + id + '">' + label + ' <em>' + n + '</em></button>'; };
@@ -278,9 +294,9 @@
     }).join('');
     var orphan = shown.filter(function (it) { return !cats.some(function (c) { return c.id === it.cat; }); });
     if (orphan.length) grpHtml += '<div class="lgcat"><h4>ไม่ระบุหมวด</h4><div class="lgcards">' + orphan.map(card).join('') + '</div></div>';
-    $('main').innerHTML = '<h3>📦 ' + esc(gname) + ' <small class="lgh3s">สต๊อกการ์ด FM-WH-01-01 · ' + cats.length + ' หมวด</small></h3>'
+    $('main').innerHTML = '<h3>📦 ' + esc(gname) + ' <small class="lgh3s">สต๊อกการ์ด FM-WH-01-01 · ' + cats.length + ' หมวด</small></h3>' + lowBanner(items, true)
       + '<div class="pbar noprint"><div class="pchips" style="margin:0">' + chip('all', 'ทุกหมวด', items.length) + cats.map(function (c) { return chip(c.id, c.name, items.filter(function (it) { return it.cat === c.id; }).length); }).join('') + '</div></div>'
-      + '<div class="pbar noprint lgbar"><div class="pchips" style="margin:0">' + fchip('all', 'ทั้งหมด', inCat.length) + fchip('zero', '⛔ หมด / ติดลบ', inCat.filter(fz.zero).length) + fchip('low', '⚠ ใกล้หมด', inCat.filter(fz.low).length) + '</div>'
+      + '<div class="pbar noprint lgbar"><div class="pchips" style="margin:0">' + fchip('all', 'ทั้งหมด', inCat.length) + fchip('zero', '⛔ หมด / ติดลบ', inCat.filter(fz.zero).length) + fchip('low', '⚠ ต่ำกว่าขั้นต่ำ', inCat.filter(fz.low).length) + '</div>'
       + '<input class="lgsearch" id="lgQ" type="search" placeholder="ค้นหาชื่อรายการ" value="' + esc(q.s || '') + '" aria-label="ค้นหาชื่อรายการ">'
       + '<button type="button" class="btn btn-primary btn-sm lgw" id="lgNew">＋ เพิ่มรายการใหม่</button></div>'
       + (grpHtml || '<div class="panel empty">' + (items.length ? 'ไม่พบรายการตามเงื่อนไขนี้ — ลองเปลี่ยนตัวกรอง / ล้างคำค้น' : 'ยังไม่มีสต๊อกการ์ด — นำเข้าจากไฟล์ Excel เดิมที่เมนู "นำเข้าไฟล์ Excel สต๊อกการ์ด" หรือกด "＋ เพิ่มรายการใหม่"') + '</div>');
@@ -288,12 +304,12 @@
     on('[data-f]', 'click', function (b) { q.f = b.getAttribute('data-f'); cardList(gi); });
     var tm; $('lgQ').addEventListener('input', function () { clearTimeout(tm); var v = this.value; tm = setTimeout(function () { q.s = v; cardList(gi); var el = $('lgQ'); el.focus(); el.setSelectionRange(v.length, v.length); }, 300); });
     $('lgNew').addEventListener('click', function () { itemForm(null, q.cat !== 'all' ? q.cat : (cids[0] || '')); });
-    bindItemLinks($('main'));
+    bindItemLinks($('main')); bindBanner($('main'));
   }
   function card(it) {
-    var st = !isNum(it.bal) ? '' : it.bal <= 0 ? '<b class="lgtag neg">⛔ หมด / ติดลบ</b>' : low(it) ? '<b class="lgtag lowt">⚠ ใกล้หมด</b>' : '';
+    var st = !isNum(it.bal) ? '' : it.bal <= 0 ? '<b class="lgtag neg">⛔ หมด / ติดลบ</b>' : low(it) ? '<b class="lgtag lowt">⚠ ต่ำกว่าขั้นต่ำ ' + nf(it.minStock) + '</b>' : '';
     return '<button type="button" class="lgcard" data-item="' + esc(it.id) + '"><span class="lgcn"><b>' + esc(it.name) + '</b><small>' + (it.lastDate ? 'ล่าสุด ' + dd(it.lastDate) : 'ยังไม่มีการเคลื่อนไหว') + ' · ' + (it.rows || 0) + ' แถว</small>' + st + '</span>'
-      + '<span class="lgcb"><small>คงเหลือ</small><b class="' + (isNum(it.bal) && it.bal <= 0 ? 'neg' : '') + '">' + (isNum(it.bal) ? nf(it.bal) : '-') + '</b><small>' + esc(it.u3 || 'หน่วย') + '</small></span></button>';
+      + '<span class="lgcb"><small>คงเหลือ</small><b class="' + (isNum(it.bal) && it.bal <= 0 ? 'neg' : '') + '">' + (isNum(it.bal) ? nf(it.bal) : '-') + '</b><small>' + esc(it.u3 || 'หน่วย') + (hasMin(it) ? ' · ขั้นต่ำ ' + nf(it.minStock) : '') + '</small></span></button>';
   }
 
   // ==================== หน้าสต๊อกการ์ด 1 รายการ ====================
@@ -311,6 +327,7 @@
     $('main').innerHTML = '<div class="lgback noprint"><button type="button" class="btn btn-line btn-sm lgw" id="lgBack">‹ กลับไปรายการ</button></div>'
       + '<h3>' + esc(it.name) + '</h3>'
       + '<div class="lghead"><div class="lgbig"><small>คงเหลือล่าสุด</small><b class="' + (isNum(bal) && bal <= 0 ? 'neg' : '') + '">' + (isNum(bal) ? nf(bal) : '-') + '</b><small>' + esc(it.u3 || 'หน่วย') + (it.minStock !== '' && it.minStock != null ? ' · ขั้นต่ำ ' + nf(it.minStock) : '') + '</small></div>'
+      + (function (k) { return k ? '<div class="lgiban ' + k + '">' + (k === 'zero' ? '⛔ ของหมด / ติดลบ — ต้องเติมสต๊อก' : '⚠ ต่ำกว่ายอดขั้นต่ำ (' + nf(it.minStock) + ') — ขาดอีก ' + nf(shortOf(it)) + ' ' + esc(it.u3 || 'หน่วย')) + '</div>' : (hasMin(it) ? '' : '<button type="button" class="lgiban none" id="lgSetMin">ยังไม่ได้ตั้งยอดขั้นต่ำ — แตะเพื่อตั้ง (ระบบจะเตือนเมื่อคงเหลือถึงยอดนี้)</button>'); })(lowKind(it))
       + '<div class="lginfo"><span>' + esc(((H.data.cats.filter(function (c) { return c.id === it.cat; })[0] || {}).group || GRP0) + ' › ' + catName(it.cat)) + '</span><span>ชื่อแท็บในไฟล์: ' + esc(it.sheet || '-') + '</span><span>' + (it.rows || 0) + ' แถว · แก้ไขล่าสุด ' + dd(String(it.updatedAt).slice(0, 10)) + '</span>' + (it.note ? '<span>หมายเหตุ: ' + esc(it.note) + '</span>' : '') + '</div></div>'
       + '<div class="lgacts noprint"><button type="button" class="btn lgin" id="lgIn">＋ รับเข้า</button><button type="button" class="btn lgout" id="lgOut">− จ่ายออก</button><button type="button" class="btn btn-line" id="lgCount">🔢 นับสต๊อก (Stockล่าสุด)</button></div>'
       + '<div class="lgacts noprint"><button type="button" class="btn btn-line btn-sm" id="lgXls">⬇ Excel การ์ดนี้</button><button type="button" class="btn btn-line btn-sm" id="lgPdf">⬇ PDF การ์ดนี้</button><button type="button" class="btn btn-line btn-sm" id="lgEdit">✎ แก้ไขรายการ</button><button type="button" class="btn btn-line btn-sm lgdel" id="lgDel">🗑 ลบรายการ</button></div>'
@@ -324,6 +341,7 @@
     $('lgOut').addEventListener('click', function () { moveForm(it, null, 'out'); });
     $('lgCount').addEventListener('click', function () { moveForm(it, null, 'count'); });
     $('lgEdit').addEventListener('click', function () { itemForm(it); });
+    if ($('lgSetMin')) $('lgSetMin').addEventListener('click', function () { itemForm(it); setTimeout(function () { var x = $('iMin'); if (x) x.focus(); }, 80); });
     $('lgDel').addEventListener('click', function () {
       ask({ title: 'ลบรายการ "' + it.name + '"?', text: 'แถวในสต๊อกการ์ดทั้งหมด ' + (it.rows || 0) + ' แถวจะถูกลบด้วย และกู้คืนไม่ได้', ok: 'ลบรายการ', tone: 'danger' }).then(function (y) {
         if (!y) return;
@@ -347,7 +365,7 @@
         + '<label class="lgf"><span>ชื่อรายการ <b class="req">*</b></span><input id="iName" value="' + esc(it.name) + '" maxlength="120" placeholder="เช่น กล่องลูกฟูก น้ำพริกหมึกย่างสามรส"></label>'
         + '<label class="lgf"><span>ชื่อแท็บในไฟล์ Excel <small>(ไม่เกิน 31 ตัวอักษร · ว่าง = ใช้ชื่อรายการ)</small></span><input id="iSheet" value="' + esc(it.sheet) + '" maxlength="31"></label>'
         + '<div class="lg3"><label class="lgf"><span>หน่วย รับเข้า</span><input id="iU1" value="' + esc(it.u1) + '" maxlength="30"></label><label class="lgf"><span>หน่วย จ่ายออก</span><input id="iU2" value="' + esc(it.u2) + '" maxlength="30"></label><label class="lgf"><span>หน่วย คงเหลือ</span><input id="iU3" value="' + esc(it.u3) + '" maxlength="30"></label></div>'
-        + '<label class="lgf"><span>ยอดขั้นต่ำ (เตือน "ใกล้หมด") <small>ว่าง = ไม่เตือน</small></span><input id="iMin" type="number" inputmode="decimal" min="0" value="' + esc(it.minStock === '' || it.minStock == null ? '' : it.minStock) + '"></label>'
+        + '<label class="lgf"><span>ยอดขั้นต่ำ (Minimum) <small>เตือนเมื่อคงเหลือถึงยอดนี้ · ว่าง = ไม่เตือน</small></span><input id="iMin" type="number" inputmode="decimal" min="0" value="' + esc(it.minStock === '' || it.minStock == null ? '' : it.minStock) + '"></label>'
         + '<label class="lgf"><span>หมายเหตุ</span><input id="iNote" value="' + esc(it.note) + '" maxlength="500"></label>',
       ok: old ? 'บันทึกการแก้ไข' : 'เพิ่มรายการ',
       check: function () { if (!$('iName').value.trim()) { $('iName').classList.add('lgbad'); $('iName').focus(); return 'กรุณาใส่ชื่อรายการ'; } return ''; },
@@ -458,12 +476,177 @@
         }
         return call('logSaveMove', state.token, o).then(function (r) {
           closeModal(); applyItem(r); renderNav();
-          toast(m ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกแถวแล้ว · คงเหลือ ' + nf(r.item.bal));
+          var lk = lowKind(r.item);
+          toast((m ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกแถวแล้ว · คงเหลือ ' + nf(r.item.bal)) + (lk === 'zero' ? ' · ⛔ ของหมดแล้ว' : lk === 'low' ? ' · ⚠ ต่ำกว่าขั้นต่ำ (' + nf(r.item.minStock) + ')' : ''));
           H.q.scrollEnd = !m; itemPage();
         }).catch(function (e) { if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) throw e; return e.message; });
       }
     });
   }
+
+  // ==================== รายงานต่ำกว่าขั้นต่ำ (ผู้ใช้ขอ 1/12/69: บันทึก Minimum + เตือน + พิมพ์รายงานได้) ====================
+  var LF = { need: 'ต้องเติมทั้งหมด', low: '⚠ ต่ำกว่าขั้นต่ำ', zero: '⛔ หมด / ติดลบ', all: 'ทุกรายการ' };
+  function catFilterOpts(sel) {
+    var cats = H.data.cats || [];
+    return '<option value="all"' + (sel === 'all' ? ' selected' : '') + '>ทุกหมวด</option>' + groups(cats).map(function (g, gi) {
+      var cs = catsOfGroup(gi);
+      return '<optgroup label="' + esc(g) + '"><option value="g' + gi + '"' + (sel === 'g' + gi ? ' selected' : '') + '>ทั้งกลุ่ม ' + esc(g) + '</option>'
+        + cs.map(function (c) { return '<option value="' + esc(c.id) + '"' + (sel === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+  }
+  function catIdsOf(sel) {
+    if (sel === 'all' || !sel) return null;
+    if (/^g\d+$/.test(sel)) return catsOfGroup(+sel.slice(1)).map(function (c) { return c.id; });
+    return [sel];
+  }
+  function catLabelOf(sel) { return sel === 'all' || !sel ? 'ทุกหมวด' : /^g\d+$/.test(sel) ? 'กลุ่ม ' + (groups(H.data.cats)[+sel.slice(1)] || '') : catName(sel); }
+  function lowRows(lf, cs) {
+    var ids = catIdsOf(cs), order = {};
+    (H.data.cats || []).forEach(function (c, i) { order[c.id] = i; });
+    var rank = { zero: 0, low: 1, '': 2 };
+    return H.data.items.filter(function (it) {
+      if (ids && ids.indexOf(it.cat) < 0) return false;
+      var k = lowKind(it);
+      return lf === 'all' ? true : lf === 'need' ? !!k : k === lf;
+    }).sort(function (a, b) {
+      var oa = order[a.cat] == null ? 999 : order[a.cat], ob = order[b.cat] == null ? 999 : order[b.cat];
+      if (oa !== ob) return oa - ob;
+      var ka = rank[lowKind(a)], kb = rank[lowKind(b)];
+      if (ka !== kb) return ka - kb;
+      var ra = hasMin(a) && a.minStock > 0 ? a.bal / a.minStock : 9, rb = hasMin(b) && b.minStock > 0 ? b.bal / b.minStock : 9;
+      return ra - rb || String(a.name).localeCompare(String(b.name), 'th');
+    });
+  }
+  function lowReportHtml(rows, lf, cs, screen) {
+    var d = H.data, now = new Date();
+    var z = rows.filter(function (it) { return lowKind(it) === 'zero'; }).length, l = rows.filter(function (it) { return lowKind(it) === 'low'; }).length;
+    var stTag = function (it) { var k = lowKind(it); return k === 'zero' ? '<b class="lgtag neg">⛔ หมด</b>' : k === 'low' ? '<b class="lgtag lowt">⚠ ต่ำกว่าขั้นต่ำ</b>' : hasMin(it) ? '<b class="lgtag okt">✓ ปกติ</b>' : '<span class="lgmuted">ไม่ได้ตั้ง</span>'; };
+    var body = '', lastCat = null, n = 0;
+    rows.forEach(function (it) {
+      if (it.cat !== lastCat) { lastCat = it.cat; body += '<tr class="lgrc"><td colspan="8">' + esc(catName(it.cat)) + '</td></tr>'; }
+      var sh = shortOf(it);
+      body += '<tr' + (screen ? ' data-item="' + esc(it.id) + '" role="button" tabindex="0"' : '') + ' class="k-' + (lowKind(it) || 'ok') + '"><td class="n">' + (++n) + '</td><td class="nm">' + esc(it.name) + '</td>'
+        + '<td class="n b ' + (isNum(it.bal) && it.bal <= 0 ? 'neg' : '') + '">' + (isNum(it.bal) ? nf(it.bal) : '-') + '</td><td class="n">' + (hasMin(it) ? nf(it.minStock) : '-') + '</td>'
+        + '<td class="n b">' + (sh ? nf(sh) : lowKind(it) === 'zero' && !hasMin(it) ? nf(Math.abs(it.bal) || 0) + '*' : '-') + '</td><td>' + esc(it.u3 || 'หน่วย') + '</td>'
+        + '<td>' + (it.lastDate ? dd(it.lastDate) : '-') + '</td><td>' + stTag(it) + '</td></tr>';
+    });
+    return '<div class="lgrep">'
+      + '<div class="lgrh"><img src="stockcard-logo.png" alt="" class="lgrl"><div><b>รายงานวัสดุที่ต้องเติมสต๊อก (ต่ำกว่ายอดขั้นต่ำ)</b><span>ฝ่ายขนส่งและคลัง · ' + esc(LF[lf].replace(/^[^ก-๙A-Za-z]+/, '')) + ' · ' + esc(catLabelOf(cs)) + '</span></div>'
+      + '<small>ข้อมูล ณ ' + dd(d.today) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' น.</small></div>'
+      + '<div class="lgrs"><span>รวม <b>' + rows.length + '</b> รายการ</span>' + (lf !== 'low' ? '<span class="neg">⛔ หมด / ติดลบ <b>' + z + '</b></span>' : '') + (lf !== 'zero' ? '<span class="lowc">⚠ ต่ำกว่าขั้นต่ำ <b>' + l + '</b></span>' : '') + '</div>'
+      + (rows.length ? '<div class="lgtw lgrtw"><table class="lgrt"><thead><tr><th>ลำดับ</th><th>รายการ</th><th>คงเหลือ</th><th>ขั้นต่ำ</th><th>ขาดอีก</th><th>หน่วย</th><th>เคลื่อนไหวล่าสุด</th><th>สถานะ</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+        + (rows.some(function (it) { return lowKind(it) === 'zero' && !hasMin(it); }) ? '<div class="lgrn">* รายการที่ยังไม่ได้ตั้งยอดขั้นต่ำ: "ขาดอีก" = จำนวนที่ติดลบ</div>' : '')
+        : '<div class="lgok lgrok">✓ ไม่มีรายการที่ต้องเติมสต๊อกในเงื่อนไขนี้</div>')
+      + '<div class="lgsign"><span>ผู้จัดทำ ...................................................<br>วันที่ ........../........../..........</span><span>ผู้ตรวจสอบ ...................................................<br>วันที่ ........../........../..........</span></div>'
+      + '</div>';
+  }
+  function lowPage() {
+    var q = H.q; q.lf = LF[q.lf] ? q.lf : 'need'; q.lcs = q.lcs || 'all';
+    var ids = catIdsOf(q.lcs), pool = H.data.items.filter(function (it) { return !ids || ids.indexOf(it.cat) >= 0; });
+    var cnt = function (f) { return f === 'all' ? pool.length : pool.filter(function (it) { var k = lowKind(it); return f === 'need' ? !!k : k === f; }).length; };
+    var rows = lowRows(q.lf, q.lcs), noMin = pool.filter(function (it) { return !hasMin(it); }).length;
+    $('main').innerHTML = '<h3>รายงานต่ำกว่าขั้นต่ำ</h3>'
+      + '<div class="pbar noprint lgbar"><div class="pchips" style="margin:0">' + Object.keys(LF).map(function (f) { return '<button type="button" class="chip' + (q.lf === f ? ' on' : '') + '" data-lf="' + f + '">' + LF[f] + ' <em>' + cnt(f) + '</em></button>'; }).join('') + '</div>'
+      + '<select class="lgsel" id="lgLcs" aria-label="เลือกหมวด">' + catFilterOpts(q.lcs) + '</select>'
+      + '<button type="button" class="btn btn-primary lgw" id="lgPrint">' + icon('printer', 18) + ' พิมพ์รายงาน</button></div>'
+      + (noMin ? '<button type="button" class="lgnomin noprint" id="lgGoMin">ยังไม่ได้ตั้งยอดขั้นต่ำ <b>' + noMin + '</b> รายการ — รายการเหล่านี้จะเตือนเฉพาะตอนของหมด · ตั้งยอดขั้นต่ำ ›</button>' : '')
+      + '<div class="panel lgrepp">' + lowReportHtml(rows, q.lf, q.lcs, true) + '</div>';
+    on('[data-lf]', 'click', function (b) { q.lf = b.getAttribute('data-lf'); lowPage(); });
+    $('lgLcs').addEventListener('change', function () { q.lcs = this.value; lowPage(); });
+    if ($('lgGoMin')) $('lgGoMin').addEventListener('click', function () { H.q.mf = 'none'; go('lg_min'); });
+    $('lgPrint').addEventListener('click', function () { printReport(lowReportHtml(lowRows(q.lf, q.lcs), q.lf, q.lcs, false)); });
+    bindItemLinks($('main'));
+  }
+  function printReport(html) {
+    var old = $('lgPrt'); if (old) old.remove();
+    var box = document.createElement('div'); box.id = 'lgPrt'; box.innerHTML = html; document.body.appendChild(box);
+    document.body.classList.add('lgprint');
+    var done = function () { document.body.classList.remove('lgprint'); var b = $('lgPrt'); if (b) b.remove(); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    var img = box.querySelector('img');
+    var go2 = function () { setTimeout(function () { window.print(); }, 60); };
+    if (img && !img.complete) { img.onload = img.onerror = go2; } else go2();
+  }
+
+  // ==================== ตั้งยอดขั้นต่ำหลายรายการ ====================
+  H.mins = {};   // {itemId: ข้อความที่พิมพ์} — เก็บไว้จนกว่าจะบันทึก (เปลี่ยนตัวกรอง / ไปหน้าอื่นแล้วกลับมา ค่าที่พิมพ์ยังอยู่)
+  function minVal(it) { return it.id in H.mins ? H.mins[it.id] : (hasMin(it) ? String(it.minStock) : ''); }
+  function minBad(v) { v = String(v).trim().replace(/,/g, ''); return v !== '' && (!isFinite(+v) || +v < 0); }
+  function minChanged() {
+    return H.data.items.filter(function (it) {
+      if (!(it.id in H.mins)) return false;
+      var v = String(H.mins[it.id]).trim().replace(/,/g, ''), o = hasMin(it) ? +it.minStock : '';
+      return v === '' ? o !== '' : o === '' || +v !== o;
+    });
+  }
+  function minStatus(it, v) {
+    v = String(v).trim().replace(/,/g, '');
+    if (minBad(v)) return '<b class="lgtag neg">ใส่ตัวเลข 0 ขึ้นไป</b>';
+    if (!isNum(it.bal)) return '<span class="lgmuted">ยังไม่มียอด</span>';
+    if (it.bal <= 0) return '<b class="lgtag neg">⛔ หมด</b>';
+    if (v === '') return '<span class="lgmuted">ไม่เตือน</span>';
+    return it.bal <= +v ? '<b class="lgtag lowt">⚠ ต่ำกว่าขั้นต่ำ</b>' : '<b class="lgtag okt">✓ ปกติ</b>';
+  }
+  function minPage() {
+    var q = H.q; q.mcs = q.mcs || 'all'; q.mf = q.mf || 'all';
+    var ids = catIdsOf(q.mcs), s = norm(q.ms);
+    var pool = sortItems(H.data.items.filter(function (it) { return !ids || ids.indexOf(it.cat) >= 0; }));
+    var fz = { all: function () { return true; }, none: function (it) { return minVal(it).trim() === ''; }, set: function (it) { return minVal(it).trim() !== ''; } };
+    var shown = pool.filter(fz[q.mf] || fz.all).filter(function (it) { return !s || norm(it.name + ' ' + it.sheet).indexOf(s) >= 0; });
+    var fchip = function (id, label) { return '<button type="button" class="chip' + (q.mf === id ? ' on' : '') + '" data-mf="' + id + '">' + label + ' <em>' + pool.filter(fz[id]).length + '</em></button>'; };
+    var body = '', lastCat = null;
+    shown.forEach(function (it) {
+      if (it.cat !== lastCat) { lastCat = it.cat; body += '<div class="lgmc">' + esc(catName(it.cat)) + '</div>'; }
+      var v = minVal(it);
+      body += '<div class="lgmr" data-mr="' + esc(it.id) + '"><span class="lgmn"><b>' + esc(it.name) + '</b><small>คงเหลือ <b class="' + (isNum(it.bal) && it.bal <= 0 ? 'neg' : '') + '">' + (isNum(it.bal) ? nf(it.bal) : '-') + '</b> ' + esc(it.u3 || 'หน่วย') + '</small></span>'
+        + '<label class="lgmi"><span>ขั้นต่ำ</span><input type="text" inputmode="decimal" data-min="' + esc(it.id) + '" value="' + esc(v) + '" placeholder="ไม่เตือน" aria-label="ยอดขั้นต่ำของ ' + esc(it.name) + '"' + (minBad(v) ? ' class="lgbad"' : '') + '><em>' + esc(it.u3 || 'หน่วย') + '</em></label>'
+        + '<span class="lgms" data-ms="' + esc(it.id) + '">' + minStatus(it, v) + '</span></div>';
+    });
+    $('main').innerHTML = '<h3>ตั้งยอดขั้นต่ำ (Minimum)</h3>'
+      + '<div class="lgminfo">ระบบจะเตือน "⚠ ต่ำกว่าขั้นต่ำ" เมื่อคงเหลือ <b>เท่ากับหรือน้อยกว่า</b> ยอดนี้ · เว้นว่าง = ไม่เตือน (ยังเตือนเมื่อของหมด)</div>'
+      + '<div class="pbar noprint lgbar"><div class="pchips" style="margin:0">' + fchip('all', 'ทั้งหมด') + fchip('none', 'ยังไม่ได้ตั้ง') + fchip('set', 'ตั้งแล้ว') + '</div>'
+      + '<select class="lgsel" id="lgMcs" aria-label="เลือกหมวด">' + catFilterOpts(q.mcs) + '</select>'
+      + '<input class="lgsearch" id="lgMq" type="search" placeholder="ค้นหาชื่อรายการ" value="' + esc(q.ms || '') + '" aria-label="ค้นหาชื่อรายการ"></div>'
+      + (shown.length ? '<div class="lgfill noprint"><span>ใส่ยอดเดียวกันให้ช่องที่ว่างในรายการที่แสดง (' + shown.filter(fz.none).length + ' ช่อง)</span><input type="text" inputmode="decimal" id="lgFillV" placeholder="เช่น 10" aria-label="ยอดขั้นต่ำที่จะใส่ให้ช่องว่าง"><button type="button" class="btn btn-line btn-sm lgw" id="lgFill">ใส่ให้ช่องที่ว่าง</button></div>' : '')
+      + '<div class="panel lgminp">' + (body || '<div class="lgmuted">ไม่พบรายการตามเงื่อนไขนี้ — ลองเปลี่ยนตัวกรอง / ล้างคำค้น</div>') + '</div>'
+      + '<div class="lgsave noprint" id="lgSaveBar"></div>';
+    var bar = function () {
+      var ch = minChanged(), bad = H.data.items.some(function (it) { return it.id in H.mins && minBad(H.mins[it.id]); });
+      $('lgSaveBar').innerHTML = ch.length || bad ? '<span>' + (bad ? '<b class="neg">มีช่องที่ไม่ใช่ตัวเลข</b>' : '● แก้ไข <b>' + ch.length + '</b> รายการ ยังไม่บันทึก') + '</span><button type="button" class="btn btn-line btn-sm lgw" id="lgMinUndo">ล้างการแก้ไข</button><button type="button" class="btn btn-primary lgw" id="lgMinSave"' + (bad || !ch.length ? ' disabled' : '') + '>บันทึกยอดขั้นต่ำ ' + ch.length + ' รายการ</button>'
+        : '<span class="lgmuted">พิมพ์ยอดในช่อง "ขั้นต่ำ" แล้วกดบันทึกครั้งเดียว</span>';
+      $('lgSaveBar').classList.toggle('on', !!(ch.length || bad));
+      if ($('lgMinUndo')) $('lgMinUndo').addEventListener('click', function () {
+        ask({ title: 'ล้างการแก้ไขทั้งหมด?', text: 'ยอดที่พิมพ์ไว้ ' + ch.length + ' รายการจะกลับเป็นค่าเดิม', ok: 'ล้างการแก้ไข', tone: 'danger' }).then(function (y) { if (y) { H.mins = {}; minPage(); } });
+      });
+      if ($('lgMinSave')) $('lgMinSave').addEventListener('click', function () {
+        var b = this; b.disabled = true; b.textContent = 'กำลังบันทึก…';
+        var list = minChanged().map(function (it) { var v = String(H.mins[it.id]).trim().replace(/,/g, ''); return { id: it.id, minStock: v === '' ? '' : +v }; });
+        call('logSaveMins', state.token, list).then(function (r) {
+          var by = {}; (r.items || []).forEach(function (x) { by[x.id] = x; });
+          H.data.items.forEach(function (it) { if (by[it.id]) it.minStock = by[it.id].minStock; });
+          H.mins = {}; renderNav(); toast('บันทึกยอดขั้นต่ำแล้ว ' + r.saved + ' รายการ'); minPage();
+        }).catch(function (e) { b.disabled = false; b.textContent = 'บันทึกยอดขั้นต่ำ ' + list.length + ' รายการ'; onServerError(e); });
+      });
+    };
+    bar();
+    on('[data-min]', 'input', function (inp) {
+      var id = inp.getAttribute('data-min'), it = itemById(id);
+      H.mins[id] = inp.value; inp.classList.toggle('lgbad', minBad(inp.value));
+      var st = document.querySelector('[data-ms="' + id + '"]'); if (st) st.innerHTML = minStatus(it, inp.value);
+      bar();
+    });
+    on('[data-min]', 'keydown', function (inp, e) { if (e.key === 'Enter') { e.preventDefault(); var all = Array.prototype.slice.call(document.querySelectorAll('[data-min]')), i = all.indexOf(inp); if (all[i + 1]) all[i + 1].focus(); } });
+    on('[data-mf]', 'click', function (b) { q.mf = b.getAttribute('data-mf'); minPage(); });
+    $('lgMcs').addEventListener('change', function () { q.mcs = this.value; minPage(); });
+    var tm; $('lgMq').addEventListener('input', function () { clearTimeout(tm); var v = this.value; tm = setTimeout(function () { q.ms = v; minPage(); var el = $('lgMq'); el.focus(); el.setSelectionRange(v.length, v.length); }, 300); });
+    if ($('lgFill')) $('lgFill').addEventListener('click', function () {
+      var v = $('lgFillV').value.trim().replace(/,/g, '');
+      if (v === '' || minBad(v)) { $('lgFillV').classList.add('lgbad'); $('lgFillV').focus(); toast('ใส่ตัวเลข 0 ขึ้นไปก่อน'); return; }
+      var n = 0; shown.forEach(function (it) { if (minVal(it).trim() === '') { H.mins[it.id] = v; n++; } });
+      toast(n ? 'ใส่ยอด ' + v + ' ให้ ' + n + ' รายการแล้ว — กดบันทึกด้านล่าง' : 'ไม่มีช่องที่ว่างในรายการที่แสดง'); minPage();
+    });
+  }
+  window.addEventListener('beforeunload', function (e) { if (H.data && Object.keys(H.mins).length && minChanged().length) { e.preventDefault(); e.returnValue = ''; } });
 
   // ==================== นำเข้าไฟล์ Excel เดิม ====================
   function cellRaw(c) {
@@ -910,7 +1093,22 @@
     '.lgpt{border-collapse:collapse;table-layout:fixed}.lgpt td{border:1px solid #000;text-align:center;vertical-align:middle;font-weight:700;padding:0 1px;white-space:nowrap;overflow:hidden;line-height:1.05}',
     '.lgpt td.nb{border:0}.lgpt td.box{border:1px solid #000}.lgpt td.t5{text-align:left;border:0;border-bottom:1px solid #000;padding-left:2px}.lgpt td.pgno{font-size:11px;font-weight:400;color:#475569;text-align:right}',
     '.lgpt tr.hd td{background:#FFD966}.lgpt tr.hd td.bl{background:#FFE699;color:#f00}.lgpt tr.hd td.hn{background:#fff;border-top:0;border-right:0;border-bottom:0}',
-    '@media (max-width:760px){.lg2,.lg3{grid-template-columns:minmax(0,1fr)}.lgrin{width:100%}.lgrin input{flex:1;min-width:0;max-width:none}.lgcards{grid-template-columns:minmax(0,1fr)}.lgacts .btn{flex:1 1 auto}}'
+    '.lgban{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fef2f2;border:1.5px solid #fca5a5;border-left:6px solid #dc2626;border-radius:14px;padding:10px 14px;margin:0 0 12px;font:inherit;color:#7f1d1d;min-height:56px}button.lgban{cursor:pointer}button.lgban:hover{background:#fee2e2}.lgban .lgbi{color:#dc2626;flex:none;display:flex}.lgban span{display:flex;flex-direction:column;min-width:0}.lgban b{font-size:16px}.lgban small{font-size:13.5px;color:#991b1b}.lgban em{margin-left:auto;font-style:normal;font-weight:800;color:#b91c1c;white-space:nowrap}',
+    '.lgiban{display:block;width:100%;text-align:left;border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:15px;margin-bottom:4px}.lgiban.zero{background:#fee2e2;color:#991b1b;border:1.5px solid #fca5a5}.lgiban.low{background:#ffedd5;color:#9a3412;border:1.5px solid #fdba74}.lgiban.none{background:#f8fafc;color:#475569;border:1.5px dashed #cbd5e1;cursor:pointer;font-weight:600;min-height:44px}',
+    '.lghead>.lgiban{order:3;flex:1 1 100%}.lgsel{min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;font:inherit;font-size:15px;background:#fff;max-width:100%}',
+    '.lgnomin{display:block;width:100%;text-align:left;background:#fffbeb;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:10px 14px;font:inherit;font-size:14px;margin-bottom:10px;cursor:pointer;min-height:44px}',
+    '.lgrh{display:flex;align-items:center;gap:12px;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:8px}.lgrl{height:46px;width:auto}.lgrh>div{display:flex;flex-direction:column;flex:1;min-width:0}.lgrh>div b{font-size:18px}.lgrh>div span{font-size:13.5px;color:#475569}.lgrh>small{color:#475569;font-size:13px;white-space:nowrap}',
+    '.lgrs{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14.5px;margin-bottom:8px}.lgrs .lowc{color:#c2410c}',
+    '.lgrtw{max-height:none}.lgrt{border-collapse:collapse;width:100%;min-width:640px;font-size:14.5px}.lgrt th,.lgrt td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}.lgrt th{background:#f1f5f9;font-weight:800;white-space:nowrap}.lgrt td.n{text-align:right;white-space:nowrap}.lgrt td.b{font-weight:800}.lgrt td.nm{min-width:200px}.lgrt tr.lgrc td{background:#fdf2f8;color:#9d174d;font-weight:800}.lgrt tr.k-zero td.b.neg{color:#dc2626}.lgrt tr[data-item]{cursor:pointer}.lgrt tr[data-item]:hover td{background:#f8fafc}',
+    '.lgrn{font-size:12.5px;color:#475569;margin-top:6px}.lgrok{padding:16px 0}.lgsign{display:flex;justify-content:space-around;gap:20px;margin-top:28px;font-size:14px;line-height:2.2;text-align:center}',
+    '.lgfill{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px;font-size:14px;color:#334155}.lgfill input{width:110px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px}',
+    '.lgmc{font-weight:800;color:#9d174d;padding:12px 0 6px;border-bottom:2px solid #f9a8d4}.lgmc:first-child{padding-top:0}',
+    '.lgmr{display:grid;grid-template-columns:minmax(0,1fr) auto 150px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.lgmn{display:flex;flex-direction:column;min-width:0}.lgmn>b{font-size:15px}.lgmn small{color:#475569;font-size:13px}',
+    '.lgmi{display:flex;align-items:center;gap:6px;font-size:13px;color:#475569}.lgmi input{width:110px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px;text-align:right}.lgmi input:focus{border-color:#db2777;outline:0}.lgmi em{font-style:normal;min-width:36px}.lgms{text-align:right}',
+    '.lgsave{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;box-shadow:0 -4px 16px rgba(15,23,42,.08);z-index:5}.lgsave.on{border-color:#db2777;background:#fdf2f8}.lgsave>span{margin-right:auto;font-size:14.5px}.lgsave .btn{min-height:44px}',
+    '#lgPrt{display:none}.lgminfo{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:10px}',
+    '@media print{@page{size:A4 portrait;margin:12mm}body.lgprint>*:not(#lgPrt){display:none!important}body.lgprint #lgPrt{display:block!important;font-family:Sarabun,sans-serif;color:#000}#lgPrt .lgrt{min-width:0;font-size:12.5px}#lgPrt .lgrt thead{display:table-header-group}#lgPrt .lgrt tr{break-inside:avoid}#lgPrt .lgrt th{background:#e5e7eb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}#lgPrt .lgrt tr.lgrc td,#lgPrt .lgtag{-webkit-print-color-adjust:exact;print-color-adjust:exact}#lgPrt .lgtw{overflow:visible}#lgPrt .lgsign{break-inside:avoid}}',
+    '@media (max-width:760px){.lgsave>span{flex:1 1 100%}.lgsave .btn{flex:1 1 auto}.lgmr{grid-template-columns:minmax(0,1fr) auto}.lgmn{grid-column:1/-1}.lgms{text-align:left}.lgrh{flex-wrap:wrap}.lgrh>small{width:100%}.lgsel{flex:1 1 100%}.lgsign{flex-direction:column;gap:6px}.lg2,.lg3{grid-template-columns:minmax(0,1fr)}.lgrin{width:100%}.lgrin input{flex:1;min-width:0;max-width:none}.lgcards{grid-template-columns:minmax(0,1fr)}.lgacts .btn{flex:1 1 auto}}'
   ].join('\n');
   document.head.appendChild(css);
 })();
