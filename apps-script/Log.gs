@@ -27,6 +27,8 @@ var LOG_SETTINGS_DEFAULT_ = {
     { id: 'c2', name: '2. Stock ซองซีล / ถาด / ถุงแก้ว / Shrink', group: 'Package ภายในประเทศ' },
     { id: 'c3', name: '3. Stock กล่องลูกฟูก', group: 'Package ภายในประเทศ' },
     { id: 'c4', name: '4. Stock วัสดุสิ้นเปลือง (เทป / หมึก / สติ๊กเกอร์)', group: 'Package ภายในประเทศ' }]),
+  // กลุ่ม = เมนูใหญ่ (ผู้ใช้ขอ 1/12/69: เพิ่ม Package ต่างประเทศ) — กลุ่มที่ยังไม่มีหมวดก็แสดงในเมนู
+  groups: JSON.stringify(['Package ภายในประเทศ', 'Package ต่างประเทศ']),
   reqNames: '', issNames: ''
 };
 var LOG_COLW_DEFAULT_ = [12.43, 9.14, 9.14, 12.43, 12.43, 11.29, 11.29, 18.29];
@@ -165,7 +167,7 @@ function logLoad_(dept) {
     it.bal = st.bal; it.lastDate = st.lastDate; it.rows = st.rows; delete it.colw;
     list.forEach(function (m) { slim.push({ itemId: m.itemId, a: m.a, b: m.b, c: m.c }); });
   });
-  return { today: purToday_(), settings: { formCode: s.formCode }, cats: logCats_(s), items: items, moves: slim };
+  return { today: purToday_(), settings: { formCode: s.formCode, groups: s.groups }, cats: logCats_(s), items: items, moves: slim };
 }
 
 // ---------- รายการ ----------
@@ -388,7 +390,8 @@ function logSaveSettings(token, s) {
     var ss = logBook_(dept), cur = purRead_(ss, 'log_settings');
     Object.keys(LOG_SETTINGS_DEFAULT_).forEach(function (k) {
       if (!s.hasOwnProperty(k)) return;
-      var v = k === 'cats' ? JSON.stringify((Array.isArray(s.cats) ? s.cats : []).slice(0, 12).map(function (c, i) { return { id: purClean_(c.id, 20) || ('c' + (i + 1)), name: purClean_(c.name, 120) || ('หมวด ' + (i + 1)), group: purClean_(c.group, 60) || 'Package ภายในประเทศ' }; }))
+      var v = k === 'groups' ? JSON.stringify((Array.isArray(s.groups) ? s.groups : []).map(function (g) { return purClean_(g, 60); }).filter(function (g, i, a) { return g && a.indexOf(g) === i; }).slice(0, 12))
+        : k === 'cats' ? JSON.stringify((Array.isArray(s.cats) ? s.cats : []).slice(0, 40).map(function (c, i) { return { id: purClean_(c.id, 20) || ('c' + (i + 1)), name: purClean_(c.name, 120) || ('หมวด ' + (i + 1)), group: purClean_(c.group, 60) || 'Package ภายในประเทศ' }; }))
         : purClean_(s[k], k === 'formCode' ? 200 : 2000);
       var row = cur.filter(function (x) { return x.id === k; })[0];
       purWrite_(ss, 'log_settings', row ? { _row: row._row, id: k, value: v } : { id: k, value: v });

@@ -13,18 +13,19 @@
     printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
     download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'
   });
+  // เมนูแบบเดียวกับฝ่ายอื่น (ผู้ใช้ขอ 1/12/69): Dashboard · แถบ "สต๊อกการ์ด" แบ่งกลุ่มสี 1 กลุ่ม = Package 1 แบบ · แถบ "รายงาน & ตั้งค่า"
   var MENUS = [
     { id: 'lg_dash', label: 'Dashboard คลังวัสดุ', ic: 'chart' },
     { section: 'สต๊อกการ์ด (FM-WH-01-01)', tone: 'main' },
-    { id: 'lg_card', label: 'Package ภายในประเทศ', ic: 'card' },   // แทนที่ด้วยกลุ่มจริงใน H.menus()
-    { id: 'lg_low', label: 'รายงานต่ำกว่าขั้นต่ำ', ic: 'warn' },
-    { id: 'lg_min', label: 'ตั้งยอดขั้นต่ำ (Minimum)', ic: 'gauge' },
-    { id: 'lg_imp', label: 'นำเข้าไฟล์ Excel สต๊อกการ์ด', ic: 'upload' },
-    { id: 'lg_dl', label: 'ดาวน์โหลด Excel / PDF', ic: 'download' },
+    { id: 'lg_card' },   // แทนที่ด้วยกลุ่มจริงใน H.menus() (สต๊อกการ์ด + นำเข้าไฟล์ ต่อกลุ่ม)
     { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
-    { id: 'lg_set', label: 'ตั้งค่า (หมวด / รหัสแบบฟอร์ม / รายชื่อ)', ic: 'gear' },
+    { id: 'lg_low', label: 'รายงานต่ำกว่าขั้นต่ำ', ic: 'warn' },
+    { id: 'lg_dl', label: 'ดาวน์โหลดสต๊อกการ์ด Excel / PDF', ic: 'download' },
+    { id: 'lg_min', label: 'ตั้งยอดขั้นต่ำ (Minimum)', ic: 'gauge' },
+    { id: 'lg_set', label: 'ตั้งค่า (กลุ่ม / หมวด / แบบฟอร์ม / รายชื่อ)', ic: 'gear' },
     { id: 'lg_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];
+  var GCOL = ['#2563EB', '#7C3AED', '#16A34A', '#EA580C', '#DC2626', '#0891B2'];
   var XJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
   var H2C_URL = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
   var PDF_URL = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -153,19 +154,27 @@
   H.reset = function () { H.data = null; H.q = {}; };
   // กลุ่มของหมวด (ผู้ใช้ขอ 1/12/69: 4 หมวดนี้ = "Package ภายในประเทศ") — 1 กลุ่ม = 1 เมนู (lg_card, lg_card_1, …)
   var GRP0 = 'Package ภายในประเทศ';
-  function groups(cats) { var out = []; (cats || []).forEach(function (c) { var g = c.group || GRP0; if (out.indexOf(g) < 0) out.push(g); }); return out.length ? out : [GRP0]; }
+  // กลุ่ม = รายการในตั้งค่า (settings.groups, กลุ่มที่ยังไม่มีหมวดก็แสดง เช่น Package ต่างประเทศ) + กลุ่มที่หมวดใช้อยู่
+  function setGroups(st) { var a; try { a = JSON.parse((st || {}).groups || '[]'); } catch (e) { a = []; } return Array.isArray(a) ? a : []; }
+  function groupsOf(cats, st) { var out = []; setGroups(st).concat((cats || []).map(function (c) { return c.group || GRP0; })).forEach(function (g) { g = String(g || '').trim(); if (g && out.indexOf(g) < 0) out.push(g); }); return out.length ? out : [GRP0]; }
+  function groups(cats) { return groupsOf(cats, H.data && H.data.settings); }
   function grpPage(i) { return i ? 'lg_card_' + i : 'lg_card'; }
+  function impPage(i) { return i ? 'lg_imp_' + i : 'lg_imp'; }
   function grpOfPage(page) { var m = /^lg_card(?:_(\d+))?$/.exec(page || ''); return m ? +(m[1] || 0) : -1; }
+  function impOfPage(page) { var m = /^lg_imp(?:_(\d+))?$/.exec(page || ''); return m ? +(m[1] || 0) : -1; }
   function catsOfGroup(gi) { var g = groups(H.data.cats)[gi]; return (H.data.cats || []).filter(function (c) { return (c.group || GRP0) === g; }); }
   H.menus = function () {
     var out = [];
     MENUS.forEach(function (m) {
       if (m.id === 'lg_low') { var nl = H.data ? H.data.items.filter(low).length : 0; out.push(Object.assign({}, m, { label: m.label + (nl ? ' 🔴 ' + nl : '') })); return; }
       if (m.id !== 'lg_card') { out.push(m); return; }
-      (H.data ? groups(H.data.cats) : [GRP0]).forEach(function (g, i) {
+      (H.data ? groups(H.data.cats) : [GRP0, 'Package ต่างประเทศ']).forEach(function (g, i) {
         var ids = H.data ? catsOfGroup(i).map(function (c) { return c.id; }) : [];
-        var n = H.data ? H.data.items.filter(function (it) { return ids.indexOf(it.cat) >= 0 && low(it); }).length : 0;
-        out.push({ id: grpPage(i), label: '📦 ' + g + (n ? ' ⚠ ' + n : ''), ic: 'card' });
+        var its = H.data ? H.data.items.filter(function (it) { return ids.indexOf(it.cat) >= 0; }) : [];
+        var n = its.filter(low).length;
+        out.push({ group: '📦 ' + g, color: GCOL[i % GCOL.length] });
+        out.push({ id: grpPage(i), label: 'สต๊อกการ์ด' + (H.data ? ' (' + its.length + ')' : '') + (n ? ' ⚠ ' + n : ''), ic: 'card' });
+        out.push({ id: impPage(i), label: 'นำเข้าไฟล์ Excel สต๊อกการ์ด', ic: 'upload' });
       });
     });
     return out;
@@ -180,7 +189,8 @@
       return;
     }
     if (grpOfPage(page) >= 0) { cardList(grpOfPage(page)); return; }
-    ({ lg_dash: dash, lg_item: itemPage, lg_low: lowPage, lg_min: minPage, lg_imp: importPage, lg_dl: dlPage, lg_set: setPage, lg_log: logPage }[page] || dash)();
+    if (impOfPage(page) >= 0) { importPage(impOfPage(page)); return; }
+    ({ lg_dash: dash, lg_item: itemPage, lg_low: lowPage, lg_min: minPage, lg_dl: dlPage, lg_set: setPage, lg_log: logPage }[page] || dash)();
   };
   H.autoRefresh = function (done) {
     call.quiet = true; var p = call('logLoad', state.token); call.quiet = false;
@@ -231,8 +241,8 @@
     };
     var latest = (d.moves || []).map(function (m) { return { m: m, iso: isoOf(m.a) }; }).filter(function (x) { return x.iso && x.iso <= d.today && byId[x.m.itemId] && (isNum(x.m.b) || isNum(x.m.c)); })
       .sort(function (a, b) { return b.iso.localeCompare(a.iso); }).slice(0, 10);
-    var gl = []; cats.forEach(function (c) { var g = c.group || 'Package ภายในประเทศ'; if (gl.indexOf(g) < 0) gl.push(g); });
-    var catTbl = gl.map(function (g) { return '<tr class="lggr"><td colspan="6">📦 ' + esc(g) + '</td></tr>' + cats.filter(function (c) { return (c.group || 'Package ภายในประเทศ') === g; }).map(function (c) {
+    var gl = groupsOf(cats, d.settings);
+    var catTbl = gl.map(function (g) { var cg = cats.filter(function (c) { return (c.group || 'Package ภายในประเทศ') === g; }); return '<tr class="lggr"><td colspan="6">📦 ' + esc(g) + '</td></tr>' + (cg.length ? '' : '<tr><td colspan="6" class="lgmuted">ยังไม่มีข้อมูล</td></tr>') + cats.filter(function (c) { return (c.group || 'Package ภายในประเทศ') === g; }).map(function (c) {
       var its = items.filter(function (it) { return it.cat === c.id; });
       return '<tr><td>' + esc(c.name) + '</td><td class="n">' + its.length + '</td><td class="n">' + its.filter(function (it) { return isNum(it.bal) && it.bal <= 0; }).length + '</td><td class="n">' + its.filter(function (it) { return lowKind(it) === 'low'; }).length + '</td>'
         + '<td class="n">' + mv.filter(function (m) { return m.b > 0 && byId[m.itemId] && byId[m.itemId].cat === c.id; }).length + '</td><td class="n">' + mv.filter(function (m) { return m.c > 0 && byId[m.itemId] && byId[m.itemId].cat === c.id; }).length + '</td></tr>';
@@ -240,7 +250,7 @@
     return lowBanner(items, ck) + '<div class="lgrnote">กล่อง "หมด / ต่ำกว่าขั้นต่ำ" = ยอดตอนนี้ · ตัวเลขรับเข้า / จ่ายออก = ช่วง <b>' + rangeTxt + '</b></div>'
       + (!items.length ? '<div class="panel empty">' + (ck ? 'ยังไม่มีสต๊อกการ์ดในระบบ — เริ่มที่เมนู "นำเข้าไฟล์ Excel สต๊อกการ์ด"' : 'ฝ่ายขนส่งและคลังยังไม่มีสต๊อกการ์ดในระบบ') + '</div>' : '')
       + '<div class="kpis">'
-      + tile(items.length, 'รายการในสต๊อกการ์ด', '#db2777', gl.join(' · ') + ' · ' + cats.length + ' หมวด', 'all')
+      + tile(items.length, 'รายการในสต๊อกการ์ด', '#db2777', gl.length + ' กลุ่ม · ' + cats.length + ' หมวด', 'all')
       + tile(zero.length, 'หมด / ติดลบ', zero.length ? '#dc2626' : '#16a34a', zero.length ? 'ต้องตรวจ / เติมของ' : 'ไม่มีรายการที่หมด', 'zero')
       + tile(lows.length, 'ต่ำกว่าขั้นต่ำ (Minimum)', lows.length ? '#ea580c' : '#16a34a', noMin ? 'ยังไม่ได้ตั้งขั้นต่ำ ' + noMin + ' รายการ' : 'ตั้งขั้นต่ำครบทุกรายการ', 'low')
       + tile(ins.length, 'รับเข้าในช่วงนี้ (ครั้ง)', '#d97706', ins.length ? new Set(ins.map(function (m) { return m.itemId; })).size + ' รายการ' : '')
@@ -298,13 +308,38 @@
       + '<div class="pbar noprint"><div class="pchips" style="margin:0">' + chip('all', 'ทุกหมวด', items.length) + cats.map(function (c) { return chip(c.id, c.name, items.filter(function (it) { return it.cat === c.id; }).length); }).join('') + '</div></div>'
       + '<div class="pbar noprint lgbar"><div class="pchips" style="margin:0">' + fchip('all', 'ทั้งหมด', inCat.length) + fchip('zero', '⛔ หมด / ติดลบ', inCat.filter(fz.zero).length) + fchip('low', '⚠ ต่ำกว่าขั้นต่ำ', inCat.filter(fz.low).length) + '</div>'
       + '<input class="lgsearch" id="lgQ" type="search" placeholder="ค้นหาชื่อรายการ" value="' + esc(q.s || '') + '" aria-label="ค้นหาชื่อรายการ">'
-      + '<button type="button" class="btn btn-primary btn-sm lgw" id="lgNew">＋ เพิ่มรายการใหม่</button></div>'
-      + (grpHtml || '<div class="panel empty">' + (items.length ? 'ไม่พบรายการตามเงื่อนไขนี้ — ลองเปลี่ยนตัวกรอง / ล้างคำค้น' : 'ยังไม่มีสต๊อกการ์ด — นำเข้าจากไฟล์ Excel เดิมที่เมนู "นำเข้าไฟล์ Excel สต๊อกการ์ด" หรือกด "＋ เพิ่มรายการใหม่"') + '</div>');
+      + '<button type="button" class="btn btn-line btn-sm lgw" id="lgNewCat">＋ เพิ่มหมวด</button><button type="button" class="btn btn-primary btn-sm lgw" id="lgNew">＋ เพิ่มรายการใหม่</button></div>'
+      + (grpHtml || (items.length ? '<div class="panel empty">ไม่พบรายการตามเงื่อนไขนี้ — ลองเปลี่ยนตัวกรอง / ล้างคำค้น</div>'
+        : '<div class="panel lgemptyg"><b>ยังไม่มีสต๊อกการ์ดของ ' + esc(gname) + '</b><span>นำเข้าจากไฟล์ Excel สต๊อกการ์ดเดิม (1 ไฟล์ = 1 หมวด · 1 แท็บ = 1 รายการ) หรือเพิ่มหมวด / รายการเองทีละรายการ</span><div class="lgacts"><button type="button" class="btn btn-primary lgw" id="lgGoImp">' + icon('upload', 18) + ' นำเข้าไฟล์ Excel ของ ' + esc(gname) + '</button></div></div>'));
     on('[data-cat]', 'click', function (b) { q.cat = b.getAttribute('data-cat'); cardList(gi); });
     on('[data-f]', 'click', function (b) { q.f = b.getAttribute('data-f'); cardList(gi); });
     var tm; $('lgQ').addEventListener('input', function () { clearTimeout(tm); var v = this.value; tm = setTimeout(function () { q.s = v; cardList(gi); var el = $('lgQ'); el.focus(); el.setSelectionRange(v.length, v.length); }, 300); });
-    $('lgNew').addEventListener('click', function () { itemForm(null, q.cat !== 'all' ? q.cat : (cids[0] || '')); });
+    $('lgNew').addEventListener('click', function () {
+      if (!cids.length) { catForm(gi, function (c) { itemForm(null, c.id); }); return; }
+      itemForm(null, q.cat !== 'all' ? q.cat : cids[0]);
+    });
+    $('lgNewCat').addEventListener('click', function () { catForm(gi, function (c) { q.cat = c.id; cardList(gi); }); });
+    if ($('lgGoImp')) $('lgGoImp').addEventListener('click', function () { go(impPage(gi)); });
     bindItemLinks($('main')); bindBanner($('main'));
+  }
+  // ---------- เพิ่มหมวดในกลุ่ม (เช่น Package ต่างประเทศ ที่ยังไม่มีหมวด) ----------
+  function nextCatId() { var n = 1; while ((H.data.cats || []).some(function (c) { return c.id === 'c' + n; })) n++; return 'c' + n; }
+  function saveCats(cats) {
+    return call('logSaveSettings', state.token, { cats: cats.map(function (c) { return { id: c.id, name: c.name, group: c.group }; }) }).then(function (r) { H.data.settings = r.settings; H.data.cats = r.cats; renderNav(); return r; });
+  }
+  function catForm(gi, done) {
+    var g = groups(H.data.cats)[gi] || GRP0, n = catsOfGroup(gi).length + 1;
+    openModal({
+      color: state.dept.color, icon: 'card', title: 'เพิ่มหมวดใน ' + g, sub: '1 หมวด = ไฟล์ Excel สต๊อกการ์ด 1 ไฟล์',
+      body: '<label class="lgf"><span>ชื่อหมวด <b class="req">*</b></span><input id="cName" maxlength="120" value="' + n + '. Stock " placeholder="เช่น ' + n + '. Stock กล่องลูกฟูก (ต่างประเทศ)"></label>',
+      ok: 'เพิ่มหมวด',
+      check: function () { var v = $('cName').value.trim(); if (!v || /^\d+\.\s*Stock$/.test(v)) { $('cName').classList.add('lgbad'); $('cName').focus(); return 'กรุณาใส่ชื่อหมวด'; } if ((H.data.cats || []).some(function (c) { return c.name === v; })) return 'มีหมวดชื่อนี้แล้ว'; return ''; },
+      submit: function () {
+        var c = { id: nextCatId(), name: $('cName').value.trim(), group: g };
+        return saveCats((H.data.cats || []).concat([c])).then(function () { closeModal(); toast('เพิ่มหมวดแล้ว'); if (done) done(c); })
+          .catch(function (e) { if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) throw e; return e.message; });
+      }
+    });
   }
   function card(it) {
     var st = !isNum(it.bal) ? '' : it.bal <= 0 ? '<b class="lgtag neg">⛔ หมด / ติดลบ</b>' : low(it) ? '<b class="lgtag lowt">⚠ ต่ำกว่าขั้นต่ำ ' + nf(it.minStock) + '</b>' : '';
@@ -361,7 +396,7 @@
     it = it || { cat: cat || (cats[0] && cats[0].id) || 'c1', name: '', title: '', sheet: '', u1: 'หน่วย', u2: 'หน่วย', u3: 'หน่วย', minStock: '', note: '' };
     openModal({
       color: state.dept.color, icon: 'card', title: old ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่', sub: 'สต๊อกการ์ด FM-WH-01-01',
-      body: '<label class="lgf"><span>หมวด (ไฟล์ Excel) <b class="req">*</b></span><select id="iCat">' + cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === it.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
+      body: '<label class="lgf"><span>หมวด (ไฟล์ Excel) <b class="req">*</b></span><select id="iCat">' + groups(cats).map(function (g, gi) { var cs = catsOfGroup(gi); return cs.length ? '<optgroup label="' + esc(g) + '">' + cs.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === it.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select></label>'
         + '<label class="lgf"><span>ชื่อรายการ <b class="req">*</b></span><input id="iName" value="' + esc(it.name) + '" maxlength="120" placeholder="เช่น กล่องลูกฟูก น้ำพริกหมึกย่างสามรส"></label>'
         + '<label class="lgf"><span>ชื่อแท็บในไฟล์ Excel <small>(ไม่เกิน 31 ตัวอักษร · ว่าง = ใช้ชื่อรายการ)</small></span><input id="iSheet" value="' + esc(it.sheet) + '" maxlength="31"></label>'
         + '<div class="lg3"><label class="lgf"><span>หน่วย รับเข้า</span><input id="iU1" value="' + esc(it.u1) + '" maxlength="30"></label><label class="lgf"><span>หน่วย จ่ายออก</span><input id="iU2" value="' + esc(it.u2) + '" maxlength="30"></label><label class="lgf"><span>หน่วย คงเหลือ</span><input id="iU3" value="' + esc(it.u3) + '" maxlength="30"></label></div>'
@@ -717,10 +752,12 @@
     });
     return out;
   }
-  function importPage() {
-    var q = H.q, cats = H.data.cats || [];
-    q.imp = q.imp || [];
-    var files = q.imp;
+  function fileBase(n) { return String(n || '').replace(/^[0-9a-f]{8}-/, '').replace(/\.xlsx$/i, '').replace(/\s+/g, ' ').trim().slice(0, 120); }
+  function importPage(gi) {
+    gi = gi || 0;
+    var q = H.q, cats = catsOfGroup(gi), gname = groups(H.data.cats)[gi] || GRP0, key = 'imp' + gi;
+    q[key] = q[key] || [];
+    var files = q[key];
     var body = files.map(function (f, fi) {
       var exist = H.data.items.filter(function (x) { return x.cat === f.cat; });
       var items = f.items.map(function (x) {
@@ -729,12 +766,12 @@
       }).join('');
       var nRows = f.items.reduce(function (s, x) { return s + x.rows.length; }, 0);
       return '<div class="panel lgimp"><div class="lgimph"><b>📄 ' + esc(f.file) + '</b><span>' + f.items.length + ' รายการ · ' + nRows + ' แถว' + (f.done ? ' · <b class="lgok">✓ บันทึกแล้ว</b>' : '') + '</span></div>'
-        + '<label class="lgf"><span>บันทึกเข้าหมวด <b class="req">*</b></span><select data-fcat="' + fi + '"' + (f.done ? ' disabled' : '') + '>' + cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>'
+        + '<label class="lgf"><span>บันทึกเข้าหมวด <b class="req">*</b></span><select data-fcat="' + fi + '"' + (f.done ? ' disabled' : '') + '>' + cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + (f.done ? '' : '<option value="new"' + (f.cat === 'new' ? ' selected' : '') + '>＋ หมวดใหม่: ' + esc(fileBase(f.file)) + '</option>') + '</select></label>'
         + '<div class="lgtw lgtw2"><table class="tbl"><thead><tr><th>แท็บในไฟล์</th><th>ชื่อรายการ (แถว 5)</th><th>แถว</th><th>คงเหลือล่าสุด</th><th>ในระบบ</th></tr></thead><tbody>' + items + '</tbody></table></div></div>';
     }).join('');
-    $('main').innerHTML = '<h3>นำเข้าไฟล์ Excel สต๊อกการ์ด</h3>'
-      + '<div class="panel lgdrop"><label class="lgpickf"><input type="file" id="lgFiles" accept=".xlsx" multiple><span>' + icon('upload', 22) + ' เลือกไฟล์ Excel สต๊อกการ์ด (.xlsx) — เลือกได้หลายไฟล์</span></label>'
-      + '<div class="lgmuted">1 ไฟล์ = 1 หมวด · 1 แท็บ = 1 รายการ (ข้ามแท็บ Ex) · ระบบเก็บทุกช่อง A–H ตามไฟล์ รวมสูตรคงเหลือ · รายการชื่อเดียวกันในหมวดเดียวกัน = แทนที่แถวเดิมทั้งการ์ด</div></div>'
+    $('main').innerHTML = '<h3>นำเข้าไฟล์ Excel สต๊อกการ์ด <small class="lgh3s">📦 ' + esc(gname) + '</small></h3>'
+      + '<div class="panel lgdrop"><label class="lgpickf"><input type="file" id="lgFiles" accept=".xlsx" multiple><span>' + icon('upload', 22) + ' เลือกไฟล์ Excel สต๊อกการ์ด ' + esc(gname) + ' (.xlsx) — เลือกได้หลายไฟล์</span></label>'
+      + '<div class="lgmuted">' + (cats.length ? '' : 'กลุ่มนี้ยังไม่มีหมวด — ระบบจะสร้างหมวดใหม่ตามชื่อไฟล์ให้ (แก้ชื่อได้ที่หน้าตั้งค่า) · ') + '1 ไฟล์ = 1 หมวด · 1 แท็บ = 1 รายการ (ข้ามแท็บ Ex) · ระบบเก็บทุกช่อง A–H ตามไฟล์ รวมสูตรคงเหลือ · รายการชื่อเดียวกันในหมวดเดียวกัน = แทนที่แถวเดิมทั้งการ์ด</div></div>'
       + body
       + (files.length ? '<div class="lgacts"><button type="button" class="btn btn-primary" id="lgImpGo"' + (files.every(function (f) { return f.done; }) ? ' disabled' : '') + '>บันทึกเข้าระบบ (' + files.filter(function (f) { return !f.done; }).length + ' ไฟล์)</button><button type="button" class="btn btn-line" id="lgImpClr">ล้างรายการไฟล์</button></div>' : '');
     $('lgFiles').addEventListener('change', function () {
@@ -746,29 +783,36 @@
           return p.then(function () {
             return f.arrayBuffer().then(function (buf) { var wb = new window.ExcelJS.Workbook(); return wb.xlsx.load(buf).then(function () { return wb; }); }).then(function (wb) {
               var items = parseBook(wb), m = /^\s*(\d)/.exec(f.name.replace(/^[0-9a-f]{8}-/, ''));
-              var cat = m && cats.some(function (c) { return c.id === 'c' + m[1]; }) ? 'c' + m[1] : (cats[0] && cats[0].id);
-              q.imp = q.imp.filter(function (x) { return x.file !== f.name; });
-              if (items.length) q.imp.push({ file: f.name, cat: cat, items: items });
+              var hit = m && cats.filter(function (c) { return new RegExp('^\\s*' + m[1] + '\\D').test(c.name); })[0];
+              var cat = hit ? hit.id : !m && cats.length ? cats[0].id : 'new';
+              q[key] = q[key].filter(function (x) { return x.file !== f.name; });
+              if (items.length) q[key].push({ file: f.name, cat: cat, items: items });
               else toast('ไม่พบแท็บสต๊อกการ์ดในไฟล์ ' + f.name);
             });
           });
         }, Promise.resolve());
-      }).catch(function (e) { toast('อ่านไฟล์ไม่ได้: ' + (e && e.message || e)); }).then(function () { waitHide(); importPage(); });
+      }).catch(function (e) { toast('อ่านไฟล์ไม่ได้: ' + (e && e.message || e)); }).then(function () { waitHide(); importPage(gi); });
     });
-    on('[data-fcat]', 'change', function (s) { files[+s.getAttribute('data-fcat')].cat = s.value; importPage(); });
-    if ($('lgImpClr')) $('lgImpClr').addEventListener('click', function () { q.imp = []; importPage(); });
+    on('[data-fcat]', 'change', function (s) { files[+s.getAttribute('data-fcat')].cat = s.value; importPage(gi); });
+    if ($('lgImpClr')) $('lgImpClr').addEventListener('click', function () { q[key] = []; importPage(gi); });
     if ($('lgImpGo')) $('lgImpGo').addEventListener('click', function () {
       var todo = files.filter(function (f) { return !f.done; });
       var rep = todo.reduce(function (s, f) { return s + f.items.filter(function (x) { return H.data.items.some(function (e) { return e.cat === f.cat && e.name === x.name; }); }).length; }, 0);
       ask({ title: 'บันทึก ' + todo.length + ' ไฟล์เข้าระบบ?', text: (rep ? 'มี ' + rep + ' รายการที่มีอยู่แล้ว — แถวเดิมของรายการเหล่านั้นจะถูกแทนที่ด้วยข้อมูลจากไฟล์ทั้งการ์ด' : 'ทุกรายการเป็นรายการใหม่'), ok: 'บันทึกเข้าระบบ', tone: rep ? 'warn' : 'info' }).then(function (y) {
         if (!y) return;
-        var i = 0;
-        todo.reduce(function (p, f) {
+        var i = 0, news = todo.filter(function (f) { return f.cat === 'new'; });
+        // ไฟล์ที่เลือก "หมวดใหม่" → สร้างหมวดในกลุ่มนี้ก่อน (ชื่อ = ชื่อไฟล์)
+        var pre = news.length ? (waitShow('กำลังสร้างหมวดใหม่…', news.length + ' หมวด ใน ' + gname), (function () {
+          var all = (H.data.cats || []).slice();
+          news.forEach(function (f) { var c = { id: '', name: fileBase(f.file), group: gname }, n = 1; while (all.some(function (x) { return x.id === 'c' + n; })) n++; c.id = 'c' + n; all.push(c); f.cat = c.id; });
+          return saveCats(all);
+        })()) : Promise.resolve();
+        pre.then(function () { return todo.reduce(function (p, f) {
           return p.then(function () {
             i++; waitShow('กำลังบันทึกไฟล์ ' + i + ' / ' + todo.length, f.file + ' · ' + f.items.length + ' รายการ');
             return call('logImport', state.token, { cat: f.cat, file: f.file, items: f.items.map(function (x) { return { name: x.name, title: x.title, sheet: x.sheet, u1: x.u1, u2: x.u2, u3: x.u3, colw: x.colw, rows: x.rows.map(function (r) { var o = {}; ['row', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'fill', 'bRed', 'st'].forEach(function (k) { o[k] = r[k]; }); return o; }) }; }) }).then(function () { f.done = true; });
           });
-        }, Promise.resolve()).then(function () { waitHide(); return reload('นำเข้าสต๊อกการ์ดแล้ว ' + todo.length + ' ไฟล์'); }).catch(function (e) { waitHide(); if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) return onServerError(e); ask({ title: 'บันทึกไม่สำเร็จ', text: e.message + ' — ไฟล์ที่ขึ้น "✓ บันทึกแล้ว" เข้าระบบแล้ว กดบันทึกอีกครั้งเพื่อลองไฟล์ที่เหลือ', ok: 'ตกลง', cancel: false, tone: 'danger' }); importPage(); });
+        }, Promise.resolve()); }).then(function () { waitHide(); return reload('นำเข้าสต๊อกการ์ดแล้ว ' + todo.length + ' ไฟล์'); }).catch(function (e) { waitHide(); if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) return onServerError(e); ask({ title: 'บันทึกไม่สำเร็จ', text: e.message + ' — ไฟล์ที่ขึ้น "✓ บันทึกแล้ว" เข้าระบบแล้ว กดบันทึกอีกครั้งเพื่อลองไฟล์ที่เหลือ', ok: 'ตกลง', cancel: false, tone: 'danger' }); importPage(gi); });
       });
     });
   }
@@ -1019,6 +1063,7 @@
       + '<div class="lgf"><span>หมวด = ไฟล์ Excel 1 ไฟล์ · กลุ่ม = เมนูใหญ่ (เช่น Package ภายในประเทศ)</span>' + cats.map(function (c, i) { return '<div class="lgcatrow"><b>' + (i + 1) + '.</b><input data-cname="' + esc(c.id) + '" value="' + esc(c.name) + '" maxlength="120" aria-label="ชื่อหมวด ' + (i + 1) + '"><input class="lgcg" data-cgrp="' + esc(c.id) + '" list="lgGrps" value="' + esc(c.group || GRP0) + '" maxlength="60" aria-label="กลุ่มของหมวด ' + (i + 1) + '"></div>'; }).join('')
       + '<datalist id="lgGrps">' + groups(cats).concat(['Package ภายในประเทศ', 'Package ต่างประเทศ']).filter(function (g, i, a) { return a.indexOf(g) === i; }).map(function (g) { return '<option value="' + esc(g) + '">'; }).join('') + '</datalist>'
       + '<button type="button" class="btn btn-line btn-sm lgw" id="sAddCat" style="margin-top:6px">＋ เพิ่มหมวด</button></div>'
+      + '<label class="lgf"><span>กลุ่ม (หัวข้อใหญ่ในเมนู เช่น Package ภายในประเทศ / Package ต่างประเทศ) <small>1 บรรทัด = 1 กลุ่ม · กลุ่มที่มีหมวดอยู่ลบไม่ได้</small></span><textarea id="sGrp" rows="3" class="lgta">' + esc(groups(cats).join('\n')) + '</textarea></label>'
       + '<label class="lgf"><span>รายชื่อผู้เบิก (เพิ่มเติม · คั่นด้วย , ) <small>ระบบดึงชื่อที่เคยกรอกในการ์ดมาให้เลือกอยู่แล้ว</small></span><input id="sReq" value="' + esc(s.reqNames || '') + '"></label>'
       + '<label class="lgf"><span>รายชื่อผู้จ่าย (เพิ่มเติม · คั่นด้วย , )</span><input id="sIss" value="' + esc(s.issNames || '') + '"></label>'
       + '<div class="lgacts"><button type="button" class="btn btn-primary" id="sSave">บันทึกการตั้งค่า</button></div></div>';
@@ -1030,7 +1075,9 @@
     on('[data-cgrp]', 'input', function (inp) { var c = cats.filter(function (x) { return x.id === inp.getAttribute('data-cgrp'); })[0]; if (c) c.group = inp.value; });
     $('sSave').addEventListener('click', function () {
       var b = this; b.disabled = true;
-      call('logSaveSettings', state.token, { formCode: $('sForm').value.trim(), cats: cats.map(function (c) { return { id: c.id, name: c.name.trim(), group: String(c.group || GRP0).trim() || GRP0 }; }), reqNames: $('sReq').value, issNames: $('sIss').value })
+      var gl = $('sGrp').value.split('\n').map(function (x) { return x.trim(); }).filter(String);
+      cats.forEach(function (c) { var g = String(c.group || GRP0).trim() || GRP0; if (gl.indexOf(g) < 0) gl.push(g); });
+      call('logSaveSettings', state.token, { formCode: $('sForm').value.trim(), groups: gl, cats: cats.map(function (c) { return { id: c.id, name: c.name.trim(), group: String(c.group || GRP0).trim() || GRP0 }; }), reqNames: $('sReq').value, issNames: $('sIss').value })
         .then(function (r) { H.data.settings = r.settings; H.data.cats = r.cats; renderNav(); toast('บันทึกการตั้งค่าแล้ว'); setPage(); })
         .catch(onServerError).then(function () { b.disabled = false; });
     });
@@ -1087,6 +1134,7 @@
     '.lgimp{margin-top:12px}.lgimph{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}.lgimph span{color:#475569}.lgtw2{max-height:320px;margin-top:8px}.lgbadt{color:#c2410c}',
     '.lgdl{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.lgdl small{display:block;color:var(--muted);font-size:12.5px}.lgdlb{display:flex;gap:6px}.lgdlb .btn{width:auto;min-height:44px}',
     '.lggr td{background:#fdf2f8;color:#9d174d;font-weight:800}.lgdlg{font-weight:800;color:#9d174d;margin-top:12px;padding:6px 0;border-top:2px solid #f9a8d4}.lgh3s{font-size:13px;font-weight:400;color:var(--muted)}.lgcg{max-width:220px}',
+    '.lgta{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;resize:vertical}.lgemptyg{display:flex;flex-direction:column;gap:6px;border-left:6px solid #db2777}.lgemptyg b{font-size:16px}.lgemptyg span{color:#475569;font-size:14px}',
     '.lgcatrow{display:flex;gap:8px;align-items:center;margin-top:6px}.lgcatrow input{flex:1;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px}',
     '.lgwait{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:3000;display:grid;place-items:center;padding:16px}.lgwait>div{background:#fff;border-radius:16px;padding:20px 24px;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;max-width:360px;box-shadow:0 10px 30px rgba(0,0,0,.25)}.lgwait b{font-size:16px}.lgwait small{color:var(--muted)}',
     '.lgpdfhost{position:fixed;left:-10000px;top:0;background:#fff}.lgpdfpg{background:#fff;color:#000;padding:0}',
