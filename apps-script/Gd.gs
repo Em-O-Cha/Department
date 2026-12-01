@@ -107,6 +107,19 @@ function gdLoad(token) {
     jobs: purRead_(ss, 'gd_jobs').map(function (j) { return gdOut_(j, today); }) };
 }
 
+// หน้าผู้บริหาร (Executive.gs EXEC_BASE_.GD · ผู้ใช้ขอ 1/12/69): ข้อมูลเดียวกับ Dashboard ของฝ่าย แต่ตัดช่องที่ไม่ได้ใช้ออก
+// ใช้ตัววาดเดียวกัน GDM.dashHtml (graphic.js) · ช่วงวันที่มาจากหน้าผู้บริหาร
+function gdDashData_(dept) {
+  var ss = gdReadBook_(dept), today = purToday_();
+  var jobs = purRead_(ss, 'gd_jobs').map(function (j) {
+    j = gdOut_(j, today);
+    return { id: j.id, code: j.code, kind: j.kind, name: j.name, brand: j.brand, customers: j.customers, platforms: j.platforms,
+      urgency: j.urgency, status: j.status, recvDate: j.recvDate, dueDate: j.dueDate, doneDate: j.doneDate, printDate: j.printDate,
+      open: j.open, overdue: j.overdue, files: j.files.slice(0, 1), approve: j.approve.map(function () { return {}; }), updatedAt: j.updatedAt };
+  });
+  return { kind: 'graphic', today: today, jobs: jobs };
+}
+
 // ---------- บันทึกงาน ----------
 function gdSaveJob(token, j) {
   var dept = requireGd_(token);

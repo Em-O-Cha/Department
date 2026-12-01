@@ -70,7 +70,7 @@ var DEPARTMENTS = [
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['Dashboard การตลาด', 'แผนคอนเทนต์ & โพสต์', 'KOL / Influencer', 'LINE OA / Broadcast'] },
   // ฝ่าย Graphic Design (ผู้ใช้ขอ 30/11/69 · ระบบงานออกแบบ 1/12/69, Gd.gs / graphic.js): ฉลาก & สินค้า · Artwork โฆษณา · ไม่อยู่ในหน้าผู้บริหาร
-  { key: 'GD', name: 'ฝ่าย Graphic Design', en: 'Graphic Design · งานออกแบบ', color: '#FF3EB5', noExec: true,
+  { key: 'GD', name: 'ฝ่าย Graphic Design', en: 'Graphic Design · งานออกแบบ', color: '#FF3EB5',
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['Dashboard งานออกแบบ', 'งานออกแบบฉลาก & สินค้า', 'งาน Artwork โฆษณา', 'แบรนด์ / กลุ่มลูกค้า / แพลตฟอร์ม'] },
   // ผู้บริหาร: ไม่ใช่แผนก — ดู Dashboard ของทุกฝ่ายได้อย่างเดียว (Executive.gs) · ตั้งรหัสผ่านเองด้วยรหัสตั้งค่าจากผู้ดูแลระบบ

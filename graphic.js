@@ -121,13 +121,34 @@
 
   // ==================== Dashboard ====================
   function dash() {
-    var d = H.data, t = d.today, jobs = d.jobs, q = H.q;
+    var d = H.data, t = d.today, q = H.q;
     // ช่วงวันที่ (ผู้ใช้ขอ 1/12/69): ค่าเริ่มต้น = ต้นเดือนนี้ → วันนี้ · "ทั้งหมด" = ไม่กรองวันที่
     if (q.dFrom == null) { q.dFrom = t.slice(0, 8) + '01'; q.dTo = t; }
-    var inR = function (x) { return !!x && (!q.dFrom || x >= q.dFrom) && (!q.dTo || x <= q.dTo); };
     var addD = function (iso, n) { var p = iso.split('-'), x = new Date(+p[0], +p[1] - 1, +p[2] + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
     var quick = [['เดือนนี้', t.slice(0, 8) + '01', t], ['3 เดือน', addD(t, -89), t], ['ปีนี้', t.slice(0, 4) + '-01-01', t], ['12 เดือน', addD(t, -364), t], ['ทั้งหมด', '', '']];
-    var rangeTxt = q.dFrom || q.dTo ? (q.dFrom ? dd(q.dFrom) : 'เริ่มต้น') + ' – ' + (q.dTo ? dd(q.dTo) : 'ล่าสุด') : 'ทุกช่วงเวลา';
+    $('main').innerHTML = '<h3>Dashboard งานออกแบบ</h3>'
+      + '<div class="pbar noprint gdrange"><div class="pchips" style="margin:0">' + quick.map(function (x) { return '<button type="button" class="chip' + (q.dFrom === x[1] && q.dTo === x[2] ? ' on' : '') + '" data-dq="' + x[1] + '|' + x[2] + '">' + x[0] + '</button>'; }).join('') + '</div>'
+      + '<span class="gdrin"><input type="date" id="gdFrom" value="' + esc(q.dFrom || '') + '" aria-label="ตั้งแต่วันที่"> – <input type="date" id="gdTo" value="' + esc(q.dTo || '') + '" aria-label="ถึงวันที่"></span></div>'
+      + H.dashHtml(d, { from: q.dFrom, to: q.dTo, click: true });
+    on('[data-job]', 'click', function (el) { var j = jobOf(el.getAttribute('data-job')); if (j) openJob(j.kind, j.id); }, $('main'));
+    on('[data-job]', 'keydown', function (el, e) { if (e.key === 'Enter') el.click(); }, $('main'));
+    on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
+    on('[data-gok]', 'click', function (el) { var p = el.getAttribute('data-gok').split('|'); H.q[p[0] + 'St'] = p[1]; H.q[p[0] + 'Q'] = ''; H.q[p[0] + 'B'] = ''; H.q[p[0] + 'F'] = ''; go(p[0] === 'ad' ? 'gd_ad' : 'gd_label'); }, $('main'));
+    on('[data-new]', 'click', function (el) { openJob(el.getAttribute('data-new')); }, $('main'));
+    on('[data-dq]', 'click', function (el) { var p = el.getAttribute('data-dq').split('|'); q.dFrom = p[0]; q.dTo = p[1]; dash(); }, $('main'));
+    ['gdFrom', 'gdTo'].forEach(function (id) { $(id).addEventListener('change', function () {
+      var a = $('gdFrom').value, b = $('gdTo').value;
+      if (a && b && a > b) { toast('วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด'); $(id).value = id === 'gdFrom' ? q.dFrom : q.dTo; return; }
+      q.dFrom = a; q.dTo = b; dash();
+    }); });
+  }
+  // ตัววาด Dashboard ใช้ร่วมกัน: หน้าฝ่าย (click = กดไปหน้ารายการ / เปิดงานได้) และหน้าผู้บริหาร (ดูอย่างเดียว · executive.js)
+  // d = { today, jobs } · opt = { from, to (ว่าง = ไม่กรอง), click }
+  H.dashHtml = function (d, opt) {
+    opt = opt || {};
+    var t = d.today, jobs = d.jobs || [], from = opt.from || '', to = opt.to || '', ck = !!opt.click;
+    var inR = function (x) { return !!x && (!from || x >= from) && (!to || x <= to); };
+    var rangeTxt = from || to ? (from ? dd(from) : 'เริ่มต้น') + ' – ' + (to ? dd(to) : 'ล่าสุด') : 'ทุกช่วงเวลา';
     var recvR = jobs.filter(function (j) { return inR(j.recvDate); });
     var open = jobs.filter(function (j) { return j.open; }), over = open.filter(function (j) { return j.overdue; });
     var appr = jobs.filter(function (j) { return j.status === 'approve'; });
@@ -135,12 +156,13 @@
     var onTime = doneM.filter(function (j) { return j.dueDate && j.doneDate <= j.dueDate; }).length, withDue = doneM.filter(function (j) { return j.dueDate; }).length;
     var printM = jobs.filter(function (j) { return j.kind === 'label' && inR(j.printDate); });
     var noAppr = jobs.filter(function (j) { return j.kind === 'label' && j.status === 'done' && !j.approve.length; });
-    var tile = function (v, label, color, sub, go2) { return '<' + (go2 ? 'button type="button" data-go="' + go2 + '"' : 'div') + ' class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</' + (go2 ? 'button' : 'div') + '>'; };
+    var tile = function (v, label, color, sub, go2) { go2 = ck && go2; return '<' + (go2 ? 'button type="button" data-go="' + go2 + '"' : 'div') + ' class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</' + (go2 ? 'button' : 'div') + '>'; };
     // กล่องตัวเลขที่พาไปหน้ารายการ: มีงานประเภทเดียว = กดทั้งกล่อง · มี 2 ประเภท = ปุ่มแยก ฉลาก / โฆษณา
     var ktile = function (arr, label, color, st, emptySub) {
       var nL = arr.filter(function (j) { return j.kind === 'label'; }).length, nA = arr.length - nL;
       var lk = function (kind, n) { return '<button type="button" class="gdkl" data-gok="' + kind + '|' + st + '">' + (kind === 'ad' ? 'โฆษณา ' : 'ฉลาก ') + n + ' ›</button>'; };
       if (!arr.length) return tile(0, label, color, emptySub);
+      if (!ck) return tile(arr.length, label, color, [nL ? 'ฉลาก ' + nL : '', nA ? 'โฆษณา ' + nA : ''].filter(String).join(' · '));
       if (!nL || !nA) return '<button type="button" class="kpi" data-gok="' + (nA ? 'ad' : 'label') + '|' + st + '" style="--k:' + color + '"><b>' + arr.length + '</b><span>' + label + '</span><small>' + (nA ? 'งาน Artwork โฆษณา' : 'งานฉลาก & สินค้า') + ' · กดเพื่อดู ›</small></button>';
       return '<div class="kpi" style="--k:' + color + '"><b>' + arr.length + '</b><span>' + label + '</span><small class="gdkls">' + lk('label', nL) + lk('ad', nA) + '</small></div>';
     };
@@ -152,16 +174,13 @@
     var stBars = function (kind) { return bars(STK.map(function (s) { return { name: STI[s] + ' ' + ST[s], n: recvR.filter(function (j) { return j.kind === kind && j.status === s; }).length, c: STC[s] }; }).filter(function (x) { return x.n; })); };
     var row = function (j) {
       var f = j.files[0];
-      return '<div class="li gdli tap" data-job="' + esc(j.id) + '" role="button" tabindex="0">' + (f ? '<img class="gdth" src="' + thumb(f, 160) + '" alt="" loading="lazy">' : '<span class="gdth gdnoph">' + icon(j.kind === 'ad' ? 'mega' : 'tag', 22) + '</span>')
+      return (ck ? '<div class="li gdli tap" data-job="' + esc(j.id) + '" role="button" tabindex="0">' : '<div class="li gdli">') + (f ? '<img class="gdth" src="' + thumb(f, 160) + '" alt="" loading="lazy">' : '<span class="gdth gdnoph">' + icon(j.kind === 'ad' ? 'mega' : 'tag', 22) + '</span>')
         + '<span><b>' + esc(j.name) + '</b><small>' + esc([j.code, KIND[j.kind], j.brand].filter(String).join(' · ')) + '</small><small>' + stTag(j.status) + ' ' + urgTag(j.urgency) + '</small></span>'
         + '<b class="gdd">' + (j.dueDate ? 'กำหนด ' + dd(j.dueDate) : 'รับ ' + dd(j.recvDate)) + '<small>' + dueInfo(j, t) + '</small></b></div>';
     };
     var follow = sortJobs(open).slice(0, 12), latest = doneM.slice().sort(function (a, b) { return String(b.doneDate).localeCompare(String(a.doneDate)); }).slice(0, 8);
-    $('main').innerHTML = '<h3>Dashboard งานออกแบบ</h3>'
-      + '<div class="pbar noprint gdrange"><div class="pchips" style="margin:0">' + quick.map(function (x) { return '<button type="button" class="chip' + (q.dFrom === x[1] && q.dTo === x[2] ? ' on' : '') + '" data-dq="' + x[1] + '|' + x[2] + '">' + x[0] + '</button>'; }).join('') + '</div>'
-      + '<span class="gdrin"><input type="date" id="gdFrom" value="' + esc(q.dFrom || '') + '" aria-label="ตั้งแต่วันที่"> – <input type="date" id="gdTo" value="' + esc(q.dTo || '') + '" aria-label="ถึงวันที่"></span></div>'
-      + '<div class="gdrnote">กล่อง 3 ช่องแรก = งานตอนนี้ · ตัวเลขอื่น = ช่วง <b>' + rangeTxt + '</b></div>'
-      + (!jobs.length ? '<div class="panel empty"><div>ยังไม่มีงานออกแบบ — เริ่มที่เมนู "งานออกแบบฉลาก & สินค้า" หรือ "งาน Artwork โฆษณา"</div><div class="gdrow" style="justify-content:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-new="label" style="width:auto">＋ รับ Brief งานฉลากใหม่</button><button class="btn btn-line btn-sm" data-new="ad" style="width:auto">＋ งาน Artwork โฆษณาใหม่</button></div></div>' : '')
+    return '<div class="gdrnote">กล่อง 3 ช่องแรก = งานตอนนี้ · ตัวเลขอื่น = ช่วง <b>' + rangeTxt + '</b></div>'
+      + (!jobs.length ? (ck ? '<div class="panel empty"><div>ยังไม่มีงานออกแบบ — เริ่มที่เมนู "งานออกแบบฉลาก & สินค้า" หรือ "งาน Artwork โฆษณา"</div><div class="gdrow" style="justify-content:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-new="label" style="width:auto">＋ รับ Brief งานฉลากใหม่</button><button class="btn btn-line btn-sm" data-new="ad" style="width:auto">＋ งาน Artwork โฆษณาใหม่</button></div></div>' : '<div class="panel empty"><div>ฝ่าย Graphic Design ยังไม่มีงานออกแบบในระบบ</div></div>') : '')
       + '<div class="kpis">'
       // กดกล่องแล้วไปหน้าของงานประเภทนั้นจริง + ตัวกรองตรงกับกล่อง (ผู้ใช้ 1/12/69: งานค้างเป็นโฆษณา แต่กดแล้วไปหน้าฉลาก)
       + ktile(open, 'งานที่ยังไม่เสร็จ', open.length ? '#2563eb' : '#16a34a', 'open', open.length ? '' : 'ไม่มีงานค้าง')
@@ -179,18 +198,7 @@
       + '<h4 style="margin-top:16px">' + icon('mega', 18) + ' แพลตฟอร์ม (งานโฆษณา ในช่วงนี้)</h4>' + bars(cnt(recvR.filter(function (j) { return j.kind === 'ad'; }), function (j) { return j.platforms; }), '#7c3aed') + '</div>'
       + (latest.length ? '<div class="panel pbox"><h4>' + icon('check', 18) + ' ออกแบบเสร็จในช่วงนี้ (' + doneM.length + ')</h4>' + latest.map(row).join('') + '</div>' : '')
       + '</div>';
-    on('[data-job]', 'click', function (el) { var j = jobOf(el.getAttribute('data-job')); if (j) openJob(j.kind, j.id); }, $('main'));
-    on('[data-job]', 'keydown', function (el, e) { if (e.key === 'Enter') el.click(); }, $('main'));
-    on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
-    on('[data-gok]', 'click', function (el) { var p = el.getAttribute('data-gok').split('|'); H.q[p[0] + 'St'] = p[1]; H.q[p[0] + 'Q'] = ''; H.q[p[0] + 'B'] = ''; H.q[p[0] + 'F'] = ''; go(p[0] === 'ad' ? 'gd_ad' : 'gd_label'); }, $('main'));
-    on('[data-new]', 'click', function (el) { openJob(el.getAttribute('data-new')); }, $('main'));
-    on('[data-dq]', 'click', function (el) { var p = el.getAttribute('data-dq').split('|'); q.dFrom = p[0]; q.dTo = p[1]; dash(); }, $('main'));
-    ['gdFrom', 'gdTo'].forEach(function (id) { $(id).addEventListener('change', function () {
-      var a = $('gdFrom').value, b = $('gdTo').value;
-      if (a && b && a > b) { toast('วันที่เริ่มต้องไม่หลังวันที่สิ้นสุด'); $(id).value = id === 'gdFrom' ? q.dFrom : q.dTo; return; }
-      q.dFrom = a; q.dTo = b; dash();
-    }); });
-  }
+  };
   function jobOf(id) { return H.data.jobs.filter(function (j) { return j.id === id; })[0]; }
 
   // ==================== รายการงาน ====================
