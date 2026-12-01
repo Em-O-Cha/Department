@@ -24,7 +24,9 @@ var GD_SETTINGS_DEFAULT_ = {
   brands: 'Em-O-Cha (Export), เอมโอชา (TH), UMAMISOU, OEM Sahala, OEM PONO',
   customers: '7-11, Online',
   platforms: 'Facebook, Instagram, TikTok, LINE OA, Shopee, Lazada, Website, YouTube, ป้าย / สิ่งพิมพ์',
-  designers: ''
+  designers: '',
+  // รายชื่อให้เลือกในฟอร์มงาน แยกตามประเภทงาน (ผู้ใช้ขอ 1/12/69) · ค่าตั้งต้นอยู่ใน GdPeople.gs (ไม่อยู่ใน repo สาธารณะ)
+  reqLabel: '', desLabel: '', reqAd: '', desAd: ''
 };
 var GD_MAX_ART_ = 20, GD_MAX_APPROVE_ = 5, GD_MAX_BRIEF_ = 10, GD_MAX_MB_ = 20;
 
@@ -50,6 +52,7 @@ function gdLines_(v, maxN, maxLen) {
 function gdSettings_(ss) {
   var s = {};
   Object.keys(GD_SETTINGS_DEFAULT_).forEach(function (k) { s[k] = GD_SETTINGS_DEFAULT_[k]; });
+  if (typeof GD_PEOPLE_DEFAULT_ !== 'undefined') Object.keys(GD_PEOPLE_DEFAULT_).forEach(function (k) { if (!s[k]) s[k] = GD_PEOPLE_DEFAULT_[k]; });
   purRead_(ss, 'gd_settings').forEach(function (x) { if (x.id && GD_SETTINGS_DEFAULT_.hasOwnProperty(x.id)) s[x.id] = String(x.value == null ? '' : x.value); });
   return s;
 }

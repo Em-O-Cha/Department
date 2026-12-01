@@ -20,7 +20,7 @@
     { group: 'โฆษณา', color: '#7C3AED' },
     { id: 'gd_ad', label: 'งาน Artwork โฆษณา', ic: 'mega' },
     { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
-    { id: 'gd_set', label: 'แบรนด์ / กลุ่มลูกค้า / แพลตฟอร์ม', ic: 'gear' },
+    { id: 'gd_set', label: 'แบรนด์ / ลูกค้า / แพลตฟอร์ม / รายชื่อ', ic: 'gear' },
     { id: 'gd_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];
   var KIND = { label: 'ฉลาก & สินค้า', ad: 'Artwork โฆษณา' };
@@ -237,7 +237,7 @@
       + '<div class="gdaddrow hidden" data-addrow="' + key + '"><input type="text" maxlength="80" placeholder="พิมพ์ชื่อใหม่" aria-label="' + esc(addLabel) + '"><button type="button" class="btn btn-sm btn-primary" style="width:auto">เพิ่ม</button><button type="button" class="btn btn-sm btn-line" style="width:auto">ยกเลิก</button></div>';
   }
   function pickedOf(key) { return Array.prototype.map.call(document.querySelectorAll('[data-f="' + key + '"] .gdpk.on'), function (b) { return b.getAttribute('data-v'); }); }
-  function bindChips(onChange) {
+  function bindChips(onChange, extra) {
     on('.gdchips .gdpk:not(.gdadd)', 'click', function (b) {
       var box = b.parentNode, multi = box.getAttribute('data-multi') === '1', was = b.classList.contains('on');
       if (!multi) Array.prototype.forEach.call(box.querySelectorAll('.gdpk.on'), function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); x.textContent = x.getAttribute('data-v'); });
@@ -261,7 +261,7 @@
           box.insertBefore(ex, box.querySelector('.gdadd'));
           ex.addEventListener('click', function () { var multi = box.getAttribute('data-multi') === '1', was = ex.classList.contains('on'); if (!multi) Array.prototype.forEach.call(box.querySelectorAll('.gdpk.on'), function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); x.textContent = x.getAttribute('data-v'); }); ex.classList.toggle('on', !was); ex.setAttribute('aria-pressed', String(!was)); ex.textContent = (!was ? '✓ ' : '') + v; if (onChange) onChange(key); });
           // จำชื่อใหม่ไว้ในตั้งค่า (ใช้ได้ทุกเครื่อง)
-          var sk = { brand: 'brands', customers: 'customers', platforms: 'platforms' }[key], s = {};
+          var sk = Object.assign({ brand: 'brands', customers: 'customers', platforms: 'platforms' }, extra || {})[key], s = {};
           if (sk && list(S_()[sk]).map(norm).indexOf(norm(v)) < 0) {
             s[sk] = list(S_()[sk]).concat([v]).join(', ');
             call.quiet = true; var p = call('gdSaveSettings', state.token, s); call.quiet = false;
@@ -285,6 +285,9 @@
     var j = old ? JSON.parse(JSON.stringify(old)) : { kind: kind, recvDate: t, dueDate: '', urgency: 'normal', status: 'wait', customers: [], platforms: [], files: [], approve: [], briefFiles: [], brand: '' };
     var pend = { files: [], approve: [], briefFiles: [] }, pk = 0, isL = kind === 'label';
     var GAL = { files: 'gGalF', approve: 'gGalA', briefFiles: 'gGalB' };
+    // รายชื่อผู้สั่งงาน / ผู้ออกแบบ แยกตามประเภทงาน (ผู้ใช้ขอ 1/12/69) · งานใหม่: ฉลาก = พี่เก้ / มิ้ว, โฆษณา = ผู้ออกแบบชื่อแรก (ผู้สั่งงานมีหลายคน ให้เลือกเอง)
+    var PK = isL ? { req: 'reqLabel', des: 'desLabel' } : { req: 'reqAd', des: 'desAd' };
+    var pre = old ? { req: j.requester || '', des: j.designer || '' } : { req: isL ? (list(s[PK.req])[0] || '') : (list(s[PK.req]).length === 1 ? list(s[PK.req])[0] : ''), des: list(s[PK.des])[0] || '' };
     var seg = function (name, obj, cur, colors) { return '<div class="gdseg" role="radiogroup">' + Object.keys(obj).map(function (k) { return '<label class="gdsg' + (cur === k ? ' on' : '') + '" style="--s:' + (colors ? colors[k] : '#475569') + '"><input type="radio" name="' + name + '" value="' + k + '"' + (cur === k ? ' checked' : '') + '>' + (name === 'gSt' ? STI[k] + ' ' : '') + esc(obj[k]) + '</label>'; }).join('') + '</div>'; };
     var gal = function (slot) { return (j[slot] || []).map(function (f) { return fileTile(f, slot); }).join('') + pend[slot].map(function (p) { return fileTile(null, slot, p); }).join(''); };
     var body = '<div class="gdsec">1. ' + (isL ? 'รับ Brief งาน' : 'ข้อมูลงาน') + '</div>'
@@ -293,15 +296,15 @@
       + (isL ? '<div class="gdf"><span>ทำให้กลุ่มลูกค้าไหน <small>(เลือกได้หลายกลุ่ม)</small></span>' + chipField('customers', list(s.customers), j.customers, true, '＋ เพิ่มกลุ่มลูกค้า') + '</div>'
         : '<div class="gdf" id="gPlatF"><span>แพลตฟอร์ม <b class="req">*</b> <small>(เลือกได้หลายช่องทาง)</small></span>' + chipField('platforms', list(s.platforms), j.platforms, true, '＋ เพิ่มแพลตฟอร์ม') + '</div>')
       + '<div class="gdf"><span>ความเร่งด่วน</span>' + seg('gUrg', URG, j.urgency, URGC) + '</div>'
-      + '<div class="gd3"><label class="gdf"><span>วันที่รับงาน <b class="req">*</b></span><input type="date" id="gRecv" value="' + esc(j.recvDate || '') + '"></label>'
-      + '<label class="gdf"><span>กำหนดเสร็จ' + (isL ? ' <b class="req">*</b>' : ' <small>(ถ้ามี)</small>') + '</span><input type="date" id="gDue" value="' + esc(j.dueDate || '') + '"></label>'
-      + '<label class="gdf"><span>ผู้สั่งงาน</span><input id="gReq" maxlength="80" value="' + esc(j.requester || '') + '" placeholder="เช่น ฝ่ายขาย / ชื่อคน"></label></div>'
+      + '<div class="gd2"><label class="gdf"><span>วันที่รับงาน <b class="req">*</b></span><input type="date" id="gRecv" value="' + esc(j.recvDate || '') + '"></label>'
+      + '<label class="gdf"><span>กำหนดเสร็จ' + (isL ? ' <b class="req">*</b>' : ' <small>(ถ้ามี)</small>') + '</span><input type="date" id="gDue" value="' + esc(j.dueDate || '') + '"></label></div>'
+      + '<div class="gdf"><span>ผู้สั่งงาน</span>' + chipField('requester', list(s[PK.req]), pre.req ? [pre.req] : [], false, '＋ ชื่ออื่น') + '</div>'
       + (isL ? '<div class="gdsub">ข้อมูลฉลากและสินค้า</div><div class="gd2"><label class="gdf"><span>ชื่อสินค้า</span><input id="gProd" maxlength="150" value="' + esc(j.product || '') + '"></label>'
         + '<label class="gdf"><span>ขนาด / น้ำหนัก</span><input id="gSize" maxlength="80" value="' + esc(j.size || '') + '" placeholder="เช่น 50 กรัม"></label></div>' : '')
       + '<label class="gdf"><span>' + (isL ? 'ข้อมูลบนฉลาก / รายละเอียด Brief' : 'รายละเอียด Brief') + '</span><textarea id="gBrief" rows="4" maxlength="3000" placeholder="' + (isL ? 'เช่น ส่วนประกอบ · เลข อย. · บาร์โค้ด · ข้อความบังคับ · สีที่ต้องการ · ขนาดฉลาก' : 'เช่น ข้อความโปร · ขนาดภาพ · โทนสี · วันที่ลงโฆษณา') + '">' + esc(j.brief || '') + '</textarea></label>'
       + '<div class="gdf"><span>ภาพประกอบ Brief <small>(PNG / JPG · เช่น รูปสินค้า ฉลากเดิม แบบตัวอย่างที่ลูกค้าส่งมา)</small></span><div class="gdgal" id="gGalB">' + gal('briefFiles') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddB">' + icon('image', 16) + ' ＋ เพิ่มภาพประกอบ Brief</button></div>'
       + '<div class="gdsec">2. สถานะงาน</div>' + seg('gSt', ST, j.status, STC)
-      + '<div class="gd2" style="margin-top:8px"><label class="gdf"><span>ผู้ออกแบบ</span><input id="gDes" list="gDesL" maxlength="80" value="' + esc(j.designer || '') + '"><datalist id="gDesL">' + list(s.designers).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></label></div>'
+      + '<div class="gdf" style="margin-top:10px"><span>ผู้ออกแบบ</span>' + chipField('designer', list(s[PK.des]), pre.des ? [pre.des] : [], false, '＋ ชื่ออื่น') + '</div>'
       + '<div class="gdsec">3. ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></div>'
       + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button>'
       + '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
@@ -359,7 +362,7 @@
       ok: 'บันทึก', body: body,
       foot: old ? '<button type="button" class="btn btn-line btn-sm gddel" id="gDel" style="width:auto">' + icon('trash', 15) + ' ลบงานนี้</button>' : '',
       onOpen: function () {
-        bindChips(function () { var f = $('gPlatF'); if (f) f.classList.remove('gdneed'); });
+        bindChips(function () { var f = $('gPlatF'); if (f) f.classList.remove('gdneed'); }, { requester: PK.req, designer: PK.des });
         bindGal('files'); bindGal('approve'); bindGal('briefFiles');
         $('gAddB').addEventListener('click', function () { addFiles('briefFiles'); });
         $('gAddF').addEventListener('click', function () { addFiles('files'); });
@@ -401,8 +404,8 @@
       submit: function () {
         var rec = { id: j.id || '', kind: kind, name: $('gName').value, brand: pickedOf('brand')[0] || '', customers: isL ? pickedOf('customers') : [], platforms: isL ? [] : pickedOf('platforms'),
           urgency: ($('mBody').querySelector('input[name="gUrg"]:checked') || {}).value || 'normal', recvDate: $('gRecv').value, dueDate: $('gDue').value,
-          requester: $('gReq').value, product: $('gProd') ? $('gProd').value : '', size: $('gSize') ? $('gSize').value : '', brief: $('gBrief').value,
-          status: stNow(), designer: $('gDes').value, doneDate: $('gDone').value, printDate: $('gPrint') ? $('gPrint').value : '', note: $('gNote').value };
+          requester: pickedOf('requester')[0] || '', product: $('gProd') ? $('gProd').value : '', size: $('gSize') ? $('gSize').value : '', brief: $('gBrief').value,
+          status: stNow(), designer: pickedOf('designer')[0] || '', doneDate: $('gDone').value, printDate: $('gPrint') ? $('gPrint').value : '', note: $('gNote').value };
         return call('gdSaveJob', state.token, rec).then(function (r) {
           if (!r.ok) return r.error;
           var job = r.job; upsert(H.data.jobs, job); j.id = job.id;
@@ -433,14 +436,16 @@
   function setPage() {
     var s = S_();
     var box = function (id, title, hint, val) { return '<label class="gdf"><span>' + title + ' <small>' + hint + '</small></span><textarea id="' + id + '" rows="4">' + esc(list(val).join('\n')) + '</textarea></label>'; };
-    $('main').innerHTML = '<h3>แบรนด์ / กลุ่มลูกค้า / แพลตฟอร์ม</h3><div class="panel" style="max-width:760px">'
+    $('main').innerHTML = '<h3>แบรนด์ / ลูกค้า / แพลตฟอร์ม / รายชื่อ</h3><div class="panel" style="max-width:760px">'
       + '<p class="muted" style="margin-top:0">พิมพ์บรรทัดละ 1 รายการ · รายการเหล่านี้เป็นตัวเลือกในฟอร์มงาน (เพิ่มจากในฟอร์มได้เลยด้วยปุ่ม "＋ เพิ่ม…") · ลบชื่อออกจากที่นี่ งานเดิมที่ใช้ชื่อนั้นยังอยู่เหมือนเดิม</p>'
       + box('sBrands', 'แบรนด์', '', s.brands) + box('sCust', 'กลุ่มลูกค้า (งานฉลาก & สินค้า)', '', s.customers)
-      + box('sPlat', 'แพลตฟอร์ม (งาน Artwork โฆษณา)', '', s.platforms) + box('sDes', 'ผู้ออกแบบ', '(ให้เลือกในฟอร์ม)', s.designers)
+      + box('sPlat', 'แพลตฟอร์ม (งาน Artwork โฆษณา)', '', s.platforms) + '<div class="gd2">' + box('sReqL', 'ผู้สั่งงาน — งานฉลาก & สินค้า', '', s.reqLabel) + box('sDesL', 'ผู้ออกแบบ — งานฉลาก & สินค้า', '', s.desLabel) + '</div>'
+      + '<div class="gd2">' + box('sReqA', 'ผู้สั่งงาน — งาน Artwork โฆษณา', '', s.reqAd) + box('sDesA', 'ผู้ออกแบบ — งาน Artwork โฆษณา', '', s.desAd) + '</div>'
+      + '<p class="muted" style="margin:4px 0 12px">ชื่อแรกของรายการ = ชื่อที่เลือกไว้ให้ก่อนเมื่อเปิดงานใหม่</p>'
       + '<button class="btn btn-primary" id="sSave" style="width:auto">บันทึกตั้งค่า</button></div>';
     $('sSave').addEventListener('click', function () {
       var b = $('sSave'); b.disabled = true;
-      call('gdSaveSettings', state.token, { brands: $('sBrands').value, customers: $('sCust').value, platforms: $('sPlat').value, designers: $('sDes').value }).then(function (r) {
+      call('gdSaveSettings', state.token, { brands: $('sBrands').value, customers: $('sCust').value, platforms: $('sPlat').value, reqLabel: $('sReqL').value, desLabel: $('sDesL').value, reqAd: $('sReqA').value, desAd: $('sDesA').value }).then(function (r) {
         b.disabled = false; if (!r.ok) return toast(r.error);
         H.data.settings = r.settings; toast('บันทึกตั้งค่าแล้ว'); setPage();
       }).catch(function (e) { b.disabled = false; onServerError(e); });
@@ -481,7 +486,7 @@
     '.gdf input:focus,.gdf textarea:focus{outline:none;border-color:#be185d;box-shadow:0 0 0 3px rgba(190,24,93,.15)}.req{color:#dc2626}',
     '.gdkls{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.gdkl{border:1.5px solid var(--line);background:#fff;border-radius:99px;min-height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer}.gdkl:hover{border-color:#be185d;color:#be185d}',
     '.gdhint{color:#15803d;font-size:12.5px;font-weight:700}',
-    '.gdsub{font-weight:700;font-size:13.5px;color:#334155;margin:4px 0 6px}',
+    '.gdsub{font-weight:700;font-size:13.5px;color:#334155;margin:16px 0 0}',
     '.gd2,.gd3{display:grid;gap:0 12px;align-items:start}.gd2{grid-template-columns:repeat(2,minmax(0,1fr))}.gd3{grid-template-columns:repeat(3,minmax(0,1fr))}',
     '.gdchips{display:flex;flex-wrap:wrap;gap:6px}.gdpk{min-height:40px;border:1.5px solid var(--line);border-radius:99px;background:#fff;padding:0 14px;font:inherit;font-size:14px;cursor:pointer;color:#334155}',
     '.gdpk.on{background:#be185d;border-color:#be185d;color:#fff;font-weight:700}.gdpk.gdadd{border-style:dashed;color:#be185d;background:#fff5fb}',
