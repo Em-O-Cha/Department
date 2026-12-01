@@ -133,7 +133,8 @@ function gdDashData_(dept) {
     j = gdOut_(j, today);
     return { id: j.id, code: j.code, kind: j.kind, name: j.name, brand: j.brand, customers: j.customers, platforms: j.platforms,
       urgency: j.urgency, status: j.status, recvDate: j.recvDate, dueDate: j.dueDate, doneDate: j.doneDate, printDate: j.printDate,
-      open: j.open, overdue: j.overdue, files: j.files.slice(0, 1), approve: j.approve.map(function () { return {}; }), updatedAt: j.updatedAt };
+      open: j.open, overdue: j.overdue, files: j.files.slice(0, 1), approve: j.approve.map(function () { return {}; }), updatedAt: j.updatedAt,
+      finals: j.finals.map(function (f) { return { date: f.date, files: f.files.slice(0, 1) }; }) };
   });
   return { kind: 'graphic', today: today, jobs: jobs };
 }

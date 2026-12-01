@@ -42,6 +42,13 @@
   function upsert(a, o) { var i = a.map(function (x) { return x.id; }).indexOf(o.id); if (i >= 0) a[i] = o; else a.unshift(o); }
   function stTag(s) { return '<span class="gdst" style="--s:' + (STC[s] || '#475569') + '">' + (STI[s] || '') + ' ' + esc(ST[s] || s) + '</span>'; }
   function urgTag(u) { return u === 'high' || u === 'urgent' ? '<span class="gdst" style="--s:' + URGC[u] + '">🔥 ' + URG[u] + '</span>' : ''; }
+  // ภาพประจำงาน: ไฟล์ Artwork ใบแรก หรือภาพแรกของการส่ง Final ครั้งล่าสุด (งานฉลากไม่มีช่องไฟล์ Artwork แล้ว · ผู้ใช้ขอ 1/12/69)
+  function artOf(j) {
+    if (j.files && j.files[0]) return j.files[0];
+    var fl = j.finals || [];
+    for (var i = fl.length - 1; i >= 0; i--) if (fl[i] && fl[i].files && fl[i].files[0]) return fl[i].files[0];
+    return null;
+  }
   function thumb(f, w) { return f && f.url ? esc(f.url) + '=w' + (w || 320) : ''; }
   function view(f) { return 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view'; }
   function isImg(f) { return !f.mime || /^image\//.test(f.mime); }
@@ -109,12 +116,12 @@
     if (!H.data || (page !== 'gd_label' && page !== 'gd_ad')) return null;
     var kind = page === 'gd_ad' ? 'ad' : 'label';
     var head = ['เลขที่งาน', 'ชื่องาน', 'แบรนด์', kind === 'ad' ? 'แพลตฟอร์ม' : 'กลุ่มลูกค้า'].concat(kind === 'label' ? ['ชื่อสินค้า', 'ขนาด / น้ำหนัก'] : [])
-      .concat(['ความเร่งด่วน', 'สถานะ', 'วันที่รับงาน', 'กำหนดเสร็จ', 'วันที่เสร็จจริง']).concat(kind === 'label' ? ['วันที่ส่งโรงพิมพ์', 'เอกสาร Approve'] : [])
-      .concat(['ภาพประกอบ Brief', 'ไฟล์ Artwork', 'ส่ง Artwork Final (ครั้ง)', 'ส่ง Final: วันที่ · สิ่งที่แก้ไข', 'ผู้สั่งงาน', 'ผู้ออกแบบ', 'รายละเอียด Brief', 'หมายเหตุ']);
+      .concat(['ความเร่งด่วน', 'สถานะ', 'วันที่รับงาน', 'กำหนดเสร็จ', 'วันที่เสร็จจริง'])
+      .concat(['ภาพประกอบ Brief']).concat(kind === 'ad' ? ['ไฟล์ Artwork'] : []).concat(['ส่ง Artwork Final (ครั้ง)', 'ส่ง Final: วันที่ · สิ่งที่แก้ไข', 'ผู้สั่งงาน', 'ผู้ออกแบบ', 'รายละเอียด Brief', 'หมายเหตุ']);
     var rows = sortJobs(H.data.jobs.filter(function (j) { return j.kind === kind; })).map(function (j) {
       return [j.code, j.name, j.brand, (kind === 'ad' ? j.platforms : j.customers).join(', ')].concat(kind === 'label' ? [j.product, j.size] : [])
-        .concat([URG[j.urgency], ST[j.status], j.recvDate, j.dueDate, j.doneDate]).concat(kind === 'label' ? [j.printDate, j.approve.length ? 'มี ' + j.approve.length + ' ไฟล์' : '-'] : [])
-        .concat([(j.briefFiles || []).length, j.files.length, (j.finals || []).length,
+        .concat([URG[j.urgency], ST[j.status], j.recvDate, j.dueDate, j.doneDate])
+        .concat([(j.briefFiles || []).length]).concat(kind === 'ad' ? [j.files.length] : []).concat([(j.finals || []).length,
           (j.finals || []).map(function (f, i) { return 'ครั้งที่ ' + (i + 1) + ' ' + (window.thDay ? window.thDay(f.date) : f.date) + (f.note ? ': ' + f.note : '') + (f.files && f.files.length ? ' (' + f.files.length + ' ภาพ)' : ''); }).join('\n'),
           j.requester, j.designer, j.brief, j.note]);
     });
@@ -156,8 +163,9 @@
     var appr = jobs.filter(function (j) { return j.status === 'approve'; });
     var doneM = jobs.filter(function (j) { return j.status === 'done' && inR(j.doneDate); });
     var onTime = doneM.filter(function (j) { return j.dueDate && j.doneDate <= j.dueDate; }).length, withDue = doneM.filter(function (j) { return j.dueDate; }).length;
-    var printM = jobs.filter(function (j) { return j.kind === 'label' && inR(j.printDate); });
-    var noAppr = jobs.filter(function (j) { return j.kind === 'label' && j.status === 'done' && !j.approve.length; });
+    // ส่ง Artwork Final ในช่วงวันที่ (นับครั้ง + จำนวนงาน) แทนกล่องส่งโรงพิมพ์ / เอกสาร Approve ที่เอาออกจากงานฉลาก (ผู้ใช้ขอ 1/12/69)
+    var finN = 0, finJobs = 0;
+    jobs.forEach(function (j) { var n = (j.finals || []).filter(function (f) { return inR(f.date); }).length; finN += n; if (n) finJobs++; });
     var tile = function (v, label, color, sub, go2) { go2 = ck && go2; return '<' + (go2 ? 'button type="button" data-go="' + go2 + '"' : 'div') + ' class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</' + (go2 ? 'button' : 'div') + '>'; };
     // กล่องตัวเลขที่พาไปหน้ารายการ: มีงานประเภทเดียว = กดทั้งกล่อง · มี 2 ประเภท = ปุ่มแยก ฉลาก / โฆษณา
     var ktile = function (arr, label, color, st, emptySub) {
@@ -175,7 +183,7 @@
     };
     var stBars = function (kind) { return bars(STK.map(function (s) { return { name: STI[s] + ' ' + ST[s], n: recvR.filter(function (j) { return j.kind === kind && j.status === s; }).length, c: STC[s] }; }).filter(function (x) { return x.n; })); };
     var row = function (j) {
-      var f = j.files[0];
+      var f = artOf(j);
       return (ck ? '<div class="li gdli tap" data-job="' + esc(j.id) + '" role="button" tabindex="0">' : '<div class="li gdli">') + (f ? '<img class="gdth" src="' + thumb(f, 160) + '" alt="" loading="lazy">' : '<span class="gdth gdnoph">' + icon(j.kind === 'ad' ? 'mega' : 'tag', 22) + '</span>')
         + '<span><b>' + esc(j.name) + '</b><small>' + esc([j.code, KIND[j.kind], j.brand].filter(String).join(' · ')) + '</small><small>' + stTag(j.status) + ' ' + urgTag(j.urgency) + '</small></span>'
         + '<b class="gdd">' + (j.dueDate ? 'กำหนด ' + dd(j.dueDate) : 'รับ ' + dd(j.recvDate)) + '<small>' + dueInfo(j, t) + '</small></b></div>';
@@ -192,8 +200,7 @@
       + ktile(appr, 'รอลูกค้าเซ็น Approve', appr.length ? '#d97706' : '#16a34a', 'approve', appr.length ? '' : 'ไม่มีงานรอ')
       + tile(recvR.length, 'รับงานเข้ามาในช่วงนี้', '#FF3EB5', 'ฉลาก ' + recvR.filter(function (j) { return j.kind === 'label'; }).length + ' · โฆษณา ' + recvR.filter(function (j) { return j.kind === 'ad'; }).length)
       + tile(doneM.length, 'ออกแบบเสร็จในช่วงนี้', '#16a34a', withDue ? 'ทันกำหนด ' + onTime + ' จาก ' + withDue : '')
-      + tile(printM.length, 'ส่งโรงพิมพ์ในช่วงนี้', '#0891b2', 'งานฉลาก & สินค้า')
-      + tile(noAppr.length, 'เสร็จแล้ว แต่ไม่มีเอกสาร Approve', noAppr.length ? '#ea580c' : '#16a34a', noAppr.length ? 'แนบเอกสารที่ลูกค้าเซ็น' : 'ครบทุกงาน')
+      + tile(finN, 'ส่ง Artwork Final ในช่วงนี้ (ครั้ง)', '#be185d', finN ? finJobs + ' งาน' : 'ยังไม่มีการส่ง Final')
       + '</div><div class="pgrid">'
       + '<div class="panel pbox"><h4>' + icon('clock', 18) + ' งานที่ต้องตามต่อ (' + open.length + ')</h4>' + (follow.length ? more(follow, 8) : '<div class="gdokbox">✓ ไม่มีงานค้าง</div>') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' สถานะงานที่รับเข้ามาในช่วงนี้ (' + recvR.length + ')</h4><div class="xsub2">ฉลาก & สินค้า</div>' + stBars('label') + '<div class="xsub2">Artwork โฆษณา</div>' + stBars('ad') + '</div>'
@@ -243,17 +250,18 @@
     $('gG').addEventListener('change', function () { q[fk] = $('gG').value; draw(); });
   }
   function card(j, t) {
-    var f = j.files[0], grp = j.kind === 'ad' ? j.platforms : j.customers;
+    var f = artOf(j), grp = j.kind === 'ad' ? j.platforms : j.customers;
     var dates = ['รับ ' + dd(j.recvDate)].concat(j.dueDate ? ['กำหนด ' + dd(j.dueDate)] : []).concat(j.doneDate ? ['เสร็จ ' + dd(j.doneDate)] : []).concat(j.printDate ? ['ส่งโรงพิมพ์ ' + dd(j.printDate)] : []);
     var due = dueInfo(j, t);
     return '<button type="button" class="gdcard' + (j.overdue ? ' over' : '') + '" data-job="' + esc(j.id) + '" style="--s:' + STC[j.status] + '">'
-      + (f ? '<img class="gdcimg" src="' + thumb(f, 360) + '" alt="" loading="lazy">' : '<span class="gdcimg gdnoph">' + icon(j.kind === 'ad' ? 'mega' : 'tag', 30) + '<small>ยังไม่มี Artwork</small></span>')
+      + (f ? '<img class="gdcimg" src="' + thumb(f, 360) + '" alt="" loading="lazy">' : '<span class="gdcimg gdnoph">' + icon(j.kind === 'ad' ? 'mega' : 'tag', 30) + '<small>' + (j.kind === 'label' ? 'ยังไม่ได้ส่ง Final' : 'ยังไม่มี Artwork') + '</small></span>')
       + '<span class="gdci"><span class="gdch"><small class="gdcode">' + esc(j.code) + '</small>' + stTag(j.status) + '</span>'
       + '<b>' + esc(j.name) + '</b>'
       + '<small>' + esc([j.brand, j.product, j.size].filter(String).join(' · ') || 'ยังไม่ระบุแบรนด์') + '</small>'
       + (grp.length || j.urgency === 'high' || j.urgency === 'urgent' ? '<span class="gdtags">' + grp.map(function (x) { return '<em>' + esc(x) + '</em>'; }).join('') + urgTag(j.urgency) + '</span>' : '')
       + '<small class="gddates">' + dates.join(' · ') + (due ? ' · ' + due : '') + '</small>'
-      + '<small class="gdmeta">' + (j.briefFiles && j.briefFiles.length ? '📎 ภาพ Brief ' + j.briefFiles.length + ' · ' : '') + '🖼 Artwork ' + j.files.length + (j.finals && j.finals.length ? ' · <b class="gdfint">🔁 ส่ง Final ' + j.finals.length + ' ครั้ง</b>' : '') + (j.kind === 'label' ? ' · ' + (j.approve.length ? '<b class="gdok">✍ มีเอกสาร Approve</b>' : '✍ ยังไม่มี Approve') : '') + (j.designer ? ' · 👤 ' + esc(j.designer) : '') + '</small>'
+      + '<small class="gdmeta">' + (j.briefFiles && j.briefFiles.length ? '📎 ภาพ Brief ' + j.briefFiles.length + ' · ' : '') + (j.kind === 'label' ? (j.finals && j.finals.length ? '<b class="gdfint">🔁 ส่ง Final ' + j.finals.length + ' ครั้ง</b>' : '🔁 ยังไม่ได้ส่ง Final')
+          : '🖼 Artwork ' + j.files.length + (j.finals && j.finals.length ? ' · <b class="gdfint">🔁 ส่ง Final ' + j.finals.length + ' ครั้ง</b>' : '')) + (j.designer ? ' · 👤 ' + esc(j.designer) : '') + '</small>'
       + '</span></button>';
   }
 
@@ -340,13 +348,14 @@
       + '<div class="gdsec">2. สถานะงาน</div>' + seg('gSt', ST, j.status, STC)
       + '<div class="gdf" style="margin-top:10px"><span>ผู้ออกแบบ</span>' + chipField('designer', list(s[PK.des]), pre.des ? [pre.des] : [], false, '＋ ชื่ออื่น') + '</div>'
       + '<div class="gdsec">3. ออกแบบเสร็จสิ้น</div>'
-      + '<div class="gdf"><span>ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · สูงสุด ' + MAXN.files + ' ไฟล์ · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></span>'
-      + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button></div>'
+      // งานฉลาก (ผู้ใช้ขอ 1/12/69): ข้อ 3 เหลือแค่ "ส่ง Artwork Final" (ไม่มีช่องเพิ่มไฟล์ Artwork) และไม่มีข้อ 4 · ไฟล์ที่แนบไว้ก่อนหน้ายังแสดง (ลบได้) ไม่หายไป
+      + (!isL ? '<div class="gdf"><span>ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · สูงสุด ' + MAXN.files + ' ไฟล์ · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></span>'
+        + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button></div>'
+        : (j.files || []).length ? '<div class="gdf"><span>ไฟล์ Artwork ที่แนบไว้ก่อนหน้า</span><div class="gdgal" id="gGalF">' + gal('files') + '</div></div>' : '')
       + '<div class="gdfin"><div class="gdfinh">🔁 ส่ง Artwork Final <small>(แก้ไขได้สูงสุด ' + MAX_FIN + ' ครั้ง · ครั้งละไม่เกิน 5 ภาพ — เก็บว่าแต่ละครั้งแก้อะไรไปบ้าง)</small></div><div id="gFins"></div></div>'
-      + '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
-      + '<div class="gd' + (isL ? '3' : '2') + '"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>'
-      + (isL ? '<label class="gdf"><span>วันที่ส่งโรงพิมพ์</span><input type="date" id="gPrint" value="' + esc(j.printDate || '') + '"></label>' : '') + '</div>'
-      + (isL ? '<div class="gdf"><span>เอกสารลูกค้าเซ็น Approve <small>(รูป หรือ PDF)</small></span><div class="gdgal" id="gGalA">' + gal('approve') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddA">✍ ＋ แนบเอกสาร Approve</button></div>' : '')
+      + (isL && (j.approve || []).length ? '<div class="gdf"><span>เอกสาร Approve ที่แนบไว้ก่อนหน้า</span><div class="gdgal" id="gGalA">' + gal('approve') + '</div></div>' : '')
+      + (!isL ? '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
+        + '<div class="gd2"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>' + '</div>' : '')
       + '<label class="gdf"><span>หมายเหตุ</span><textarea id="gNote" rows="2" maxlength="1000">' + esc(j.note || '') + '</textarea></label>'
       + '<div id="gWarn"></div>';
     var finSync = function () {   // เก็บค่าที่พิมพ์ในช่องของแต่ละครั้งไว้ก่อนวาดใหม่
@@ -384,6 +393,7 @@
         if (!nSaved && !pend[slot].length && !(j.finals[i].note || '').trim()) return go();
         ask({ title: 'ลบการส่ง Final ครั้งที่ ' + (i + 1) + '?', text: 'วันที่ สิ่งที่แก้ไข' + (nSaved ? ' และภาพ ' + nSaved + ' ภาพ (ภาพไปอยู่ในถังขยะของ Drive เมื่อกดบันทึก)' : '') + ' ของครั้งนี้จะถูกลบ', ok: 'ลบครั้งนี้', tone: 'danger' }).then(function (yes) { if (yes) go(); });
       }, box);
+      warn();
     };
     var redrawGal = function (slot) { var el = $(GAL[slot]); if (el) { el.innerHTML = gal(slot); bindGal(slot); } warn(); };
     var bindGal = function (slot) {
@@ -423,6 +433,13 @@
     var stNow = function () { var r = $('mBody').querySelector('input[name="gSt"]:checked'); return r ? r.value : 'wait'; };
     var warn = function () {
       var w = [], st = stNow(), nf = (j.files || []).length + pend.files.length, na = (j.approve || []).length + pend.approve.length;
+      // งานฉลาก: ไม่มีช่องไฟล์ Artwork / Approve / ส่งโรงพิมพ์แล้ว → เตือนเฉพาะเรื่องส่ง Final
+      if (isL) {
+        var nFin = $('mBody').querySelectorAll('.gdfr').length || (j.finals || []).length;
+        if ((st === 'done' || st === 'approve') && !nFin) w.push('ยังไม่มีการส่ง Artwork Final — กด "＋ เพิ่มการส่ง Final" เพื่อเก็บว่าส่งอะไรไปให้ลูกค้า');
+        $('gWarn').innerHTML = w.length ? '<div class="gdwbox">⚠ ' + w.map(esc).join('<br>⚠ ') + '<small>บันทึกได้ — เป็นการเตือนเท่านั้น</small></div>' : '';
+        return;
+      }
       if (st === 'done' && !nf) w.push('ยังไม่มีไฟล์ Artwork — แนบไฟล์งานที่เสร็จแล้วไว้ด้วย');
       if (isL && (st === 'done' || $('gPrint').value) && !na) w.push('ยังไม่มีเอกสารลูกค้าเซ็น Approve');
       if (isL && $('gPrint').value && st !== 'done') w.push('ใส่วันที่ส่งโรงพิมพ์แล้ว แต่สถานะยังไม่ใช่ "ออกแบบเรียบร้อย"');
@@ -439,16 +456,16 @@
         bindChips(function () { var f = $('gPlatF'); if (f) f.classList.remove('gdneed'); }, { requester: PK.req, designer: PK.des });
         bindGal('files'); bindGal('approve'); bindGal('briefFiles'); finDraw();
         $('gAddB').addEventListener('click', function () { addFiles('briefFiles'); });
-        $('gAddF').addEventListener('click', function () { addFiles('files'); });
+        if ($('gAddF')) $('gAddF').addEventListener('click', function () { addFiles('files'); });
         if ($('gAddA')) $('gAddA').addEventListener('click', function () { addFiles('approve'); });
         on('input[name="gSt"]', 'change', function (r) {
           Array.prototype.forEach.call(r.closest('.gdseg').querySelectorAll('.gdsg'), function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
-          if (r.value === 'done' && !$('gDone').value) { $('gDone').value = t; $('gDone').dispatchEvent(new Event('input')); $('gDoneHint').classList.remove('hidden'); }   // บอกใต้ช่องเลย ไม่ใช้ป้ายลอยด้านล่าง (ผู้ใช้ 1/12/69: ลอยตามเวลาเลื่อนหน้า)
+          if (r.value === 'done' && $('gDone') && !$('gDone').value) { $('gDone').value = t; $('gDone').dispatchEvent(new Event('input')); $('gDoneHint').classList.remove('hidden'); }   // บอกใต้ช่องเลย ไม่ใช้ป้ายลอยด้านล่าง (ผู้ใช้ 1/12/69: ลอยตามเวลาเลื่อนหน้า)
           warn();
         }, $('mBody'));
         on('input[name="gUrg"]', 'change', function (r) { Array.prototype.forEach.call(r.closest('.gdseg').querySelectorAll('.gdsg'), function (l) { l.classList.toggle('on', l.querySelector('input').checked); }); }, $('mBody'));
         if ($('gPrint')) $('gPrint').addEventListener('change', warn);
-        $('gDone').addEventListener('change', function () { $('gDoneHint').classList.add('hidden'); });
+        if ($('gDone')) $('gDone').addEventListener('change', function () { $('gDoneHint').classList.add('hidden'); });
         on('#gName,#gRecv,#gDue', 'input', function (el) { el.classList.remove('gdbadin'); }, $('mBody'));
         if ($('gDel')) $('gDel').addEventListener('click', function () {
           ask({ title: 'ลบงาน ' + old.code + '?', text: '"' + old.name + '" และไฟล์ทั้งหมดในงานนี้จะถูกลบ (ไฟล์ไปอยู่ในถังขยะของ Drive)', ok: 'ลบงาน', tone: 'danger' }).then(function (yes) {
@@ -469,7 +486,7 @@
         if (!isL && !pickedOf('platforms').length) { miss.push(['gPlatF', 'แพลตฟอร์ม']); }
         miss.forEach(function (m) { var el = $(m[0]); if (el) el.classList.add(el.tagName === 'DIV' ? 'gdneed' : 'gdbadin'); });
         if (miss.length) { var f = $(miss[0][0]); if (f) { f.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (f.focus && f.tagName !== 'DIV') f.focus(); } return 'กรอกให้ครบก่อนบันทึก: ' + miss.map(function (m) { return m[1]; }).join(', '); }
-        var r = $('gRecv').value, d = $('gDue').value, dn = $('gDone').value, pr = $('gPrint') ? $('gPrint').value : '';
+        var r = $('gRecv').value, d = $('gDue').value, dn = $('gDone') ? $('gDone').value : '', pr = $('gPrint') ? $('gPrint').value : '';
         if (d && d < r) return 'กำหนดเสร็จต้องไม่ก่อนวันที่รับงาน';
         if (dn && dn < r) return 'วันที่เสร็จจริงต้องไม่ก่อนวันที่รับงาน';
         if (pr && pr < r) return 'วันที่ส่งโรงพิมพ์ต้องไม่ก่อนวันที่รับงาน';
@@ -485,7 +502,7 @@
         var rec = { id: j.id || '', kind: kind, name: $('gName').value, brand: pickedOf('brand')[0] || '', customers: isL ? pickedOf('customers') : [], platforms: isL ? [] : pickedOf('platforms'),
           urgency: ($('mBody').querySelector('input[name="gUrg"]:checked') || {}).value || 'normal', recvDate: $('gRecv').value, dueDate: $('gDue').value,
           requester: pickedOf('requester')[0] || '', product: $('gProd') ? $('gProd').value : '', size: $('gSize') ? $('gSize').value : '', brief: $('gBrief').value,
-          status: stNow(), designer: pickedOf('designer')[0] || '', doneDate: $('gDone').value, printDate: $('gPrint') ? $('gPrint').value : '', note: $('gNote').value,
+          status: stNow(), designer: pickedOf('designer')[0] || '', doneDate: $('gDone') ? $('gDone').value : (stNow() === 'done' ? (j.doneDate || '') : ''), printDate: $('gPrint') ? $('gPrint').value : (j.printDate || ''), note: $('gNote').value,
           finals: (finSync(), j.finals.map(function (x) { return { date: x.date, note: x.note }; })) };
         return call('gdSaveJob', state.token, rec).then(function (r) {
           if (!r.ok) return r.error;
