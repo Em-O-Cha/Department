@@ -29,7 +29,7 @@
   var STC = { wait: '#64748b', doing: '#2563eb', approve: '#d97706', done: '#16a34a', hold: '#7c3aed', cancel: '#94a3b8' };
   var STI = { wait: '⏳', doing: '✏️', approve: '✍️', done: '✓', hold: '⏸', cancel: '✕' };
   var URG = { low: 'ไม่เร่ง', normal: 'ปกติ', high: 'ด่วน', urgent: 'ด่วนมาก' }, URGC = { low: '#0277bd', normal: '#15803d', high: '#ea580c', urgent: '#dc2626' };   // ไม่เร่ง = ฟ้า · ปกติ = เขียว (ผู้ใช้ขอ 1/12/69) · เฉดเข้มพอให้ตัวหนังสือขาวอ่านชัด
-  var MAX_MB = 20;
+  var MAX_MB = 20, MAXN = { files: 30, approve: 5, briefFiles: 10 };   // จำนวนไฟล์สูงสุดต่องาน ต้องตรงกับ Gd.gs (Artwork 30 ไฟล์ · ผู้ใช้ขอ 1/12/69)
 
   // ---------- ตัวช่วย ----------
   function pad(n) { return ('0' + n).slice(-2); }
@@ -332,7 +332,7 @@
       + '<div class="gdf"><span>ภาพประกอบ Brief <small>(PNG / JPG · เช่น รูปสินค้า ฉลากเดิม แบบตัวอย่างที่ลูกค้าส่งมา)</small></span><div class="gdgal" id="gGalB">' + gal('briefFiles') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddB">' + icon('image', 16) + ' ＋ เพิ่มภาพประกอบ Brief</button></div>'
       + '<div class="gdsec">2. สถานะงาน</div>' + seg('gSt', ST, j.status, STC)
       + '<div class="gdf" style="margin-top:10px"><span>ผู้ออกแบบ</span>' + chipField('designer', list(s[PK.des]), pre.des ? [pre.des] : [], false, '＋ ชื่ออื่น') + '</div>'
-      + '<div class="gdsec">3. ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></div>'
+      + '<div class="gdsec">3. ไฟล์ Artwork' + (isL ? ' ฉลากและสินค้า' : '') + ' <small>(PNG / JPG · สูงสุด ' + MAXN.files + ' ไฟล์ · ไม่เกิน ' + MAX_MB + ' MB ต่อไฟล์)</small></div>'
       + '<div class="gdgal" id="gGalF">' + gal('files') + '</div><button type="button" class="btn btn-line btn-sm gdaddf" id="gAddF">' + icon('image', 16) + ' ＋ เพิ่มไฟล์ Artwork</button>'
       + '<div class="gdsec">4. หลังออกแบบเสร็จ</div>'
       + '<div class="gd' + (isL ? '3' : '2') + '"><label class="gdf"><span>วันที่เสร็จจริง</span><input type="date" id="gDone" value="' + esc(j.doneDate || '') + '"><small class="gdhint hidden" id="gDoneHint">✓ ใส่เป็นวันนี้ให้แล้ว — แก้ได้</small></label>'
@@ -360,15 +360,17 @@
       inp.accept = slot === 'approve' ? 'image/png,image/jpeg,application/pdf' : 'image/png,image/jpeg';
       inp.style.display = 'none'; document.body.appendChild(inp);
       inp.addEventListener('change', function () {
-        var bad = [];
+        var bad = [], over = [];
         Array.prototype.forEach.call(inp.files || [], function (f) {
           var okType = slot === 'approve' ? /^(image\/(png|jpeg)|application\/pdf)$/.test(f.type) : /^image\/(png|jpeg)$/.test(f.type);
           if (!okType) return bad.push(f.name + ' (ชนิดไฟล์ไม่รองรับ)');
           if (f.size > MAX_MB * 1048576) return bad.push(f.name + ' (ใหญ่เกิน ' + MAX_MB + ' MB)');
+          if ((j[slot] || []).length + pend[slot].length >= MAXN[slot]) return over.push(f.name);
           pend[slot].push({ k: ++pk, file: f, name: f.name, type: f.type, size: f.size, url: /^image\//.test(f.type) ? URL.createObjectURL(f) : '' });
         });
         document.body.removeChild(inp);
         if (bad.length) toast('ข้ามไฟล์: ' + bad.join(', '));
+        if (over.length) ask({ title: 'ใส่ได้สูงสุด ' + MAXN[slot] + ' ไฟล์ต่องาน', text: 'ไม่ได้เพิ่ม ' + over.length + ' ไฟล์: ' + over.slice(0, 5).join(', ') + (over.length > 5 ? ' และอีก ' + (over.length - 5) + ' ไฟล์' : '') + ' — ลบไฟล์เก่าที่ไม่ใช้ออกก่อน แล้วค่อยเพิ่มใหม่', ok: 'เข้าใจแล้ว', cancel: false, tone: 'info' });
         redrawGal(slot);
       });
       inp.click();

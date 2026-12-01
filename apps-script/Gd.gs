@@ -28,7 +28,7 @@ var GD_SETTINGS_DEFAULT_ = {
   // รายชื่อให้เลือกในฟอร์มงาน แยกตามประเภทงาน (ผู้ใช้ขอ 1/12/69) · ค่าตั้งต้นอยู่ใน GdPeople.gs (ไม่อยู่ใน repo สาธารณะ)
   reqLabel: '', desLabel: '', reqAd: '', desAd: ''
 };
-var GD_MAX_ART_ = 20, GD_MAX_APPROVE_ = 5, GD_MAX_BRIEF_ = 10, GD_MAX_MB_ = 20;
+var GD_MAX_ART_ = 30, GD_MAX_APPROVE_ = 5, GD_MAX_BRIEF_ = 10, GD_MAX_MB_ = 20;
 
 // ---------- พื้นฐาน ----------
 function requireGd_(token) {

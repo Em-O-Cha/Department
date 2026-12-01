@@ -891,12 +891,12 @@
       ov.className = 'askov'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-modal', 'true');
       ov.innerHTML = '<div class="askbox" style="--k:' + k + '"><div class="askic">' + icon(tone === 'danger' ? 'trash' : tone === 'info' ? 'info' : 'warn', 28) + '</div>'
         + '<h3 id="askT">' + esc(o.title || 'ยืนยัน?') + '</h3>' + (o.text ? '<p>' + esc(o.text) + '</p>' : '')
-        + '<div class="askbtns"><button type="button" class="no">' + esc(o.cancel || 'ยกเลิก') + '</button><button type="button" class="go">' + esc(o.ok || (tone === 'danger' ? 'ลบ' : 'ตกลง')) + '</button></div></div>';
+        + '<div class="askbtns">' + (o.cancel === false ? '' : '<button type="button" class="no">' + esc(o.cancel || 'ยกเลิก') + '</button>') + '<button type="button" class="go">' + esc(o.ok || (tone === 'danger' ? 'ลบ' : 'ตกลง')) + '</button></div></div>';
       ov.setAttribute('aria-labelledby', 'askT');
       var done = function (v) { document.removeEventListener('keydown', key, true); ov.remove(); if (prev && prev.focus) try { prev.focus(); } catch (e) {} res(v); };
       var key = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
       ov.addEventListener('click', function (e) { if (e.target === ov) done(false); });
-      ov.querySelector('.no').addEventListener('click', function () { done(false); });
+      if (ov.querySelector('.no')) ov.querySelector('.no').addEventListener('click', function () { done(false); });   // cancel: false = แจ้งอย่างเดียว ปุ่มเดียว
       ov.querySelector('.go').addEventListener('click', function () { done(true); });
       document.addEventListener('keydown', key, true);
       document.body.appendChild(ov);
@@ -1727,7 +1727,7 @@
 <script src="sales.js?v=4"></script>
 <script src="it.js?v=7"></script>
 <script src="mnt.js?v=3"></script>
-<script src="graphic.js?v=9"></script>
+<script src="graphic.js?v=10"></script>
 <script src="executive.js?v=37"></script>
 </body>
 </html>
