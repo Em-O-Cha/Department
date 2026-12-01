@@ -538,6 +538,9 @@
       ov.style.cssText = 'position:absolute;pointer-events:none;display:flex;align-items:center;overflow:hidden;white-space:nowrap;box-sizing:border-box;z-index:1;'
         + 'font:' + cs.fontWeight + ' ' + cs.fontSize + '/1.2 ' + cs.fontFamily + ';color:' + cs.color + ';padding-left:' + (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)) + 'px';
       inp.classList.add('thdin');
+      // ยึดป้ายกับกล่องที่ห่อช่องวันที่ไว้ (ไม่ใช่หน้าต่าง/หน้าที่เลื่อนได้) — iPhone ป้ายที่อ้างอิงกล่องเลื่อนแบบ fixed จะลอยตาม/หายไปตอนเลื่อน (ผู้ใช้แจ้ง 1/12/69)
+      var par = inp.parentNode;
+      if (par && par.nodeType === 1 && !/^(TR|TBODY|THEAD|TABLE)$/.test(par.tagName) && getComputedStyle(par).position === 'static') par.style.position = 'relative';
     }
     if (!inp.isConnected) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
     if (ov.previousSibling !== inp) inp.insertAdjacentElement('afterend', ov);
