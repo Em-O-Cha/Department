@@ -747,12 +747,13 @@
   window.dashCall = function (fn, args, cb) {
     var c = dashCall.cache = dashCall.cache || {}, key = (state.dept && state.dept.key) + '|' + fn + '|' + JSON.stringify(args), hit = c[key], sig0 = '';
     dashCall.last = { fn: fn, args: args, cb: cb, page: state.page, key: key };   // ใช้เช็กข้อมูลใหม่ทุก 1 นาที (dashAuto)
-    if (hit && Date.now() - hit.at < 300000) { sig0 = JSON.stringify(hit.r); cb(hit.r, true); call.quiet = true; } else hit = null;
+    if (hit && Date.now() - hit.at < 300000) { sig0 = hit.sig; cb(hit.r, true); call.quiet = true; } else hit = null;
     var p = call.apply(null, [fn, state.token].concat(args));
     call.quiet = false;
     return p.then(function (r) {
-      if (r && r.ok) c[key] = { r: r, at: Date.now() };
-      if (!hit || JSON.stringify(r) !== sig0) cb(r, false);
+      var sig = JSON.stringify(r);   // ลายนิ้วมือก่อนวาด (การวาดบางฝ่ายแก้ลำดับข้อมูลในตัว → เทียบหลังวาดจะ "เปลี่ยน" ทุกครั้ง)
+      if (r && r.ok) c[key] = { r: r, at: Date.now(), sig: sig };
+      if (!hit || sig !== sig0) cb(r, false);
     }, function (e) { if (!hit) throw e; });
   };
   // ==================== Dashboard ทุกฝ่าย: เช็กข้อมูลใหม่ทุก 1 นาที (ผู้ใช้ขอ 28/11/69) ====================
@@ -764,8 +765,8 @@
     call.quiet = true; var p = call.apply(null, [L.fn, state.token].concat(L.args)); call.quiet = false;
     p.then(function (r) {
       if (!r || !r.ok || L !== dashCall.last || state.page !== L.page) return;
-      var c = dashCall.cache = dashCall.cache || {}, old = c[L.key], changed = !old || JSON.stringify(old.r) !== JSON.stringify(r);
-      c[L.key] = { r: r, at: Date.now() };
+      var sig = JSON.stringify(r), c = dashCall.cache = dashCall.cache || {}, old = c[L.key], changed = !old || old.sig !== sig;
+      c[L.key] = { r: r, at: Date.now(), sig: sig };
       if (changed) { L.cb(r, false); done(true); }
     }).catch(function () {});
     return true;
@@ -1708,10 +1709,10 @@
 </script>
 <script src="i18n.js?v=9"></script>
 <script src="dcharts.js?v=1"></script>
-<script src="purchasing.js?v=40"></script>
+<script src="purchasing.js?v=41"></script>
 <script src="poapprove.js?v=10"></script>
 <script src="safety.js?v=28"></script>
-<script src="hr.js?v=63"></script>
+<script src="hr.js?v=64"></script>
 <script src="hrxls.js?v=8"></script>
 <script src="hrdaily.js?v=26"></script>
 <script src="hrtime.js?v=17"></script>
@@ -1722,11 +1723,11 @@
 <script src="accpurpo.js?v=1"></script>
 <script src="quality.js?v=15"></script>
 <script src="production.js?v=38"></script>
-<script src="rd.js?v=17"></script>
+<script src="rd.js?v=18"></script>
 <script src="sales.js?v=4"></script>
 <script src="it.js?v=7"></script>
 <script src="mnt.js?v=3"></script>
-<script src="graphic.js?v=8"></script>
-<script src="executive.js?v=36"></script>
+<script src="graphic.js?v=9"></script>
+<script src="executive.js?v=37"></script>
 </body>
 </html>

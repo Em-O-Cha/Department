@@ -57,6 +57,7 @@
 
   function curDept() { return (X.depts || []).filter(function (d) { return d.key === X.q.dept; })[0] || {}; }
   // เช็กข้อมูลใหม่ทุก 1 นาที (index.html dashAuto, ผู้ใช้ขอ 28/11/69): ส่วนหลักของฝ่ายที่เปิดอยู่ · เปลี่ยน → วาดใหม่ (ส่วนเสริมโหลดใหม่ด้วย)
+  function sigOf(o) { var c = {}; Object.keys(o).forEach(function (k) { if ((o.parts || []).indexOf(k) < 0) c[k] = o[k]; }); return JSON.stringify(c); }
   X.autoRefresh = function (done) {
     if (String(state.page).indexOf('x_dash') !== 0 || !X.data || !X.q.dept || curDept().embed) return;
     var key = X.q.dept + '|' + X.q.from + '|' + X.q.to, my = X.seq;
@@ -64,9 +65,10 @@
     pr.then(function (r) {
       if (!r || !r.ok || my !== X.seq || String(state.page).indexOf('x_dash') !== 0 || !X.data || X.data.key !== key) return;
       r.key = key;
-      var base = function (o) { var c = {}; Object.keys(o).forEach(function (k) { if ((o.parts || []).indexOf(k) < 0) c[k] = o[k]; }); return JSON.stringify(c); };
-      if (base(r) === base(X.data)) return;
-      X.data = r; X.cache = X.cache || {}; X.cache[key] = { r: r, at: Date.now() }; draw(r); done(true);
+      var base = sigOf;
+      // เทียบกับลายนิ้วมือที่เก็บตอนได้ข้อมูล (ก่อนวาด) · การวาดบางฝ่ายแก้ลำดับข้อมูลในตัว → เดิมเทียบแล้ว "เปลี่ยน" ทุกครั้ง แจ้ง "มีข้อมูลใหม่" ซ้ำ ๆ (ผู้ใช้ 1/12/69)
+      var sig = base(r); if (sig === X.sig) return;
+      X.data = r; X.sig = sig; X.cache = X.cache || {}; X.cache[key] = { r: r, at: Date.now(), sig: sig }; draw(r); done(true);
     }).catch(function () {});
   };
   function load() {
@@ -75,13 +77,13 @@
     if (X.data && X.data.key === key) return draw(X.data);
     // เหมือนฝ่ายบัญชี (ผู้ใช้ขอ 27/11/69): ฝ่าย + ช่วงวันที่ที่เคยเปิดภายใน 5 นาที ขึ้นทันที (รวมส่วนเสริมที่โหลดแล้ว)
     var hit = (X.cache || {})[key];
-    if (hit && Date.now() - hit.at < 300000) { X.data = hit.r; return draw(hit.r); }
+    if (hit && Date.now() - hit.at < 300000) { X.data = hit.r; X.sig = hit.sig; return draw(hit.r); }
     var my = ++X.seq;
     $('xOut').innerHTML = '<div class="panel"><span class="spinner dark"></span> กำลังโหลดข้อมูล…</div>';
     call('execDashboard', state.token, X.q.dept, X.q.from, X.q.to, true).then(function (r) {   // true = ส่วนหลักก่อน ส่วนเสริมโหลดทีละส่วน (execPart)
       if (my !== X.seq || String(state.page).indexOf('x_dash') !== 0) return;
       if (!r.ok) { $('xOut').innerHTML = '<div class="panel err">' + esc(r.error) + '</div>'; return; }
-      r.key = key; X.data = r; X.cache = X.cache || {}; X.cache[key] = { r: r, at: Date.now() }; draw(r);
+      r.key = key; X.data = r; X.sig = sigOf(r); X.cache = X.cache || {}; X.cache[key] = { r: r, at: Date.now(), sig: X.sig }; draw(r);
     }).catch(onServerError);
   }
 

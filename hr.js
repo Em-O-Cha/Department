@@ -394,7 +394,8 @@
   H.autoRefresh = function (done) {
     if (state.page !== 'h_dash' || !H.data || !$('dOut')) return;
     var before = H.dashSig; dash(true);
-    var t = setInterval(function () { if (H.dashSig !== before) { clearInterval(t); done(true); } }, 500); setTimeout(function () { clearInterval(t); }, 30000);
+    clearInterval(H.arT);   // ตัวเฝ้าเดียว (ทุก 5 วินาทีจะไม่ซ้อนกันจนแจ้งซ้ำหลายครั้ง)
+    var t = H.arT = setInterval(function () { if (H.dashSig !== before) { clearInterval(t); done(true); } }, 500); setTimeout(function () { clearInterval(t); }, 30000);
   };
   function dash(silent) {
     var t = H.data.today, q = H.q;
@@ -469,7 +470,7 @@
       + '</div>';
     html += '<div class="panel pbox sins"><h4>' + icon('chart', 18) + ' ข้อสังเกต</h4>' + r.insights.map(function (s) { return '<div class="sin ' + s.level + '">' + esc(s.text) + '</div>'; }).join('') + '</div>';
     var maxT = Math.max.apply(null, r.trend.map(function (m) { return Math.max(m.hires, m.exits); }).concat([1]));
-    r.trend.forEach(function (m) { if (m.leaveHours != null) { m.leaveDaysN = m.leaveDays; m.leaveDays = m.leaveHours; } });   // แนวโน้ม: ชั่วโมงลา
+    r.trend.forEach(function (m) { if (m.leaveHours != null && m.leaveDaysN == null) { m.leaveDaysN = m.leaveDays; m.leaveDays = m.leaveHours; } });   // แนวโน้ม: ชั่วโมงลา
     var maxLd = Math.max.apply(null, r.trend.map(function (m) { return m.leaveDays; }).concat([1]));
     html += '<div class="pgrid">'
       + box(icon('users', 18) + ' พนักงานแยกแผนก / อาคาร', bars(h.byGroup, '#2563eb', ' คน').concat(['<div class="xsep"></div>']).concat(bars(h.byBuilding, '#0891b2', ' คน')), 'ยังไม่มีข้อมูล')

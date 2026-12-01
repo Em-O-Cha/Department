@@ -178,7 +178,9 @@
         + '<span><b>' + esc(j.name) + '</b><small>' + esc([j.code, KIND[j.kind], j.brand].filter(String).join(' · ')) + '</small><small>' + stTag(j.status) + ' ' + urgTag(j.urgency) + '</small></span>'
         + '<b class="gdd">' + (j.dueDate ? 'กำหนด ' + dd(j.dueDate) : 'รับ ' + dd(j.recvDate)) + '<small>' + dueInfo(j, t) + '</small></b></div>';
     };
-    var follow = sortJobs(open).slice(0, 12), latest = doneM.slice().sort(function (a, b) { return String(b.doneDate).localeCompare(String(a.doneDate)); }).slice(0, 8);
+    var follow = sortJobs(open), latest = doneM.slice().sort(function (a, b) { return String(b.doneDate).localeCompare(String(a.doneDate)); });
+    // แสดง n แรก ที่เหลือกด "ดูอีก x งาน" เปิดในที่เดิม (ผู้ใช้ 1/12/69: หัวข้อบอก 10 แต่ขึ้น 8)
+    var more = function (arr, n) { return arr.slice(0, n).map(row).join('') + (arr.length > n ? '<details class="gdmore"><summary>ดูอีก ' + (arr.length - n) + ' งาน</summary>' + arr.slice(n).map(row).join('') + '</details>' : ''); };
     return '<div class="gdrnote">กล่อง 3 ช่องแรก = งานตอนนี้ · ตัวเลขอื่น = ช่วง <b>' + rangeTxt + '</b></div>'
       + (!jobs.length ? (ck ? '<div class="panel empty"><div>ยังไม่มีงานออกแบบ — เริ่มที่เมนู "งานออกแบบฉลาก & สินค้า" หรือ "งาน Artwork โฆษณา"</div><div class="gdrow" style="justify-content:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-new="label" style="width:auto">＋ รับ Brief งานฉลากใหม่</button><button class="btn btn-line btn-sm" data-new="ad" style="width:auto">＋ งาน Artwork โฆษณาใหม่</button></div></div>' : '<div class="panel empty"><div>ฝ่าย Graphic Design ยังไม่มีงานออกแบบในระบบ</div></div>') : '')
       + '<div class="kpis">'
@@ -191,12 +193,12 @@
       + tile(printM.length, 'ส่งโรงพิมพ์ในช่วงนี้', '#0891b2', 'งานฉลาก & สินค้า')
       + tile(noAppr.length, 'เสร็จแล้ว แต่ไม่มีเอกสาร Approve', noAppr.length ? '#ea580c' : '#16a34a', noAppr.length ? 'แนบเอกสารที่ลูกค้าเซ็น' : 'ครบทุกงาน')
       + '</div><div class="pgrid">'
-      + '<div class="panel pbox"><h4>' + icon('clock', 18) + ' งานที่ต้องตามต่อ (' + open.length + ')</h4>' + (follow.length ? follow.map(row).join('') + (open.length > 12 ? '<div class="muted" style="margin-top:6px">และอีก ' + (open.length - 12) + ' งาน</div>' : '') : '<div class="gdokbox">✓ ไม่มีงานค้าง</div>') + '</div>'
+      + '<div class="panel pbox"><h4>' + icon('clock', 18) + ' งานที่ต้องตามต่อ (' + open.length + ')</h4>' + (follow.length ? more(follow, 8) : '<div class="gdokbox">✓ ไม่มีงานค้าง</div>') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' สถานะงานที่รับเข้ามาในช่วงนี้ (' + recvR.length + ')</h4><div class="xsub2">ฉลาก & สินค้า</div>' + stBars('label') + '<div class="xsub2">Artwork โฆษณา</div>' + stBars('ad') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('tag', 18) + ' แยกแบรนด์ (รับงานในช่วงนี้)</h4>' + bars(cnt(recvR, function (j) { return [j.brand || 'ไม่ระบุแบรนด์']; }), '#FF3EB5') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('users', 18) + ' กลุ่มลูกค้า (งานฉลาก ในช่วงนี้)</h4>' + bars(cnt(recvR.filter(function (j) { return j.kind === 'label'; }), function (j) { return j.customers.length ? j.customers : ['ไม่ระบุ']; }), '#2563eb')
       + '<h4 style="margin-top:16px">' + icon('mega', 18) + ' แพลตฟอร์ม (งานโฆษณา ในช่วงนี้)</h4>' + bars(cnt(recvR.filter(function (j) { return j.kind === 'ad'; }), function (j) { return j.platforms; }), '#7c3aed') + '</div>'
-      + (latest.length ? '<div class="panel pbox"><h4>' + icon('check', 18) + ' ออกแบบเสร็จในช่วงนี้ (' + doneM.length + ')</h4>' + latest.map(row).join('') + '</div>' : '')
+      + (latest.length ? '<div class="panel pbox"><h4>' + icon('check', 18) + ' ออกแบบเสร็จในช่วงนี้ (' + doneM.length + ')</h4>' + more(latest, 8) + '</div>' : '')
       + '</div>';
   };
   function jobOf(id) { return H.data.jobs.filter(function (j) { return j.id === id; })[0]; }
@@ -528,6 +530,7 @@
     '.gdbadin{border-color:#dc2626!important;background:#fef2f2!important}.gdneed .gdchips{outline:2px solid #dc2626;outline-offset:4px;border-radius:12px}',
     '.gdbr{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 34px;gap:8px;align-items:center;padding:4px 0;font-size:13px}.gdbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gdbr i{display:block;height:10px;background:#f1f5f9;border-radius:99px;overflow:hidden}.gdbr em{display:block;height:100%;border-radius:99px}.gdbr b{text-align:right}',
     '.li.gdli{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center}.gdth{width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc}.gdth.gdnoph{display:grid;place-items:center}',
+    '.gdmore>summary{list-style:none;cursor:pointer;margin-top:8px;min-height:44px;display:flex;align-items:center;justify-content:center;border:1px dashed #f9a8d4;border-radius:12px;color:#be185d;font-weight:700;background:#fdf2f8}.gdmore>summary::-webkit-details-marker{display:none}.gdmore>summary::after{content:" ▾";margin-left:4px}.gdmore[open]>summary{order:2}.gdmore[open]>summary::after{content:" ▴";font-size:14px}.gdmore[open]{display:flex;flex-direction:column}.gdmore[open]>summary{font-size:0}.gdmore[open]>summary::before{content:"ย่อรายการ";font-size:14px}',
     '.gdd{text-align:right;font-size:13px}.gdd small{display:block;font-weight:400}.gdokbox{color:#15803d;font-weight:700;padding:6px 0}.gdrow{display:flex;gap:8px;flex-wrap:wrap}',
     '@media (max-width:760px){.gdrin{width:100%}.gdrin input{flex:1;min-width:0;max-width:none}.gd2,.gd3{grid-template-columns:minmax(0,1fr)}.gdcards{grid-template-columns:minmax(0,1fr)}.gdcimg{width:80px;height:80px}.gdtool select{flex:1 1 45%;max-width:none}.gdtool .btn{flex:1 1 100%}}'
   ].join('\n');

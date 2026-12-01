@@ -89,7 +89,7 @@
   P.load = function () {
     if (P.loading) return P.loading;
     P.loading = call('purLoad', state.token).then(function (d) {
-      P.data = d; P.idx = { mat: {}, ven: {}, doc: {} };
+      P.data = d; P.sig = JSON.stringify(d); P.idx = { mat: {}, ven: {}, doc: {} };   // ลายนิ้วมือข้อมูลก่อนวาด (การวาดอาจเรียงลำดับข้อมูลใหม่ → เทียบกับข้อมูลที่วาดแล้วจะ "เปลี่ยน" ทุกครั้ง)
       d.materials.forEach(function (m) { P.idx.mat[m.id] = m; });
       d.vendors.forEach(function (x) { P.idx.ven[x.id] = x; });
       d.docs.forEach(function (x) { P.idx.doc[x.id] = x; });
@@ -114,9 +114,9 @@
   // เช็กข้อมูลใหม่ทุก 1 นาที (index.html dashAuto, ผู้ใช้ขอ 28/11/69): โหลดเงียบ ๆ แล้ววาดภาพรวมใหม่เมื่อข้อมูลเปลี่ยน
   P.autoRefresh = function (done) {
     if (state.page !== 'p_dash' || !P.data || P.loading) return;
-    var before = JSON.stringify(P.data);
+    var before = P.sig;
     call.quiet = true; var pr = P.load(); call.quiet = false;
-    pr.then(function () { if (state.page !== 'p_dash' || JSON.stringify(P.data) === before) return; dash(); renderNav(); done(true); }).catch(function () {});
+    pr.then(function () { if (state.page !== 'p_dash' || P.sig === before) return; dash(); renderNav(); done(true); }).catch(function () {});
   };
   P.reset = function () { P.data = null; P.report = null; P.q = {}; avlPage(false); };
   P.menus = function () {

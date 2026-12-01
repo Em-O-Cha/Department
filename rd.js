@@ -1004,7 +1004,7 @@
     pr.then(function (d) {
       if (!d || !d.ok || state.page !== 'c_dash') return;
       d._cost = true; d.partners = d.partners || []; d.trials = d.trials || [];
-      var a = JSON.stringify(d), b = JSON.stringify(H.data); if (a === b) return;
+      var a = JSON.stringify(d), b = CM.lastSig || JSON.stringify(H.data); CM.lastSig = a; if (a === b) return;   // เทียบกับข้อมูลที่ได้มาครั้งก่อน (ก่อนวาด)
       H.data = d; costDash(); done(true);
     }).catch(function () {});
   };
