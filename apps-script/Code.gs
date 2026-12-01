@@ -69,10 +69,10 @@ var DEPARTMENTS = [
   { key: 'MKT', name: 'ฝ่ายการตลาด', en: 'Marketing · การตลาด', color: '#FFE900', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['Dashboard การตลาด', 'แผนคอนเทนต์ & โพสต์', 'KOL / Influencer', 'LINE OA / Broadcast'] },
-  // ฝ่าย Graphic Design (ผู้ใช้ขอ 30/11/69): สร้างการ์ดไว้ก่อน รอผู้ใช้ส่งรายละเอียดระบบ · ยังไม่มีโมดูล / Dashboard (ไม่อยู่ในหน้าผู้บริหารจนกว่าจะมี)
+  // ฝ่าย Graphic Design (ผู้ใช้ขอ 30/11/69 · ระบบงานออกแบบ 1/12/69, Gd.gs / graphic.js): ฉลาก & สินค้า · Artwork โฆษณา · ไม่อยู่ในหน้าผู้บริหาร
   { key: 'GD', name: 'ฝ่าย Graphic Design', en: 'Graphic Design · งานออกแบบ', color: '#FF3EB5', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
-    menus: ['งานออกแบบ (สั่งงาน / ติดตามงาน)', 'ปฏิทินงาน & กำหนดส่ง', 'คลังไฟล์งาน & แบรนด์', 'รายงานผลงาน'] },
+    menus: ['Dashboard งานออกแบบ', 'งานออกแบบฉลาก & สินค้า', 'งาน Artwork โฆษณา', 'แบรนด์ / กลุ่มลูกค้า / แพลตฟอร์ม'] },
   // ผู้บริหาร: ไม่ใช่แผนก — ดู Dashboard ของทุกฝ่ายได้อย่างเดียว (Executive.gs) · ตั้งรหัสผ่านเองด้วยรหัสตั้งค่าจากผู้ดูแลระบบ
   { key: 'EXEC', name: 'ผู้บริหาร',            en: 'Executive Dashboard', color: '#c62828', exec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
@@ -163,7 +163,7 @@ function findDept_(key) {
 }
 
 // โมดูลที่ทำแล้วของแต่ละแผนก (หน้าเว็บสร้างเมนูตามโมดูล) — ยังไม่มี = เมนูตัวอย่าง
-var DEPT_MODULES_ = { HR: 'hr', ACC: 'accounting', PUR: 'purchasing', QA: 'quality', SHE: 'safety', PROD: 'production', RD: 'rd', COST: 'cost', SALES: 'sales', IT: 'it', MNT: 'maintenance', EXEC: 'executive' };
+var DEPT_MODULES_ = { HR: 'hr', ACC: 'accounting', PUR: 'purchasing', QA: 'quality', SHE: 'safety', PROD: 'production', RD: 'rd', COST: 'cost', SALES: 'sales', IT: 'it', MNT: 'maintenance', GD: 'graphic', EXEC: 'executive' };
 function deptView_(d) {
   return { key: d.key, name: d.name, en: d.en, color: d.color, menus: d.menus.slice(), ownerEmail: d.ownerEmail || '', module: DEPT_MODULES_[d.key] || '' };
 }

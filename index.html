@@ -1018,7 +1018,7 @@
   window.matchMedia('(max-width: 1023px)').addEventListener('change', function () { navClose(); moreToggle(false); });
   function go(page) { state.page = page; renderNav(); renderPage(); window.scrollTo(0, 0); keepSave(); }
   // แผนกที่มีระบบงานแล้ว (โมดูล) — เช่น PUR = purchasing.js
-  function deptModule() { var m = state.dept && state.dept.module; return (m === 'purchasing' && window.PUR) || (m === 'safety' && window.SHE) || (m === 'hr' && window.HRM) || (m === 'accounting' && window.ACC) || (m === 'quality' && window.QAM) || (m === 'production' && window.PRDM) || (m === 'rd' && window.RDM) || (m === 'cost' && window.COSTM) || (m === 'sales' && window.SALESM) || (m === 'it' && window.ITM) || (m === 'maintenance' && window.MNTM) || (m === 'executive' && window.EXEC) || null; }
+  function deptModule() { var m = state.dept && state.dept.module; return (m === 'purchasing' && window.PUR) || (m === 'safety' && window.SHE) || (m === 'hr' && window.HRM) || (m === 'accounting' && window.ACC) || (m === 'quality' && window.QAM) || (m === 'production' && window.PRDM) || (m === 'rd' && window.RDM) || (m === 'cost' && window.COSTM) || (m === 'sales' && window.SALESM) || (m === 'it' && window.ITM) || (m === 'maintenance' && window.MNTM) || (m === 'graphic' && window.GDM) || (m === 'executive' && window.EXEC) || null; }
 
   function renderPage() {
     xpShow();
@@ -1669,6 +1669,7 @@
 <script src="sales.js?v=4"></script>
 <script src="it.js?v=7"></script>
 <script src="mnt.js?v=3"></script>
+<script src="graphic.js?v=1"></script>
 <script src="executive.js?v=35"></script>
 </body>
 </html>
