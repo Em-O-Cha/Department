@@ -129,6 +129,14 @@
     var printM = jobs.filter(function (j) { return j.kind === 'label' && String(j.printDate).slice(0, 7) === ym; });
     var noAppr = jobs.filter(function (j) { return j.kind === 'label' && j.status === 'done' && !j.approve.length; });
     var tile = function (v, label, color, sub, go2) { return '<' + (go2 ? 'button type="button" data-go="' + go2 + '"' : 'div') + ' class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</' + (go2 ? 'button' : 'div') + '>'; };
+    // กล่องตัวเลขที่พาไปหน้ารายการ: มีงานประเภทเดียว = กดทั้งกล่อง · มี 2 ประเภท = ปุ่มแยก ฉลาก / โฆษณา
+    var ktile = function (arr, label, color, st, emptySub) {
+      var nL = arr.filter(function (j) { return j.kind === 'label'; }).length, nA = arr.length - nL;
+      var lk = function (kind, n) { return '<button type="button" class="gdkl" data-gok="' + kind + '|' + st + '">' + (kind === 'ad' ? 'โฆษณา ' : 'ฉลาก ') + n + ' ›</button>'; };
+      if (!arr.length) return tile(0, label, color, emptySub);
+      if (!nL || !nA) return '<button type="button" class="kpi" data-gok="' + (nA ? 'ad' : 'label') + '|' + st + '" style="--k:' + color + '"><b>' + arr.length + '</b><span>' + label + '</span><small>' + (nA ? 'งาน Artwork โฆษณา' : 'งานฉลาก & สินค้า') + ' · กดเพื่อดู ›</small></button>';
+      return '<div class="kpi" style="--k:' + color + '"><b>' + arr.length + '</b><span>' + label + '</span><small class="gdkls">' + lk('label', nL) + lk('ad', nA) + '</small></div>';
+    };
     var cnt = function (arr, fn) { var o = {}; arr.forEach(function (j) { (fn(j) || []).forEach(function (k) { if (k) o[k] = (o[k] || 0) + 1; }); }); return Object.keys(o).map(function (k) { return { name: k, n: o[k] }; }).sort(function (a, b) { return b.n - a.n; }); };
     var bars = function (arr, color) {
       var mx = Math.max.apply(null, arr.map(function (x) { return x.n; }).concat([1]));
@@ -145,9 +153,10 @@
     $('main').innerHTML = '<h3>Dashboard งานออกแบบ</h3>'
       + (!jobs.length ? '<div class="panel empty"><div>ยังไม่มีงานออกแบบ — เริ่มที่เมนู "งานออกแบบฉลาก & สินค้า" หรือ "งาน Artwork โฆษณา"</div><div class="gdrow" style="justify-content:center;margin-top:10px"><button class="btn btn-primary btn-sm" data-new="label" style="width:auto">＋ รับ Brief งานฉลากใหม่</button><button class="btn btn-line btn-sm" data-new="ad" style="width:auto">＋ งาน Artwork โฆษณาใหม่</button></div></div>' : '')
       + '<div class="kpis">'
-      + tile(open.length, 'งานที่ยังไม่เสร็จ', open.length ? '#2563eb' : '#16a34a', 'ฉลาก ' + open.filter(function (j) { return j.kind === 'label'; }).length + ' · โฆษณา ' + open.filter(function (j) { return j.kind === 'ad'; }).length, 'gd_label')
-      + tile(over.length, 'เกินกำหนด', over.length ? '#dc2626' : '#16a34a', over.length ? 'ต้องเร่งตาม' : 'ไม่มีงานเกินกำหนด')
-      + tile(appr.length, 'รอลูกค้าเซ็น Approve', appr.length ? '#d97706' : '#16a34a', 'ติดตามลูกค้า')
+      // กดกล่องแล้วไปหน้าของงานประเภทนั้นจริง + ตัวกรองตรงกับกล่อง (ผู้ใช้ 1/12/69: งานค้างเป็นโฆษณา แต่กดแล้วไปหน้าฉลาก)
+      + ktile(open, 'งานที่ยังไม่เสร็จ', open.length ? '#2563eb' : '#16a34a', 'open', open.length ? '' : 'ไม่มีงานค้าง')
+      + ktile(over, 'เกินกำหนด', over.length ? '#dc2626' : '#16a34a', 'over', over.length ? '' : 'ไม่มีงานเกินกำหนด')
+      + ktile(appr, 'รอลูกค้าเซ็น Approve', appr.length ? '#d97706' : '#16a34a', 'approve', appr.length ? '' : 'ไม่มีงานรอ')
       + tile(doneM.length, 'ออกแบบเสร็จเดือนนี้', '#16a34a', withDue ? 'ทันกำหนด ' + onTime + ' จาก ' + withDue : '')
       + tile(printM.length, 'ส่งโรงพิมพ์เดือนนี้', '#0891b2', 'งานฉลาก & สินค้า')
       + tile(noAppr.length, 'เสร็จแล้ว แต่ไม่มีเอกสาร Approve', noAppr.length ? '#ea580c' : '#16a34a', noAppr.length ? 'แนบเอกสารที่ลูกค้าเซ็น' : 'ครบทุกงาน')
@@ -162,6 +171,7 @@
     on('[data-job]', 'click', function (el) { var j = jobOf(el.getAttribute('data-job')); if (j) openJob(j.kind, j.id); }, $('main'));
     on('[data-job]', 'keydown', function (el, e) { if (e.key === 'Enter') el.click(); }, $('main'));
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
+    on('[data-gok]', 'click', function (el) { var p = el.getAttribute('data-gok').split('|'); H.q[p[0] + 'St'] = p[1]; H.q[p[0] + 'Q'] = ''; H.q[p[0] + 'B'] = ''; H.q[p[0] + 'F'] = ''; go(p[0] === 'ad' ? 'gd_ad' : 'gd_label'); }, $('main'));
     on('[data-new]', 'click', function (el) { openJob(el.getAttribute('data-new')); }, $('main'));
   }
   function jobOf(id) { return H.data.jobs.filter(function (j) { return j.id === id; })[0]; }
@@ -469,6 +479,7 @@
     '.gdf{display:flex;flex-direction:column;gap:5px;margin-top:10px;min-width:0}.gdf>span{font-weight:700;font-size:14px;color:#334155}.gdf>span small{font-weight:400;color:var(--muted)}',
     '.gdf input,.gdf textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:16px;background:#fff;color:var(--ink);min-height:44px}.gdf textarea{resize:vertical;line-height:1.5}',
     '.gdf input:focus,.gdf textarea:focus{outline:none;border-color:#be185d;box-shadow:0 0 0 3px rgba(190,24,93,.15)}.req{color:#dc2626}',
+    '.gdkls{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.gdkl{border:1.5px solid var(--line);background:#fff;border-radius:99px;min-height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;color:#334155;cursor:pointer}.gdkl:hover{border-color:#be185d;color:#be185d}',
     '.gdhint{color:#15803d;font-size:12.5px;font-weight:700}',
     '.gdsub{font-weight:700;font-size:13.5px;color:#334155;margin:4px 0 6px}',
     '.gd2,.gd3{display:grid;gap:0 12px;align-items:start}.gd2{grid-template-columns:repeat(2,minmax(0,1fr))}.gd3{grid-template-columns:repeat(3,minmax(0,1fr))}',
