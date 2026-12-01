@@ -57,10 +57,6 @@ var DEPARTMENTS = [
   { key: 'SALES', name: 'ฝ่ายขาย',            en: 'Sales · Revenue Spunky Online', color: '#B8860B', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: [] },
-  // ฝ่าย IT (ผู้ใช้ขอ 27/11/69): ระบบจัดการองค์กรที่ผู้ใช้เข้าเอง — แอดมินสมาชิก · Master Data Sales · Stripe (It.gs)
-  { key: 'IT', name: 'ฝ่าย IT', en: 'IT · ระบบจัดการองค์กร', color: '#1F51FF', noExec: true,
-    sheetId: '', ownerEmail: '', appUrl: '',
-    menus: [] },
   // ฝ่ายช่าง (ผู้ใช้ขอ 28/11/69): แจ้งซ่อมผ่าน LINE OA ของฝ่ายช่าง / QR · ทะเบียนเครื่องจักร · แผน PM · อะไหล่ & ค่าใช้จ่าย (Mnt.gs / MntLine.gs)
   { key: 'MNT', name: 'ฝ่ายช่าง', en: 'Maintenance · ซ่อมบำรุง', color: '#475569',
     sheetId: '', ownerEmail: '', appUrl: '',
@@ -73,6 +69,10 @@ var DEPARTMENTS = [
   { key: 'GD', name: 'ฝ่าย Graphic Design', en: 'Graphic Design · งานออกแบบ', color: '#FF3EB5',
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['Dashboard งานออกแบบ', 'งานออกแบบฉลาก & สินค้า', 'งาน Artwork โฆษณา', 'แบรนด์ / กลุ่มลูกค้า / แพลตฟอร์ม'] },
+  // ฝ่าย IT (ผู้ใช้ขอ 27/11/69): ระบบจัดการองค์กรที่ผู้ใช้เข้าเอง — แอดมินสมาชิก · Master Data Sales · Stripe (It.gs)
+  { key: 'IT', name: 'ฝ่าย IT', en: 'IT · ระบบจัดการองค์กร', color: '#1F51FF', noExec: true,
+    sheetId: '', ownerEmail: '', appUrl: '',
+    menus: [] },
   // ผู้บริหาร: ไม่ใช่แผนก — ดู Dashboard ของทุกฝ่ายได้อย่างเดียว (Executive.gs) · ตั้งรหัสผ่านเองด้วยรหัสตั้งค่าจากผู้ดูแลระบบ
   { key: 'EXEC', name: 'ผู้บริหาร',            en: 'Executive Dashboard', color: '#c62828', exec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
