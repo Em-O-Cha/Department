@@ -182,11 +182,12 @@ function logSaveItem(token, it) {
     if (it.id && !old) throw new Error('ไม่พบรายการนี้ (อาจถูกลบไปแล้ว)');
     var cat = purClean_(it.cat, 20) || 'c1';
     if (list.some(function (x) { return x.id !== it.id && x.cat === cat && purClean_(x.name, 120) === name; })) throw new Error('มีรายการชื่อนี้ในหมวดนี้แล้ว');
+    var oldName = old ? purClean_(old.name, 120) : '';
     var o = old || { id: purId_('LI'), createdAt: purNow_(), sort: list.length + 1, active: '1', colw: JSON.stringify(LOG_COLW_DEFAULT_) };
     o.cat = cat; o.name = name;
-    o.title = purClean_(it.title, 200) || (old && old.name === name && old.title ? old.title : 'รายการ ' + name);
-    if (old && old.name !== name && /^รายการ/.test(String(old.title))) o.title = 'รายการ ' + name;
-    o.sheet = purClean_(it.sheet, 31).replace(/[\[\]:*?\/\\]/g, ' ') || o.sheet || name.slice(0, 31);
+    o.title = purClean_(it.title, 200) || (old && oldName === name && o.title ? o.title : 'รายการ ' + name);
+    // ชื่อแท็บใน Excel = ชื่อรายการ (ผู้ใช้ขอ 1/12/69: ไม่ต้องกรอกเอง) · รายการที่นำเข้าและยังไม่เปลี่ยนชื่อ คงชื่อแท็บเดิมจากไฟล์
+    o.sheet = old && oldName === name && o.sheet ? o.sheet : name.replace(/[\[\]:*?\/\\]/g, ' ').slice(0, 31);
     o.u1 = purClean_(it.u1, 30) || o.u1 || 'หน่วย'; o.u2 = purClean_(it.u2, 30) || o.u2 || 'หน่วย'; o.u3 = purClean_(it.u3, 30) || o.u3 || 'หน่วย';
     o.minStock = it.minStock === '' || it.minStock == null ? '' : Math.max(0, Number(it.minStock) || 0);
     o.note = purClean_(it.note, 500);
