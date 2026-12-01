@@ -135,7 +135,7 @@
     T.ym = ym; T.rows = null; render();
     return call('hrTimeList', state.token, ym + '-01', endOf(ym)).then(function (r) {
       if (!r.ok) { toast(r.error); return; }
-      T.rows = r.rows; T.init.map = r.map;
+      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {};
       var days = uniqDays(); if (days.indexOf(T.day) < 0) T.day = days[days.length - 1] || '';
       render();
     }).catch(onServerError);
@@ -152,7 +152,7 @@
       if (window.HRM && HRM.synced) HRM.synced();
       if (window.HRM && HRM.busy && HRM.busy()) return;
       var follow = T.day === (uniqDays().slice(-1)[0] || '');   // ดูวันล่าสุดอยู่ → ตามไปวันใหม่ถ้ามี
-      T.rows = r.rows; T.init.map = r.map;
+      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {};
       var days = uniqDays(); if (days.indexOf(T.day) < 0 || follow) T.day = days[days.length - 1] || '';
       var y = window.scrollY; render(); if (HRM.synced) HRM.synced(); window.scrollTo(0, y);
     }, function () { T.busy = false; });
@@ -181,7 +181,20 @@
   function isAbsent(r) { return r.kind ? r.kind === 'absent' : /ขาดงาน/.test(r.remark); }
   function isLeave(r) { return ['sick', 'personal', 'vacation', 'other'].indexOf(r.kind) >= 0; }
   function isMiss(r) { return /ไม่สแกน/.test(r.remark); }
+  // ใบหน้าผ่านแบบเฉียดเส้น (ผู้ใช้ขอ 1/12/69): ผ่าน ≥ 70% แต่ต่ำกว่า 76% (หรือรายการเก่าที่ผ่านด้วยเกณฑ์เดิม) → ธงแดงให้ HR เทียบรูปด้วยตา
+  var FLAG_SC = 76;
+  function faceParts(r) { return (r.parts || [r]).filter(function (p) { return p.machineId === 'ใบหน้า'; }); }
+  function faceLow(r) {
+    var a = [];
+    faceParts(r).forEach(function (p) {
+      [['in', 'เข้า', p.timeIn, p.inScore, p.inPhoto], ['out', 'ออก', p.timeOut, p.outScore, p.outPhoto]].forEach(function (k) {
+        var sc = Number(k[3]); if (k[2] && sc > 0 && sc < FLAG_SC) a.push({ k: k[0], lab: k[1], sc: sc, ph: k[4], row: p });
+      });
+    });
+    return a;
+  }
   function pass(r, f) {
+    if (f === 'flag') return faceLow(r).length > 0;
     return f === 'all' || (f === 'late' && r.lateMin > 0) || (f === 'absent' && isAbsent(r)) || (f === 'miss' && isMiss(r)) || (f === 'early' && r.earlyMin > 0) || (f === 'nomap' && !r.empId);
   }
   // ป้ายสถานะ (สี + ไอคอน + คำ · ไม่ใช้สีอย่างเดียว) · UX 28/11/69
@@ -189,6 +202,7 @@
   function undecided(r) { return !r.kind && /ขาดงาน/.test(r.remark); }
   function pills(r) {
     var a = [];
+    faceLow(r).forEach(function (x) { a.push(pill('flag', '🚩 หน้าตรง' + x.lab + ' ' + x.sc + '% · ตรวจรูป')); });
     if (r.kind) a.push(r.kind === 'ok' ? pill('ok', '✓ มาทำงาน') : r.kind === 'absent' ? pill('bad', '✕ ขาดงาน') : pill('lv', '🗓 ' + esc(kindLabel(r.kind))));
     else if (r.dayStatus === 'วันหยุด') a.push(pill('off', 'วันหยุด'));
     else if (undecided(r)) a.push(pill('wait', '⏳ ไม่มีสแกน · รอ HR เลือก ขาด / ลา'));
@@ -208,6 +222,8 @@
     var nm = all.filter(function (r) { return !r.empId; }).map(function (r) { return r.machineId; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length, ud = all.filter(undecided).length, h = '';
     if (nm) h += '<div class="htnote warn"><span>🔗 มี <b>' + nm + ' คน</b> ยังไม่จับคู่กับทะเบียน — มาสายของคนกลุ่มนี้ยังไม่ลงหน้าการลา</span><button class="btn btn-sm" id="htRemap">จับคู่รายชื่อ</button></div>';
     if (ud) h += '<div class="htnote wait"><span>⏳ <b>' + ud + ' คน</b> ไม่มีเวลาสแกนวันนี้ (ไฟล์เขียนว่าขาดงาน) — ระบบยังไม่ลงให้ แตะแถวเพื่อเลือก ขาดงาน / ลา / มาทำงาน</span>' + (T.f !== 'absent' ? '<button class="btn btn-sm" data-f="absent">ดูเฉพาะรายการนี้</button>' : '') + '</div>';
+    var fl = all.filter(function (r) { return faceLow(r).length; }).length;
+    if (fl) h += '<div class="htnote flag"><span>🚩 <b>' + fl + ' รายการ</b> สแกนหน้าผ่านแบบคะแนนเฉียดเส้น (ต่ำกว่า ' + FLAG_SC + '%) — แตะแถวเพื่อเทียบรูปตอนสแกนกับรูปตอนลงทะเบียน</span>' + (T.f !== 'flag' ? '<button class="btn btn-sm" data-f="flag">ดูเฉพาะรายการนี้</button>' : '<button class="btn btn-sm" data-f="all">ดูทั้งหมด</button>') + '</div>';
     return h;
   }
   // สแกนหน้า + สแกนนิ้ว คนเดียวกันวันเดียวกัน = 1 รายการ (ผู้ใช้เลือก 30/11/69): เข้าเร็วสุด / ออกช้าสุด · สาย จากแถวที่เข้าเร็วสุด · สถานะที่ HR เลือกใช้ก่อน (เหมือน hrtMergeDay_ ฝั่งระบบ)
@@ -441,9 +457,24 @@
       return '<div class="htfi"><b>' + lab + ' ' + esc(t) + ' น.</b>' + (sc ? '<span>🙂 หน้าตรง ' + esc(sc) + '%</span>' : '') + (geo ? '<span>📍 ' + esc(String(geo).split(' · ').pop()) + '</span>' : '')
         + (ph ? '<button type="button" class="btn btn-sm btn-line" data-fph="' + esc(ph) + '">ดูรูปที่ถ่าย</button><div class="htfimg" data-fimg="' + esc(ph) + '"></div>' : '<span class="muted">ไม่มีรูป</span>') + '</div>';
     };
-    return '<div class="htfbox"><div class="muted" style="font-size:13px;margin-bottom:6px">📷 ลงเวลาด้วยใบหน้าผ่าน LINE</div><div class="htfg">' + one('เข้างาน', r.timeIn, r.inPhoto, r.inGeo, r.inScore) + one('ออกงาน', r.timeOut, r.outPhoto, r.outGeo, r.outScore) + '</div></div>';
+    var low = faceLow(r), reg = (T.facePh || {})[r.empId], cmp = '';
+    if (low.length) {
+      var ph = function (id, cap) { return '<figure class="htcmpf">' + (id ? '<div class="htfimg" data-fimg="' + esc(id) + '" data-fauto="1"><span class="spinner dark"></span></div>' : '<div class="htfimg htnoimg">ไม่มีรูป</div>') + '<figcaption>' + cap + '</figcaption></figure>'; };
+      cmp = '<div class="htcmp"><b>🚩 คะแนนใบหน้าเฉียดเส้น (' + low.map(function (x) { return x.lab + 'งาน ' + x.sc + '%'; }).join(' · ') + ') — เทียบรูปด้วยตาว่าเป็นคนเดียวกันไหม</b>'
+        + '<div class="htcmpg">' + ph(reg, 'รูปตอนลงทะเบียนใบหน้า') + low.map(function (x) { return ph(x.ph, 'รูปตอนสแกน' + x.lab + 'งาน ' + esc(x.row.timeIn && x.k === 'in' ? x.row.timeIn : x.row.timeOut || '') + ' น. · ' + x.sc + '%'); }).join('') + '</div>'
+        + '<p class="muted" style="margin:6px 0 0;font-size:13px">ถ้าไม่ใช่คนเดียวกัน: ลบรายการนี้ หรือเลือกสถานะ "ขาดงาน" แล้วคุยกับพนักงาน · ถ้าใช่ แต่คะแนนต่ำบ่อย ให้ล้างข้อมูลใบหน้าในตั้งค่า HR แล้วให้พนักงานลงทะเบียนใหม่ในที่สว่าง</p></div>';
+    }
+    return cmp + '<div class="htfbox"><div class="muted" style="font-size:13px;margin-bottom:6px">📷 ลงเวลาด้วยใบหน้าผ่าน LINE</div><div class="htfg">' + one('เข้างาน', r.timeIn, r.inPhoto, r.inGeo, r.inScore) + one('ออกงาน', r.timeOut, r.outPhoto, r.outGeo, r.outScore) + '</div>'
+      + (reg && !low.length ? '<button type="button" class="btn btn-sm btn-line" data-fph="' + esc(reg) + '" style="margin-top:8px">ดูรูปตอนลงทะเบียน</button><div class="htfimg" data-fimg="' + esc(reg) + '"></div>' : '') + '</div>';
   }
   function bindFacePhotos() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fauto]'), function (box) {
+      var id = box.getAttribute('data-fimg');
+      call.quiet = true; var pr = call('hrClockPhoto', state.token, id); call.quiet = false;
+      var cap = box.parentNode && box.parentNode.querySelector('figcaption');
+      pr.then(function (x) { box.innerHTML = x && x.ok ? '<img src="' + x.url + '" alt="' + esc(cap ? cap.textContent : 'รูปใบหน้า') + '">' : '<span class="muted">' + esc((x && x.error) || 'เปิดรูปไม่ได้') + '</span>'; })
+        .catch(function () { box.innerHTML = '<span class="muted">เปิดรูปไม่ได้</span>'; });
+    });
     Array.prototype.forEach.call(document.querySelectorAll('[data-fph]'), function (b) {
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-fph'), box = document.querySelector('[data-fimg="' + id + '"]');
@@ -463,7 +494,7 @@
     var p = person(r.empId) || { name: r.name };
     var fld = function (id, label, val, type, extra) { return '<div class="pf"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '"' + (extra || '') + '></div>'; };
     openModal({ color: state.dept.color, icon: 'cal', wide: true, title: 'แก้ข้อมูลลงเวลา · ' + p.name, sub: th(r.date) + ' · รหัสที่เครื่อง ' + r.machineId + (r.shift ? ' · กะ ' + r.shift : ''),
-      body: mergeNote + (r.machineId === 'ใบหน้า' ? faceInfo(r) : '<p class="muted" style="margin-top:0">ในไฟล์: เข้า ' + esc(r.timeIn || '–') + ' · ออก ' + esc(r.timeOut || '–') + (r.remark ? ' · ' + esc(r.remark) : '') + '</p>')
+      body: mergeNote + (r.machineId === 'ใบหน้า' ? faceInfo(r) : (mg && faceParts(mg)[0] ? faceInfo(faceParts(mg)[0]) : '') + '<p class="muted" style="margin-top:0">ในไฟล์: เข้า ' + esc(r.timeIn || '–') + ' · ออก ' + esc(r.timeOut || '–') + (r.remark ? ' · ' + esc(r.remark) : '') + '</p>')
         + '<div class="pform">' + '<div class="pf"><label for="teKind">สถานะวันนี้</label><select id="teKind">' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + ((r.kind || '') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>'
         + fld('teIn', 'เวลาเข้า', r.timeIn, 'time') + fld('teOut', 'เวลาออก', r.timeOut, 'time')
         + fld('teLate', 'สาย (นาที)', r.lateMin || 0, 'number', ' min="0" inputmode="numeric"') + fld('teEarly', 'ออกก่อน (นาที)', r.earlyMin || 0, 'number', ' min="0" inputmode="numeric"')
@@ -633,7 +664,10 @@
     '.htmap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.htmr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 10px;border-top:1px solid var(--line)}.htmr:first-child{border-top:0}.htmr.need{background:#fffbeb}.htpk{flex:1 1 300px;max-width:380px;min-width:220px}.htq{width:100%;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.htq:focus{outline:none;border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}.htmr.need .htq{border-color:#f59e0b}.htdd{margin-top:4px;max-height:260px;overflow:auto;border:1.5px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.08)}.htop{display:block;width:100%;text-align:left;border:0;border-top:1px solid #f1f5f9;background:#fff;padding:10px 12px;min-height:42px;font:inherit;cursor:pointer;color:inherit}.htop:first-child{border-top:0}.htop:hover,.htop.kb{background:#eff6ff}.htop.on{font-weight:700;color:var(--c)}.htop.none{color:#64748b;font-size:14px}.htnone{padding:10px 12px;color:#64748b;font-size:14px}@media(max-width:560px){.htpk{max-width:none;min-width:0;flex-basis:100%}}',
     '.htrepb{margin-top:12px;display:flex;justify-content:flex-start}.htrepb .btn{min-height:44px}',
     '.htsrc{display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;margin:1px 0}.htmg{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}.htmg b{display:block;margin-bottom:2px}',
-    '.htface{display:inline-block;background:#dbeafe;color:#1e40af;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap}.htfbox{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.htfg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.htfi{display:flex;flex-direction:column;gap:3px;font-size:14px}.htfi .btn{align-self:flex-start;margin-top:4px}.htfimg img{width:100%;max-width:240px;border-radius:10px;margin-top:4px;display:block}@media (max-width:560px){.htfg{grid-template-columns:1fr}}',
+    '.htp.flag{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.htnote.flag{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}'
+    + '.htcmp{background:#fef2f2;border:2px solid #f87171;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#7f1d1d}.htcmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}'
+    + '.htcmpf{margin:0;background:#fff;border-radius:10px;padding:6px;text-align:center}.htcmpf .htfimg{min-height:120px;display:grid;place-items:center}.htcmpf img{width:100%;max-height:260px;object-fit:contain;border-radius:8px}.htcmpf figcaption{font-size:12.5px;color:#475569;margin-top:4px}.htnoimg{color:#94a3b8;font-size:13px}'
+    + '.htface{display:inline-block;background:#dbeafe;color:#1e40af;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap}.htfbox{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.htfg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.htfi{display:flex;flex-direction:column;gap:3px;font-size:14px}.htfi .btn{align-self:flex-start;margin-top:4px}.htfimg img{width:100%;max-width:240px;border-radius:10px;margin-top:4px;display:block}@media (max-width:560px){.htfg{grid-template-columns:1fr}}',
     '.htp{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;margin:1px 0}.htp.ok{background:#dcfce7;color:#166534}.htp.bad{background:#fee2e2;color:#b91c1c}.htp.lv{background:#ede9fe;color:#5b21b6}.htp.late{background:#ffedd5;color:#c2410c}.htp.warn{background:#fef3c7;color:#92400e}.htp.wait{background:#fff7ed;color:#c2410c;border:1px dashed #fb923c}.htp.off{background:#f1f5f9;color:#475569}.htp.edit{background:#e0e7ff;color:#3730a3}.htrm{color:#475569;font-size:13px}',
     '.htec{width:28px;text-align:center;color:#64748b}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.hthint{margin:2px 2px 8px;color:#475569;font-size:13px}',
     '.htnote{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;margin:0 0 10px;font-size:14px}.htnote.warn{background:#fffbeb;border:1px solid #fcd34d;color:#78350f}.htnote.wait{background:#fff7ed;border:1px solid #fdba74;color:#7c2d12}.htnote .btn{min-height:36px}',

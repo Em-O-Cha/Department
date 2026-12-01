@@ -36,8 +36,10 @@ function hrTimeInit(token) {
 function hrTimeList(token, from, to) {
   var dept = requireHr_(token);
   if (!purDate_(from) || !purDate_(to) || from > to) return { ok: false, error: 'เลือกช่วงวันที่ให้ถูกต้อง' };
-  var ss = hrReadBook_(dept, hrPrepTime_);
-  return { ok: true, map: hrtMap_(ss), rows: purRead_(ss, 'hr_time').filter(function (r) { return r.date >= from && r.date <= to; }).map(hrtOut_) };
+  var ss = hrReadBook_(dept, function () { hrPrepTime_(); PUR_TABLES_.hr_faces = HRF_TABLE_; });
+  // facePh = { empId: รหัสรูปตอนลงทะเบียนใบหน้า } — หน้า HR โชว์คู่กับรูปตอนสแกนเมื่อคะแนนเฉียดเส้น (ผู้ใช้ขอ 1/12/69)
+  var facePh = {}; try { purRead_(ss, 'hr_faces').forEach(function (f) { if (f.empId && f.photo) facePh[f.empId] = f.photo; }); } catch (e) {}
+  return { ok: true, map: hrtMap_(ss), facePh: facePh, rows: purRead_(ss, 'hr_time').filter(function (r) { return r.date >= from && r.date <= to; }).map(hrtOut_) };
 }
 // rows = แถวที่หน้าเว็บอ่านจากไฟล์ · map = { รหัสที่เครื่อง: empId | '' } ที่ HR จับคู่ / แก้
 function hrTimeSave(token, rows, map) {
