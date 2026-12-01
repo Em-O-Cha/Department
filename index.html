@@ -945,7 +945,14 @@
     if (keep && keep.y) setTimeout(function () { window.scrollTo(0, keep.y); }, 1500);
     keepSave();
     call('getDepartmentHome', state.token).then(function (res) {
-      state.dept = res.dept; renderNav(); if (state.page === 'home') renderPage();
+      var oldMod = state.dept && state.dept.module;
+      state.dept = res.dept;
+      // ฝ่ายเพิ่งได้ระบบงาน (เช่น Graphic Design 1/12/69) แต่หน้าที่จำไว้ยังเป็นหน้าเปล่าแบบเดิม → เปิดหน้าแรกของระบบใหม่ทันที
+      if ((res.dept.module || '') !== (oldMod || '') && deptModule()) {
+        deptModule().reset(); state.page = (deptModule().menus().filter(function (x) { return x.id; })[0] || {}).id;
+        renderNav(); renderPage(); keepSave(); return;
+      }
+      renderNav(); if (state.page === 'home') renderPage();
     }).catch(onServerError);
   }
 
