@@ -131,14 +131,34 @@
   // ---------- โหลด ----------
   function ymNow() { return (T.init ? T.init.today : new Date().toISOString()).slice(0, 7); }
   function endOf(ym) { var p = ym.split('-'); return ym + '-' + ('0' + new Date(+p[0], +p[1], 0).getDate()).slice(-2); }
-  function loadMonth(ym) {
-    T.ym = ym; T.rows = null; render();
-    return call('hrTimeList', state.token, ym + '-01', endOf(ym)).then(function (r) {
-      if (!r.ok) { toast(r.error); return; }
-      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {};
-      var days = uniqDays(); if (days.indexOf(T.day) < 0) T.day = days[days.length - 1] || '';
+  // เปิดหน้าเร็ว (ผู้ใช้ถาม 1/12/69 ว่าทำไมโหลดช้า): เก็บผลล่าสุดของเดือนที่ดูไว้ในเครื่อง → โชว์ทันที แล้วดึงของใหม่เงียบ ๆ
+  // (หลังมีคนสแกนหน้า ตารางลงเวลาเปลี่ยน → ครั้งแรกเซิร์ฟเวอร์ต้องอ่านชีตใหม่ + อัปเดตสำเนา Supabase ราว 5–8 วินาที) · ล้างเมื่อออกจากระบบ
+  var LSK = 'hrt_c_v1';
+  function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || 'null'); } catch (e) { return null; } }
+  function lsPut() { try { localStorage.setItem(LSK, JSON.stringify({ ym: T.ym, rows: T.rows, facePh: T.facePh || {}, init: T.init, at: Date.now() })); } catch (e) { try { localStorage.removeItem(LSK); } catch (e2) {} } }
+  function applyList(r, ym) {
+    T.rows = r.rows; if (T.init) T.init.map = r.map; T.facePh = r.facePh || {};
+    var days = uniqDays(); if (days.indexOf(T.day) < 0) T.day = days[days.length - 1] || '';
+    lsPut();
+  }
+  function loadMonth(ym, pre) {
+    var c = lsGet(), quick = c && c.ym === ym && c.rows && T.init;
+    T.ym = ym;
+    if (quick) { T.rows = c.rows; T.facePh = c.facePh || {}; var dd = uniqDays(); if (dd.indexOf(T.day) < 0) T.day = dd[dd.length - 1] || ''; T.stale = true; render(); }
+    else { T.rows = null; render(); }
+    if (quick) call.quiet = true;
+    var pr = pre || call('hrTimeList', state.token, ym + '-01', endOf(ym)); call.quiet = false;
+    return pr.then(function (r) {
+      T.stale = false;
+      if (!r.ok) { if (!quick) toast(r.error); return; }
+      if (T.ym !== ym) return;
+      var same = quick && JSON.stringify(r.rows) === JSON.stringify(T.rows);
+      applyList(r, ym);
+      if (window.HRM && HRM.synced) HRM.synced();
+      if (same) return;
+      if (quick && window.HRM && HRM.busy && HRM.busy()) return;
       render();
-    }).catch(onServerError);
+    }).catch(function (e) { T.stale = false; if (!quick) onServerError(e); });
   }
   // รีเฟรชอัตโนมัติทุก 10 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): ดึงเดือนที่เปิดอยู่เงียบ ๆ · วาดใหม่เมื่อข้อมูลเปลี่ยน (เช่น มีคนสแกนหน้าเข้างาน)
   T.refresh = function () {
@@ -152,7 +172,7 @@
       if (window.HRM && HRM.synced) HRM.synced();
       if (window.HRM && HRM.busy && HRM.busy()) return;
       var follow = T.day === (uniqDays().slice(-1)[0] || '');   // ดูวันล่าสุดอยู่ → ตามไปวันใหม่ถ้ามี
-      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {};
+      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {}; lsPut();
       var days = uniqDays(); if (days.indexOf(T.day) < 0 || follow) T.day = days[days.length - 1] || '';
       var y = window.scrollY; render(); if (HRM.synced) HRM.synced(); window.scrollTo(0, y);
     }, function () { T.busy = false; });
@@ -168,8 +188,11 @@
   function uniqDays() { return (T.rows || []).map(function (r) { return r.date; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(); }
   T.page = function () {
     if (!T.init) {
+      // โหลดรายชื่อ (hrTimeInit) กับข้อมูลเดือน (hrTimeList) พร้อมกัน · มีของเก่าในเครื่อง = โชว์ทันที
+      var ym0 = T.ym || ymNow(), c = lsGet(), pl = call('hrTimeList', state.token, ym0 + '-01', endOf(ym0));
+      if (c && c.init && c.ym === ym0) { T.init = c.init; loadMonth(ym0, pl); call.quiet = true; var pi = call('hrTimeInit', state.token); call.quiet = false; pi.then(function (r) { if (r && r.ok !== false) { var m = T.init.map; T.init = r; if (!r.map) T.init.map = m; } }).catch(function () {}); return; }
       $('main').innerHTML = '<h3>ลงเวลาเข้า-ออก</h3><div class="panel"><span class="spinner dark"></span> กำลังโหลด…</div>';
-      return call('hrTimeInit', state.token).then(function (r) { T.init = r; loadMonth(T.ym || ymNow()); }).catch(onServerError);
+      return call('hrTimeInit', state.token).then(function (r) { T.init = r; loadMonth(ym0, pl); }).catch(onServerError);
     }
     render();
   };
