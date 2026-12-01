@@ -792,7 +792,7 @@
   // HR (hr.js) และฝ่ายบัญชี (accounting.js) มีตัวรีเฟรชของตัวเองแล้ว (ทุก 5 วินาทีเช่นกัน) · Dashboard ใช้ dashAuto ด้านบน
   var LIVE_PAGES = {
     purchasing: { p_mat: 1, p_poa: 1, p_ven: 1 }, safety: { s_find: 1, s_inc: 1, s_abn: 1 }, quality: { q_list: 1, q_test: 1, q_np: 1 },
-    rd: { r_np: 1, r_partner: 1 }, maintenance: { mt_rep: 1, mt_mac: 1, mt_pm: 1, mt_part: 1 }, graphic: { gd_label: 1, gd_ad: 1 }
+    rd: { r_np: 1, r_partner: 1 }, maintenance: { mt_rep: 1, mt_mac: 1, mt_pm: 1, mt_part: 1 }, graphic: { gd_label: 1, gd_ad: 1 }, logistics: { lg_card: 1, lg_item: 1 }
   };
   // มีอะไรที่ผู้ใช้พิมพ์ / เลือกค้างไว้ในหน้า (ค่าไม่ตรงกับตอนวาดหน้า) = ไม่วาดทับ
   function mainDirty() {
@@ -1076,7 +1076,7 @@
   window.matchMedia('(max-width: 1023px)').addEventListener('change', function () { navClose(); moreToggle(false); });
   function go(page) { state.page = page; renderNav(); renderPage(); window.scrollTo(0, 0); keepSave(); }
   // แผนกที่มีระบบงานแล้ว (โมดูล) — เช่น PUR = purchasing.js
-  function deptModule() { var m = state.dept && state.dept.module; return (m === 'purchasing' && window.PUR) || (m === 'safety' && window.SHE) || (m === 'hr' && window.HRM) || (m === 'accounting' && window.ACC) || (m === 'quality' && window.QAM) || (m === 'production' && window.PRDM) || (m === 'rd' && window.RDM) || (m === 'cost' && window.COSTM) || (m === 'sales' && window.SALESM) || (m === 'it' && window.ITM) || (m === 'maintenance' && window.MNTM) || (m === 'graphic' && window.GDM) || (m === 'executive' && window.EXEC) || null; }
+  function deptModule() { var m = state.dept && state.dept.module; return (m === 'purchasing' && window.PUR) || (m === 'safety' && window.SHE) || (m === 'hr' && window.HRM) || (m === 'accounting' && window.ACC) || (m === 'quality' && window.QAM) || (m === 'production' && window.PRDM) || (m === 'rd' && window.RDM) || (m === 'cost' && window.COSTM) || (m === 'sales' && window.SALESM) || (m === 'it' && window.ITM) || (m === 'maintenance' && window.MNTM) || (m === 'graphic' && window.GDM) || (m === 'logistics' && window.LOGM) || (m === 'executive' && window.EXEC) || null; }
 
   function renderPage() {
     xpShow();
@@ -1304,7 +1304,10 @@
     }).catch(function (e) { toast('สร้างไฟล์ Excel ไม่ได้: ' + (e && e.message || e)); }).then(function () { xpBusy(btn, false); });
   }
   function exportPdf() {
-    var btn = $('pdfBtn'), main = $('main'), box; xpBusy(btn, true);
+    var btn = $('pdfBtn'), main = $('main'), box;
+    var ownMod = deptModule(), ownPdf = ownMod && ownMod.exportPdf ? ownMod.exportPdf(state.page) : null;   // โมดูลสร้าง PDF ตามแบบฟอร์มเอง (เช่น สต๊อกการ์ด FM-WH-01-01 ของคลัง)
+    if (ownPdf) { xpBusy(btn, true); Promise.resolve(ownPdf).then(function () { xpBusy(btn, false); }); return; }
+    xpBusy(btn, true);
     Promise.all([xpLoad(XP_LIB.h2c, function () { return !!window.html2canvas; }), xpLoad(XP_LIB.pdf, function () { return !!(window.jspdf && window.jspdf.jsPDF); })]).then(function () {
       var t = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
       box = document.createElement('div'); box.className = 'xp-box';
@@ -1728,6 +1731,7 @@
 <script src="it.js?v=7"></script>
 <script src="mnt.js?v=3"></script>
 <script src="graphic.js?v=14"></script>
-<script src="executive.js?v=37"></script>
+<script src="logistics.js?v=1"></script>
+<script src="executive.js?v=38"></script>
 </body>
 </html>

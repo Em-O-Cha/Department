@@ -10,7 +10,7 @@ var RC_READ_ = {
   purLoad: 'own', purMoves: 'own', purReport: 'own', purStockReport: 'own', purPriceReport: 'own', purPriceHistory: 'own', purVendorMetrics: 'own', purVendorReport: 'own',
   sheLoad: 'own', sheChecks: 'own', sheMonthReport: 'own', sheFindingReport: 'own', sheDashboard: 'own', sheMonthly: 'own', sheDocs: 'own',
   hrLoad: 'own', hrPhotos: 'own', hrDailyLoad: 'own', hrDashboard: 'own', hrLeaves: 'own', hrTimeList: 'own', hrJobs: 'own',
-  qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
+  qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', logLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
   costLoad: 'all', execOverview: 'all', execDashboard: 'target', execPart: 'target'
 };
 // คำสั่งที่ไม่แก้ข้อมูล (ไม่ต้องเปลี่ยนตรา) นอกเหนือจาก RC_READ_
@@ -52,7 +52,7 @@ function rcTouch_(fn, args) {
 }
 function rcKey_(fn, deptKey, args) {
   var h = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, fn + '|' + JSON.stringify(args.slice(1)) + '|' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'));
-  return 'RC13_' + deptKey + '_' + h.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  return 'RC14_' + deptKey + '_' + h.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 function rcGet_(key, stamp) {
   try {

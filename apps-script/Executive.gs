@@ -16,7 +16,8 @@ var EXEC_BASE_ = { PUR: function (dept, from, to) { return purDashboard_(dept, f
   RD: function (dept, from, to) { return rdDashboard_(dept, from, to); },
   COST: function () { return costDashData_(); },
   MNT: function (dept, from, to) { return mntDashboard_(dept, from, to); },
-  GD: function (dept) { return gdDashData_(dept); } };
+  GD: function (dept) { return gdDashData_(dept); },
+  LOG: function (dept) { return logDashData_(dept); } };
 // ลำดับ = ลำดับที่แสดงในหน้า (บนลงล่าง)
 var EXEC_PARTS_ = {
   PUR: [['rises', function (dept, from, to) { return purPriceReport_(purReadBook_(dept), from, to); }],

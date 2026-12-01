@@ -48,7 +48,7 @@ var DEPARTMENTS = [
     menus: ['อุบัติเหตุ / เหตุการณ์เกือบเกิด', 'ตรวจความปลอดภัย', 'อบรมความปลอดภัย', 'ของเสีย / สิ่งแวดล้อม'] },
   { key: 'LOG',  name: 'ขนส่งและคลัง',       en: 'Logistics & Warehouse', color: '#db2777',
     sheetId: '', ownerEmail: '', appUrl: '',
-    menus: ['รับสินค้าเข้าคลัง', 'จ่ายสินค้า / ส่งของ', 'ตารางรถขนส่ง', 'สินค้าคงคลัง'] },
+    menus: ['สต๊อกการ์ด (FM-WH-01-01)', 'รับเข้า / จ่ายออก', 'นำเข้าไฟล์ Excel', 'ดาวน์โหลด Excel / PDF'] },   // ระบบสต๊อกการ์ด (Log.gs, ผู้ใช้ขอ 1/12/69)
   // ต้นทุนสินค้า (COST) — การ์ดแยกอีกครั้ง (ผู้ใช้ขอ 24/11/69): รหัสผ่านของตัวเอง · ข้อมูลต้นทุนเก็บในชีตของ RD · ราคาวัตถุดิบดึงจากจัดซื้อ & สต๊อก (Cost.gs)
   { key: 'COST', name: 'ต้นทุนสินค้า',        en: 'Product Costing',     color: '#dc2626',
     sheetId: '', ownerEmail: '', appUrl: '',
@@ -163,7 +163,7 @@ function findDept_(key) {
 }
 
 // โมดูลที่ทำแล้วของแต่ละแผนก (หน้าเว็บสร้างเมนูตามโมดูล) — ยังไม่มี = เมนูตัวอย่าง
-var DEPT_MODULES_ = { HR: 'hr', ACC: 'accounting', PUR: 'purchasing', QA: 'quality', SHE: 'safety', PROD: 'production', RD: 'rd', COST: 'cost', SALES: 'sales', IT: 'it', MNT: 'maintenance', GD: 'graphic', EXEC: 'executive' };
+var DEPT_MODULES_ = { HR: 'hr', ACC: 'accounting', PUR: 'purchasing', QA: 'quality', SHE: 'safety', PROD: 'production', RD: 'rd', COST: 'cost', SALES: 'sales', IT: 'it', MNT: 'maintenance', GD: 'graphic', LOG: 'logistics', EXEC: 'executive' };
 function deptView_(d) {
   return { key: d.key, name: d.name, en: d.en, color: d.color, menus: d.menus.slice(), ownerEmail: d.ownerEmail || '', module: DEPT_MODULES_[d.key] || '' };
 }
