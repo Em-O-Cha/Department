@@ -30,7 +30,7 @@ function apiFunctions_() {
     sheSaveArea: sheSaveArea, sheSaveSettings: sheSaveSettings, sheMonthReport: sheMonthReport, sheFindingReport: sheFindingReport,
     sheDashboard: sheDashboard, sheLog: sheLog,
     // เซ็นรับทราบรายงานสิ่งผิดปกติทาง LINE (SheLine.gs, 2/12/69) · sheAbView = หน้าเอกสารสาธารณะ (ลิงก์มีลายเซ็นดิจิทัล)
-    sheLineInfo: sheLineInfo, sheSetLineToken: sheSetLineToken, sheAbSavePerson: sheAbSavePerson, sheAbRegCode: sheAbRegCode, sheAbUnlink: sheAbUnlink, sheAbChangePerson: sheAbChangePerson, sheAbReset: sheAbReset, sheAbSaveSig: sheAbSaveSig, sheAbSigImgs: sheAbSigImgs, sheAbSend: sheAbSend, sheAbSeen: sheAbSeen, sheAbView: sheAbView,
+    sheLineInfo: sheLineInfo, sheSetLineToken: sheSetLineToken, sheAbSavePerson: sheAbSavePerson, sheAbRegCode: sheAbRegCode, sheAbUnlink: sheAbUnlink, sheAbChangePerson: sheAbChangePerson, sheAbReset: sheAbReset, sheAbSheSig: sheAbSheSig, sheAbSaveSig: sheAbSaveSig, sheAbSigImgs: sheAbSigImgs, sheAbSend: sheAbSend, sheAbSeen: sheAbSeen, sheAbView: sheAbView,
     // ฝ่ายบุคคล (Hr.gs)
     hrLoad: hrLoad, hrPhotos: hrPhotos, hrSaveEmp: hrSaveEmp, hrDeleteEmp: hrDeleteEmp, hrSaveDoc: hrSaveDoc, hrSaveLeave: hrSaveLeave,
     hrSaveTraining: hrSaveTraining, hrSaveDisc: hrSaveDisc, hrDeleteRow: hrDeleteRow, hrUploadFile: hrUploadFile, hrRemoveFile: hrRemoveFile,

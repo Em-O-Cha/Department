@@ -708,17 +708,19 @@
     if (sg.owner && sg.owner.slot && own && sg.owner.slot !== own) notes.push(sg.owner.at ? 'เจ้าของพื้นที่ ' + sg.owner.slot + ' เซ็นไปแล้ว แต่ตอนนี้รายงานเป็นอาคาร ' + own + ' — กด "แก้ไข / ขอเซ็นใหม่" เพื่อส่งให้เจ้าของพื้นที่ ' + own : 'ส่งให้เจ้าของพื้นที่ ' + sg.owner.slot + ' ไว้ แต่ตอนนี้รายงานเป็นอาคาร ' + own + ' — กด "ส่งซ้ำ" เพื่อส่งให้เจ้าของพื้นที่ ' + own);
     else if (info && sg.owner && !sg.owner.at && sg.owner.sentAt && own && pp(own).name && sg.owner.name && pp(own).name !== sg.owner.name) notes.push('เจ้าของพื้นที่ ' + own + ' เปลี่ยนเป็น ' + pp(own).name + ' แล้ว — กด "ส่งซ้ำ" เพื่อส่งให้คนใหม่');
     if (info && sg.mgr && !sg.mgr.at && sg.mgr.sentAt && pp('mgr').name && sg.mgr.name && pp('mgr').name !== sg.mgr.name) notes.push('ผู้จัดการเปลี่ยนเป็น ' + pp('mgr').name + ' แล้ว — กด "ส่งซ้ำ" เพื่อส่งให้คนใหม่');
-    var hist = (sg.hist || []).filter(function (h) { return h.stage !== 'she'; });
+    if (info && sg.she && sg.she.at && pp('she').sig && sg.she.sig && sg.she.sig !== pp('she').sig) notes.push('ลายเซ็น จป. ในรายงานนี้ไม่ใช่ลายเซ็นล่าสุด — กด "แก้ไขลายเซ็น จป." เพื่อใช้ลายเซ็นใหม่');
+    var hist = sg.hist || [];
     var btns = (canOwner ? '<button type="button" class="btn btn-sm ' + (signSt(x, 'owner') ? 'btn-line' : 'btn-primary') + '" data-absend="owner">📨 ' + (signSt(x, 'owner') ? 'ส่งซ้ำให้เจ้าของพื้นที่ ' : 'ส่งให้เจ้าของพื้นที่ ') + own + ' เซ็นรับทราบ</button>' : '')
       + (canMgr ? '<button type="button" class="btn btn-sm ' + (signSt(x, 'mgr') ? 'btn-line' : 'btn-primary') + '" data-absend="mgr">📨 ' + (signSt(x, 'mgr') ? 'ส่งซ้ำให้ผู้จัดการ' : 'ส่งให้ผู้จัดการเซ็นรับทราบ') + '</button>' : '')
       + (canReset ? '<button type="button" class="btn btn-sm btn-line" data-abreset="1">✏️ แก้ไข / ขอเซ็นใหม่</button>' : '')
+      + (sg.she && sg.she.at ? '<button type="button" class="btn btn-sm btn-line" data-abshe="1">✍️ แก้ไขลายเซ็น จป.</button>' : '')
       + '<button type="button" class="btn btn-sm btn-line" data-abdoc="1">📄 ดูเอกสาร / พิมพ์</button>';
     return (sg.back ? '<div class="sabback">📨 ' + esc((sg[sg.back] || {}).name || '') + ' (' + (sg.back === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่') + ') เซ็นรับทราบกลับมาแล้ว' + (sg.back === 'owner' ? ' — ส่งต่อให้ผู้จัดการได้เลย' : ' — ครบ 3 ลายเซ็น') + '</div>' : '')
       + '<div class="sabsteps">' + row(1, 'จป.วิชาชีพ', sg.she, 'she', true) + row(2, 'เจ้าของพื้นที่' + (own ? ' ' + own : ''), sg.owner, own) + row(3, 'ผู้จัดการ', sg.mgr, 'mgr') + '</div>'
       + notes.map(function (t) { return '<div class="sabwarn">⚠ ' + esc(t) + '</div>'; }).join('')
       + '<div class="sabbtns">' + btns + '</div><div id="abReset"></div><p class="muted" style="margin:6px 0 0;font-size:12.5px">กดส่งแล้วระบบบันทึกข้อมูลที่แก้ในฟอร์มให้ก่อน · แก้รายงานหลังเซ็นแล้ว หรือเปลี่ยนเจ้าของพื้นที่ → กด "แก้ไข / ขอเซ็นใหม่" · ตั้งชื่อ / LINE / ลายเซ็นได้ที่เมนู "LINE เซ็นรับทราบ"</p>'
       + (hist.length ? '<details class="sabhist"><summary>ประวัติลายเซ็นเดิม (' + hist.length + ')</summary>' + hist.slice().reverse().map(function (h) {
-        return '<div><b>' + (h.stage === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่ ' + esc(h.slot || '')) + ' · ' + esc(h.name || '-') + '</b><small>' + (h.at ? 'เซ็นแล้ว ' + thDate(h.at) : 'ส่งแล้ว ' + thDate(h.sentAt) + ' (ยังไม่เซ็น)') + ' → ขอเซ็นใหม่ ' + thDate(h.resetAt) + (h.reason ? ' · เหตุผล: ' + esc(h.reason) : '') + '</small></div>';
+        return '<div><b>' + (h.stage === 'mgr' ? 'ผู้จัดการ' : h.stage === 'she' ? 'จป.วิชาชีพ' : 'เจ้าของพื้นที่ ' + esc(h.slot || '')) + ' · ' + esc(h.name || '-') + '</b><small>' + (h.at ? 'เซ็นแล้ว ' + thDate(h.at) : 'ส่งแล้ว ' + thDate(h.sentAt) + ' (ยังไม่เซ็น)') + ' → ขอเซ็นใหม่ ' + thDate(h.resetAt) + (h.reason ? ' · เหตุผล: ' + esc(h.reason) : '') + '</small></div>';
       }).join('') + '</details>' : '');
   }
   function abnormals() {
@@ -824,6 +826,7 @@
           if (!$('abSign')) return;
           on('[data-absend]', 'click', function (el) { x._b = picked('abB')[0] || x.building; abSend(x, el.getAttribute('data-absend'), redrawSign, saveNow); }, $('abSign'));
           on('[data-abreset]', 'click', resetPanel, $('abSign'));
+          on('[data-abshe]', 'click', sheSigFix, $('abSign'));
           on('[data-abdoc]', 'click', function () { closeModal(); H.q.rep = 'ab'; H.q.abId = x.id; go('s_rep'); }, $('abSign'));
         };
         // ขอเซ็นใหม่ (ผู้ใช้ขอ 2/12/69): บันทึกข้อมูลที่แก้ → ล้างลายเซ็น → ส่งทาง LINE ใหม่
@@ -854,6 +857,39 @@
               });
             }).catch(onServerError);
           });
+        };
+        // แก้ไขลายเซ็น จป. ในรายงาน (ผู้ใช้ขอ 2/12/69): ใช้ลายเซ็นล่าสุดจากการตั้งค่า หรืออัปโหลดใหม่ตรงนี้
+        var sheSigFix = function () {
+          var cur = H.lineInfo && H.lineInfo.people.she, g = (x.sign || {}).she || {};
+          var apply = function () {
+            return call('sheAbSheSig', state.token, x.id).then(function (r) {
+              if (!r.ok) return toast(r.error);
+              if (r.abnormal) { abReplace(r.abnormal); redrawSign(r.abnormal); }
+              toast(r.count ? 'เปลี่ยนลายเซ็น จป. ในรายงานนี้แล้ว' : 'รายงานนี้ใช้ลายเซ็นล่าสุดอยู่แล้ว');
+            });
+          };
+          var upload = function () {
+            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+            inp.addEventListener('change', function () {
+              var f = inp.files && inp.files[0]; if (!f) return;
+              cleanSig(f).then(function (b64) {
+                if (!b64) return toast('อ่านรูปลายเซ็นไม่ได้ — ถ่ายบนกระดาษขาว ให้เห็นเส้นชัด ๆ');
+                return call('sheAbSaveSig', state.token, 'she', b64).then(function (q) {
+                  if (!q || !q.ok) return toast((q && q.error) || 'บันทึกลายเซ็นไม่สำเร็จ');
+                  H.lineInfo = q; H.sigImg = H.sigImg || {}; H.sigImg[q.people.she.sig] = 'data:image/png;base64,' + b64;
+                  return apply().then(function () { if (q.sheOld > 1) askAllShe(q.sheOld - 1); });
+                });
+              }).catch(onServerError);
+            });
+            inp.click();
+          };
+          if (cur && cur.sig && g.sig && cur.sig !== g.sig) {
+            ask({ title: 'ใช้ลายเซ็น จป. ล่าสุดในรายงานนี้?', text: 'ลายเซ็นในรายงานนี้เป็นของเดิม' + (g.name ? ' (' + g.name + ')' : '') + ' · จะเปลี่ยนเป็นลายเซ็นล่าสุดของ ' + (cur.name || 'จป.') + ' · ลายเซ็นเจ้าของพื้นที่ / ผู้จัดการไม่เปลี่ยน · ถ้าต้องการรูปลายเซ็นใหม่อีก กดปุ่ม "แก้ไขลายเซ็น จป." อีกครั้งหลังจากนี้', ok: 'ใช้ลายเซ็นล่าสุด', tone: 'info' })
+              .then(function (y) { if (y) apply().catch(onServerError); });
+          } else {
+            ask({ title: 'อัปโหลดลายเซ็น จป. ใหม่?', text: 'เลือกรูปลายเซ็น (ถ่ายบนกระดาษขาว ระบบลบพื้นขาวให้) → ใช้กับรายงานนี้ และเป็นลายเซ็น จป. สำหรับรายงานต่อไป · ลายเซ็นเจ้าของพื้นที่ / ผู้จัดการไม่เปลี่ยน', ok: 'เลือกรูปลายเซ็น', tone: 'info' })
+              .then(function (y) { if (y) upload(); });
+          }
         };
         ownHint(); bindSign();
         lineInfo().then(function () { ownHint(); if ($('abSign')) { $('abSign').innerHTML = signBoxHtml(x); bindSign(); } }).catch(function () {});
@@ -1740,11 +1776,18 @@
       cleanSig(f).then(function (b64) {
         if (!b64) return toast('อ่านรูปลายเซ็นไม่ได้ — ถ่ายบนกระดาษขาว ให้เห็นเส้นชัด ๆ');
         H.sigImg = H.sigImg || {};
-        call('sheAbSaveSig', state.token, k, b64).then(function (q) { if (q && q.ok) { H.sigImg[q.people[k].sig] = 'data:image/png;base64,' + b64; toast('บันทึกลายเซ็นแล้ว'); } upd(q); }).catch(onServerError);
+        call('sheAbSaveSig', state.token, k, b64).then(function (q) { if (q && q.ok) { H.sigImg[q.people[k].sig] = 'data:image/png;base64,' + b64; toast('บันทึกลายเซ็นแล้ว'); } upd(q); if (q && q.sheOld) askAllShe(q.sheOld); }).catch(onServerError);
       });
     }, root);
     on('[data-lnlink]', 'click', function (el) { lnLinkDialog(el.getAttribute('data-lnlink')); }, root);
     on('[data-lnchg]', 'click', function (el) { lnChangeDialog(el.getAttribute('data-lnchg')); }, root);
+  }
+  // ลายเซ็น จป. เปลี่ยน → ถามว่าจะเปลี่ยนในรายงานที่เซ็นไปแล้วด้วยไหม
+  function askAllShe(n) {
+    ask({ title: 'เปลี่ยนลายเซ็น จป. ในรายงานเดิมด้วยไหม?', text: 'มีรายงาน ' + n + ' ฉบับที่ใช้ลายเซ็น จป. เดิม · กด "เปลี่ยนทั้งหมด" เพื่อใช้ลายเซ็นใหม่ (ลายเซ็นเจ้าของพื้นที่ / ผู้จัดการไม่เปลี่ยน) · หรือ "ไม่ต้อง" ให้รายงานเดิมคงลายเซ็นเดิม', ok: 'เปลี่ยนทั้งหมด ' + n + ' ฉบับ', cancel: 'ไม่ต้อง', tone: 'info' }).then(function (y) {
+      if (!y) return;
+      call('sheAbSheSig', state.token, '*').then(function (r) { if (!r.ok) return toast(r.error); toast('เปลี่ยนลายเซ็น จป. แล้ว ' + r.count + ' ฉบับ'); H.load().catch(function () {}); }).catch(onServerError);
+    });
   }
   // เปลี่ยนตัวคน (ผู้ใช้ขอ 2/12/69): ชื่อใหม่ → ล้าง LINE + ลายเซ็นคนเดิม → ผูก LINE คนใหม่ → อัปโหลดลายเซ็นคนใหม่
   function lnChangeDialog(k) {

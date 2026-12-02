@@ -306,7 +306,9 @@ function sheAbSaveSig(token, slot, b64) {
   shePeopleSave_(people);
   var ids = sheSigIds_(); ids.push(f.getId()); props_().setProperty('SHE_AB_SIGIDS', JSON.stringify(ids.slice(-200)));
   purLogWrite_(sheBook_(dept), 'อัปโหลดลายเซ็น', 'she_settings', slot, SHE_AB_ROLE_[slot] + ' · ' + people[slot].name);
-  return sheLineInfo(token);
+  var out = sheLineInfo(token);
+  if (slot === 'she') { try { out.sheOld = sheAbSheOld_(sheBook_(dept), f.getId()).length; } catch (e) {} }
+  return out;
 }
 function sheSigData_(id) {
   if (!id || sheSigIds_().indexOf(id) < 0) return '';
@@ -373,6 +375,35 @@ function sheAbReset(token, id, stage, reason) {
     purWrite_(ss, 'she_abnormal', row);
     purLogWrite_(ss, 'ขอเซ็นรับทราบใหม่', 'she_abnormal', row.id, row.code + ' · ' + (stage === 'owner' ? 'เริ่มใหม่ทั้งหมด' : 'เฉพาะผู้จัดการ') + ' · ' + reason);
     return { ok: true, abnormal: sheAbOut_(row) };
+  });
+}
+// รายงานที่ลายเซ็น จป. ในเอกสาร ไม่ใช่ลายเซ็น จป. ปัจจุบัน
+function sheAbSheOld_(ss, cur) {
+  sheRegister_();
+  return purRead_(ss, 'she_abnormal').filter(function (r) { var g = sheAbSignOf_(r).she; return g && g.at && g.sig && g.sig !== cur; });
+}
+// เปลี่ยนลายเซ็น จป. ในรายงาน (ผู้ใช้ขอ 2/12/69) — ใช้ลายเซ็น จป. ปัจจุบันจากเมนู "LINE เซ็นรับทราบ"
+// id = รหัสรายงาน หรือ '*' = ทุกฉบับที่ใช้ลายเซ็นเดิม · ไม่ล้างลายเซ็นเจ้าของพื้นที่ / ผู้จัดการ · ลายเซ็นเดิมเก็บใน sign.hist
+function sheAbSheSig(token, id) {
+  var dept = requireShe_(token), she = shePeople_().she;
+  if (!she.sig) return { ok: false, error: 'ยังไม่มีลายเซ็น จป.วิชาชีพ — อัปโหลดในเมนู "LINE เซ็นรับทราบ" ก่อน' };
+  return purLocked_(function () {
+    var ss = sheBook_(dept), now = purNow_(), n = 0, last = null;
+    var rows = id === '*' ? sheAbSheOld_(ss, she.sig) : purRead_(ss, 'she_abnormal').filter(function (x) { return x.id === id; });
+    if (id !== '*' && !rows.length) return { ok: false, error: 'ไม่พบรายงาน' };
+    rows.forEach(function (row) {
+      var sign = sheAbSignOf_(row), g = sign.she;
+      if (!g || !g.at) return;
+      if (g.sig === she.sig && g.name === she.name) return;
+      var hist = Array.isArray(sign.hist) ? sign.hist : [];
+      hist.push({ stage: 'she', slot: 'she', name: g.name || '', sig: g.sig || '', at: g.at, resetAt: now, reason: 'เปลี่ยนลายเซ็น จป.' });
+      sign.hist = hist.slice(-30);
+      sign.she = { name: she.name, sig: she.sig, at: g.name === she.name ? g.at : now };
+      row.sign = JSON.stringify(sign); row.updatedAt = now;
+      purWrite_(ss, 'she_abnormal', row); n++; last = row;
+    });
+    if (n) purLogWrite_(ss, 'เปลี่ยนลายเซ็น จป. ในรายงาน', 'she_abnormal', id === '*' ? '' : id, n + ' ฉบับ · ' + she.name);
+    return { ok: true, count: n, abnormal: id !== '*' && last ? sheAbOut_(last) : (id !== '*' ? sheAbOut_(rows[0]) : null) };
   });
 }
 // จป. เปิดดูเอกสารที่กลับมาแล้ว → ล้างป้ายแจ้งเตือนในหน้าเว็บ
