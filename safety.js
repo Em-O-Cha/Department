@@ -678,15 +678,18 @@
     renderNav();
   }
   // ส่งขอเซ็นรับทราบ (stage = owner | mgr) — ใช้ข้อมูลที่บันทึกแล้ว
-  function abSend(x, stage, done) {
-    var info = H.lineInfo, slot = stage === 'mgr' ? 'mgr' : x.building, p = info && info.people[slot];
+  function abSend(x, stage, done, pre) {
+    var info = H.lineInfo, slot = stage === 'mgr' ? 'mgr' : (x._b || x.building), p = info && info.people[slot];
     var who = (p && p.name) || (stage === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่ ' + slot);
     var again = signSt(x, stage) === 'wait';
     ask({ title: (again ? 'ส่งซ้ำให้ ' : 'ส่งให้ ') + who + ' เซ็นรับทราบ?', text: 'ส่งการ์ด "แบบรายงานสิ่งผิดปกติ ' + x.code + '" ทาง LINE · ลายเซ็น จป.วิชาชีพ ใส่ในเอกสารให้แล้ว · ' + who + ' กด "รับทราบ & เซ็นชื่อ" ในการ์ดได้เลย', ok: again ? 'ส่งซ้ำ' : 'ส่งทาง LINE', tone: 'info' }).then(function (y) {
       if (!y) return;
-      call('sheAbSend', state.token, x.id, stage).then(function (r) {
-        if (!r.ok) return ask({ title: 'ส่งไม่สำเร็จ', text: r.error, ok: 'ตกลง', cancel: false, tone: 'warn' });
-        abReplace(r.abnormal); toast('ส่งให้ ' + (r.to || who) + ' ทาง LINE แล้ว'); if (done) done(r.abnormal);
+      (pre ? pre() : Promise.resolve(true)).then(function (okSaved) {
+        if (!okSaved) return;
+        return call('sheAbSend', state.token, x.id, stage).then(function (r) {
+          if (!r.ok) return ask({ title: 'ส่งไม่สำเร็จ', text: r.error, ok: 'ตกลง', cancel: false, tone: 'warn' });
+          abReplace(r.abnormal); toast('ส่งให้ ' + (r.to || who) + ' ทาง LINE แล้ว'); if (done) done(r.abnormal);
+        });
       }).catch(onServerError);
     });
   }
@@ -700,12 +703,23 @@
       return '<div class="sabstep ' + v + '"><span class="n">' + (v === 'ok' ? '✓' : n) + '</span><div><b>' + role + (name ? ' · ' + esc(name) : '') + '</b><small>' + esc(stt) + (warn && v !== 'ok' ? ' · <em>⚠ ' + esc(warn) + '</em>' : '') + '</small></div></div>';
     };
     var canOwner = own && !(sg.owner && sg.owner.at), canMgr = sg.owner && sg.owner.at && !(sg.mgr && sg.mgr.at);
+    var canReset = (sg.owner && sg.owner.at) || (sg.mgr && (sg.mgr.at || sg.mgr.sentAt));
+    var notes = [];   // ผู้ใช้ขอ 2/12/69: เปลี่ยนเจ้าของพื้นที่ / แก้ไขหลังเซ็นแล้ว
+    if (sg.owner && sg.owner.slot && own && sg.owner.slot !== own) notes.push(sg.owner.at ? 'เจ้าของพื้นที่ ' + sg.owner.slot + ' เซ็นไปแล้ว แต่ตอนนี้รายงานเป็นอาคาร ' + own + ' — กด "แก้ไข / ขอเซ็นใหม่" เพื่อส่งให้เจ้าของพื้นที่ ' + own : 'ส่งให้เจ้าของพื้นที่ ' + sg.owner.slot + ' ไว้ แต่ตอนนี้รายงานเป็นอาคาร ' + own + ' — กด "ส่งซ้ำ" เพื่อส่งให้เจ้าของพื้นที่ ' + own);
+    else if (info && sg.owner && !sg.owner.at && sg.owner.sentAt && own && pp(own).name && sg.owner.name && pp(own).name !== sg.owner.name) notes.push('เจ้าของพื้นที่ ' + own + ' เปลี่ยนเป็น ' + pp(own).name + ' แล้ว — กด "ส่งซ้ำ" เพื่อส่งให้คนใหม่');
+    if (info && sg.mgr && !sg.mgr.at && sg.mgr.sentAt && pp('mgr').name && sg.mgr.name && pp('mgr').name !== sg.mgr.name) notes.push('ผู้จัดการเปลี่ยนเป็น ' + pp('mgr').name + ' แล้ว — กด "ส่งซ้ำ" เพื่อส่งให้คนใหม่');
+    var hist = (sg.hist || []).filter(function (h) { return h.stage !== 'she'; });
     var btns = (canOwner ? '<button type="button" class="btn btn-sm ' + (signSt(x, 'owner') ? 'btn-line' : 'btn-primary') + '" data-absend="owner">📨 ' + (signSt(x, 'owner') ? 'ส่งซ้ำให้เจ้าของพื้นที่ ' : 'ส่งให้เจ้าของพื้นที่ ') + own + ' เซ็นรับทราบ</button>' : '')
       + (canMgr ? '<button type="button" class="btn btn-sm ' + (signSt(x, 'mgr') ? 'btn-line' : 'btn-primary') + '" data-absend="mgr">📨 ' + (signSt(x, 'mgr') ? 'ส่งซ้ำให้ผู้จัดการ' : 'ส่งให้ผู้จัดการเซ็นรับทราบ') + '</button>' : '')
+      + (canReset ? '<button type="button" class="btn btn-sm btn-line" data-abreset="1">✏️ แก้ไข / ขอเซ็นใหม่</button>' : '')
       + '<button type="button" class="btn btn-sm btn-line" data-abdoc="1">📄 ดูเอกสาร / พิมพ์</button>';
     return (sg.back ? '<div class="sabback">📨 ' + esc((sg[sg.back] || {}).name || '') + ' (' + (sg.back === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่') + ') เซ็นรับทราบกลับมาแล้ว' + (sg.back === 'owner' ? ' — ส่งต่อให้ผู้จัดการได้เลย' : ' — ครบ 3 ลายเซ็น') + '</div>' : '')
       + '<div class="sabsteps">' + row(1, 'จป.วิชาชีพ', sg.she, 'she', true) + row(2, 'เจ้าของพื้นที่' + (own ? ' ' + own : ''), sg.owner, own) + row(3, 'ผู้จัดการ', sg.mgr, 'mgr') + '</div>'
-      + '<div class="sabbtns">' + btns + '</div><p class="muted" style="margin:6px 0 0;font-size:12.5px">ส่งข้อมูลที่บันทึกไว้แล้ว — ถ้าแก้ไขรายงาน กดบันทึกก่อนส่ง · ตั้งชื่อ / LINE / ลายเซ็นได้ที่เมนู "LINE เซ็นรับทราบ"</p>';
+      + notes.map(function (t) { return '<div class="sabwarn">⚠ ' + esc(t) + '</div>'; }).join('')
+      + '<div class="sabbtns">' + btns + '</div><div id="abReset"></div><p class="muted" style="margin:6px 0 0;font-size:12.5px">กดส่งแล้วระบบบันทึกข้อมูลที่แก้ในฟอร์มให้ก่อน · แก้รายงานหลังเซ็นแล้ว หรือเปลี่ยนเจ้าของพื้นที่ → กด "แก้ไข / ขอเซ็นใหม่" · ตั้งชื่อ / LINE / ลายเซ็นได้ที่เมนู "LINE เซ็นรับทราบ"</p>'
+      + (hist.length ? '<details class="sabhist"><summary>ประวัติลายเซ็นเดิม (' + hist.length + ')</summary>' + hist.slice().reverse().map(function (h) {
+        return '<div><b>' + (h.stage === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่ ' + esc(h.slot || '')) + ' · ' + esc(h.name || '-') + '</b><small>' + (h.at ? 'เซ็นแล้ว ' + thDate(h.at) : 'ส่งแล้ว ' + thDate(h.sentAt) + ' (ยังไม่เซ็น)') + ' → ขอเซ็นใหม่ ' + thDate(h.resetAt) + (h.reason ? ' · เหตุผล: ' + esc(h.reason) : '') + '</small></div>';
+      }).join('') + '</details>' : '');
   }
   function abnormals() {
     var q = H.q, rows = H.data.abnormals || [];
@@ -756,6 +770,25 @@
       }, $('g_ab'));
     }
     var picked = function (name) { return Array.prototype.map.call(document.querySelectorAll('#mBody input[name="' + name + '"]:checked'), function (i) { return i.value; }); };
+    function abPayload() {
+      var res = picked('abRes')[0] || '';
+      return { id: x.id || '', reportDate: v('abDate'), reporter: v('abRep'), reporterDept: v('abRDept'), building: picked('abB')[0] || '', buildingOther: v('abBO'),
+        spot: v('abSpot'), topics: picked('abT'), topicOther: v('abTO'), detail: v('abDet'), initial: picked('abI'), initialNote: v('abIN'), responsible: v('abResp'), fixPlan: v('abPlan'),
+        dueDate: v('abDue'), doneDate: v('abDone'), result: res, verifier: v('abVer'), verifyDate: v('abVD') || (res ? H.data.today : '') };
+    }
+    // บันทึกข้อมูลในฟอร์มโดยไม่ปิดหน้าต่าง (ก่อนส่ง LINE / ขอเซ็นใหม่) → true = บันทึกแล้ว
+    function saveNow() {
+      if (picked('abRes')[0] && !v('abVer')) { $('abVer').focus(); toast('ใส่ชื่อผู้ตรวจสอบก่อนปิดรายงาน'); return Promise.resolve(false); }
+      return call('sheSaveAbnormal', state.token, abPayload()).then(function (r) {
+        if (!r.ok) { ask({ title: 'บันทึกรายงานไม่สำเร็จ', text: r.error, ok: 'ตกลง', cancel: false, tone: 'warn' }); return false; }
+        return uploadAll(pend.map(function (p) { return ['abnormal', r.abnormal.id, 'files', p]; })).then(function (fails) {
+          var a = r.abnormal;
+          if (pend.length) { pend = []; return call('sheLoad', state.token).then(function (d) { var f = d && d.abnormals && d.abnormals.filter(function (y) { return y.id === a.id; })[0]; if (f) a = f; }).catch(function () {}).then(function () { return a; }); }
+          if (fails) toast('อัปโหลดรูปไม่สำเร็จ ' + fails + ' รูป');
+          return a;
+        }).then(function (a) { var keepSign = x.sign; Object.assign(x, a); if (!a.sign) x.sign = keepSign; abReplace(a); gallery(); return true; });
+      });
+    }
     wide({
       icon: 'warn', title: isNew ? 'แจ้งสิ่งผิดปกติ' : 'รายงานสิ่งผิดปกติ ' + x.code, sub: 'แบบรายงานสิ่งผิดปกติ · ABNORMALITY REPORT',
       body: '<div class="pform">' + (isNew ? '<div class="pf"><label>เลขที่รายงาน</label><input value="ระบบออกเลขให้เมื่อบันทึก" disabled></div>' : '<div class="pf"><label>เลขที่รายงาน</label><input value="' + esc(x.code) + '" disabled></div>')
@@ -786,10 +819,41 @@
             ? '👤 เจ้าของพื้นที่ ' + b + ': <b>' + esc(p.name) + '</b> · ' + (p.linked ? '<span class="ok">LINE ✓</span>' : '<span class="warn2">ยังไม่ผูก LINE</span>') + (p.sig ? '' : ' · <span class="warn2">ยังไม่มีลายเซ็น</span>')
             : '<span class="warn2">ยังไม่ได้ตั้งชื่อเจ้าของพื้นที่ ' + b + '</span> — ตั้งได้ที่เมนู "LINE เซ็นรับทราบ"';
         };
+        var redrawSign = function (a) { if (a) { Object.assign(x, a); delete x._b; } if ($('abSign')) { $('abSign').innerHTML = signBoxHtml(x); bindSign(); } };
         var bindSign = function () {
           if (!$('abSign')) return;
-          on('[data-absend]', 'click', function (el) { abSend(x, el.getAttribute('data-absend'), function (a) { x.sign = a.sign; $('abSign').innerHTML = signBoxHtml(x); bindSign(); }); }, $('abSign'));
+          on('[data-absend]', 'click', function (el) { x._b = picked('abB')[0] || x.building; abSend(x, el.getAttribute('data-absend'), redrawSign, saveNow); }, $('abSign'));
+          on('[data-abreset]', 'click', resetPanel, $('abSign'));
           on('[data-abdoc]', 'click', function () { closeModal(); H.q.rep = 'ab'; H.q.abId = x.id; go('s_rep'); }, $('abSign'));
+        };
+        // ขอเซ็นใหม่ (ผู้ใช้ขอ 2/12/69): บันทึกข้อมูลที่แก้ → ล้างลายเซ็น → ส่งทาง LINE ใหม่
+        var resetPanel = function () {
+          var sg = x.sign || {}, box = $('abReset'); if (!box) return;
+          var b = picked('abB')[0] || '', ownNow = AB_OWN.indexOf(b) >= 0 ? b : '', p = ownNow && H.lineInfo ? H.lineInfo.people[ownNow] : null;
+          var opt = function (val, t, sub, on2) { return '<label class="sabropt"><input type="radio" name="abRst" value="' + val + '"' + (on2 ? ' checked' : '') + '><span><b>' + t + '</b><small>' + sub + '</small></span></label>'; };
+          box.innerHTML = '<div class="sabreset"><b>✏️ แก้ไข / ขอเซ็นรับทราบใหม่</b><p class="muted">ใช้เมื่อข้อมูลในรายงานผิด หรือเปลี่ยนเจ้าของพื้นที่ · แก้ข้อมูลในฟอร์มด้านบนได้เลย ระบบบันทึกให้ก่อน · ลายเซ็นเดิมเก็บไว้ในประวัติ</p>'
+            + opt('owner', 'เริ่มเซ็นใหม่ตั้งแต่เจ้าของพื้นที่', 'ล้างลายเซ็นทั้ง 3 ช่อง แล้วส่งให้เจ้าของพื้นที่' + (ownNow ? ' ' + ownNow + (p && p.name ? ' (' + esc(p.name) + ')' : '') : '') + ' ใหม่ · จป. ใส่ลายเซ็นให้อีกครั้ง', true)
+            + (sg.mgr && (sg.mgr.at || sg.mgr.sentAt) ? opt('mgr', 'ขอเซ็นใหม่เฉพาะผู้จัดการ', 'ลายเซ็นเจ้าของพื้นที่คงไว้ · ใช้เมื่อเปลี่ยนผู้จัดการ หรือผู้จัดการขอแก้', false) : '')
+            + (ownNow ? '' : '<div class="sabwarn">⚠ เลือกอาคาร G1–G5 ในข้อ 2 ก่อน</div>')
+            + '<div class="pf full"><label for="abRstWhy">เหตุผลที่ขอเซ็นใหม่ *</label><textarea id="abRstWhy" rows="2" placeholder="เช่น แก้รายละเอียดผิด / เปลี่ยนเจ้าของพื้นที่"></textarea></div>'
+            + '<label class="sabsendnow"><input type="checkbox" id="abRstSend" checked> ส่งทาง LINE ให้เซ็นใหม่ทันที</label>'
+            + '<p class="muted" style="font-size:12.5px;margin:4px 0 0">เปลี่ยนตัวเจ้าของพื้นที่ / ผู้จัดการ (ชื่อ · LINE · ลายเซ็น) ได้ที่เมนู "LINE เซ็นรับทราบ" → ปุ่ม "เปลี่ยนเป็นคนใหม่"</p>'
+            + '<div class="sabbtns"><button type="button" class="btn btn-sm btn-line" id="abRstNo">ยกเลิก</button><button type="button" class="btn btn-sm btn-primary" id="abRstGo">บันทึก & ขอเซ็นใหม่</button></div></div>';
+          box.querySelector('.sabreset').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          $('abRstNo').addEventListener('click', function () { box.innerHTML = ''; });
+          $('abRstGo').addEventListener('click', function () {
+            var why = $('abRstWhy').value.trim(), stage = (box.querySelector('input[name="abRst"]:checked') || {}).value || 'owner', send = $('abRstSend').checked;
+            if (!why) { $('abRstWhy').classList.add('bad'); $('abRstWhy').focus(); return toast('ใส่เหตุผลที่ขอเซ็นใหม่'); }
+            var btn = $('abRstGo'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> กำลังบันทึก…';
+            saveNow().then(function (okSaved) {
+              if (!okSaved) { btn.disabled = false; btn.textContent = 'บันทึก & ขอเซ็นใหม่'; return; }
+              return call('sheAbReset', state.token, x.id, stage, why).then(function (r) {
+                if (!r.ok) { btn.disabled = false; btn.textContent = 'บันทึก & ขอเซ็นใหม่'; return toast(r.error); }
+                abReplace(r.abnormal); redrawSign(r.abnormal); toast('ล้างลายเซ็นแล้ว');
+                if (send) abSend(x, stage, redrawSign);
+              });
+            }).catch(onServerError);
+          });
         };
         ownHint(); bindSign();
         lineInfo().then(function () { ownHint(); if ($('abSign')) { $('abSign').innerHTML = signBoxHtml(x); bindSign(); } }).catch(function () {});
@@ -812,9 +876,7 @@
         var res = picked('abRes')[0] || '';
         if (res && !v('abVer')) return Promise.resolve('ใส่ชื่อผู้ตรวจสอบก่อนปิดรายงาน');
         store('abReporter', v('abRep')); store('abDept', v('abRDept'));
-        return call('sheSaveAbnormal', state.token, { id: x.id || '', reportDate: v('abDate'), reporter: v('abRep'), reporterDept: v('abRDept'), building: picked('abB')[0] || '', buildingOther: v('abBO'),
-          spot: v('abSpot'), topics: picked('abT'), topicOther: v('abTO'), detail: v('abDet'), initial: picked('abI'), initialNote: v('abIN'), responsible: v('abResp'), fixPlan: v('abPlan'),
-          dueDate: v('abDue'), doneDate: v('abDone'), result: res, verifier: v('abVer'), verifyDate: v('abVD') || (res ? H.data.today : '') }).then(function (r) {
+        return call('sheSaveAbnormal', state.token, abPayload()).then(function (r) {
           if (!r.ok) return r.error;
           return uploadAll(pend.map(function (p) { return ['abnormal', r.abnormal.id, 'files', p]; })).then(function (fails) { closeModal(); reload((isNew ? 'บันทึกแล้ว เลขที่ ' + r.abnormal.code : 'บันทึกแล้ว') + (fails ? ' · อัปโหลดรูปไม่สำเร็จ ' + fails + ' รูป' : '')); });
         });
@@ -1660,7 +1722,8 @@
           + '<div class="lnline">' + (p.linked ? '<span class="lnok">LINE ✓ ' + esc(p.lineName || '') + '</span><button class="link-btn danger" data-lnunlink="' + x[0] + '">ยกเลิกผูก</button>' : '<span class="lnbad">ยังไม่ผูก LINE</span>')
           + '<button class="btn btn-sm ' + (p.linked ? 'btn-line' : 'btn-primary') + '" data-lnlink="' + x[0] + '"' + (r.tokenOk ? '' : ' disabled title="ตั้ง LINE OA ข้อ 1 ก่อน"') + '>' + (p.linked ? 'ผูกบัญชีใหม่' : 'ผูก LINE') + '</button></div>'
           + '<div class="lnsig">' + (sig ? '<img src="' + sig + '" alt="ลายเซ็น">' : p.sig ? '<span class="muted">มีลายเซ็นแล้ว</span>' : '<span class="lnbad">ยังไม่มีลายเซ็น</span>')
-          + '<label class="btn btn-line btn-sm">อัปโหลดลายเซ็น<input type="file" accept="image/*" data-lnsig="' + x[0] + '" hidden></label>' + (p.sig ? '<button class="link-btn danger" data-lnsigdel="' + x[0] + '">ลบ</button>' : '') + '</div></div>';
+          + '<label class="btn btn-line btn-sm">อัปโหลดลายเซ็น<input type="file" accept="image/*" data-lnsig="' + x[0] + '" hidden></label>' + (p.sig ? '<button class="link-btn danger" data-lnsigdel="' + x[0] + '">ลบ</button>' : '') + '</div>'
+          + (p.name || p.linked || p.sig ? '<button class="btn btn-line btn-sm lnchg" data-lnchg="' + x[0] + '">🔁 เปลี่ยนเป็นคนใหม่</button>' : '') + '</div>';
       }).join('') + '</div></div>';
     var root = $('lnOut');
     on('[data-lncopy]', 'click', function (el) { lnCopy(el.getAttribute('data-lncopy')); }, root);
@@ -1681,6 +1744,30 @@
       });
     }, root);
     on('[data-lnlink]', 'click', function (el) { lnLinkDialog(el.getAttribute('data-lnlink')); }, root);
+    on('[data-lnchg]', 'click', function (el) { lnChangeDialog(el.getAttribute('data-lnchg')); }, root);
+  }
+  // เปลี่ยนตัวคน (ผู้ใช้ขอ 2/12/69): ชื่อใหม่ → ล้าง LINE + ลายเซ็นคนเดิม → ผูก LINE คนใหม่ → อัปโหลดลายเซ็นคนใหม่
+  function lnChangeDialog(k) {
+    var r = H.lineInfo, p = r.people[k], role = LN_SLOTS.filter(function (x) { return x[0] === k; })[0][1];
+    openModal({ color: state.dept.color, icon: 'pen', title: 'เปลี่ยน' + role + ' เป็นคนใหม่', sub: p.name ? 'คนเดิม: ' + p.name : '',
+      body: '<div class="pf full"><label for="lnNew">ชื่อ-สกุล คนใหม่ *</label><input id="lnNew" autocomplete="off" placeholder="ชื่อ-สกุล"></div>'
+        + '<ul class="lnchglist"><li>ล้าง LINE และลายเซ็นของ' + (p.name ? ' <b>' + esc(p.name) + '</b>' : 'คนเดิม') + ' ออกจากตำแหน่งนี้</li>'
+        + '<li>รายงานที่เซ็นไปแล้ว <b>ยังแสดงลายเซ็นคนเดิม</b> (ถ้าต้องการให้คนใหม่เซ็น เปิดรายงาน → "แก้ไข / ขอเซ็นใหม่")</li>'
+        + '<li>ต่อไป: ผูก LINE ของคนใหม่ (ระบบเปิดให้ต่อทันที) แล้วอัปโหลดลายเซ็นของคนใหม่</li></ul>',
+      ok: 'เปลี่ยนเป็นคนใหม่',
+      onOpen: function () { setTimeout(function () { $('lnNew').focus(); }, 50); },
+      submit: function () {
+        var name = $('lnNew').value.trim();
+        if (!name) { $('lnNew').classList.add('bad'); return Promise.resolve('ใส่ชื่อคนใหม่ก่อน'); }
+        return call('sheAbChangePerson', state.token, k, name).then(function (q) {
+          if (!q || !q.ok) return (q && q.error) || 'บันทึกไม่สำเร็จ';
+          H.lineInfo = q; closeModal(); lineDraw(); toast(role + ' เปลี่ยนเป็น ' + name + ' แล้ว');
+          var next = function () { if (q.tokenOk) lnLinkDialog(k); };
+          if (q.pending) ask({ title: 'มีรายงานรอเซ็น ' + q.pending + ' ฉบับ', text: 'รายงานที่ส่งให้คนเดิมแล้วแต่ยังไม่เซ็น — เปิดรายงานนั้นแล้วกด "ส่งซ้ำ" ระบบจะส่งให้ ' + name + ' แทน', ok: 'ตกลง · ผูก LINE คนใหม่ต่อ', cancel: false, tone: 'info' }).then(next);
+          else next();
+        });
+      }
+    });
   }
   function lnLinkDialog(k) {
     var r = H.lineInfo, role = LN_SLOTS.filter(function (x) { return x[0] === k; })[0][1], tm = null;
@@ -1776,6 +1863,12 @@
     '.lnpeople{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.lnp{border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}.lnp.ready{border-color:#86efac;background:#f7fef9}.lnr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lnr small{color:#64748b;font-size:12px}',
     '.lnname,.lnline,.lnsig{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.lnname input{flex:1 1 160px;min-width:0}.lnp .btn{width:auto}.lnsig img{height:44px;max-width:160px;object-fit:contain;background:#fff;border:1px dashed #cbd5e1;border-radius:8px;padding:2px 6px}.lnsteps{padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14px}',
     '@media(max-width:700px){.sabsteps{grid-template-columns:1fr}.sabbtns .btn{flex:1 1 100%}}',
+    '.sabwarn{margin:8px 0 0;padding:8px 11px;border-radius:10px;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font-size:13.5px}',
+    '.sabreset{margin-top:10px;padding:12px 14px;border:2px solid #f59e0b;border-radius:14px;background:#fffbeb;display:flex;flex-direction:column;gap:8px}.sabreset>b{font-size:15.5px;color:#92400e}.sabreset p{margin:0;font-size:13px}',
+    '.sabropt{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;cursor:pointer}.sabropt:has(input:checked){border-color:#f59e0b;box-shadow:0 0 0 2px #fde68a}.sabropt input{width:18px;height:18px;flex:none;margin-top:2px}.sabropt span{display:flex;flex-direction:column;gap:2px}.sabropt small{color:#64748b;font-size:12.5px}',
+    '.sabsendnow{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}.sabsendnow input{width:18px;height:18px}.sabreset textarea.bad,#lnNew.bad{border-color:#dc2626;box-shadow:0 0 0 2px #fecaca}',
+    '.sabhist{margin-top:10px;font-size:13px}.sabhist summary{cursor:pointer;color:#475569;font-weight:600}.sabhist>div{display:flex;flex-direction:column;padding:7px 0;border-top:1px dashed #e2e8f0}.sabhist small{color:#64748b}',
+    '.lnp .lnchg{margin-top:4px;width:100%}.lnchglist{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.7;color:#334155}',
     '.sabsign{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #a6b0ba;border-top:0;margin-top:10px;border-top:1px solid #a6b0ba;break-inside:avoid;page-break-inside:avoid}.sabsign>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;text-align:center;font-size:13.5px}.sabsign>div+div{border-left:1px solid #a6b0ba}.sabsl{display:flex;align-items:flex-end;gap:6px;width:90%;height:40px;color:#334155}.sabsl i{flex:1;border-bottom:1px dotted #475569;height:1em}.sabsign b{color:#1f3864;font-size:14.5px}.sabsn,.sabsd{color:#334155;white-space:nowrap}@media(max-width:560px){.sabsign{grid-template-columns:1fr}.sabsign>div+div{border-left:0;border-top:1px solid #a6b0ba}}',
     '@media print{.sabform{font-size:11pt;max-width:none}.sabpics img{max-height:55mm}.sabt tr{break-inside:avoid}}',
     '.sreport{background:#fff;border-radius:14px;padding:18px;margin-top:14px;box-shadow:var(--shadow);color:#0f172a;overflow-x:auto}',

@@ -360,6 +360,7 @@ function sheAbOut_(x) {
   var sg = typeof x.sign === 'object' && x.sign ? x.sign : sheJson_(x.sign, {}), o = {};
   ['she', 'owner', 'mgr'].forEach(function (k) { var v = sg && sg[k]; if (v) o[k] = { slot: v.slot || '', name: v.name || '', lineName: v.lineName || '', sig: v.sig || '', sentAt: v.sentAt || '', at: v.at || '' }; });
   o.back = (sg && sg.back) || '';
+  o.hist = (sg && Array.isArray(sg.hist) ? sg.hist : []).map(function (h) { return { stage: h.stage || '', slot: h.slot || '', name: h.name || '', at: h.at || '', sentAt: h.sentAt || '', resetAt: h.resetAt || '', reason: h.reason || '' }; });
   x.sign = o;
   return x;
 }

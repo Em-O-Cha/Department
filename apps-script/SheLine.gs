@@ -261,6 +261,29 @@ function sheAbUnlink(token, slot) {
   purLogWrite_(sheBook_(dept), 'ยกเลิกผูก LINE เซ็นรับทราบ', 'she_settings', slot, SHE_AB_ROLE_[slot]);
   return sheLineInfo(token);
 }
+// เปลี่ยนเป็นคนใหม่ในตำแหน่งนี้ (ผู้ใช้ขอ 2/12/69): ชื่อใหม่ + ล้าง LINE และลายเซ็นของคนเดิม (ไฟล์ลายเซ็นเดิมเก็บไว้ เอกสารที่เซ็นแล้วยังแสดงได้)
+// คืน pending = จำนวนรายงานที่ส่งให้คนเดิมแล้วแต่ยังไม่เซ็น (ต้องกดส่งซ้ำให้คนใหม่)
+function sheAbChangePerson(token, slot, name) {
+  var dept = requireShe_(token), people = shePeople_();
+  if (!people[slot]) return { ok: false, error: 'ไม่รู้จักตำแหน่งนี้' };
+  name = purClean_(name, 80);
+  if (!name) return { ok: false, error: 'ใส่ชื่อคนใหม่ก่อน' };
+  var old = people[slot].name;
+  people[slot] = { name: name, uid: '', lineName: '', sig: '', at: '' };
+  shePeopleSave_(people);
+  var reg = sheLineJson_('SHE_LINE_REG', null); if (reg && reg.slot === slot) props_().deleteProperty('SHE_LINE_REG');
+  var ss = sheBook_(dept), pending = 0;
+  try {
+    sheRegister_();
+    purRead_(ss, 'she_abnormal').forEach(function (r) {
+      var sg = sheAbSignOf_(r), k = slot === 'mgr' ? 'mgr' : slot === 'she' ? '' : 'owner';
+      if (k && sg[k] && sg[k].sentAt && !sg[k].at && (k === 'mgr' || sg[k].slot === slot)) pending++;
+    });
+  } catch (e) {}
+  purLogWrite_(ss, 'เปลี่ยนผู้เซ็นรับทราบ', 'she_settings', slot, SHE_AB_ROLE_[slot] + ' · ' + (old || '-') + ' → ' + name);
+  var out = sheLineInfo(token); out.pending = pending;
+  return out;
+}
 function sheSigFolder_(dept) {
   var name = 'ลายเซ็น (รายงานสิ่งผิดปกติ)';
   try {
@@ -323,6 +346,33 @@ function sheAbSend(token, id, stage) {
     purWrite_(ss, 'she_abnormal', row);
     purLogWrite_(ss, 'ส่งขอเซ็นรับทราบทาง LINE', 'she_abnormal', row.id, row.code + ' → ' + SHE_AB_ROLE_[slot] + ' ' + p.name);
     return { ok: true, abnormal: sheAbOut_(row), to: p.name || SHE_AB_ROLE_[slot] };
+  });
+}
+// ขอเซ็นใหม่ (ผู้ใช้ขอ 2/12/69): แก้รายงานหลังเซ็นแล้ว / เปลี่ยนเจ้าของพื้นที่ → ล้างลายเซ็นแล้วส่งใหม่
+// stage = owner → ล้าง จป. + เจ้าของพื้นที่ + ผู้จัดการ (จป. ใส่ลายเซ็นใหม่ตอนส่ง) · mgr → ล้างเฉพาะผู้จัดการ
+// ลายเซ็นเดิมเก็บไว้ใน sign.hist (ประวัติ ไม่แสดงในแบบฟอร์ม)
+function sheAbReset(token, id, stage, reason) {
+  var dept = requireShe_(token);
+  if (stage !== 'owner' && stage !== 'mgr') return { ok: false, error: 'ไม่รู้ว่าจะเริ่มใหม่จากขั้นไหน' };
+  reason = sheText_(reason, 500);
+  if (!reason) return { ok: false, error: 'ใส่เหตุผลที่ขอเซ็นใหม่' };
+  return purLocked_(function () {
+    var ss = sheBook_(dept), row = purRead_(ss, 'she_abnormal').filter(function (x) { return x.id === id; })[0];
+    if (!row) return { ok: false, error: 'ไม่พบรายงาน' };
+    var sign = sheAbSignOf_(row), now = purNow_(), keys = stage === 'owner' ? ['she', 'owner', 'mgr'] : ['mgr'];
+    var hist = Array.isArray(sign.hist) ? sign.hist : [], moved = [];
+    keys.forEach(function (k) {
+      var g = sign[k]; if (!g) return;
+      if (g.sentAt || g.at) { hist.push({ stage: k, slot: g.slot || '', name: g.name || '', lineName: g.lineName || '', sig: g.sig || '', sentAt: g.sentAt || '', at: g.at || '', resetAt: now, reason: reason }); moved.push(k); }
+      delete sign[k];
+    });
+    if (!moved.length) return { ok: false, error: 'ยังไม่มีการส่งหรือเซ็นในขั้นนี้' };
+    sign.hist = hist.slice(-30);
+    if (keys.indexOf(sign.back) >= 0) sign.back = '';
+    row.sign = JSON.stringify(sign); row.updatedAt = now;
+    purWrite_(ss, 'she_abnormal', row);
+    purLogWrite_(ss, 'ขอเซ็นรับทราบใหม่', 'she_abnormal', row.id, row.code + ' · ' + (stage === 'owner' ? 'เริ่มใหม่ทั้งหมด' : 'เฉพาะผู้จัดการ') + ' · ' + reason);
+    return { ok: true, abnormal: sheAbOut_(row) };
   });
 }
 // จป. เปิดดูเอกสารที่กลับมาแล้ว → ล้างป้ายแจ้งเตือนในหน้าเว็บ
