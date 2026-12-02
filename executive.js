@@ -19,7 +19,86 @@
     if (!X.depts) return [{ id: 'x_dash', label: 'Dashboard ทุกฝ่าย', ic: 'chart' }];
     return [{ group: 'เลือกฝ่าย' }].concat(X.depts.map(function (d) { return { id: 'x_dash_' + d.key, label: d.name + (d.ready ? '' : ' (ยังไม่มีข้อมูล)'), ic: d.key }; }));
   };
-  X.reset = function () { X.depts = null; X.data = null; X.cache = null; X.q = {}; };
+  X.reset = function () { presOff(); X.depts = null; X.data = null; X.cache = null; X.q = {}; };
+
+  // ===== โหมด Present เต็มจอ (ผู้ใช้ขอ 2/12/69) =====
+  // ซ่อนแถบบน + เมนูซ้าย ให้ Dashboard เต็มจอ · แถบลอยด้านล่าง: ‹ ฝ่ายก่อนหน้า · ชื่อฝ่าย n/N · ฝ่ายถัดไป › · ออก
+  // ปุ่มลูกศร ← → / PageUp PageDown (รีโมตพรีเซนต์) = เปลี่ยนฝ่าย · Esc = ออก · ไม่ขยับเมาส์ 3 วิ แถบจะจางลง
+  var PRES_IC = '<svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  var PRES_OUT = '<svg class="ic" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';   // ไอคอนย่อจอ (ตอนอยู่ในโหมดเต็มจอ)
+  function isPres() { return document.body.classList.contains('xpresent'); }
+  function presBtn() {
+    return '<button type="button" class="xpres" data-pres aria-pressed="' + isPres() + '" aria-label="' + (isPres() ? 'ออกจากเต็มจอ' : 'เต็มจอ (Present)') + '" title="' + (isPres() ? 'ออกจากเต็มจอ (Esc)' : 'ขยายเต็มจอสำหรับนำเสนอ') + '">' + (isPres() ? PRES_OUT : PRES_IC) + '<span>' + (isPres() ? 'ออกจากเต็มจอ' : 'เต็มจอ (Present)') + '</span></button>';
+  }
+  function presToggle() { if (isPres()) presOff(true); else presOn(); }
+  function presOn() {
+    document.body.classList.add('xpresent');
+    var el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rq) { try { var p = rq.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    presSync(); presWake(); window.scrollTo(0, 0);
+  }
+  function presOff(byUser) {
+    if (!document.body.classList.contains('xpresent')) return;
+    document.body.classList.remove('xpresent');
+    var fe = document.fullscreenElement || document.webkitFullscreenElement, ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (byUser && fe && ex) { try { var p = ex.call(document); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    presSync();
+  }
+  function presList() { return (X.depts || []); }
+  function presGo(step) {
+    var L = presList(); if (!L.length) return;
+    var i = L.map(function (d) { return d.key; }).indexOf(X.q.dept);
+    var n = L[(i + step + L.length) % L.length];
+    if (typeof go === 'function') go('x_dash_' + n.key);
+    presWake();
+  }
+  // ปุ่มหัวหน้า + แถบลอย ให้ตรงกับสถานะ
+  function presSync() {
+    var b = document.querySelector('#main .xpres');
+    if (b) { var t = document.createElement('div'); t.innerHTML = presBtn(); var nb = t.firstChild; nb.addEventListener('click', presToggle); b.parentNode.replaceChild(nb, b); }
+    presBar();
+  }
+  function presBar() {
+    var bar = document.getElementById('xpBar');
+    if (!isPres()) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'xpBar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'ควบคุมการนำเสนอ');
+      document.body.appendChild(bar);
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-xp]'); if (!b) return;
+        var a = b.getAttribute('data-xp');
+        if (a === 'prev') presGo(-1); else if (a === 'next') presGo(1); else presOff(true);
+      });
+    }
+    var L = presList(), i = L.map(function (d) { return d.key; }).indexOf(X.q.dept), d = curDept();
+    bar.innerHTML = '<button type="button" data-xp="prev" aria-label="ฝ่ายก่อนหน้า" title="ฝ่ายก่อนหน้า (←)"><svg class="ic" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>'
+      + '<div class="xpn"><i style="background:' + esc(d.color || '#64748b') + '"></i><b>' + esc(d.name || '') + '</b><small>' + (i + 1) + ' / ' + L.length + '</small></div>'
+      + '<button type="button" data-xp="next" aria-label="ฝ่ายถัดไป" title="ฝ่ายถัดไป (→)"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>'
+      + '<span class="xpsep"></span><button type="button" data-xp="out" class="xpout" title="ออกจากเต็มจอ (Esc)"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>ออกจากเต็มจอ</span></button>';
+  }
+  var presT = null;
+  function presWake() {
+    var bar = document.getElementById('xpBar'); if (!bar) return;
+    bar.classList.remove('dim'); clearTimeout(presT);
+    presT = setTimeout(function () { var b2 = document.getElementById('xpBar'); if (b2 && !b2.matches(':hover')) b2.classList.add('dim'); }, 3000);
+  }
+  function presFsChange() {
+    var fe = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fe && isPres()) presOff(false);   // ผู้ใช้กด Esc / ปุ่มของเบราว์เซอร์ → ออกจากโหมด Present ด้วย
+  }
+  document.addEventListener('fullscreenchange', presFsChange);
+  document.addEventListener('webkitfullscreenchange', presFsChange);
+  document.addEventListener('mousemove', function () { if (isPres()) presWake(); });
+  document.addEventListener('touchstart', function () { if (isPres()) presWake(); }, { passive: true });
+  document.addEventListener('keydown', function (e) {
+    if (!isPres()) return;
+    var t = e.target, tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+    if (document.querySelector('#modalOverlay:not(.hidden), .askov')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); presGo(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); presGo(-1); }
+    else if (e.key === 'Escape') presOff(true);   // เบราว์เซอร์ที่ไม่มีโหมดเต็มจอ (iPhone)
+  });
 
   X.render = function (page) {
     var t = today();
@@ -40,11 +119,13 @@
     var quick = [['เดือนนี้', t.slice(0, 8) + '01', t], ['เดือนก่อน', lastM.slice(0, 8) + '01', lastM], ['7 วัน', shift(t, -6), t], ['30 วัน', shift(t, -29), t], ['90 วัน', shift(t, -89), t], ['ปีนี้', t.slice(0, 4) + '-01-01', t]];
     // หัวหน้าเป็นสีของฝ่ายที่เลือก (ผู้ใช้ขอ 22/11/69)
     $('main').style.setProperty('--xc', curDept().color || 'var(--c)');
-    $('main').innerHTML = '<h3 class="xh3">' + icon(curDept().key, 22) + ' Dashboard ผู้บริหาร · ' + esc(curDept().name || '') + '</h3><p class="lead">เลือกฝ่ายที่เมนู · เลือกช่วงวันที่ด้านล่าง · ดูข้อมูลได้อย่างเดียว แก้ไขไม่ได้</p>'
+    $('main').innerHTML = '<h3 class="xh3">' + icon(curDept().key, 22) + ' <span class="xh3t">Dashboard ผู้บริหาร · ' + esc(curDept().name || '') + '</span>' + presBtn() + '</h3><p class="lead">เลือกฝ่ายที่เมนู · เลือกช่วงวันที่ด้านล่าง · ดูข้อมูลได้อย่างเดียว แก้ไขไม่ได้</p>'
       + '<div class="panel xfilter"' + (curDept().embed ? ' style="display:none"' : '') + '>'
       + '<div class="xdates"' + (curDept().embed ? ' style="display:none"' : '') + '><label>ตั้งแต่<input type="date" id="xFrom" value="' + X.q.from + '"></label><label>ถึง<input type="date" id="xTo" value="' + X.q.to + '"></label>'
       + '<div class="pchips">' + quick.map(function (q) { return '<button class="chip' + (X.q.from === q[1] && X.q.to === q[2] ? ' on' : '') + '" data-q="' + q[1] + '|' + q[2] + '">' + q[0] + '</button>'; }).join('') + '</div></div></div>'
       + '<div id="xOut"></div>';
+    on('[data-pres]', function () { presToggle(); });
+    presBar();
     on('[data-q]', function (el) { var p = el.getAttribute('data-q').split('|'); X.q.from = p[0]; X.q.to = p[1]; X.render(); });
     ['xFrom', 'xTo'].forEach(function (id) { $(id).addEventListener('change', function () {
       var f = $('xFrom').value, to = $('xTo').value;
@@ -324,6 +405,14 @@
 
   var css = document.createElement('style');
   css.textContent = [
+    '.page-head .xh3 .xh3t{flex:1;min-width:0}.xpres{margin-left:auto;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 14px;border-radius:11px;border:1.5px solid rgba(255,255,255,.7);background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}.xpres:hover{background:rgba(255,255,255,.3)}.xpres:focus-visible{outline:3px solid #fff;outline-offset:2px}.xpres .ic{width:18px!important;height:18px!important;padding:0!important;background:none!important}',
+    '@media (max-width:560px){.xpres span{display:none}.xpres{padding:8px 10px}}',
+    'body.xpresent .topbar,body.xpresent .side,body.xpresent .navback{display:none!important}body.xpresent .app{grid-template-columns:1fr!important}body.xpresent .main{padding:18px 26px 96px}body.xpresent .main .page-head{margin-bottom:14px}',
+    '#xpBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:6px;padding:7px;border-radius:999px;background:rgba(15,23,42,.88);color:#fff;box-shadow:0 10px 30px rgba(15,23,42,.35);transition:opacity .4s;max-width:calc(100vw - 24px)}#xpBar.dim{opacity:.18}#xpBar:hover,#xpBar:focus-within{opacity:1}',
+    '#xpBar button{display:inline-flex;align-items:center;gap:6px;min-width:44px;min-height:44px;justify-content:center;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:14px;cursor:pointer;padding:0 12px}#xpBar button:hover{background:rgba(255,255,255,.26)}#xpBar button:focus-visible{outline:3px solid #fff;outline-offset:1px}#xpBar .ic{width:20px;height:20px}',
+    '#xpBar .xpn{display:flex;align-items:center;gap:8px;padding:0 10px;min-width:0}#xpBar .xpn i{width:12px;height:12px;border-radius:4px;flex:none}#xpBar .xpn b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}#xpBar .xpn small{opacity:.75;font-size:12.5px;white-space:nowrap}#xpBar .xpsep{width:1px;height:26px;background:rgba(255,255,255,.25);margin:0 2px}#xpBar .xpout{background:#dc2626}#xpBar .xpout:hover{background:#b91c1c}',
+    '@media (max-width:560px){#xpBar .xpout span,#xpBar .xpn small{display:none}#xpBar .xpn b{max-width:46vw}body.xpresent .main{padding:12px 12px 90px}}',
+    '@media print{#xpBar,.xpres{display:none!important}}',
     '.page-head:has(> .xh3){background:var(--xc)!important;border:0}.page-head .xh3{color:#fff;display:flex;align-items:center;gap:10px}.page-head .xh3 .ic{width:34px!important;height:34px!important;padding:6px;border-radius:10px;background:rgba(255,255,255,.22);color:#fff}',
     '.xfilter{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}.xdepts{display:flex;flex-wrap:wrap;gap:8px}',
     '.xdept{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;font-size:14px;color:var(--ink)}.xdept small{font-size:11px;color:var(--muted);margin-left:2px}',
