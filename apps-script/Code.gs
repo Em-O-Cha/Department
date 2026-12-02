@@ -70,7 +70,7 @@ var DEPARTMENTS = [
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: ['Dashboard งานออกแบบ', 'งานออกแบบฉลาก & สินค้า', 'งาน Artwork โฆษณา', 'แบรนด์ / กลุ่มลูกค้า / แพลตฟอร์ม'] },
   // ฝ่าย IT (ผู้ใช้ขอ 27/11/69): ระบบจัดการองค์กรที่ผู้ใช้เข้าเอง — แอดมินสมาชิก · Master Data Sales · Stripe (It.gs)
-  { key: 'IT', name: 'ฝ่าย IT', en: 'IT · ระบบจัดการองค์กร', color: '#1F51FF', noExec: true,
+  { key: 'IT', name: 'ฝ่าย IT', en: 'IT · ระบบจัดการองค์กร', color: '#87CCD0', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: [] },
   // ผู้บริหาร: ไม่ใช่แผนก — ดู Dashboard ของทุกฝ่ายได้อย่างเดียว (Executive.gs) · ตั้งรหัสผ่านเองด้วยรหัสตั้งค่าจากผู้ดูแลระบบ

@@ -138,10 +138,12 @@
   .topbar .pg { display: none; }
   /* สีฝ่ายโทนสว่าง (เช่น เหลือง #FFE900 ของฝ่ายการตลาด, ผู้ใช้ขอ 30/11/69): ตัวอักษรบนพื้นสีฝ่ายเป็นสีเข้มแทนสีขาว ให้อ่านออก */
   /* ฝ่าย IT = น้ำเงินนีออน (30/11/69): การ์ด / หัวหน้า / ปุ่มหลัก มีแสงเรือง ให้ต่างจากสีน้ำเงินฝ่ายบุคคล */
-  .grid .card[data-key="IT"] { background: linear-gradient(135deg, #e9eeff, #dbe4ff); border-color: #1F51FF; box-shadow: 0 0 0 1px rgba(31,81,255,.35), 0 0 18px rgba(31,81,255,.55), 0 0 36px rgba(0,194,255,.25); }
-  .grid .card[data-key="IT"] .icon { background: linear-gradient(135deg, #1F51FF, #00C2FF); box-shadow: 0 0 12px rgba(31,81,255,.8), 0 0 22px rgba(0,194,255,.45); }
-  .grid .card[data-key="IT"] .name { color: #1F51FF; text-shadow: 0 0 10px rgba(31,81,255,.35); }
-  #app.dept-it .topbar { background: linear-gradient(135deg, #0A2FD6, #1F51FF 55%, #00C2FF); box-shadow: 0 2px 16px rgba(31,81,255,.55); }
+  /* ฝ่าย IT = Aqua Splash (PANTONE 14-4812 TCX #87CCD0) เรืองแสง · สีเข้ม #1A7F88 ใช้กับตัวหนังสือ / พื้นที่มีตัวหนังสือขาว (ผู้ใช้ขอ 2/12/69) */
+  .grid .card[data-key="IT"] { --c: #1A7F88 !important; background: linear-gradient(135deg, #f0fbfb, #d3eff1); border-color: #87CCD0; box-shadow: 0 0 0 1px rgba(135,204,208,.6), 0 0 18px rgba(135,204,208,.95), 0 0 38px rgba(64,200,210,.45); }
+  .grid .card[data-key="IT"] .icon { background: linear-gradient(135deg, #2FA3AC, #87CCD0); box-shadow: 0 0 12px rgba(135,204,208,1), 0 0 24px rgba(64,200,210,.6); }
+  .grid .card[data-key="IT"] .name { color: #1A7F88; text-shadow: 0 0 10px rgba(135,204,208,.7); }
+  #app.dept-it { --c: #1A7F88 !important; }
+  #app.dept-it .topbar { background: linear-gradient(135deg, #12666E, #1A7F88 55%, #2E9AA3); box-shadow: 0 2px 16px rgba(135,204,208,.9), 0 0 26px rgba(64,200,210,.35); }
   .lightc .topbar, .lightc .nav .navs.t-main, .lightc .btn-primary, .lightc.btn-primary { color: #1f2937; }
   .lightc .topbar .icon { background: rgba(0, 0, 0, .08); }
   .lightc .btn-out, .lightc .langbtn, .lightc .morebtn, .lightc .navbtn { color: #1f2937; border-color: rgba(0, 0, 0, .3); background: rgba(0, 0, 0, .05); }
@@ -203,9 +205,9 @@
   /* ฝ่ายขาย: หัวข้อ ยอดขาย / สต๊อกสินค้า เป็นแถบสีทองทึบ ตัวขาว (ผู้ใช้ขอ 27/11/69 ให้หัวข้อเด่นชัด) */
   .nav .navs.t-gold { color: #fff; background: #B8860B; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(184,134,11,.3); }
   .nav button.t-gold { margin-left: 8px; }
-  .nav .navs.t-it { color: #fff; background: #1F51FF; font-size: 14px; padding: 9px 12px; box-shadow: 0 0 10px rgba(31,81,255,.55), 0 2px 6px rgba(31,81,255,.35); }
+  .nav .navs.t-it { color: #fff; background: #1A7F88; font-size: 14px; padding: 9px 12px; box-shadow: 0 0 10px rgba(135,204,208,.95), 0 2px 6px rgba(26,127,136,.35); }
   .nav button.t-it, .nav a.navlink.t-it { margin-left: 8px; }
-  .nav a.navlink.t-it, .nav a.navlink.t-it svg.ic { color: #1F51FF; }
+  .nav a.navlink.t-it, .nav a.navlink.t-it svg.ic { color: #1A7F88; }
   .navbtn, .morebtn { display: none; }
   .moremenu { position: absolute; right: 12px; top: calc(100% + 6px); background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(15,23,42,.22); padding: 6px; min-width: 220px; z-index: 40; }
   .moremenu button { width: 100%; border: 0; background: none; text-align: left; display: flex; gap: 10px; align-items: center; padding: 12px; min-height: 46px; border-radius: 10px; font: inherit; font-size: 15px; cursor: pointer; color: var(--ink); }
@@ -944,7 +946,7 @@
     state.picked = d;
     if (d.ready === false && !force) { openDeptSetup(d, true); return; }
     var dlg = $('loginForm');
-    dlg.style.setProperty('--c', d.color); dlg.classList.toggle('lightc', lightC(d.color));
+    dlg.style.setProperty('--c', d.key === 'IT' ? '#1A7F88' : d.color); dlg.classList.toggle('lightc', d.key !== 'IT' && lightC(d.color));
     $('loginIcon').innerHTML = icon(d.key, 26);
     $('loginTitle').textContent = d.name;
     $('loginEn').textContent = d.en;
@@ -1729,7 +1731,7 @@
 <script src="production.js?v=38"></script>
 <script src="rd.js?v=18"></script>
 <script src="sales.js?v=4"></script>
-<script src="it.js?v=7"></script>
+<script src="it.js?v=8"></script>
 <script src="mnt.js?v=3"></script>
 <script src="graphic.js?v=14"></script>
 <script src="logistics.js?v=5"></script>
