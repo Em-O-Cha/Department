@@ -143,7 +143,20 @@
   .grid .card[data-key="IT"] .icon { background: linear-gradient(135deg, #2FA3AC, #87CCD0); box-shadow: 0 0 12px rgba(135,204,208,1), 0 0 24px rgba(64,200,210,.6); }
   .grid .card[data-key="IT"] .name { color: #1A7F88; text-shadow: 0 0 10px rgba(135,204,208,.7); }
   #app.dept-it { --c: #1A7F88 !important; }
-  #app.dept-it .topbar { background: linear-gradient(135deg, #12666E, #1A7F88 55%, #2E9AA3); box-shadow: 0 2px 16px rgba(135,204,208,.9), 0 0 26px rgba(64,200,210,.35); }
+  /* ด้านในการ์ด IT ใช้สีฟ้า Aqua Splash เดียวกับการ์ดด้านนอก (ผู้ใช้ขอ 2/12/69) · ตัวหนังสือบนพื้นฟ้าเป็นสีเขียวน้ำทะเลเข้ม #0B4F55 ให้อ่านชัด */
+  #app.dept-it .topbar { background: linear-gradient(135deg, #f0fbfb, #c2e7ea 45%, #87CCD0); color: #0B4F55; border-bottom: 1px solid #87CCD0; box-shadow: 0 2px 16px rgba(135,204,208,.95), 0 0 28px rgba(64,200,210,.45); }
+  #app.dept-it .topbar .icon { background: linear-gradient(135deg, #2FA3AC, #87CCD0); color: #fff; box-shadow: 0 0 12px rgba(135,204,208,1), 0 0 24px rgba(64,200,210,.6); }
+  #app.dept-it .topbar .title { color: #1A7F88; text-shadow: 0 0 10px rgba(135,204,208,.7); }
+  #app.dept-it .topbar .sub, #app.dept-it .topbar .pg, #app.dept-it .topbar .lock { color: #0B4F55; opacity: 1; }
+  #app.dept-it .topbar .btn-out, #app.dept-it .topbar .langbtn, #app.dept-it .topbar .morebtn, #app.dept-it .topbar .navbtn { color: #0B4F55; border-color: rgba(26,127,136,.45); background: rgba(255,255,255,.55); }
+  #app.dept-it .topbar .btn-out:hover, #app.dept-it .topbar .langbtn:hover { background: #fff; }
+  #app.dept-it .page-head { background: linear-gradient(135deg, #f7fdfd, #e3f5f6); border: 1px solid #87CCD0; box-shadow: 0 0 0 1px rgba(135,204,208,.6), 0 0 18px rgba(135,204,208,.95), 0 0 38px rgba(64,200,210,.45); }
+  #app.dept-it .page-head h3 { color: #1A7F88; text-shadow: 0 0 10px rgba(135,204,208,.7); }
+  #app.dept-it .nav button.active { background: linear-gradient(135deg, #f0fbfb, #d3eff1); box-shadow: 0 0 10px rgba(135,204,208,.8); }
+  #app.dept-it .side { box-shadow: 0 0 18px rgba(135,204,208,.55); }
+  .dialog.dept-it { box-shadow: 0 0 0 1px rgba(135,204,208,.7), 0 0 22px rgba(135,204,208,.95), 0 0 44px rgba(64,200,210,.45); }
+  .dialog.dept-it .dialog-head .icon { background: linear-gradient(135deg, #2FA3AC, #87CCD0); box-shadow: 0 0 12px rgba(135,204,208,1), 0 0 24px rgba(64,200,210,.6); }
+  .dialog.dept-it .dialog-head { background: linear-gradient(135deg, #f0fbfb, #d3eff1); }
   .lightc .topbar, .lightc .nav .navs.t-main, .lightc .btn-primary, .lightc.btn-primary { color: #1f2937; }
   .lightc .topbar .icon { background: rgba(0, 0, 0, .08); }
   .lightc .btn-out, .lightc .langbtn, .lightc .morebtn, .lightc .navbtn { color: #1f2937; border-color: rgba(0, 0, 0, .3); background: rgba(0, 0, 0, .05); }
@@ -205,7 +218,7 @@
   /* ฝ่ายขาย: หัวข้อ ยอดขาย / สต๊อกสินค้า เป็นแถบสีทองทึบ ตัวขาว (ผู้ใช้ขอ 27/11/69 ให้หัวข้อเด่นชัด) */
   .nav .navs.t-gold { color: #fff; background: #B8860B; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(184,134,11,.3); }
   .nav button.t-gold { margin-left: 8px; }
-  .nav .navs.t-it { color: #fff; background: #1A7F88; font-size: 14px; padding: 9px 12px; box-shadow: 0 0 10px rgba(135,204,208,.95), 0 2px 6px rgba(26,127,136,.35); }
+  .nav .navs.t-it { color: #0B4F55; background: linear-gradient(135deg, #a9dfe2, #87CCD0); border: 1px solid #6FC0C5; font-size: 14px; padding: 9px 12px; box-shadow: 0 0 0 1px rgba(135,204,208,.6), 0 0 14px rgba(135,204,208,1), 0 0 26px rgba(64,200,210,.5); }
   .nav button.t-it, .nav a.navlink.t-it { margin-left: 8px; }
   .nav a.navlink.t-it, .nav a.navlink.t-it svg.ic { color: #1A7F88; }
   .navbtn, .morebtn { display: none; }
@@ -946,7 +959,7 @@
     state.picked = d;
     if (d.ready === false && !force) { openDeptSetup(d, true); return; }
     var dlg = $('loginForm');
-    dlg.style.setProperty('--c', d.key === 'IT' ? '#1A7F88' : d.color); dlg.classList.toggle('lightc', d.key !== 'IT' && lightC(d.color));
+    dlg.style.setProperty('--c', d.key === 'IT' ? '#1A7F88' : d.color); dlg.classList.toggle('lightc', d.key !== 'IT' && lightC(d.color)); dlg.classList.toggle('dept-it', d.key === 'IT');
     $('loginIcon').innerHTML = icon(d.key, 26);
     $('loginTitle').textContent = d.name;
     $('loginEn').textContent = d.en;
@@ -1731,7 +1744,7 @@
 <script src="production.js?v=38"></script>
 <script src="rd.js?v=18"></script>
 <script src="sales.js?v=4"></script>
-<script src="it.js?v=8"></script>
+<script src="it.js?v=9"></script>
 <script src="mnt.js?v=3"></script>
 <script src="graphic.js?v=14"></script>
 <script src="logistics.js?v=5"></script>
