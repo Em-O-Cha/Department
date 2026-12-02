@@ -11,17 +11,22 @@
     upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
     gauge: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/><path d="M4 21h16"/>',
     printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
-    download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>'
+    download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+    truck: '<path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'
   });
   // เมนูแบบเดียวกับฝ่ายอื่น (ผู้ใช้ขอ 1/12/69): Dashboard · แถบ "สต๊อกการ์ด" แบ่งกลุ่มสี 1 กลุ่ม = Package 1 แบบ · แถบ "รายงาน & ตั้งค่า"
   var MENUS = [
+    // แยก 2 ส่วนใหญ่ (ผู้ใช้ขอ 2/12/69): 🏬 คลัง = สต๊อกการ์ดทั้งหมด · 🚚 ขนส่ง = รอข้อมูลจากฝ่ายขนส่ง
     { id: 'lg_dash', label: 'Dashboard คลังวัสดุ', ic: 'chart' },
-    { section: 'สต๊อกการ์ด (FM-WH-01-01)', tone: 'main' },
+    { section: '🏬 คลัง (สต๊อกการ์ด)', tone: 'main' },
     { id: 'lg_card' },   // แทนที่ด้วยกลุ่มจริงใน H.menus() (สต๊อกการ์ด + นำเข้าไฟล์ ต่อกลุ่ม)
-    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
+    { group: '📋 รายงานคลัง', color: '#475569' },
     { id: 'lg_low', label: 'รายงานต่ำกว่าขั้นต่ำ', ic: 'warn' },
     { id: 'lg_dl', label: 'ดาวน์โหลดสต๊อกการ์ด Excel / PDF', ic: 'download' },
     { id: 'lg_min', label: 'ตั้งยอดขั้นต่ำ (Minimum)', ic: 'gauge' },
+    { section: '🚚 ขนส่ง', tone: 'ship' },
+    { id: 'lg_tr', label: 'งานขนส่ง (รอข้อมูล)', ic: 'truck' },
+    { section: 'ตั้งค่า', tone: 'sys' },
     { id: 'lg_set', label: 'ตั้งค่า (กลุ่ม / หมวด / แบบฟอร์ม / รายชื่อ)', ic: 'gear' },
     { id: 'lg_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];
@@ -190,7 +195,7 @@
     }
     if (grpOfPage(page) >= 0) { cardList(grpOfPage(page)); return; }
     if (impOfPage(page) >= 0) { importPage(impOfPage(page)); return; }
-    ({ lg_dash: dash, lg_item: itemPage, lg_low: lowPage, lg_min: minPage, lg_dl: dlPage, lg_set: setPage, lg_log: logPage }[page] || dash)();
+    ({ lg_dash: dash, lg_tr: shipPage, lg_item: itemPage, lg_low: lowPage, lg_min: minPage, lg_dl: dlPage, lg_set: setPage, lg_log: logPage }[page] || dash)();
   };
   H.autoRefresh = function (done) {
     call.quiet = true; var p = call('logLoad', state.token); call.quiet = false;
@@ -320,6 +325,9 @@
     });
     $('lgNewCat').addEventListener('click', function () { catForm(gi, function (c) { q.cat = c.id; cardList(gi); }); });
     if ($('lgGoImp')) $('lgGoImp').addEventListener('click', function () { go(impPage(gi)); });
+    var quick = function (b, mode) { var it = itemById(b.getAttribute(mode === 'in' ? 'data-qin' : 'data-qout')); if (it) moveForm(it, null, mode, function () { var y = window.scrollY; cardList(gi); window.scrollTo(0, y); var f = document.querySelector('[data-item="' + it.id + '"]'); if (f) { f.parentNode.classList.add('lgflash'); } }); };
+    on('[data-qin]', 'click', function (b) { quick(b, 'in'); });
+    on('[data-qout]', 'click', function (b) { quick(b, 'out'); });
     bindItemLinks($('main')); bindBanner($('main'));
   }
   // ---------- เพิ่มหมวดในกลุ่ม (เช่น Package ต่างประเทศ ที่ยังไม่มีหมวด) ----------
@@ -343,8 +351,16 @@
   }
   function card(it) {
     var st = !isNum(it.bal) ? '' : it.bal <= 0 ? '<b class="lgtag neg">⛔ หมด / ติดลบ</b>' : low(it) ? '<b class="lgtag lowt">⚠ ต่ำกว่าขั้นต่ำ ' + nf(it.minStock) + '</b>' : '';
-    return '<button type="button" class="lgcard" data-item="' + esc(it.id) + '"><span class="lgcn"><b>' + esc(it.name) + '</b><small>' + (it.lastDate ? 'ล่าสุด ' + dd(it.lastDate) : 'ยังไม่มีการเคลื่อนไหว') + ' · ' + (it.rows || 0) + ' แถว</small>' + st + '</span>'
-      + '<span class="lgcb"><small>คงเหลือ</small><b class="' + (isNum(it.bal) && it.bal <= 0 ? 'neg' : '') + '">' + (isNum(it.bal) ? nf(it.bal) : '-') + '</b><small>' + esc(it.u3 || 'หน่วย') + (hasMin(it) ? ' · ขั้นต่ำ ' + nf(it.minStock) : '') + '</small></span></button>';
+    // ปุ่ม รับเข้า / จ่ายออก อยู่หน้าชื่อสินค้า กดได้เลยไม่ต้องเปิดการ์ด (ผู้ใช้ขอ 2/12/69)
+    return '<div class="lgcard"><span class="lgqa noprint"><button type="button" class="lgq in" data-qin="' + esc(it.id) + '" aria-label="รับเข้า ' + esc(it.name) + '">＋<small>รับเข้า</small></button><button type="button" class="lgq out" data-qout="' + esc(it.id) + '" aria-label="จ่ายออก ' + esc(it.name) + '">−<small>จ่ายออก</small></button></span>'
+      + '<button type="button" class="lgcmain" data-item="' + esc(it.id) + '"><span class="lgcn"><b>' + esc(it.name) + '</b><small>' + (it.lastDate ? 'ล่าสุด ' + dd(it.lastDate) : 'ยังไม่มีการเคลื่อนไหว') + ' · ' + (it.rows || 0) + ' แถว</small>' + st + '</span>'
+      + '<span class="lgcb"><small>คงเหลือ</small><b class="' + (isNum(it.bal) && it.bal <= 0 ? 'neg' : '') + '">' + (isNum(it.bal) ? nf(it.bal) : '-') + '</b><small>' + esc(it.u3 || 'หน่วย') + (hasMin(it) ? ' · ขั้นต่ำ ' + nf(it.minStock) : '') + '</small></span></button></div>';
+  }
+
+  // ==================== ขนส่ง (รอข้อมูลจากผู้ใช้) ====================
+  function shipPage() {
+    $('main').innerHTML = '<h3>🚚 งานขนส่ง</h3><div class="panel lgemptyg"><b>ส่วนขนส่ง — กำลังเตรียมระบบ</b><span>ส่วนนี้จะใช้บันทึกงานขนส่ง เมื่อได้ข้อมูล / แบบฟอร์มของฝ่ายขนส่งแล้วจะทำหน้ากรอกข้อมูลให้ที่นี่ · สต๊อกการ์ดอยู่ในส่วน 🏬 คลัง</span><div class="lgacts"><button type="button" class="btn btn-line lgw" id="lgToCard">ไปที่สต๊อกการ์ด (คลัง)</button></div></div>';
+    $('lgToCard').addEventListener('click', function () { go('lg_card'); });
   }
 
   // ==================== หน้าสต๊อกการ์ด 1 รายการ ====================
@@ -418,7 +434,7 @@
   }
 
   // ---------- ฟอร์มแถว รับเข้า / จ่ายออก / นับสต๊อก ----------
-  function moveForm(it, m, mode) {
+  function moveForm(it, m, mode, after) {   // after(r) = กดจากหน้ารายการ → อยู่หน้าเดิม
     var rows = cardRows(it.id), old = !!m;
     mode = mode || (m ? kindOf(m) : 'in');
     var before = rows.filter(function (x) { return !m || x.row < m.row; });
@@ -512,6 +528,7 @@
           closeModal(); applyItem(r); renderNav();
           var lk = lowKind(r.item);
           toast((m ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกแถวแล้ว · คงเหลือ ' + nf(r.item.bal)) + (lk === 'zero' ? ' · ⛔ ของหมดแล้ว' : lk === 'low' ? ' · ⚠ ต่ำกว่าขั้นต่ำ (' + nf(r.item.minStock) + ')' : ''));
+          if (after) { after(r); return; }
           H.q.scrollEnd = !m; itemPage();
         }).catch(function (e) { if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) throw e; return e.message; });
       }
@@ -1104,9 +1121,11 @@
     '.lgbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.lgsearch{flex:1;min-width:180px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:16px}',
     '.lgw{width:auto!important}.chip em{font-style:normal;opacity:.75;font-size:12px}',
     '.lgcat h4{margin:16px 0 8px;font-size:15px}.lgcat h4 small{color:var(--muted);font-weight:400}',
-    '.lgcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}',
-    '.lgcard{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:#fff;border:1.5px solid var(--line);border-left:6px solid #db2777;border-radius:14px;padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer;box-shadow:var(--shadow);min-height:64px}',
-    '.lgcard:hover,.lgcard:focus-visible{border-color:#db2777}.lgcn{display:flex;flex-direction:column;gap:3px;min-width:0}.lgcn b{font-size:15px;line-height:1.35}.lgcn small{color:var(--muted);font-size:12.5px}',
+    '.lgcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}',
+    '.lgcard{display:flex;gap:10px;align-items:stretch;background:#fff;border:1.5px solid var(--line);border-left:6px solid #db2777;border-radius:14px;padding:8px 10px 8px 8px;box-shadow:var(--shadow);min-height:64px}',
+    '.lgcmain{flex:1;min-width:0;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:2px 2px 2px 4px;font:inherit;color:var(--ink);cursor:pointer;border-radius:10px}',
+    '.lgqa{display:flex;flex-direction:column;gap:6px;flex:none}.lgq{width:68px;flex:1;min-height:44px;border:0;border-radius:10px;color:#fff;font:inherit;font-size:20px;font-weight:800;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}.lgq small{font-size:12px;font-weight:700}.lgq.in{background:#d97706}.lgq.out{background:#2563eb}.lgq:hover{filter:brightness(1.08)}.lgq:focus-visible{outline:3px solid #111827;outline-offset:2px}',
+    '.lgcard:hover,.lgcard:focus-within{border-color:#db2777}.lgcard.lgflash{animation:lgfl 1.6s ease}@keyframes lgfl{0%,40%{background:#fef3c7}100%{background:#fff}}.lgcn{display:flex;flex-direction:column;gap:3px;min-width:0}.lgcn b{font-size:15px;line-height:1.35}.lgcn small{color:var(--muted);font-size:12.5px}',
     '.lgcb{text-align:right;flex:none}.lgcb small{display:block;font-size:11.5px;color:var(--muted)}.lgcb b{font-size:20px;color:#be123c}.lgcb b.neg{color:#dc2626}',
     '.lgtag{display:inline-block;font-size:12px;border-radius:99px;padding:1px 8px;font-weight:700;width:max-content}.lgtag.neg{background:#fee2e2;color:#b91c1c}.lgtag.lowt{background:#ffedd5;color:#c2410c}.lgtag.okt{background:#dcfce7;color:#15803d}',
     '.lgback{margin-bottom:6px}.lghead{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;margin-bottom:10px}',

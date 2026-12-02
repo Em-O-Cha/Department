@@ -196,9 +196,10 @@
   .nav button.ing.active::before { display: none; }
   .nav button.t-in, .nav button.t-out { margin-left: 8px; }
   /* หัวข้อใหญ่ทุกฝ่าย (ผู้ใช้ขอ 28/11/69 ให้เหมือนฝ่ายบัญชี): main = สีของฝ่าย, sys = รายงาน / ตั้งค่า สีเทาเข้ม */
+  .nav .navs.t-ship { color: #fff; background: #0891B2; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(8,145,178,.3); }
   .nav .navs.t-main { color: #fff; background: var(--c); font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px color-mix(in srgb, var(--c) 30%, transparent); }
   .nav .navs.t-sys { color: #fff; background: #64748B; font-size: 14px; padding: 9px 12px; }
-  .nav button.t-main, .nav button.t-sys { margin-left: 8px; }
+  .nav button.t-main, .nav button.t-sys, .nav button.t-ship { margin-left: 8px; }
   /* ฝ่ายขาย: หัวข้อ ยอดขาย / สต๊อกสินค้า เป็นแถบสีทองทึบ ตัวขาว (ผู้ใช้ขอ 27/11/69 ให้หัวข้อเด่นชัด) */
   .nav .navs.t-gold { color: #fff; background: #B8860B; font-size: 14px; padding: 9px 12px; box-shadow: 0 2px 6px rgba(184,134,11,.3); }
   .nav button.t-gold { margin-left: 8px; }
@@ -1710,7 +1711,7 @@
     if (state.single) openLogin(list[0].key);
   }).catch(function () { toast('โหลดรายชื่อแผนกไม่ได้'); });
 </script>
-<script src="i18n.js?v=9"></script>
+<script src="i18n.js?v=10"></script>
 <script src="dcharts.js?v=1"></script>
 <script src="purchasing.js?v=41"></script>
 <script src="poapprove.js?v=10"></script>
@@ -1731,7 +1732,7 @@
 <script src="it.js?v=7"></script>
 <script src="mnt.js?v=3"></script>
 <script src="graphic.js?v=14"></script>
-<script src="logistics.js?v=4"></script>
+<script src="logistics.js?v=5"></script>
 <script src="executive.js?v=38"></script>
 </body>
 </html>
