@@ -39,7 +39,7 @@ var SHE_TABLES_ = {
     ['detail', 'รายละเอียดสิ่งผิดปกติที่พบ'], ['initial', 'การดำเนินการเบื้องต้น'], ['initialNote', 'รายละเอียดเพิ่มเติม'],
     ['responsible', 'หน่วยงาน / ผู้รับผิดชอบ'], ['fixPlan', 'แนวทางการแก้ไข'], ['dueDate', 'กำหนดแล้วเสร็จ'], ['doneDate', 'วันที่แก้ไขเสร็จ'],
     ['result', 'ผลการตรวจสอบ'], ['verifier', 'ผู้ตรวจสอบ'], ['verifyDate', 'วันที่ตรวจสอบ'], ['files', 'ภาพประกอบ'],
-    ['createdAt', 'บันทึกเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
+    ['createdAt', 'บันทึกเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด'], ['sign', 'ลงนามรับทราบ (LINE)']] },   // sign = SheLine.gs (2/12/69)
   she_settings: { tab: 'ตั้งค่า', cols: [['id', 'รายการ'], ['value', 'ค่า']] }
 };
 var SHE_FINDING_ST_ = { open: 'พบปัญหา', progress: 'อยู่ระหว่างดำเนินการ', done: 'ปรับปรุงแก้ไขเรียบร้อย' };
@@ -354,7 +354,15 @@ function sheDeleteIncident(token, id) {
 var SHE_AB_BUILD_ = ['G1', 'G2', 'G3', 'G4', 'G5', 'other'];
 var SHE_AB_TOPICS_ = { safety: 'ความปลอดภัย', machine: 'เครื่องจักร', elec: 'ไฟฟ้า', building: 'อาคาร / สถานที่', chem: 'สารเคมี / ก๊าซ', fire: 'อัคคีภัย', env: 'สิ่งแวดล้อม', other: 'อื่น ๆ' };
 var SHE_AB_INIT_ = { none: 'ยังไม่ได้ดำเนินการ', notify: 'แจ้งหัวหน้างาน', fence: 'กั้นพื้นที่ / หยุดใช้งาน', fixed: 'แก้ไขเบื้องต้นแล้ว' };
-function sheAbOut_(x) { x.files = purParseFiles_(x.files); x.topics = String(x.topics || '').split(',').filter(String); x.initial = String(x.initial || '').split(',').filter(String); return x; }
+function sheAbOut_(x) {
+  x.files = purParseFiles_(x.files); x.topics = String(x.topics || '').split(',').filter(String); x.initial = String(x.initial || '').split(',').filter(String);
+  // ลงนามรับทราบทาง LINE (SheLine.gs) — ไม่ส่ง User ID ของ LINE ออกไปหน้าเว็บ
+  var sg = typeof x.sign === 'object' && x.sign ? x.sign : sheJson_(x.sign, {}), o = {};
+  ['she', 'owner', 'mgr'].forEach(function (k) { var v = sg && sg[k]; if (v) o[k] = { slot: v.slot || '', name: v.name || '', lineName: v.lineName || '', sig: v.sig || '', sentAt: v.sentAt || '', at: v.at || '' }; });
+  o.back = (sg && sg.back) || '';
+  x.sign = o;
+  return x;
+}
 function sheAbCode_(ss, date) {
   var pre = 'AB' + String(date).slice(2, 4) + String(date).slice(5, 7) + '-', n = 0;
   purRead_(ss, 'she_abnormal').forEach(function (x) { if (String(x.code).indexOf(pre) === 0) n = Math.max(n, parseInt(String(x.code).slice(pre.length), 10) || 0); });
@@ -620,9 +628,16 @@ function sheDashboard_(dept, from, to) {
   var abnormal = { total: abIn.length, open: abOpen.length, overdue: abLate.length,
     closed: abAll.filter(function (a) { return abDone(a) && a.verifyDate >= from && a.verifyDate <= to; }).length,
     byTopic: sortObj(abTopic), byBuilding: sortObj(abB),
-    list: abOpen.sort(function (a, b) { return String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')) || String(b.reportDate).localeCompare(String(a.reportDate)); }).slice(0, 10).map(function (a) {
+    // รายการ = ทุกรายงานที่แจ้งในช่วงนี้ (แก้แล้วหรือยังไม่แก้) + ที่ยังไม่ปิดจากก่อนหน้า · ใหม่สุดก่อน · มีรูปทุกรูป (ผู้ใช้ขอ 2/12/69)
+    list: abAll.filter(function (a) { return (a.reportDate >= from && a.reportDate <= to) || !abDone(a); })
+      .sort(function (a, b) { return String(b.reportDate + b.code).localeCompare(String(a.reportDate + a.code)); }).slice(0, 40).map(function (a) {
+      var sg = a.sign || {};
       return { id: a.id, code: a.code, reportDate: a.reportDate, place: [a.building === 'other' ? (a.buildingOther || 'อื่น ๆ') : a.building, a.spot].filter(String).join(' · '),
-        detail: String(a.detail).slice(0, 160), responsible: a.responsible, dueDate: a.dueDate, late: !!(a.dueDate && a.dueDate < today), fail: a.result === 'fail', photo: (a.files[0] || {}).id || '' };
+        detail: String(a.detail).slice(0, 200), responsible: a.responsible, dueDate: a.dueDate, doneDate: a.doneDate, late: !abDone(a) && !!(a.dueDate && a.dueDate < today), fail: a.result === 'fail', done: abDone(a),
+        prog: !abDone(a) && a.result !== 'fail' && !!(a.responsible || a.fixPlan || a.doneDate),
+        topics: a.topics.map(function (k) { return k === 'other' ? 'อื่น ๆ' : SHE_AB_TOPICS_[k]; }).filter(String),
+        photo: (a.files[0] || {}).id || '', photos: a.files.slice(0, 6).map(function (f) { return f.id; }),
+        sign: { she: !!(sg.she && sg.she.at), owner: sg.owner ? (sg.owner.at ? 'ok' : 'wait') : '', mgr: sg.mgr ? (sg.mgr.at ? 'ok' : 'wait') : '' } };
     }) };
 
   var brief = function (f) { return { id: f.id, code: f.code, date: f.date, lastSeen: f.lastSeen, lastRound: f.lastRound, seenCount: f.seenCount, location: f.location, problem: f.problem, responsible: f.responsible, dueDate: f.dueDate, risk: f.risk, status: f.status,

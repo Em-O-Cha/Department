@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>แบบรายงานสิ่งผิดปกติ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- หน้าเอกสารแบบรายงานสิ่งผิดปกติ (เปิดจากการ์ด LINE ของฝ่ายความปลอดภัย) — ลิงก์มีลายเซ็นดิจิทัล ใช้ได้เฉพาะรายงานนั้น · กดรับทราบได้ที่ปุ่มในการ์ด LINE -->
+<style>
+  :root { --ink: #0f172a; --muted: #64748b; --line: #a6b0ba; --g: #4d7c0f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef2f6; color: var(--ink); font-family: Sarabun, system-ui, sans-serif; font-size: 15px; -webkit-text-size-adjust: 100%; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 12px 12px 40px; }
+  .bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+  .st { border-radius: 12px; padding: 10px 14px; font-weight: 600; flex: 1 1 260px; }
+  .st.ok { background: #dcfce7; color: #166534; } .st.wait { background: #fef3c7; color: #92400e; } .st.info { background: #e0f2fe; color: #075985; }
+  .btn { border: 0; border-radius: 10px; background: var(--g); color: #fff; font: inherit; font-weight: 700; padding: 10px 16px; min-height: 44px; cursor: pointer; }
+  .doc { background: #fff; border-radius: 6px; box-shadow: 0 2px 12px rgba(15,23,42,.08); padding: 22px 22px 26px; }
+  .head { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1f3864; padding-bottom: 10px; }
+  .head img { height: 52px; width: auto; }
+  .head div { flex: 1; } .head b { display: block; font-size: 16px; } .head small { color: var(--muted); }
+  .title { text-align: center; margin: 14px 0 10px; } .title b { display: block; font-size: 20px; color: #1f3864; } .title span { color: var(--muted); letter-spacing: 1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { border: 1px solid var(--line); padding: 7px 9px; vertical-align: top; text-align: left; }
+  th { background: #eef2f7; color: #1f3864; }
+  .x { font-size: 16px; } .v { font-weight: 700; } .dot { display: inline-block; min-width: 120px; border-bottom: 1px dotted #475569; }
+  .box { white-space: pre-wrap; min-height: 48px; }
+  .pics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
+  .pics img { width: 100%; max-height: 260px; object-fit: contain; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; cursor: zoom-in; }
+  .note { font-size: 12.5px; color: #475569; margin: 8px 0 0; }
+  .sign { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); margin-top: 12px; }
+  .sign > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; text-align: center; font-size: 13.5px; }
+  .sign > div + div { border-left: 1px solid var(--line); }
+  .sl { display: flex; align-items: flex-end; gap: 6px; width: 92%; height: 52px; }
+  .sl i, .sl span { flex: 1; border-bottom: 1px dotted #475569; height: 52px; display: flex; justify-content: center; align-items: flex-end; }
+  .sl img { max-height: 50px; max-width: 100%; object-fit: contain; }
+  .sign b { color: #1f3864; } .ok2 { color: #15803d; font-size: 12px; font-weight: 700; } .wt { color: #b45309; font-size: 12px; font-weight: 600; }
+  .msg { background: #fff; border-radius: 14px; padding: 28px 18px; text-align: center; color: #334155; }
+  .spin { display: inline-block; width: 28px; height: 28px; border: 3px solid #cbd5e1; border-top-color: var(--g); border-radius: 50%; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  .zoom { position: fixed; inset: 0; background: rgba(15,23,42,.9); display: flex; align-items: center; justify-content: center; z-index: 9; }
+  .zoom img { max-width: 96vw; max-height: 92vh; }
+  @media (max-width: 560px) { .doc { padding: 14px 10px 18px; } .sign { grid-template-columns: 1fr; } .sign > div + div { border-left: 0; border-top: 1px solid var(--line); } .pics { grid-template-columns: 1fr; } td, th { padding: 6px; } }
+  @media print { @page { size: A4 portrait; margin: 10mm; } body { background: #fff; } .bar, .zoom { display: none !important; } .wrap { padding: 0; max-width: none; } .doc { box-shadow: none; padding: 0; }
+    th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .sign { break-inside: avoid; } .pics img { max-height: 200px; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"><div class="msg"><span class="spin"></span><p>กำลังเปิดเอกสาร…</p></div></main>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbyWj0ra2zC_T-qOE6kAr0cHHzIV944lk_5n4Nk54md9WkHcslA_Pwx7UBNF5Uc0LXTc/exec';
+  var Q = new URLSearchParams(location.search), ID = Q.get('id') || '', SIG = Q.get('s') || '';
+  var BUILD = ['G1', 'G2', 'G3', 'G4', 'G5', 'other'];
+  var TOPIC = { safety: 'ความปลอดภัย', machine: 'เครื่องจักร', elec: 'ไฟฟ้า', building: 'อาคาร / สถานที่', chem: 'สารเคมี / ก๊าซ', fire: 'อัคคีภัย', env: 'สิ่งแวดล้อม', other: 'อื่น ๆ' };
+  var INIT = { none: 'ยังไม่ได้ดำเนินการ', notify: 'แจ้งหัวหน้างาน', fence: 'กั้นพื้นที่ / หยุดใช้งาน', fixed: 'แก้ไขเบื้องต้นแล้ว' };
+  var MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  var app = document.getElementById('app');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function th(iso, time) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? +m[3] + ' ' + MON[+m[2] - 1] + ' ' + String(+m[1] + 543).slice(-2) + (time && m[4] ? ' ' + m[4] + ':' + m[5] + ' น.' : '') : ''; }
+  function err(t) { app.innerHTML = '<div class="msg"><b>เปิดเอกสารไม่ได้</b><p>' + esc(t) + '</p><button class="btn" onclick="location.reload()">ลองใหม่</button></div>'; }
+  if (!ID || !SIG) return err('ลิงก์ไม่ครบ — เปิดจากการ์ดใน LINE');
+  fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'sheAbView', args: [ID, SIG] }) })
+    .then(function (r) { return r.json(); })
+    .then(function (r) { if (!r.ok) throw new Error(r.err || 'error'); if (!r.val.ok) throw new Error(r.val.error); draw(r.val.report, r.val.signs); })
+    .catch(function (e) { err(/Failed to fetch|NetworkError|Load failed/i.test(String(e.message)) ? 'เชื่อมต่อไม่ได้ — ตรวจอินเทอร์เน็ต แล้วลองใหม่' : e.message); });
+
+  function draw(x, sg) {
+    document.title = 'แบบรายงานสิ่งผิดปกติ ' + (x.code || '');
+    var bx = function (on) { return '<span class="x">' + (on ? '☑' : '☐') + '</span>'; }, line = function (t) { return t ? '<span class="v">' + esc(t) + '</span>' : '<span class="dot"></span>'; };
+    var row = function (a) { return '<tr><td colspan="2">' + a + '</td></tr>'; }, h = function (t) { return '<tr><th colspan="2">' + t + '</th></tr>'; };
+    var all = sg.mgr.at, ownDone = sg.owner.at;
+    var st = all ? ['ok', '✓ เอกสารครบ 3 ลายเซ็นแล้ว'] : ownDone ? ['info', '✓ เจ้าของพื้นที่เซ็นรับทราบแล้ว · ' + (sg.mgr.sentAt ? 'รอผู้จัดการกดรับทราบในการ์ด LINE' : 'รอ จป. ส่งต่อผู้จัดการ')] : sg.owner.sentAt ? ['wait', '⏳ รอเจ้าของพื้นที่กด "รับทราบ & เซ็นชื่อ" ในการ์ด LINE'] : ['info', 'เอกสารยังไม่ได้ส่งให้เซ็นรับทราบ'];
+    var files = x.files || [];
+    var sbox = function (role, g) {
+      return '<div><span class="sl">ลงชื่อ' + (g.img ? '<span><img src="' + g.img + '" alt="ลายเซ็น ' + esc(g.name) + '"></span>' : '<i></i>') + '</span><span>' + (g.name ? '( ' + esc(g.name) + ' )' : '(.......................................................)') + '</span><b>' + role + '</b>'
+        + '<span>' + (g.at ? 'วันที่ ' + th(g.at) : 'วันที่ ........ / ........ / ........') + '</span>' + (g.at ? '<span class="ok2">✓ เซ็นรับทราบ ' + th(g.at, 1) + '</span>' : g.sentAt ? '<span class="wt">⏳ รอเซ็นรับทราบ</span>' : '') + '</div>';
+    };
+    app.innerHTML = '<div class="bar"><div class="st ' + st[0] + '">' + st[1] + '</div><button class="btn" id="pr">พิมพ์ / บันทึก PDF</button></div>'
+      + '<div class="doc"><div class="head"><img src="stockcard-logo.png" alt="Spunky Food"><div><b>บริษัท สปังกี้ ฟู้ด จำกัด</b><small>ฝ่ายความปลอดภัยและสิ่งแวดล้อม</small></div></div>'
+      + '<div class="title"><b>แบบรายงานสิ่งผิดปกติ</b><span>ABNORMALITY REPORT</span></div><table>'
+      + '<tr><td>เลขที่รายงาน: ' + line(x.code) + '</td><td>วันที่แจ้ง: ' + line(th(x.reportDate)) + '</td></tr>'
+      + h('1. ผู้แจ้ง') + '<tr><td>ชื่อ-สกุล: ' + line(x.reporter) + '</td><td>แผนก: ' + line(x.reporterDept) + '</td></tr>'
+      + h('2. สถานที่พบสิ่งผิดปกติ') + row('อาคาร: ' + BUILD.map(function (b) { return bx(x.building === b) + (b === 'other' ? ' อื่น ๆ ' + line(x.buildingOther) : ' ' + b); }).join(' &nbsp; '))
+      + row('บริเวณ / จุดที่พบ: ' + line(x.spot))
+      + h('3. หัวข้อสิ่งผิดปกติ') + row(Object.keys(TOPIC).map(function (k) { return bx((x.topics || []).indexOf(k) >= 0) + ' ' + TOPIC[k] + (k === 'other' ? ' ' + line(x.topicOther) : ''); }).join(' &nbsp; '))
+      + h('4. รายละเอียดสิ่งผิดปกติที่พบ') + row('<div class="box">' + esc(x.detail) + '</div>')
+      + h('5. ภาพประกอบ') + row(bx(files.length) + ' มีภาพประกอบ &nbsp; ' + bx(!files.length) + ' ไม่มีภาพประกอบ'
+        + (files.length ? '<div class="pics">' + files.slice(0, 6).map(function (f) { return '<img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w1000" alt="ภาพประกอบ" loading="lazy">'; }).join('') + '</div>' : ''))
+      + h('6. การดำเนินการเบื้องต้น') + row(Object.keys(INIT).map(function (k) { return bx((x.initial || []).indexOf(k) >= 0) + ' ' + INIT[k]; }).join(' &nbsp; '))
+      + row('รายละเอียดเพิ่มเติม (ถ้ามี): ' + line(x.initialNote))
+      + h('7. สำหรับผู้รับผิดชอบดำเนินการ') + row('หน่วยงาน / ผู้รับผิดชอบ: ' + line(x.responsible)) + row('แนวทางการแก้ไข: ' + line(x.fixPlan))
+      + '<tr><td>กำหนดแล้วเสร็จ: ' + line(th(x.dueDate)) + '</td><td>วันที่แก้ไขเสร็จ: ' + line(th(x.doneDate)) + '</td></tr>'
+      + h('8. ผลการตรวจสอบและปิดรายงาน') + row(bx(x.result === 'ok') + ' แก้ไขเรียบร้อย &nbsp; ' + bx(x.result === 'fail') + ' ยังไม่เรียบร้อย / ต้องแก้ไขเพิ่มเติม')
+      + '<tr><td>ผู้ตรวจสอบ: ' + line(x.verifier) + '</td><td>วันที่: ' + line(th(x.verifyDate)) + '</td></tr>'
+      + '</table><p class="note">หมายเหตุ: หากพบเหตุฉุกเฉินหรืออันตรายร้ายแรง ให้แจ้งหัวหน้างานและผู้เกี่ยวข้องทันที ไม่ต้องรอการบันทึกในระบบ</p>'
+      + '<div class="sign">' + sbox('จป.วิชาชีพ', sg.she) + sbox('เจ้าของพื้นที่', sg.owner) + sbox('ผู้จัดการ', sg.mgr) + '</div></div>';
+    document.getElementById('pr').onclick = function () { window.print(); };
+    Array.prototype.forEach.call(app.querySelectorAll('.pics img'), function (im) {
+      im.onclick = function () { var z = document.createElement('div'); z.className = 'zoom'; z.innerHTML = '<img src="' + im.src.replace(/sz=w\d+/, 'sz=w1800') + '" alt="">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); };
+    });
+  }
+})();
+</script>
+</body>
+</html>

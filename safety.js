@@ -33,6 +33,7 @@
     { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 's_rep', label: 'รายงาน / พิมพ์ PDF', ic: 'print' },
     { id: 's_set', label: 'ตั้งค่าแบบตรวจ', ic: 'gear' },
+    { id: 's_line', label: 'LINE เซ็นรับทราบ (รายงานสิ่งผิดปกติ)', ic: 'pen' },
     { id: 's_log', label: 'ประวัติการแก้ไข', ic: 'clock' }
   ];
   var ST = { open: 'พบปัญหา', progress: 'กำลังแก้ไข', done: 'แก้ไขเรียบร้อย' };
@@ -157,7 +158,10 @@
     return H.load().then(function () { if (String(state.page).indexOf('s_') === 0) H.render(state.page); }).catch(onServerError);
   }
   H.reset = function () { H.data = null; H.q = {}; H.walk = null; landscape(false); };
-  H.menus = function () { return MENUS; };
+  H.menus = function () {   // 📨 n = เอกสารที่เซ็นกลับมาแล้ว รอ จป. ดำเนินการต่อ
+    var n = H.data ? (H.data.abnormals || []).filter(function (x) { return x.sign && x.sign.back; }).length : 0;
+    return MENUS.map(function (m) { return m.id === 's_abn' && n ? Object.assign({}, m, { label: m.label + ' 📨 ' + n }) : m; });
+  };
   H.render = function (page) {
     landscape(page === 's_rep');
     if (!H.data) {
@@ -168,7 +172,7 @@
       });
       return;
     }
-    ({ s_dash: dash, s_check: walk, s_find: findings, s_inc: incidents, s_abn: abnormals, s_mon: monthly, s_doc: docsPage, s_rep: report, s_set: settings, s_log: logPage }[page] || dash)();
+    ({ s_dash: dash, s_check: walk, s_find: findings, s_inc: incidents, s_abn: abnormals, s_mon: monthly, s_doc: docsPage, s_rep: report, s_set: settings, s_line: linePage, s_log: logPage }[page] || dash)();
   };
   function landscape(onOff) {
     var el = document.getElementById('sheLandscape');
@@ -206,6 +210,25 @@
       on('[data-fd]', 'click', function (el) { var f = H.data.findings.filter(function (x) { return x.id === el.getAttribute('data-fd'); })[0]; if (f) findingModal(f); }, $('dOut'));
       on('[data-abo]', 'click', function (el) { var a = (H.data.abnormals || []).filter(function (x) { return x.id === el.getAttribute('data-abo'); })[0]; if (a) abModal(a); }, $('dOut'));
     }).catch(onServerError);
+  }
+  // รายงานสิ่งผิดปกติบน Dashboard (ผู้ใช้ขอ 2/12/69): ทุกเรื่องที่แจ้งในช่วงนี้ ไม่ว่าแก้แล้วหรือยัง + ที่ยังไม่ปิดจากก่อนหน้า · มีรูปทุกรูป
+  function abDashHtml(a) {
+    var st = function (o) { return o.done ? ['✓ แก้ไขเรียบร้อย', '#16a34a'] : o.fail ? ['✕ ตรวจแล้วยังไม่เรียบร้อย', '#b91c1c'] : o.late ? ['⏰ เกินกำหนด', '#dc2626'] : o.prog ? ['🔧 กำลังแก้ไข', '#d97706'] : ['● รอดำเนินการ', '#dc2626']; };
+    var sg = function (o) {
+      var s = o.sign || {}, c = function (lab, v) { return '<i class="' + (v === 'ok' || v === true ? 'ok' : v === 'wait' ? 'wait' : '') + '">' + (v === 'ok' || v === true ? '✓' : v === 'wait' ? '⏳' : '○') + ' ' + lab + '</i>'; };
+      return s.she || s.owner || s.mgr ? '<span class="sabsg">' + c('จป.', s.she) + c('เจ้าของพื้นที่', s.owner) + c('ผู้จัดการ', s.mgr) + '</span>' : '';
+    };
+    return '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('warn', 18) + ' รายงานสิ่งผิดปกติ <small class="muted">ทุกเรื่องที่แจ้งในช่วงนี้ (แก้แล้ว / ยังไม่แก้) + ที่ยังไม่ปิดจากก่อนหน้า</small></h4>'
+      + '<div class="srisk">' + [['แจ้งในช่วงนี้', a.total], ['ยังไม่ปิด', a.open], ['เกินกำหนด', a.overdue], ['ปิดแล้วในช่วงนี้', a.closed]].map(function (k) { return '<span>' + k[0] + ' <b>' + k[1] + '</b></span>'; }).join('')
+      + (a.byTopic.length ? a.byTopic.map(function (t) { return '<span class="t">' + esc(t.name) + ' <b>' + t.n + '</b></span>'; }).join('') : '') + '</div>'
+      + (a.list.length ? '<div class="sabgrid">' + a.list.map(function (o) {
+        var s2 = st(o), ph = o.photos || (o.photo ? [o.photo] : []);
+        return '<div class="sabcard" data-abo="' + esc(o.id) + '" style="--s:' + s2[1] + '">'
+          + (ph.length ? '<div class="sabph' + (ph.length > 1 ? ' n' : '') + '">' + ph.slice(0, 4).map(function (id, k) { return '<img src="' + img(id, k ? 300 : 600) + '" alt="" loading="lazy">'; }).join('') + (ph.length > 4 ? '<em>+' + (ph.length - 4) + '</em>' : '') + '</div>' : '<div class="snoimg">ไม่มีรูป</div>')
+          + '<div class="sabci"><b>' + esc(o.code) + ' · ' + dd(o.reportDate) + '</b><span class="sabst" style="--s:' + s2[1] + '">' + s2[0] + '</span>'
+          + '<small class="sabpl">📍 ' + esc(o.place || '-') + (o.topics && o.topics.length ? ' · ' + esc(o.topics.join(', ')) : '') + '</small><p>' + esc(o.detail) + '</p>'
+          + '<small>' + esc(['ผู้รับผิดชอบ ' + (o.responsible || '-'), o.done && o.doneDate ? 'แก้เสร็จ ' + thDate(o.doneDate) : o.dueDate ? 'กำหนด ' + thDate(o.dueDate) : ''].filter(String).join(' · ')) + '</small>' + sg(o) + '</div></div>';
+      }).join('') + '</div>' : '<div class="muted">ไม่มีรายงานในช่วงนี้ 👍</div>') + '</div>';
   }
   // ใช้ร่วมกับหน้า Dashboard ผู้บริหาร (executive.js)
   H.dashHtml = function (r) {
@@ -245,12 +268,8 @@
       })() : '')
       + box(icon('alert', 18) + ' อุบัติเหตุ / เกือบเกิดเหตุ', (x.byType.length ? ['<div class="srisk">' + x.byType.map(function (t) { return '<span>' + esc(t.name) + ' <b>' + t.n + '</b></span>'; }).join('') + '</div>'] : [])
         .concat(x.list.map(function (o) { return '<div class="li' + (o.photo ? ' sabli' : '') + '">' + (o.photo ? '<img src="' + img(o.photo, 240) + '" alt="" loading="lazy">' : '') + '<span>' + dd(o.date) + ' · ' + esc(o.type) + '</span><b>' + esc(o.location || '') + '</b><small>' + esc([o.person, o.injury, o.lostDays ? 'หยุดงาน ' + o.lostDays + ' วัน' : ''].filter(String).join(' · ')) + '</small></div>'; })), 'ไม่มีเหตุการณ์ในช่วงนี้')
-      + (r.abnormal ? box(icon('warn', 18) + ' รายงานสิ่งผิดปกติ (ยังไม่ปิด)', (r.abnormal.byTopic.length ? ['<div class="srisk">' + r.abnormal.byTopic.map(function (t) { return '<span>' + esc(t.name) + ' <b>' + t.n + '</b></span>'; }).join('') + '</div>'] : [])
-        .concat(r.abnormal.list.map(function (o) {
-          return '<div class="li click' + (o.photo ? ' sabli' : '') + '" data-abo="' + esc(o.id) + '">' + (o.photo ? '<img src="' + img(o.photo, 240) + '" alt="" loading="lazy">' : '') + '<span>' + esc(o.code) + ' · ' + esc(o.place || '-') + ' · ' + esc(o.detail) + '</span>'
-            + '<b class="' + (o.late || o.fail ? 'neg' : '') + '">' + (o.dueDate ? 'กำหนด ' + dd(o.dueDate) : 'ยังไม่กำหนดวันเสร็จ') + '</b><small>แจ้ง ' + dd(o.reportDate) + ' · ผู้รับผิดชอบ ' + esc(o.responsible || '-') + (o.late ? ' · เกินกำหนด' : '') + (o.fail ? ' · ตรวจแล้วยังไม่เรียบร้อย' : '') + '</small></div>';
-        })), 'ไม่มีรายงานที่ค้าง 👍') : '')
       + '</div>';
+    if (r.abnormal) html += abDashHtml(r.abnormal);
     if (f.recent.length) html += '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('camera', 18) + ' ข้อบกพร่องล่าสุด</h4><div class="srecent">' + f.recent.map(function (o) {
       return '<div class="src" data-fd="' + esc(o.id) + '">' + (o.photo ? '<img src="' + img(o.photo, 400) + '" alt="" loading="lazy">' : '<div class="snoimg">ไม่มีรูป</div>') + '<b>' + esc(o.location) + '</b><span>' + esc(o.problem) + '</span>' + (seenText(o) ? '<small class="sseen">🔁 ' + esc(seenText(o)) + '</small>' : '') + stTag(o) + '</div>';
     }).join('') + '</div></div>';
@@ -639,12 +658,66 @@
   function abLate(x) { return abSt(x) !== 'done' && x.dueDate && x.dueDate < H.data.today; }
   function abPlace(x) { return [x.building === 'other' ? (x.buildingOther || 'อื่น ๆ') : x.building, x.spot].filter(String).join(' · '); }
   function abTopics(x) { return (x.topics || []).map(function (k) { return k === 'other' ? 'อื่น ๆ' + (x.topicOther ? ': ' + x.topicOther : '') : AB_TOPIC[k]; }).join(', '); }
+  // ---------- เซ็นรับทราบทาง LINE (ผู้ใช้ขอ 2/12/69): จป. → เจ้าของพื้นที่ G1–G5 → ผู้จัดการ ----------
+  var AB_OWN = ['G1', 'G2', 'G3', 'G4', 'G5'];
+  function lineInfo(force) {
+    if (H.lineInfo && !force) return Promise.resolve(H.lineInfo);
+    call.quiet = true; var p = call('sheLineInfo', state.token); call.quiet = false;
+    return p.then(function (r) { if (r && r.ok) H.lineInfo = r; return H.lineInfo || null; });
+  }
+  function signSt(x, k) { var g = (x.sign || {})[k]; return !g ? '' : g.at ? 'ok' : g.sentAt ? 'wait' : ''; }
+  function signChips(x) {
+    var sg = x.sign || {};
+    if (!sg.she && !sg.owner && !sg.mgr) return '';
+    var c = function (lab, k) { var v = k === 'she' ? (sg.she && sg.she.at ? 'ok' : '') : signSt(x, k); return '<i class="' + v + '">' + (v === 'ok' ? '✓' : v === 'wait' ? '⏳' : '○') + ' ' + lab + '</i>'; };
+    return '<span class="sabsg">' + c('จป.', 'she') + c('เจ้าของพื้นที่', 'owner') + c('ผู้จัดการ', 'mgr') + (sg.back ? '<i class="back">📨 เอกสารกลับมาแล้ว</i>' : '') + '</span>';
+  }
+  function abReplace(a) {
+    var l = H.data.abnormals || [], i = l.map(function (x) { return x.id; }).indexOf(a.id);
+    if (i >= 0) l[i] = a; else l.unshift(a);
+    renderNav();
+  }
+  // ส่งขอเซ็นรับทราบ (stage = owner | mgr) — ใช้ข้อมูลที่บันทึกแล้ว
+  function abSend(x, stage, done) {
+    var info = H.lineInfo, slot = stage === 'mgr' ? 'mgr' : x.building, p = info && info.people[slot];
+    var who = (p && p.name) || (stage === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่ ' + slot);
+    var again = signSt(x, stage) === 'wait';
+    ask({ title: (again ? 'ส่งซ้ำให้ ' : 'ส่งให้ ') + who + ' เซ็นรับทราบ?', text: 'ส่งการ์ด "แบบรายงานสิ่งผิดปกติ ' + x.code + '" ทาง LINE · ลายเซ็น จป.วิชาชีพ ใส่ในเอกสารให้แล้ว · ' + who + ' กด "รับทราบ & เซ็นชื่อ" ในการ์ดได้เลย', ok: again ? 'ส่งซ้ำ' : 'ส่งทาง LINE', tone: 'info' }).then(function (y) {
+      if (!y) return;
+      call('sheAbSend', state.token, x.id, stage).then(function (r) {
+        if (!r.ok) return ask({ title: 'ส่งไม่สำเร็จ', text: r.error, ok: 'ตกลง', cancel: false, tone: 'warn' });
+        abReplace(r.abnormal); toast('ส่งให้ ' + (r.to || who) + ' ทาง LINE แล้ว'); if (done) done(r.abnormal);
+      }).catch(onServerError);
+    });
+  }
+  function signBoxHtml(x) {
+    var info = H.lineInfo, sg = x.sign || {}, own = AB_OWN.indexOf(x.building) >= 0 ? x.building : '';
+    var pp = function (slot) { return info && slot ? info.people[slot] || {} : {}; };
+    var row = function (n, role, g, slot, auto) {
+      var p = pp(slot), name = (g && g.name) || p.name || '', v = g && g.at ? 'ok' : g && g.sentAt ? 'wait' : '';
+      var stt = v === 'ok' ? '✓ เซ็นแล้ว ' + thDate(g.at) : v === 'wait' ? '⏳ ส่งแล้ว ' + thDate(g.sentAt) + ' · รอกดรับทราบ' : auto ? 'เซ็นให้อัตโนมัติเมื่อกดส่งครั้งแรก' : 'ยังไม่ได้ส่ง';
+      var warn = !slot ? 'เลือกอาคาร G1–G5 ในข้อ 2 แล้วบันทึกก่อน' : info && !p.name ? 'ยังไม่ได้ตั้งชื่อ' : info && !auto && !p.linked ? 'ยังไม่ผูก LINE' : info && !p.sig ? 'ยังไม่มีลายเซ็น' : '';
+      return '<div class="sabstep ' + v + '"><span class="n">' + (v === 'ok' ? '✓' : n) + '</span><div><b>' + role + (name ? ' · ' + esc(name) : '') + '</b><small>' + esc(stt) + (warn && v !== 'ok' ? ' · <em>⚠ ' + esc(warn) + '</em>' : '') + '</small></div></div>';
+    };
+    var canOwner = own && !(sg.owner && sg.owner.at), canMgr = sg.owner && sg.owner.at && !(sg.mgr && sg.mgr.at);
+    var btns = (canOwner ? '<button type="button" class="btn btn-sm ' + (signSt(x, 'owner') ? 'btn-line' : 'btn-primary') + '" data-absend="owner">📨 ' + (signSt(x, 'owner') ? 'ส่งซ้ำให้เจ้าของพื้นที่ ' : 'ส่งให้เจ้าของพื้นที่ ') + own + ' เซ็นรับทราบ</button>' : '')
+      + (canMgr ? '<button type="button" class="btn btn-sm ' + (signSt(x, 'mgr') ? 'btn-line' : 'btn-primary') + '" data-absend="mgr">📨 ' + (signSt(x, 'mgr') ? 'ส่งซ้ำให้ผู้จัดการ' : 'ส่งให้ผู้จัดการเซ็นรับทราบ') + '</button>' : '')
+      + '<button type="button" class="btn btn-sm btn-line" data-abdoc="1">📄 ดูเอกสาร / พิมพ์</button>';
+    return (sg.back ? '<div class="sabback">📨 ' + esc((sg[sg.back] || {}).name || '') + ' (' + (sg.back === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่') + ') เซ็นรับทราบกลับมาแล้ว' + (sg.back === 'owner' ? ' — ส่งต่อให้ผู้จัดการได้เลย' : ' — ครบ 3 ลายเซ็น') + '</div>' : '')
+      + '<div class="sabsteps">' + row(1, 'จป.วิชาชีพ', sg.she, 'she', true) + row(2, 'เจ้าของพื้นที่' + (own ? ' ' + own : ''), sg.owner, own) + row(3, 'ผู้จัดการ', sg.mgr, 'mgr') + '</div>'
+      + '<div class="sabbtns">' + btns + '</div><p class="muted" style="margin:6px 0 0;font-size:12.5px">ส่งข้อมูลที่บันทึกไว้แล้ว — ถ้าแก้ไขรายงาน กดบันทึกก่อนส่ง · ตั้งชื่อ / LINE / ลายเซ็นได้ที่เมนู "LINE เซ็นรับทราบ"</p>';
+  }
   function abnormals() {
     var q = H.q, rows = H.data.abnormals || [];
     q.abf = q.abf || 'pending';
     var test = { pending: function (x) { return abSt(x) !== 'done'; }, late: abLate, done: function (x) { return abSt(x) === 'done'; }, all: function () { return true; } };
     var show = rows.filter(test[q.abf]);
+    var backs = rows.filter(function (x) { return x.sign && x.sign.back; });
     $('main').innerHTML = '<h3>รายงานสิ่งผิดปกติ (Abnormality Report)</h3>'
+      + (backs.length ? '<div class="sabbackl"><b>📨 เอกสารเซ็นรับทราบกลับมาแล้ว ' + backs.length + ' เรื่อง</b>' + backs.map(function (x) {
+        var g = x.sign[x.sign.back] || {};
+        return '<div><span>' + esc(x.code) + ' · ' + esc(g.name || '') + ' (' + (x.sign.back === 'mgr' ? 'ผู้จัดการ' : 'เจ้าของพื้นที่ ' + (g.slot || '')) + ') เซ็นแล้ว ' + dd(g.at) + '</span><button class="btn btn-sm ' + (x.sign.back === 'owner' ? 'btn-primary' : 'btn-line') + '" data-ab="' + x.id + '">' + (x.sign.back === 'owner' ? 'เปิด · ส่งต่อผู้จัดการ' : 'เปิดดู') + '</button></div>';
+      }).join('') + '</div>' : '')
       + '<div class="kpis">' + [[rows.length, 'รายงานทั้งหมด', '#475569'], [rows.filter(function (x) { return abSt(x) === 'open'; }).length, 'รอดำเนินการ', '#dc2626'],
         [rows.filter(function (x) { return abSt(x) === 'prog' || abSt(x) === 'fail'; }).length, 'กำลังแก้ไข', '#d97706'], [rows.filter(abLate).length, 'เกินกำหนดแล้วเสร็จ', '#b91c1c'],
         [rows.filter(function (x) { return abSt(x) === 'done'; }).length, 'แก้ไขเรียบร้อย', '#16a34a']]
@@ -656,7 +729,7 @@
         var st = AB_ST[abSt(x)];
         return '<button class="prow click" data-ab="' + x.id + '"><div class="pinfo"><b>' + esc(x.code) + ' · ' + dd(x.reportDate) + ' · <span class="sabst" style="--s:' + st[1] + '">' + st[0] + '</span>' + (abLate(x) ? ' <span class="sabst" style="--s:#b91c1c">เกินกำหนด</span>' : '') + '</b>'
           + '<small>' + esc([abPlace(x), abTopics(x)].filter(String).join(' · ')) + '</small><small class="sab1">' + esc(x.detail) + '</small>'
-          + '<small>' + esc(['แจ้งโดย ' + x.reporter + (x.reporterDept ? ' (' + x.reporterDept + ')' : ''), x.responsible ? 'ผู้รับผิดชอบ ' + x.responsible : '', x.dueDate ? 'กำหนดเสร็จ ' + dd(x.dueDate) : ''].filter(String).join(' · ')) + '</small></div>'
+          + '<small>' + esc(['แจ้งโดย ' + x.reporter + (x.reporterDept ? ' (' + x.reporterDept + ')' : ''), x.responsible ? 'ผู้รับผิดชอบ ' + x.responsible : '', x.dueDate ? 'กำหนดเสร็จ ' + thDate(x.dueDate) : ''].filter(String).join(' · ')) + '</small>' + signChips(x) + '</div>'
           + (x.files.length ? '<img class="sinc-img" src="' + img(x.files[0].id, 200) + '" alt="">' : '') + '<span class="sedit">' + icon('edit', 16) + ' เปิด</span></button>';
       }).join('') || '<div class="panel muted">ไม่มีรายการ</div>') + '</div>';
     on('[data-abf]', 'click', function (el) { q.abf = el.getAttribute('data-abf'); abnormals(); }, $('main'));
@@ -688,7 +761,7 @@
       body: '<div class="pform">' + (isNew ? '<div class="pf"><label>เลขที่รายงาน</label><input value="ระบบออกเลขให้เมื่อบันทึก" disabled></div>' : '<div class="pf"><label>เลขที่รายงาน</label><input value="' + esc(x.code) + '" disabled></div>')
           + F('abDate', 'วันที่แจ้ง *', x.reportDate, 'date') + '</div>'
         + abSec(1, 'ผู้แจ้ง', F('abRep', 'ชื่อ-สกุล *', x.reporter) + F('abRDept', 'แผนก', x.reporterDept, 'text', ' list="sDeptsAb"') + datalist('sDeptsAb', list(H.data.settings.depts)))
-        + abSec(2, 'สถานที่พบสิ่งผิดปกติ', '<div class="pf full"><label>อาคาร</label>' + abChecks('abB', bdict, [x.building], true) + '</div>'
+        + abSec(2, 'สถานที่พบสิ่งผิดปกติ', '<div class="pf full"><label>อาคาร</label>' + abChecks('abB', bdict, [x.building], true) + '<div class="sabown" id="abOwn" aria-live="polite"></div></div>'
           + '<div class="pf' + (x.building === 'other' ? '' : ' hidden') + '" id="abBOw">' + '<label for="abBO">อาคารอื่น ๆ (ระบุ)</label><input id="abBO" value="' + esc(x.buildingOther || '') + '"></div>'
           + '<div class="pf full"><label for="abSpot">บริเวณ / จุดที่พบ</label><input id="abSpot" value="' + esc(x.spot || '') + '"></div>')
         + abSec(3, 'หัวข้อสิ่งผิดปกติ', '<div class="pf full">' + abChecks('abT', AB_TOPIC, x.topics) + '</div><div class="pf full' + (x.topics.indexOf('other') >= 0 ? '' : ' hidden') + '" id="abTOw"><label for="abTO">หัวข้ออื่น ๆ (ระบุ)</label><input id="abTO" value="' + esc(x.topicOther || '') + '"></div>')
@@ -699,11 +772,30 @@
           + F('abDue', 'กำหนดแล้วเสร็จ', x.dueDate, 'date') + F('abDone', 'วันที่แก้ไขเสร็จ', x.doneDate, 'date'))
         + abSec(8, 'ผลการตรวจสอบและปิดรายงาน', '<div class="pf full">' + abChecks('abRes', { '': 'ยังไม่ตรวจสอบ', ok: 'แก้ไขเรียบร้อย', fail: 'ยังไม่เรียบร้อย / ต้องแก้ไขเพิ่มเติม' }, [x.result || ''], true) + '</div>'
           + F('abVer', 'ผู้ตรวจสอบ', x.verifier || '', 'text', ' list="sInspAb"') + datalist('sInspAb', inspectors()) + F('abVD', 'วันที่ตรวจสอบ', x.verifyDate, 'date'))
+        + (isNew ? '' : '<div class="sabsec sabline"><div class="sabh">✍️ ลงนามรับทราบผ่าน LINE (จป. → เจ้าของพื้นที่ → ผู้จัดการ)</div><div id="abSign">' + signBoxHtml(x) + '</div></div>')
         + '<p class="sabnote">หมายเหตุ: หากพบเหตุฉุกเฉินหรืออันตรายร้ายแรง ให้แจ้งหัวหน้างานและผู้เกี่ยวข้องทันที ไม่ต้องรอการบันทึกในระบบ</p>',
       foot: isNew ? '' : '<div class="pfoot"><button type="button" class="link-btn" id="abPrint">' + icon('print', 16) + ' พิมพ์แบบฟอร์ม / PDF</button><button type="button" class="link-btn danger" id="abDel">' + icon('trash', 16) + ' ลบรายงานนี้</button></div>',
       ok: 'บันทึก',
       onOpen: function () {
         gallery();
+        var ownHint = function () {   // เลือก G1–G5 → ขึ้นชื่อเจ้าของพื้นที่ (ผู้ใช้ขอ 2/12/69)
+          var b = picked('abB')[0], el = $('abOwn'); if (!el) return;
+          if (AB_OWN.indexOf(b) < 0) { el.innerHTML = ''; return; }
+          var p = H.lineInfo && H.lineInfo.people[b];
+          el.innerHTML = !H.lineInfo ? '<span class="muted">กำลังดูชื่อเจ้าของพื้นที่…</span>' : p && p.name
+            ? '👤 เจ้าของพื้นที่ ' + b + ': <b>' + esc(p.name) + '</b> · ' + (p.linked ? '<span class="ok">LINE ✓</span>' : '<span class="warn2">ยังไม่ผูก LINE</span>') + (p.sig ? '' : ' · <span class="warn2">ยังไม่มีลายเซ็น</span>')
+            : '<span class="warn2">ยังไม่ได้ตั้งชื่อเจ้าของพื้นที่ ' + b + '</span> — ตั้งได้ที่เมนู "LINE เซ็นรับทราบ"';
+        };
+        var bindSign = function () {
+          if (!$('abSign')) return;
+          on('[data-absend]', 'click', function (el) { abSend(x, el.getAttribute('data-absend'), function (a) { x.sign = a.sign; $('abSign').innerHTML = signBoxHtml(x); bindSign(); }); }, $('abSign'));
+          on('[data-abdoc]', 'click', function () { closeModal(); H.q.rep = 'ab'; H.q.abId = x.id; go('s_rep'); }, $('abSign'));
+        };
+        ownHint(); bindSign();
+        lineInfo().then(function () { ownHint(); if ($('abSign')) { $('abSign').innerHTML = signBoxHtml(x); bindSign(); } }).catch(function () {});
+        if (!isNew && x.sign && x.sign.back === 'mgr') {   // เอกสารจากเจ้าของพื้นที่: ป้ายค้างไว้จนกว่าจะส่งต่อผู้จัดการ
+           call.quiet = true; call('sheAbSeen', state.token, x.id).then(function (r) { if (r && r.ok) { x.sign = r.abnormal.sign; abReplace(r.abnormal); } }).catch(function () {}); call.quiet = false; }
+        on('input[name="abB"]', 'change', ownHint, $('mBody'));
         on('input[name="abB"]', 'change', function () { $('abBOw').classList.toggle('hidden', picked('abB')[0] !== 'other'); }, $('mBody'));
         on('input[name="abT"]', 'change', function () { $('abTOw').classList.toggle('hidden', picked('abT').indexOf('other') < 0); }, $('mBody'));
         on('input[name="abI"]', 'change', function (el) {   // "ยังไม่ได้ดำเนินการ" เลือกคู่กับข้ออื่นไม่ได้
@@ -749,9 +841,13 @@
       + h('8. ผลการตรวจสอบและปิดรายงาน') + row(bx(x.result === 'ok') + ' แก้ไขเรียบร้อย &nbsp; ' + bx(x.result === 'fail') + ' ยังไม่เรียบร้อย / ต้องแก้ไขเพิ่มเติม')
       + '<tr><td>ผู้ตรวจสอบ: ' + line(x.verifier) + '</td><td>วันที่: ' + line(x.verifyDate ? thDate(x.verifyDate) : '') + '</td></tr>'
       + '</table><p class="sabnote2">หมายเหตุ: หากพบเหตุฉุกเฉินหรืออันตรายร้ายแรง ให้แจ้งหัวหน้างานและผู้เกี่ยวข้องทันที ไม่ต้องรอการบันทึกในระบบ</p>'
-      // ช่องลงนามท้ายแบบรายงาน (ผู้ใช้ขอ 30/11/69): จป.วิชาชีพ · ผู้จัดการ · เจ้าของพื้นที่
-      + '<div class="sabsign">' + ['จป.วิชาชีพ', 'ผู้จัดการ', 'เจ้าของพื้นที่'].map(function (r) {
-        return '<div><span class="sabsl">ลงชื่อ<i></i></span><span class="sabsn">(.......................................................)</span><b>' + r + '</b><span class="sabsd">วันที่ ........ / ........ / ........</span></div>';
+      // ช่องลงนามท้ายแบบรายงาน: จป.วิชาชีพ · เจ้าของพื้นที่ · ผู้จัดการ (กล่องสุดท้าย — ผู้ใช้ขอ 2/12/69) · ลายเซ็นจาก LINE ใส่ให้เมื่อเซ็นแล้ว
+      + '<div class="sabsign">' + [['จป.วิชาชีพ', 'she'], ['เจ้าของพื้นที่', 'owner'], ['ผู้จัดการ', 'mgr']].map(function (r) {
+        var g = (x.sign || {})[r[1]] || {}, sig = g.at && g.sig && H.sigImg && H.sigImg[g.sig];
+        var p = g.at ? null : H.lineInfo && H.lineInfo.people[r[1] === 'owner' ? x.building : r[1]], nm = g.name || (p && p.name) || '';
+        var dt = g.at ? String(g.at).slice(0, 10).split('-') : null;
+        return '<div><span class="sabsl">ลงชื่อ' + (sig ? '<span class="sabsimg"><img src="' + sig + '" alt="ลายเซ็น ' + esc(nm) + '"></span>' : '<i></i>') + '</span><span class="sabsn">' + (nm ? '( ' + esc(nm) + ' )' : '(.......................................................)') + '</span><b>' + r[0] + '</b>'
+          + '<span class="sabsd">' + (dt ? 'วันที่ ' + dt[2] + ' / ' + dt[1] + ' / ' + (+dt[0] + 543) : 'วันที่ ........ / ........ / ........') + '</span></div>';
       }).join('') + '</div></div>';
   }
 
@@ -797,6 +893,10 @@
       landscape(false);
       var ab = (H.data.abnormals || []).filter(function (x) { return x.id === q.abId; })[0] || { code: '', reportDate: '', topics: [], initial: [], files: [] };
       $('rOut').innerHTML = abHtml(ab);
+      // ลายเซ็นที่เซ็นแล้ว (โหลดรูปจากระบบ) → วาดใหม่
+      var need = ['she', 'owner', 'mgr'].map(function (k) { var g = (ab.sign || {})[k]; return g && g.at && g.sig; }).filter(function (id) { return id && !(H.sigImg && H.sigImg[id]); });
+      Promise.all([lineInfo().catch(function () {}), need.length ? call('sheAbSigImgs', state.token, need).then(function (r) { H.sigImg = Object.assign(H.sigImg || {}, (r && r.sigs) || {}); }) : null])
+        .then(function () { if (state.page === 's_rep' && q.rep === 'ab' && q.abId === ab.id && $('rOut')) $('rOut').innerHTML = abHtml(ab); }).catch(function () {});
       return;
     }
     if (/^m/.test(q.rep)) {
@@ -1508,6 +1608,104 @@
   }
 
   // ==================== ประวัติการแก้ไข ====================
+  // ==================== ตั้งค่า LINE เซ็นรับทราบ (ผู้ใช้ขอ 2/12/69) ====================
+  var LN_SLOTS = [['she', 'จป.วิชาชีพ', 'เซ็นก่อน · ได้รับแจ้งเมื่อเอกสารกลับมา'], ['G1', 'เจ้าของพื้นที่ G1', ''], ['G2', 'เจ้าของพื้นที่ G2', ''], ['G3', 'เจ้าของพื้นที่ G3', ''], ['G4', 'เจ้าของพื้นที่ G4', ''], ['G5', 'เจ้าของพื้นที่ G5', ''], ['mgr', 'ผู้จัดการ', 'เซ็นเป็นคนสุดท้าย']];
+  function lnCopy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('คัดลอกแล้ว'); }, function () { toast('คัดลอกไม่ได้ — กดค้างที่ข้อความเพื่อคัดลอก'); }); }
+  function cleanSig(file) {   // รูปลายเซ็น → พื้นขาวโปร่งใส + ตัดขอบ (PNG base64)
+    return new Promise(function (res) {
+      var im = new Image(), url = URL.createObjectURL(file);
+      im.onload = function () {
+        var k = Math.min(1, 1200 / Math.max(im.width, im.height)), w = Math.round(im.width * k), h = Math.round(im.height * k);
+        var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+        var d = g.getImageData(0, 0, w, h), p = d.data, x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+          var i = (y * w + x) * 4, lum = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2], al = Math.max(0, Math.min(255, (225 - lum) * 255 / 110));
+          p[i + 3] = Math.round(al * p[i + 3] / 255);
+          if (p[i + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        URL.revokeObjectURL(url);
+        if (x1 < 0) return res('');
+        g.putImageData(d, 0, 0);
+        x0 = Math.max(0, x0 - 6); y0 = Math.max(0, y0 - 6); x1 = Math.min(w - 1, x1 + 6); y1 = Math.min(h - 1, y1 + 6);
+        var o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+        res(o.toDataURL('image/png').split(',')[1]);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); res(''); };
+      im.src = url;
+    });
+  }
+  function linePage() {
+    $('main').innerHTML = '<h3>LINE เซ็นรับทราบ — รายงานสิ่งผิดปกติ</h3><div id="lnOut"><div class="panel"><span class="spinner dark"></span> กำลังโหลด…</div></div>';
+    lineInfo(true).then(function (r) {
+      if (!r) { $('lnOut').innerHTML = '<div class="panel">โหลดการตั้งค่าไม่ได้ — ลองใหม่อีกครั้ง</div>'; return; }
+      var ids = LN_SLOTS.map(function (x) { return r.people[x[0]].sig; }).filter(function (id) { return id && !(H.sigImg && H.sigImg[id]); });
+      (ids.length ? call('sheAbSigImgs', state.token, ids).then(function (q) { H.sigImg = Object.assign(H.sigImg || {}, (q && q.sigs) || {}); }) : Promise.resolve()).catch(function () {}).then(function () { if (state.page === 's_line') lineDraw(); });
+      lineDraw();
+    }).catch(onServerError);
+  }
+  function lineDraw() {
+    var r = H.lineInfo, P = r.people;
+    var ready = function (k) { var p = P[k]; return p.name && p.sig && (k === 'she' || p.linked); };
+    $('lnOut').innerHTML = '<div class="panel lnflow"><b>ขั้นตอน:</b> <span>① จป. กด "ส่ง" ในรายงาน (ลายเซ็น จป. ใส่ให้ทันที)</span><span>② เจ้าของพื้นที่ของอาคารนั้นได้การ์ดใน LINE → ดูเอกสาร → กด "รับทราบ & เซ็นชื่อ"</span><span>③ ระบบแจ้ง จป. (LINE + หน้าเว็บ) → จป. กดส่งต่อผู้จัดการ</span><span>④ ผู้จัดการกดรับทราบ → ครบ 3 ลายเซ็น</span></div>'
+      + '<div class="panel lnstep"><h4><span class="lnn">1</span> LINE OA ของฝ่ายความปลอดภัย ' + (r.tokenOk ? '<span class="lnok">✓ ' + esc(r.botName) + '</span>' : '<span class="lnbad">ยังไม่ได้ตั้ง</span>') + '</h4>'
+      + '<p class="muted">สร้าง LINE OA ใหม่ (เปิด Messaging API) → LINE Developers → Messaging API → คัดลอก Channel access token (long-lived) มาวางที่นี่ · ตั้ง Webhook URL ของ OA เป็นลิงก์ด้านล่าง แล้วเปิด "Use webhook"</p>'
+      + '<div class="lnrow"><input id="lnTok" type="password" autocomplete="off" placeholder="' + (r.hasToken ? 'วาง Token ใหม่ถ้าต้องการเปลี่ยน' : 'วาง Channel access token') + '" aria-label="Channel access token"><button class="btn btn-primary btn-sm" id="lnTokSave">บันทึก Token</button></div>'
+      + '<div class="lnrow"><code class="lncode">' + esc(r.webhookUrl) + '</code><button class="btn btn-line btn-sm" data-lncopy="' + esc(r.webhookUrl) + '">คัดลอก Webhook URL</button></div>'
+      + (r.addUrl ? '<div class="lnrow"><span>ลิงก์เพิ่มเพื่อนบอท (ส่งให้ทุกคนที่ต้องเซ็น):</span><code class="lncode">' + esc(r.addUrl) + '</code><button class="btn btn-line btn-sm" data-lncopy="' + esc(r.addUrl) + '">คัดลอก</button></div>' : '') + '</div>'
+      + '<div class="panel lnstep"><h4><span class="lnn">2</span> ผู้เซ็น · ผูก LINE · ลายเซ็น</h4><p class="muted">ใส่ชื่อ → กด "ผูก LINE" แล้วให้เจ้าตัวพิมพ์รหัสในแชทกับบอท → อัปโหลดรูปลายเซ็น (ถ่ายลายเซ็นบนกระดาษขาว ระบบลบพื้นขาวให้)</p>'
+      + '<div class="lnpeople">' + LN_SLOTS.map(function (x) {
+        var p = P[x[0]], sig = p.sig && H.sigImg && H.sigImg[p.sig];
+        return '<div class="lnp' + (ready(x[0]) ? ' ready' : '') + '"><div class="lnr"><b>' + x[1] + '</b>' + (x[2] ? '<small>' + x[2] + '</small>' : '') + (ready(x[0]) ? '<span class="lnok">✓ พร้อมใช้</span>' : '') + '</div>'
+          + '<div class="lnname"><input data-lnname="' + x[0] + '" value="' + esc(p.name) + '" placeholder="ชื่อ-สกุล" aria-label="ชื่อ ' + x[1] + '"><button class="btn btn-line btn-sm" data-lnsave="' + x[0] + '">บันทึกชื่อ</button></div>'
+          + '<div class="lnline">' + (p.linked ? '<span class="lnok">LINE ✓ ' + esc(p.lineName || '') + '</span><button class="link-btn danger" data-lnunlink="' + x[0] + '">ยกเลิกผูก</button>' : '<span class="lnbad">ยังไม่ผูก LINE</span>')
+          + '<button class="btn btn-sm ' + (p.linked ? 'btn-line' : 'btn-primary') + '" data-lnlink="' + x[0] + '"' + (r.tokenOk ? '' : ' disabled title="ตั้ง LINE OA ข้อ 1 ก่อน"') + '>' + (p.linked ? 'ผูกบัญชีใหม่' : 'ผูก LINE') + '</button></div>'
+          + '<div class="lnsig">' + (sig ? '<img src="' + sig + '" alt="ลายเซ็น">' : p.sig ? '<span class="muted">มีลายเซ็นแล้ว</span>' : '<span class="lnbad">ยังไม่มีลายเซ็น</span>')
+          + '<label class="btn btn-line btn-sm">อัปโหลดลายเซ็น<input type="file" accept="image/*" data-lnsig="' + x[0] + '" hidden></label>' + (p.sig ? '<button class="link-btn danger" data-lnsigdel="' + x[0] + '">ลบ</button>' : '') + '</div></div>';
+      }).join('') + '</div></div>';
+    var root = $('lnOut');
+    on('[data-lncopy]', 'click', function (el) { lnCopy(el.getAttribute('data-lncopy')); }, root);
+    $('lnTokSave').addEventListener('click', function () {
+      var t = $('lnTok').value.trim(); if (!t) { $('lnTok').focus(); return toast('วาง Token ก่อน'); }
+      call('sheSetLineToken', state.token, t).then(function (q) { if (!q.ok) return toast(q.error); toast('เชื่อมต่อ ' + q.botName + ' แล้ว'); linePage(); }).catch(onServerError);
+    });
+    var upd = function (q) { if (!q || !q.ok) return toast((q && q.error) || 'บันทึกไม่สำเร็จ'); H.lineInfo = q; lineDraw(); };
+    on('[data-lnsave]', 'click', function (el) { var k = el.getAttribute('data-lnsave'); call('sheAbSavePerson', state.token, k, root.querySelector('[data-lnname="' + k + '"]').value).then(function (q) { upd(q); if (q && q.ok) toast('บันทึกชื่อแล้ว'); }).catch(onServerError); }, root);
+    on('[data-lnunlink]', 'click', function (el) { var k = el.getAttribute('data-lnunlink'); ask({ title: 'ยกเลิกผูก LINE ของ ' + (P[k].name || k) + '?', text: 'การ์ดเซ็นรับทราบจะส่งถึงคนนี้ไม่ได้จนกว่าจะผูกใหม่', ok: 'ยกเลิกผูก', tone: 'danger' }).then(function (y) { if (y) call('sheAbUnlink', state.token, k).then(upd).catch(onServerError); }); }, root);
+    on('[data-lnsigdel]', 'click', function (el) { var k = el.getAttribute('data-lnsigdel'); ask({ title: 'ลบลายเซ็นของ ' + (P[k].name || k) + '?', text: 'เอกสารที่เซ็นไปแล้วยังแสดงลายเซ็นเดิม · ส่งเอกสารใหม่ไม่ได้จนกว่าจะอัปโหลดลายเซ็นใหม่', ok: 'ลบลายเซ็น', tone: 'danger' }).then(function (y) { if (y) call('sheAbSaveSig', state.token, k, '').then(upd).catch(onServerError); }); }, root);
+    on('[data-lnsig]', 'change', function (el) {
+      var f = el.files && el.files[0], k = el.getAttribute('data-lnsig'); if (!f) return;
+      cleanSig(f).then(function (b64) {
+        if (!b64) return toast('อ่านรูปลายเซ็นไม่ได้ — ถ่ายบนกระดาษขาว ให้เห็นเส้นชัด ๆ');
+        H.sigImg = H.sigImg || {};
+        call('sheAbSaveSig', state.token, k, b64).then(function (q) { if (q && q.ok) { H.sigImg[q.people[k].sig] = 'data:image/png;base64,' + b64; toast('บันทึกลายเซ็นแล้ว'); } upd(q); }).catch(onServerError);
+      });
+    }, root);
+    on('[data-lnlink]', 'click', function (el) { lnLinkDialog(el.getAttribute('data-lnlink')); }, root);
+  }
+  function lnLinkDialog(k) {
+    var r = H.lineInfo, role = LN_SLOTS.filter(function (x) { return x[0] === k; })[0][1], tm = null;
+    call('sheAbRegCode', state.token, k).then(function (c) {
+      if (!c.ok) return toast(c.error);
+      var left = c.left;
+      openModal({ color: state.dept.color, icon: 'pen', title: 'ผูก LINE · ' + role, sub: (r.people[k].name || ''),
+        body: '<ol class="lnsteps"><li>เพิ่มบอท <b>' + esc(r.botName) + '</b> เป็นเพื่อน' + (r.addUrl ? ' — <a href="' + esc(r.addUrl) + '" target="_blank" rel="noopener">เปิดลิงก์เพิ่มเพื่อน</a> <button type="button" class="link-btn" data-lncopy="' + esc(r.addUrl) + '">คัดลอกลิงก์</button>' : '') + '</li>'
+          + '<li>พิมพ์ข้อความนี้ใน <b>แชทส่วนตัวกับบอท</b> (ไม่ใช่ในกลุ่ม)<div class="lnrow"><code class="lncode big" id="lnCmd">' + esc(c.cmd) + '</code><button type="button" class="btn btn-line btn-sm" data-lncopy="' + esc(c.cmd) + '">คัดลอก</button></div><small class="muted" id="lnLeft"></small></li>'
+          + '<li>บอทตอบ "✅ ผูก LINE เรียบร้อย" แล้วกด "ตรวจสอบ" ด้านล่าง</li></ol><div id="lnRes"></div>',
+        ok: 'ตรวจสอบ',
+        onOpen: function () {
+          on('[data-lncopy]', 'click', function (el) { lnCopy(el.getAttribute('data-lncopy')); }, $('mBody'));
+          var t0 = Date.now(), tick = function () { var s = Math.max(0, left - Math.round((Date.now() - t0) / 1000)); if ($('lnLeft')) $('lnLeft').textContent = s ? 'รหัสใช้ได้อีก ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2) + ' นาที · ใช้ได้ครั้งเดียว' : 'รหัสหมดอายุแล้ว — ปิดหน้าต่างแล้วกด "ผูก LINE" ใหม่'; };
+          tick(); tm = setInterval(function () { if (!$('lnLeft')) return clearInterval(tm); tick(); }, 1000);
+        },
+        submit: function () {
+          return lineInfo(true).then(function (q) {
+            if (q && q.people[k].linked) { clearInterval(tm); closeModal(); toast('ผูก LINE ของ ' + role + ' แล้ว (' + (q.people[k].lineName || '') + ')'); if (state.page === 's_line') lineDraw(); return; }
+            return 'ยังไม่พบการลงทะเบียน — ตรวจว่าพิมพ์รหัสในแชทส่วนตัวกับบอทแล้ว แล้วกดตรวจสอบอีกครั้ง';
+          });
+        }
+      });
+    }).catch(onServerError);
+  }
   function logPage() {
     $('main').innerHTML = '<h3>ประวัติการแก้ไข</h3><p class="lead">บันทึกทุกครั้งที่เพิ่ม/แก้/ลบข้อมูล</p><div id="lOut" class="panel"><span class="spinner dark"></span> กำลังโหลด</div>';
     call('sheLog', state.token, 300).then(function (r) {
@@ -1562,6 +1760,22 @@
     '.sabform{max-width:820px;margin-left:auto;margin-right:auto;font-size:14px}.sabtitle{text-align:center;margin-bottom:8px}.sabtitle b{display:block;font-size:22px}.sabtitle span{font-family:Arial,sans-serif;font-weight:700;font-size:13px}',
     '.sabt{width:100%;border-collapse:collapse;table-layout:fixed}.sabt td,.sabt th{border:1px solid #a6b0ba;padding:6px 8px;vertical-align:top;text-align:left;line-height:1.6}.sabt th{background:#dbe5f1;color:#1f3864;font-weight:700}.sabx{font-size:16px}',
     '.sabdot{display:inline-block;min-width:160px;border-bottom:1px dotted #475569;height:1em}.sabbox{min-height:70px;white-space:pre-wrap}.sabpics{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px}.sabpics img{width:100%;max-height:200px;object-fit:contain;border:1px solid #e2e8f0}.sabnote2{font-style:italic;font-size:12.5px;margin:8px 0 0;text-align:center}',
+    // รายงานสิ่งผิดปกติ + เซ็นรับทราบ LINE (2/12/69)
+    '.sabsimg{flex:1;display:flex;justify-content:center;align-items:flex-end;height:46px;border-bottom:1px dotted #475569}.sabsimg img{max-height:44px;max-width:100%;object-fit:contain}',
+    '.sabgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}.sabcard{display:flex;flex-direction:column;background:#fff;border:1px solid #e2e8f0;border-top:4px solid var(--s);border-radius:14px;overflow:hidden;cursor:pointer}.sabcard:hover{box-shadow:0 4px 14px rgba(15,23,42,.1)}',
+    '.sabph{display:grid;grid-template-columns:1fr;gap:2px;background:#f1f5f9;position:relative}.sabph.n{grid-template-columns:2fr 1fr;grid-auto-rows:62px}.sabph img{width:100%;height:150px;object-fit:cover;display:block}.sabph.n img:first-child{grid-row:span 3;height:190px}.sabph.n img+img{height:62px}.sabph em{position:absolute;right:6px;bottom:6px;background:rgba(15,23,42,.75);color:#fff;font-style:normal;font-size:12px;border-radius:99px;padding:1px 8px}',
+    '.sabcard .snoimg{height:70px;width:auto;display:grid;place-items:center}.lnrow input,.lnname input{min-height:44px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:#fff}.lnrow input:focus,.lnname input:focus{outline:2px solid var(--c);outline-offset:1px}.sabci{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px}.sabci b{font-size:14px}.sabci p{margin:0;font-size:13.5px;color:#334155;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.sabci small{color:#64748b;font-size:12.5px}.sabci .sabst{align-self:flex-start}',
+    '.srisk span.t{background:#f1f5f9}.sabsg{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.sabsg i{font-style:normal;font-size:11.5px;font-weight:600;border-radius:99px;padding:1px 8px;background:#f1f5f9;color:#64748b}.sabsg i.ok{background:#dcfce7;color:#166534}.sabsg i.wait{background:#fef3c7;color:#92400e}.sabsg i.back{background:#dbeafe;color:#1e40af}',
+    '.sabown{margin-top:6px;font-size:13.5px;color:#334155}.sabown .ok{color:#15803d;font-weight:700}.warn2{color:#b45309;font-weight:600}',
+    '.sabsteps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.sabstep{display:flex;gap:8px;align-items:flex-start;border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;background:#fff}.sabstep .n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#e2e8f0;color:#475569;font-weight:700;font-size:13px}.sabstep.ok{border-color:#86efac;background:#f0fdf4}.sabstep.ok .n{background:#16a34a;color:#fff}.sabstep.wait{border-color:#fcd34d;background:#fffbeb}.sabstep.wait .n{background:#d97706;color:#fff}.sabstep b{display:block;font-size:13.5px}.sabstep small{display:block;color:#64748b;font-size:12px}.sabstep em{font-style:normal;color:#b45309}',
+    '.sabbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.sabbtns .btn{width:auto;min-height:40px}.sabback{background:#dbeafe;color:#1e3a8a;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-weight:600;font-size:13.5px}',
+    '.sabbackl{background:#eff6ff;border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}.sabbackl>b{color:#1e3a8a}.sabbackl>div{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13.5px}.sabbackl .btn{width:auto}',
+    '.lnflow{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:#334155}.lnstep h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px}.lnn{width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;display:inline-grid;place-items:center;font-size:13px}',
+    '.lnrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.lnrow input{flex:1 1 240px;min-width:0}.lnrow .btn{width:auto}.lncode{background:#f1f5f9;border-radius:8px;padding:6px 10px;font-size:12.5px;word-break:break-all;flex:1 1 220px}.lncode.big{font-size:18px;font-weight:700;letter-spacing:1px;text-align:center}',
+    '.lnok{color:#15803d;font-weight:700;font-size:13px;background:#dcfce7;border-radius:99px;padding:2px 9px}.lnbad{color:#b45309;font-weight:600;font-size:13px;background:#fef3c7;border-radius:99px;padding:2px 9px}',
+    '.lnpeople{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}.lnp{border:1px solid #e2e8f0;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}.lnp.ready{border-color:#86efac;background:#f7fef9}.lnr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lnr small{color:#64748b;font-size:12px}',
+    '.lnname,.lnline,.lnsig{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.lnname input{flex:1 1 160px;min-width:0}.lnp .btn{width:auto}.lnsig img{height:44px;max-width:160px;object-fit:contain;background:#fff;border:1px dashed #cbd5e1;border-radius:8px;padding:2px 6px}.lnsteps{padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:14px}',
+    '@media(max-width:700px){.sabsteps{grid-template-columns:1fr}.sabbtns .btn{flex:1 1 100%}}',
     '.sabsign{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #a6b0ba;border-top:0;margin-top:10px;border-top:1px solid #a6b0ba;break-inside:avoid;page-break-inside:avoid}.sabsign>div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;text-align:center;font-size:13.5px}.sabsign>div+div{border-left:1px solid #a6b0ba}.sabsl{display:flex;align-items:flex-end;gap:6px;width:90%;height:40px;color:#334155}.sabsl i{flex:1;border-bottom:1px dotted #475569;height:1em}.sabsign b{color:#1f3864;font-size:14.5px}.sabsn,.sabsd{color:#334155;white-space:nowrap}@media(max-width:560px){.sabsign{grid-template-columns:1fr}.sabsign>div+div{border-left:0;border-top:1px solid #a6b0ba}}',
     '@media print{.sabform{font-size:11pt;max-width:none}.sabpics img{max-height:55mm}.sabt tr{break-inside:avoid}}',
     '.sreport{background:#fff;border-radius:14px;padding:18px;margin-top:14px;box-shadow:var(--shadow);color:#0f172a;overflow-x:auto}',

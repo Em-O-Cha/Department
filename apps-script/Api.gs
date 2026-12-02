@@ -29,6 +29,8 @@ function apiFunctions_() {
     sheSaveIncident: sheSaveIncident, sheSaveAbnormal: sheSaveAbnormal, sheDeleteAbnormal: sheDeleteAbnormal, sheDeleteIncident: sheDeleteIncident, sheUploadFile: sheUploadFile, sheRemoveFile: sheRemoveFile,
     sheSaveArea: sheSaveArea, sheSaveSettings: sheSaveSettings, sheMonthReport: sheMonthReport, sheFindingReport: sheFindingReport,
     sheDashboard: sheDashboard, sheLog: sheLog,
+    // เซ็นรับทราบรายงานสิ่งผิดปกติทาง LINE (SheLine.gs, 2/12/69) · sheAbView = หน้าเอกสารสาธารณะ (ลิงก์มีลายเซ็นดิจิทัล)
+    sheLineInfo: sheLineInfo, sheSetLineToken: sheSetLineToken, sheAbSavePerson: sheAbSavePerson, sheAbRegCode: sheAbRegCode, sheAbUnlink: sheAbUnlink, sheAbSaveSig: sheAbSaveSig, sheAbSigImgs: sheAbSigImgs, sheAbSend: sheAbSend, sheAbSeen: sheAbSeen, sheAbView: sheAbView,
     // ฝ่ายบุคคล (Hr.gs)
     hrLoad: hrLoad, hrPhotos: hrPhotos, hrSaveEmp: hrSaveEmp, hrDeleteEmp: hrDeleteEmp, hrSaveDoc: hrSaveDoc, hrSaveLeave: hrSaveLeave,
     hrSaveTraining: hrSaveTraining, hrSaveDisc: hrSaveDisc, hrDeleteRow: hrDeleteRow, hrUploadFile: hrUploadFile, hrRemoveFile: hrRemoveFile,
@@ -79,6 +81,8 @@ function doPost(e) {
       if (purIsMyBot_(req.destination)) { purLineWebhook_(req.events); return ContentService.createTextOutput('OK'); }
       // ฝ่ายช่าง (MntLine.gs) ใช้ LINE OA ของตัวเอง — แจ้งซ่อม / รับงาน / ตรวจรับ
       if (mntIsMyBot_(req.destination)) { mntLineWebhook_(req.events); return ContentService.createTextOutput('OK'); }
+      // ฝ่ายความปลอดภัย (SheLine.gs) ใช้ LINE OA ของตัวเอง — เซ็นรับทราบรายงานสิ่งผิดปกติ
+      if (sheIsMyBot_(req.destination)) { sheLineWebhook_(req.events); return ContentService.createTextOutput('OK'); }
       var isAcc = accIsMyBot_(req.destination), isPrd = prdIsMyBot_(req.destination);
       if (isAcc || isPrd) accSeenGroups_(req.events);   // จำกลุ่มที่บอทเห็นล่าสุด (ใช้หา Group ID ตอนเปลี่ยน OA)
       if (req.events.length) accDiagLog_({ ev: 'webhook', acc: isAcc, prd: isPrd, types: req.events.map(function (x) { return x.type + (x.source ? '/' + x.source.type : ''); }).join(',') });

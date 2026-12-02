@@ -14,7 +14,7 @@ var RC_READ_ = {
   costLoad: 'all', execOverview: 'all', execDashboard: 'target', execPart: 'target'
 };
 // คำสั่งที่ไม่แก้ข้อมูล (ไม่ต้องเปลี่ยนตรา) นอกเหนือจาก RC_READ_
-var RC_NOWRITE_ = /^(getDepartments|getDepartmentHome|login|logout|getAdminStatus|adminOverview|adminDbStatus|adminSetDb|deptPerfLog|deptTranslate|execVerify|.*Log|.*Info|.*Test|.*Diag|.*Preview|.*Status|.*List|.*Check|costPurPrices|purPoSigs|purPoFile|hrFormInit|mntFormInit|mntFormMine|mntFormMineLine|accPurPos|accPurPoFile|mntTechView|hrFormFind|hrFormPhotos|hrFormBalance|hrLiffView|hrLiffLoad|hrLiffStatus|hrLiffInfo|hrClockInit|hrClockStamp|hrClockPerf|hrClockPhoto|hrClockMyPhoto|hrClockAdmin|apAiRead)$/;
+var RC_NOWRITE_ = /^(getDepartments|getDepartmentHome|login|logout|getAdminStatus|adminOverview|adminDbStatus|adminSetDb|deptPerfLog|deptTranslate|execVerify|.*Log|.*Info|.*Test|.*Diag|.*Preview|.*Status|.*List|.*Check|costPurPrices|purPoSigs|purPoFile|hrFormInit|mntFormInit|mntFormMine|mntFormMineLine|accPurPos|accPurPoFile|mntTechView|hrFormFind|hrFormPhotos|hrFormBalance|hrLiffView|hrLiffLoad|hrLiffStatus|hrLiffInfo|hrClockInit|hrClockStamp|hrClockPerf|hrClockPhoto|hrClockMyPhoto|hrClockAdmin|apAiRead|sheAbView|sheAbSigImgs)$/;
 var RC_TTL_ = 1800;
 var RC_ALL_KEYS_ = null;
 var RC_TARGET_EXTRA_ = { COST: ['PUR', 'RD'], ACC: [] };   // ต้นทุนสินค้าอ่านราคาจากจัดซื้อ + สูตรจาก R&D
@@ -52,7 +52,7 @@ function rcTouch_(fn, args) {
 }
 function rcKey_(fn, deptKey, args) {
   var h = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, fn + '|' + JSON.stringify(args.slice(1)) + '|' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'));
-  return 'RC14_' + deptKey + '_' + h.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
+  return 'RC15_' + deptKey + '_' + h.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join('');
 }
 function rcGet_(key, stamp) {
   try {
