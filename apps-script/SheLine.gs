@@ -216,7 +216,14 @@ function sheSetLineToken(token, newTok) {
   if (!newTok) { props_().deleteProperty('SHE_LINE_TOKEN'); return { ok: true, removed: true }; }
   var bot = sheBot_(newTok);
   if (!bot) return { ok: false, error: 'Token ใช้ไม่ได้ — คัดลอก Channel access token (long-lived) จาก LINE Developers ใหม่อีกครั้ง' };
-  var others = [['ACC_LINE_TOKEN', 'ฝ่ายบัญชี'], ['PROD_LINE_TOKEN', 'ฝ่ายผลิต'], ['HR_LINE_TOKEN', 'ฝ่ายบุคคล'], ['PUR_LINE_TOKEN', 'ฝ่ายจัดซื้อ'], ['MNT_LINE_TOKEN', 'ฝ่ายช่าง']];
+  // OA ที่เคยใช้กับฝ่ายจัดซื้อ (ขออนุมัติ PO ทาง LINE ปิดใช้แล้ว) → ย้ายมาใช้กับฝ่ายความปลอดภัย: ลบการตั้งค่า LINE ของฝ่ายจัดซื้อออก (ผู้ใช้ขอ 2/12/69)
+  var purT = props_().getProperty('PUR_LINE_TOKEN'), purB = null;
+  try { purB = purT ? sheBot_(purT) : null; } catch (e) {}
+  if (purT && (purT === newTok || (purB && purB.userId === bot.userId))) {
+    ['PUR_LINE_TOKEN', 'PUR_LINE_GROUP', 'PUR_SEEN_GROUPS', 'PUR_LINE_SETUP', 'PUR_LINE_APPR_CODE'].forEach(function (k) { props_().deleteProperty(k); });
+    try { purLogWrite_(purBook_(DEPARTMENTS.filter(function (x) { return x.key === 'PUR'; })[0]), 'ย้าย LINE OA ไปใช้กับฝ่ายความปลอดภัย', 'po_approvals', '', bot.name); } catch (e) {}
+  }
+  var others = [['ACC_LINE_TOKEN', 'ฝ่ายบัญชี'], ['PROD_LINE_TOKEN', 'ฝ่ายผลิต'], ['HR_LINE_TOKEN', 'ฝ่ายบุคคล'], ['MNT_LINE_TOKEN', 'ฝ่ายช่าง']];
   for (var i = 0; i < others.length; i++) {
     var t = props_().getProperty(others[i][0]), b = null;
     try { b = t ? sheBot_(t) : null; } catch (e) {}
