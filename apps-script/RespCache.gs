@@ -6,7 +6,7 @@
 // 'own' = อ่านข้อมูลแผนกตัวเอง · 'all' = อ่านข้ามแผนก (ผู้บริหาร / ต้นทุนสินค้า) → ใช้ตราของทุกแผนก
 // 'target' = หน้าผู้บริหารของฝ่ายที่เลือก (args[1]) → ใช้ตราของฝ่ายนั้นเท่านั้น (ผู้ใช้ขอ 27/11/69: ฝ่ายอื่นบันทึกอะไร ไม่ต้องคำนวณใหม่)
 var RC_READ_ = {
-  accLoad: 'own', accDashboard: 'own', accCompare: 'own', accMonthly: 'own', apLoad: 'own', apIncome: 'own', cpLoad: 'own', exLoad: 'own',
+  accLoad: 'own', accBudgetLoad: 'own', accDashboard: 'own', accCompare: 'own', accMonthly: 'own', apLoad: 'own', apIncome: 'own', cpLoad: 'own', exLoad: 'own',
   purLoad: 'own', purMoves: 'own', purReport: 'own', purStockReport: 'own', purPriceReport: 'own', purPriceHistory: 'own', purVendorMetrics: 'own', purVendorReport: 'own',
   sheLoad: 'own', sheChecks: 'own', sheMonthReport: 'own', sheFindingReport: 'own', sheDashboard: 'own', sheMonthly: 'own', sheDocs: 'own',
   hrLoad: 'own', hrPhotos: 'own', hrDailyLoad: 'own', hrDashboard: 'own', hrLeaves: 'own', hrTimeList: 'own', hrJobs: 'own',
@@ -14,7 +14,7 @@ var RC_READ_ = {
   costLoad: 'all', execOverview: 'all', execDashboard: 'target', execPart: 'target'
 };
 // คำสั่งที่ไม่แก้ข้อมูล (ไม่ต้องเปลี่ยนตรา) นอกเหนือจาก RC_READ_
-var RC_NOWRITE_ = /^(getDepartments|getDepartmentHome|login|logout|getAdminStatus|adminOverview|adminDbStatus|adminSetDb|deptPerfLog|deptTranslate|execVerify|.*Log|.*Info|.*Test|.*Diag|.*Preview|.*Status|.*List|.*Check|costPurPrices|purPoSigs|purPoFile|hrFormInit|mntFormInit|mntFormMine|mntFormMineLine|accPurPos|accPurPoFile|mntTechView|hrFormFind|hrFormPhotos|hrFormBalance|hrLiffView|hrLiffLoad|hrLiffStatus|hrLiffInfo|hrClockInit|hrClockStamp|hrClockPerf|hrClockPhoto|hrClockMyPhoto|hrClockAdmin|apAiRead|sheAbView|sheAbSigImgs)$/;
+var RC_NOWRITE_ = /^(getDepartments|getDepartmentHome|login|logout|getAdminStatus|adminOverview|adminDbStatus|adminSetDb|deptPerfLog|deptTranslate|execVerify|.*Log|.*Info|.*Test|.*Diag|.*Preview|.*Status|.*List|.*Check|costPurPrices|purPoSigs|purPoFile|hrFormInit|mntFormInit|mntFormMine|mntFormMineLine|accPurPos|accPurPoFile|mntTechView|hrFormFind|hrFormPhotos|hrFormBalance|hrLiffView|hrLiffLoad|hrLiffStatus|hrLiffInfo|hrClockInit|hrClockStamp|hrClockPerf|hrClockPhoto|hrClockMyPhoto|hrClockAdmin|apAiRead)$/;
 var RC_TTL_ = 1800;
 var RC_ALL_KEYS_ = null;
 var RC_TARGET_EXTRA_ = { COST: ['PUR', 'RD'], ACC: [] };   // ต้นทุนสินค้าอ่านราคาจากจัดซื้อ + สูตรจาก R&D

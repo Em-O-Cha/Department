@@ -29,7 +29,8 @@ var EXEC_PARTS_ = {
   }]],
   ACC: [['compare', function (dept) { return accCompareData_(dept); }],
         ['monthly', function (dept) { return accMonthlyData_(dept); }],
-        ['payables', function (dept) { return apDashData_(dept); }]] };
+        ['payables', function (dept) { return apDashData_(dept); }],
+        ['budget', function (dept) { return accBudgetData_(dept); }]] };   // งบประมาณประจำปี (ผู้ใช้ขอ 3/12/69)
 // ของเดิม (หน้าเว็บเวอร์ชันเก่าที่ยังค้างในเครื่อง): ทุกส่วนในครั้งเดียว
 var EXEC_DASHBOARDS_ = {};
 Object.keys(EXEC_BASE_).forEach(function (k) {

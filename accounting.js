@@ -33,6 +33,9 @@
     { id: 'a_appo', label: 'PO ล่วงหน้า (รอบิล)', ic: 'clock' },
     { id: 'a_ap', label: 'รายงานจ่ายตามรอบ', ic: 'table' },
     { id: 'a_apv', label: 'ผู้ขาย / ตั้งค่า (จ่าย)', ic: 'gear' },
+    { section: 'งบประมาณ', tone: 'main' },   // ผู้ใช้ขอ 3/12/69: Dashboard งบประมาณประจำปี (ไฟล์ Excel / PDF) — budget.js
+    { id: 'a_bud', label: 'Dashboard งบประมาณ', ic: 'chart' },
+    { id: 'a_budin', label: 'นำเข้างบประมาณ (Excel / PDF)', ic: 'upload' },
     { section: 'ตั้งค่า', tone: 'sys' },
     { id: 'a_set', label: 'ตั้งค่าศูนย์ / สินค้า 7-11 / LINE', ic: 'gear' },
     { id: 'a_cps', label: 'ตั้งค่าคลัง / สถานที่ส่ง CP Ram', ic: 'gear' }
@@ -74,7 +77,7 @@
     H.dcache = null; H.cmp = null; H.mon = null; H.cmpAt = H.monAt = 0;   // มีการบันทึก → ผลสรุปที่เก็บไว้ใช้ไม่ได้แล้ว
     return H.load().then(function () { if (String(state.page).indexOf('a_') === 0) H.render(state.page); }).catch(onServerError);
   }
-  H.reset = function () { H.dcache = null; H.dashDcs = null; H.cmpAt = H.monAt = 0; H.cmp = null; H.cmpSel = ''; if (window.ACCCP) ACCCP.reset(); if (window.ACCEX) ACCEX.reset(); if (window.ACCAP) ACCAP.reset(); if (window.ACCPO) ACCPO.reset(); H.data = null; H.q = {}; H.imp = null; H.cur = null; H.pendingCur = null; H.setDraft = null; landscape(false); };
+  H.reset = function () { H.dcache = null; H.dashDcs = null; H.cmpAt = H.monAt = 0; H.cmp = null; H.cmpSel = ''; if (window.ACCCP) ACCCP.reset(); if (window.ACCEX) ACCEX.reset(); if (window.ACCAP) ACCAP.reset(); if (window.ACCPO) ACCPO.reset(); if (window.ACCBUD) ACCBUD.reset(); H.data = null; H.q = {}; H.imp = null; H.cur = null; H.pendingCur = null; H.setDraft = null; landscape(false); };
   H.menus = function () {   // 🔴 n = PO ใหม่จากฝ่ายจัดซื้อที่ยังไม่เปิดดู (accpurpo.js)
     var n = 0; if (window.ACCPO) { ACCPO.ensureCount(); n = ACCPO.newN; }
     return MENUS.map(function (m) { return m.id === 'a_purpo' && n ? Object.assign({}, m, { label: m.label + ' 🔴 ' + n }) : m; });
@@ -84,6 +87,8 @@
     landscape(false);
     // Dashboard ไม่ต้องรอโหลดข้อมูลหลักก่อน: วาดหน้าทันที แล้วแต่ละส่วนค่อยขึ้นจากบนลงล่าง (ผู้ใช้ขอ 22/11/69)
     if (page === 'a_purpo' && window.ACCPO) { setTimeout(function () { H.autoTick(true); }, 800); return ACCPO.page(); }   // ไม่ต้องรอข้อมูล 7-11
+    if (page === 'a_bud' && window.ACCBUD) return ACCBUD.dashPage();      // งบประมาณ: ไม่ต้องรอข้อมูล 7-11
+    if (page === 'a_budin' && window.ACCBUD) return ACCBUD.importPage();
     if (!H.data && page === 'a_dash') {
       H.load().then(function () { if (state.page === 'a_dash') fillDcs(); }).catch(function (e) { if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) onServerError(e); });
       return dash();
@@ -107,7 +112,7 @@
   // ==================== รีเฟรชข้อมูลอัตโนมัติ (ผู้ใช้ขอ 23/11/69) ====================
   // หน้ารายงาน / รายการของบัญชี: ทุก 1 นาที (และทันทีเมื่อเปิดหน้าที่ข้อมูลเก่าเกิน 15 วินาที) โหลดข้อมูลใหม่ — เปลี่ยนจริงค่อยวาดหน้าใหม่ คงตำแหน่งเลื่อนไว้
   // ไม่รีเฟรชตอนกำลังพิมพ์ / เปิดหน้าต่าง / กรอกฟอร์มบิล / หน้านำเข้า · หน้าซ่อนอยู่ไม่โหลด
-  var AUTO_PAGES = { a_purpo: 1, a_dash: 1, a_mon: 1, a_hist: 1, a_cpl: 1, a_exl: 1, a_ap: 1, a_appo: 1 };
+  var AUTO_PAGES = { a_bud: 1, a_purpo: 1, a_dash: 1, a_mon: 1, a_hist: 1, a_cpl: 1, a_exl: 1, a_ap: 1, a_appo: 1 };
   function fp(x) { try { return JSON.stringify(x); } catch (e) { return String(Math.random()); } }
   function autoBusy() {
     var a = document.activeElement;
@@ -127,10 +132,11 @@
   H.autoTick = function (onOpen) {
     var pg = state.page;
     if (!state.dept || state.admin || document.hidden || !AUTO_PAGES[pg] || autoBusy() || H.autoRun) return;
-    var age = pg === 'a_purpo' ? (window.ACCPO && ACCPO.age()) : pg === 'a_cpl' ? (window.ACCCP && ACCCP.age()) : pg === 'a_exl' ? (window.ACCEX && ACCEX.age()) : /^a_ap/.test(pg) ? (window.ACCAP && ACCAP.age()) : Date.now() - (H.loadedAt || 0);
+    var age = pg === 'a_bud' ? (window.ACCBUD && ACCBUD.age()) : pg === 'a_purpo' ? (window.ACCPO && ACCPO.age()) : pg === 'a_cpl' ? (window.ACCCP && ACCCP.age()) : pg === 'a_exl' ? (window.ACCEX && ACCEX.age()) : /^a_ap/.test(pg) ? (window.ACCAP && ACCAP.age()) : Date.now() - (H.loadedAt || 0);
     if (onOpen && (Date.now() - (H.syncAt[pg] || 0) < 15000 || (age || 0) < 15000)) return;   // เพิ่งโหลดมา ไม่ต้องโหลดซ้ำ
     var job;
-    if (pg === 'a_purpo' && window.ACCPO) job = ACCPO.refresh();
+    if (pg === 'a_bud' && window.ACCBUD) job = ACCBUD.refresh();
+    else if (pg === 'a_purpo' && window.ACCPO) job = ACCPO.refresh();
     else if (pg === 'a_cpl' && window.ACCCP) job = ACCCP.refresh();
     else if (pg === 'a_exl' && window.ACCEX) job = ACCEX.refresh();
     else if ((pg === 'a_ap' || pg === 'a_appo') && window.ACCAP) job = ACCAP.refresh();

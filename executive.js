@@ -198,7 +198,8 @@
     cost: function (r) { return 'ค่าใช้จ่าย QA ปี ' + (+String(r.to).slice(0, 4) + 543) + ' <small class="muted">(ค่าตรวจวิเคราะห์ · ค่าใช้จ่ายอื่น · ชดเชยลูกค้า)</small>'; },
     compare: 'เปรียบเทียบยอดสั่งซื้อ แยกบริษัท / สินค้า',
     monthly: 'สรุปรายเดือน ทุกบริษัท',
-    payables: 'การจ่าย (ค่าใช้จ่ายตามรอบจ่าย) <small class="muted">(ช่วงเวลาเลือกในกล่องนี้)</small>'
+    payables: 'การจ่าย (ค่าใช้จ่ายตามรอบจ่าย) <small class="muted">(ช่วงเวลาเลือกในกล่องนี้)</small>',
+    budget: 'Dashboard งบประมาณ <small class="muted">(งบกำไรขาดทุนประมาณการรายเดือน · ไม่ขึ้นกับช่วงวันที่)</small>'
   };
   function drawPart(r, name, data, box) {
     var range = dd(r.from) + ' – ' + dd(r.to);
@@ -208,13 +209,15 @@
     else if (name === 'compare') { box.innerHTML = '<div class="panel pbox a7cmp"><div class="xcmp"></div></div>'; if (window.ACC && window.ACC.mountCmp) window.ACC.mountCmp(box.querySelector('.xcmp'), data); }
     else if (name === 'monthly') { box.innerHTML = '<div class="xmon"></div>'; if (window.ACC && window.ACC.mountMonthly) window.ACC.mountMonthly(box.querySelector('.xmon'), data); }
     else if (name === 'payables') { box.innerHTML = '<div class="xap"></div>'; if (window.ACCAP && window.ACCAP.mountDash) window.ACCAP.mountDash(box.querySelector('.xap'), data, {}); }
+    else if (name === 'budget') { box.innerHTML = '<div class="xbud"></div>'; if (window.ACCBUD) window.ACCBUD.mount(box.querySelector('.xbud'), data, {}); }   // ตัววาดเดียวกับหน้าฝ่ายบัญชี (ผู้ใช้ขอ 3/12/69)
   }
   function extras(r) {
     var out = $('xOut'); if (!out) return;
-    var parts = r.parts || ['rises', 'vendorInfo', 'cost', 'compare', 'monthly', 'payables'].filter(function (n) { return r[n]; });
+    var parts = r.parts || ['rises', 'vendorInfo', 'cost', 'compare', 'monthly', 'payables', 'budget'].filter(function (n) { return r[n]; });
     var mine = X.seq;
     parts.forEach(function (name) {
       if (name === 'payables') { var pb = document.createElement('div'); pb.className = 'a7band out'; pb.textContent = '⬆ จ่าย (เงินออก)'; out.appendChild(pb); }
+      if (name === 'budget') { var bb = document.createElement('div'); bb.className = 'a7band bud'; bb.textContent = '📊 งบประมาณประจำปี'; out.appendChild(bb); }
       var t = PART_TITLE[name], el = document.createElement('div');
       el.innerHTML = '<h4 class="xsec">' + (typeof t === 'function' ? t(r) : t || name) + '</h4><div class="xpart"></div>';
       out.appendChild(el);
