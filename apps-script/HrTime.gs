@@ -114,6 +114,12 @@ function hrtDayIds_(empId, date, tm) {
   Object.keys(tm || {}).forEach(function (mid) { if (tm[mid] === empId) ids.push('T' + date + '_' + mid); });
   return ids;
 }
+// รายการมาสายใหม่ 1 รายการ (ค่าเดียวกับที่ hrtSyncLeaves_ ลง) — ใช้ตอนสแกนหน้าเข้างาน (HrClock.gs hrcLeavesAfterIn_)
+function hrtLateLeave_(r, now) {
+  return { id: purId_('LV'), empId: r.empId, type: 'late', dateFrom: r.date, dateTo: r.date, files: '[]', createdAt: now, source: HRT_SRC_, decidedAt: '',
+    days: 0, minutes: Number(r.lateMin) || 0, reason: 'สแกนเข้า ' + (r.timeIn || '-') + (r.shift ? ' (กะ ' + r.shift + ')' : ''),
+    status: 'อนุมัติ', approver: r.editedAt ? 'HR (หน้าลงเวลา)' : HRT_SRC_, updatedAt: now };
+}
 function hrtSyncLeaves_(ss, rows, now, pool) {
   var leaves = purRead_(ss, 'hr_leaves'), st = hrSettings_(ss), del = [], nLate = 0, nAbs = 0, unmatched = {}, tm = null, done = {}, pidx = null;
   if (pool) { pidx = {}; pool.forEach(function (r) { if (r && r.id) pidx[r.id] = r; }); }

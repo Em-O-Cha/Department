@@ -214,7 +214,7 @@ function hrAutoResign_(ss) {
       }
     });
   });
-  if (n) rcTouchDept_('HR');
+  if (n) { rcTouchDept_('HR'); try { hrcBump_('HRC_VER'); } catch (e) {} }   // หน้าลงเวลาจำข้อมูลคนไว้ → คนลาออกต้องใช้ไม่ได้ทันที
   return n;
 }
 function hrLoad(token) {
@@ -265,6 +265,7 @@ function hrSaveEmp(token, e) {
     rec.updatedAt = now;
     purWrite_(ss, 'hr_emps', rec);
     purLogWrite_(ss, row ? 'แก้ข้อมูลพนักงาน' : 'เพิ่มพนักงาน', 'hr_emps', rec.id, rec.fullName + (before ? ' (เดิม ' + before + ')' : ''));
+    try { hrcBump_('HRC_VER'); } catch (e) {}   // ชื่อ / ตำแหน่ง / สถานะที่หน้าลงเวลาจำไว้ต้องเป็นค่าใหม่
     return { ok: true, emp: hrEmpOut_(hrById_(purRead_(ss, 'hr_emps'), rec.id)) };
   });
 }

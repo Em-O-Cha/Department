@@ -86,17 +86,51 @@ function hrcSavePhoto_(dept, b64, name) {
   try { return hrcFolder_(dept).createFile(Utilities.newBlob(Utilities.base64Decode(s), 'image/jpeg', name + '.jpg')).getId(); } catch (e) { return ''; }
 }
 function hrcEmpOut_(e) { return { id: e.id, name: e.fullName || '', nick: e.nickname || '', pos: e.position || '', group: e.group || '' }; }
-function hrcTodayRow_(ss, empId, date) { return hrById_(purRead_(ss, 'hr_time'), 'F' + date.replace(/-/g, '') + '_' + empId); }
 // หาแถววันนี้ในชีตด้วย TextFinder (ไม่ต้องอ่านทั้งแท็บลงเวลา ซึ่งมีข้อมูลเครื่องสแกนหลายพันแถว)
-function hrcFindRow_(ss, id) {
-  var sh = ss.getSheetByName(HRT_TABLE_.tab);
-  if (!sh || sh.getLastRow() < 2) return null;
-  var cell = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(id).matchEntireCell(true).findNext();
-  if (!cell) return null;
-  var n = sh.getLastColumn(), head = sh.getRange(1, 1, 1, n).getValues()[0].map(String), v = sh.getRange(cell.getRow(), 1, 1, n).getValues()[0], o = { _row: cell.getRow() };
+// hint = เลขแถวที่จำไว้ (hrcRowHint_) → อ่านแถวนั้นแถวเดียว ถ้ารหัสตรงใช้เลย (เร็วกว่าค้น) · ไม่ตรง = ค้นใหม่
+function hrcRowAt_(sh, n) {
+  var w = sh.getLastColumn(), head = sh.getRange(1, 1, 1, w).getValues()[0].map(String), v = sh.getRange(n, 1, 1, w).getValues()[0], o = { _row: n };
   HRT_TABLE_.cols.forEach(function (c) { var i = head.indexOf(c[1]); if (i < 0) return; var x = v[i]; o[c[0]] = x instanceof Date ? (c[0] === 'date' ? purFmtDate_(x) : Utilities.formatDate(x, PUR_TZ_, c[0] === 'importedAt' || c[0] === 'editedAt' ? 'yyyy-MM-dd HH:mm:ss' : 'HH:mm')) : (x == null ? '' : String(x)); });
   o.lateMin = Number(o.lateMin) || 0; o.earlyMin = Number(o.earlyMin) || 0;
   return o;
+}
+function hrcFindRow_(ss, id, hint) {
+  var sh = ss.getSheetByName(HRT_TABLE_.tab);
+  if (!sh || sh.getLastRow() < 2) return null;
+  if (hint > 1 && hint <= sh.getLastRow() && String(sh.getRange(hint, 1).getValue()) === id) return hrcRowAt_(sh, hint);
+  var cell = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(id).matchEntireCell(true).findNext();
+  if (!cell) return null;
+  hrcPutHint_(id, cell.getRow());
+  return hrcRowAt_(sh, cell.getRow());
+}
+// เลขแถวของแถววันนี้ (จำไว้ 6 ชม. · นำเข้าไฟล์ / แก้ / ลบแถว = HRC_RV ใหม่ → ไม่ใช้เลขเก่า)
+function hrcHintKey_(id) { return 'HRCW_' + id + '_' + hrcVer_('HRC_RV'); }
+function hrcRowHint_(id) { try { return Number(CacheService.getScriptCache().get(hrcHintKey_(id))) || 0; } catch (e) { return 0; } }
+function hrcPutHint_(id, n) { try { if (n > 1) CacheService.getScriptCache().put(hrcHintKey_(id), String(n), 21600); } catch (e) {} }
+// ข้อมูลคนที่ลงทะเบียนแล้ว (ชื่อ / รหัสใบหน้า / จุดลงเวลา / รหัสเครื่องสแกนนิ้วของคนนี้) จำไว้ 6 ชม. — เปิดหน้า / สแกน / ทดสอบ ไม่ต้องอ่านข้อมูลซ้ำ
+// ค่าใหม่ทันทีเมื่อ HR แก้ค่าตั้ง / ลงทะเบียน / ล้างใบหน้า / แก้ข้อมูลพนักงาน / ลาออก (HRC_VER) หรือจับคู่รายชื่อ / นำเข้า / แก้เวลา (HRC_RV)
+function hrcProfile_(b, uid) {
+  var C = CacheService.getScriptCache(), k = 'HRCF_' + uid + '_' + hrcVer_('HRC_VER') + '_' + hrcVer_('HRC_RV'), hit = C.get(k);
+  if (hit) try { return hit === '-' ? null : JSON.parse(hit); } catch (e) {}
+  var rb = b.rb(), cfg = hrcCfg_(rb), me = purRead_(rb, 'hr_faces').filter(function (f) { return f.lineUserId === uid; })[0], p = null;
+  if (me) {
+    var e = hrById_(purRead_(rb, 'hr_emps'), me.empId), tm = hrtMap_(rb);
+    p = { cfg: cfg, faces: hrcFaces_(me), enrolledAt: String(me.enrolledAt || ''), empId: me.empId,
+      emp: e ? { id: e.id, fullName: e.fullName || '', nickname: e.nickname || '', position: e.position || '', group: e.group || '', status: e.status || '' } : null,
+      fingers: Object.keys(tm).filter(function (m) { return tm[m] === me.empId; }) };
+  }
+  try { C.put(k, p ? JSON.stringify(p) : '-', 21600); } catch (e) {}
+  return p;
+}
+function hrcRecGet_(empId, date) {
+  try { var v = CacheService.getScriptCache().get(hrcRecKey_(empId, date)); return v == null ? undefined : (v === '-' ? null : JSON.parse(v)); } catch (e) { return undefined; }
+}
+// มาสายจากการสแกนหน้า: คนที่ไม่มีเครื่องสแกนนิ้ว = ลงรายการมาสายใหม่ได้เลย (เข้างานได้วันละครั้ง จึงยังไม่มีรายการของวันนั้น) ไม่ต้องอ่านแท็บการลาทั้งแท็บ
+// คนที่จับคู่เครื่องสแกนนิ้วไว้ด้วย = รวมเวลาทั้ง 2 ทางแบบเดิม (hrtSyncLeaves_)
+function hrcLeavesAfterIn_(ss, row, now, fingers) {
+  if (fingers && fingers.length) { hrtSyncLeaves_(ss, [row], now); return; }
+  if (row.dayStatus === 'วันหยุด' || !(Number(row.lateMin) > 0)) return;
+  purWrite_(ss, 'hr_leaves', hrtLateLeave_(row, now));
 }
 // inPh / outPh = มีรูปที่ถ่ายตอนลงเวลา (ให้พนักงานกด "ดูรูป" ของตัวเองได้, ผู้ใช้ขอ 30/11/69) — ไม่ส่งรหัสไฟล์ออกไป
 function hrcRowOut_(r) { return r ? { timeIn: r.timeIn || '', timeOut: r.timeOut || '', lateMin: Number(r.lateMin) || 0, earlyMin: Number(r.earlyMin) || 0, inPh: !!r.inPhoto, outPh: !!r.outPhoto } : null; }
@@ -125,18 +159,19 @@ function hrClockInit(idToken) {
       var L = JSON.parse(lh);
       if (!L.users[u.id]) return Object.assign(L.base, { now: purNow_().slice(11, 16), registered: false, lineName: u.name, people: L.people, leaveUrl: hrcLeaveUrl_(''), fast: true });
     } catch (e) {}
-    var b = hrcBook_(), ss = b.rb(), cfg = hrcCfg_(ss);
-    var me = purRead_(ss, 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
+    var b = hrcBook_(), me = hrcProfile_(b, u.id), cfg = me ? me.cfg : hrcCfg_(b.rb());
     var day = hrcDay_(cfg, today), base = { ok: true, today: today, now: purNow_().slice(11, 16), day: day,
       geo: { set: !!(cfg.lat && cfg.lng), lat: Number(cfg.lat) || 0, lng: Number(cfg.lng) || 0, radius: Number(cfg.radius) || 200, maxAcc: Number(cfg.maxAcc) || 100 } };
     if (me) {
-      var emp = hrById_(purRead_(ss, 'hr_emps'), me.empId);
+      var emp = me.emp;
       if (!emp || emp.status === 'ลาออก') return Object.assign(base, { registered: false, blocked: 'บัญชีนี้ไม่ได้อยู่ในรายชื่อพนักงานที่ทำงานอยู่ — ติดต่อฝ่ายบุคคล' });
-      var out = Object.assign(base, { registered: true, emp: hrcEmpOut_(emp), leaveUrl: hrcLeaveUrl_(emp.id) }), rec = hrcRowOut_(hrcTodayRow_(ss, emp.id, today));
+      var out = Object.assign(base, { registered: true, emp: hrcEmpOut_(emp), leaveUrl: hrcLeaveUrl_(emp.id) }), rec = hrcRecGet_(emp.id, today);
+      // เวลาวันนี้: ที่จำไว้ก่อน · ไม่มี = หาแถววันนี้แถวเดียวในชีต (เดิมอ่านทั้งแท็บลงเวลา ~5 วินาทีหลังมีคนสแกน)
+      if (rec === undefined) { var rid = 'F' + today.replace(/-/g, '') + '_' + emp.id; rec = hrcRowOut_(hrcFindRow_(b.ss, rid, hrcRowHint_(rid))); hrcPutRec_(emp.id, today, rec); }
       try { C.put(pk, JSON.stringify(out), 21600); } catch (e) {}
-      hrcPutRec_(emp.id, today, rec);
       return Object.assign(out, { rec: rec });
     }
+    var ss = b.rb();
     var used = {}, users = {}; purRead_(ss, 'hr_faces').forEach(function (f) { used[f.empId] = 1; if (f.lineUserId) users[f.lineUserId] = f.empId; });
     var allow = {}; cfg.emps.forEach(function (id) { allow[id] = 1; });
     var list = purRead_(ss, 'hr_emps').filter(function (e) { return allow[e.id] && e.status !== 'ลาออก' && !used[e.id]; }).map(hrcEmpOut_)
@@ -185,9 +220,9 @@ function hrClockTest(idToken, desc) {
   try {
     var u = hrcUser_(idToken), d = hrcDesc_(desc);
     if (!d) return { ok: false, error: 'อ่านใบหน้าไม่ได้ — ทดสอบใหม่อีกครั้ง' };
-    var me = purRead_(hrcBook_().ss, 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
+    var me = hrcProfile_(hrcBook_(), u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า — ปิดแล้วเปิดหน้าใหม่' };
-    var dist = hrcBest_(hrcFaces_(me), d);
+    var dist = hrcBest_(me.faces, d);
     return { ok: true, match: dist <= HRC_MATCH_, score: hrcScore_(dist), canRedo: hrcRecent_(me) };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
@@ -212,52 +247,72 @@ function hrcStampTime_(st) {
 }
 // ลงเวลา: kind in | out · desc = รหัสใบหน้าตอนนี้ · geo = {lat, lng, acc} · live = กะพริบตาผ่าน (หน้าเว็บตรวจ)
 function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
+  var pid = '', saved = false;
   try {
     var u = hrcUser_(idToken), b = hrcBook_();
     if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
     var d = hrcDesc_(desc);
     if (!d) return { ok: false, error: 'อ่านใบหน้าไม่ได้ — สแกนใหม่อีกครั้ง' };
     if (!live) return { ok: false, error: 'ยังไม่ผ่านการกะพริบตา — สแกนใหม่อีกครั้ง' };
-    return purLocked_(function () {
-      var ss = b.ss, rb = b.rb(), cfg = hrcCfg_(rb), me = purRead_(rb, 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
-      if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า — ปิดแล้วเปิดหน้าใหม่' };
-      var emp = hrById_(purRead_(rb, 'hr_emps'), me.empId);
-      if (!emp || emp.status === 'ลาออก') return { ok: false, error: 'บัญชีนี้ไม่ได้อยู่ในรายชื่อพนักงานที่ทำงานอยู่' };
-      var dist = hrcBest_(hrcFaces_(me), d);
-      if (dist > HRC_MATCH_) return { ok: false, face: true, error: 'ใบหน้าไม่ตรงกับที่ลงทะเบียนไว้ — ถอดหน้ากาก / แว่นกันแดด หันหน้าตรงในที่สว่าง แล้วลองใหม่' };
-      // ตำแหน่ง: ตรวจซ้ำที่เซิร์ฟเวอร์
-      if (!(cfg.lat && cfg.lng)) return { ok: false, error: 'ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา' };
-      var g = geo || {}, lat = Number(g.lat), lng = Number(g.lng), acc = Math.round(Number(g.acc) || 9999);
-      if (!isFinite(lat) || !isFinite(lng) || !lat) return { ok: false, error: 'ไม่ได้รับตำแหน่ง — เปิด GPS แล้วลองใหม่' };
-      if (acc > Number(cfg.maxAcc || 100)) return { ok: false, error: 'ตำแหน่งยังไม่แม่นพอ (คลาดเคลื่อน ' + acc + ' ม.) — ออกไปที่โล่ง / เปิด GPS แล้วลองใหม่' };
-      var m = hrcMeters_(lat, lng, Number(cfg.lat), Number(cfg.lng));
-      if (m > Number(cfg.radius || 200)) return { ok: false, error: 'อยู่นอกพื้นที่บริษัท (ห่าง ' + m + ' ม.)' };
-      var now = purNow_(), at = hrcStampTime_(stamp), atS = at ? Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm:ss') : now;
-      var date = atS.slice(0, 10), hm = atS.slice(11, 16), day = hrcDay_(cfg, date);
-      var row = hrcFindRow_(ss, 'F' + date.replace(/-/g, '') + '_' + emp.id);
+    // ผู้ใช้ขอให้เร็วขึ้น 3/12/69 (เดิม ~9 วินาที): ข้อมูลคน + ใบหน้า + จุดลงเวลา จำไว้แล้ว (hrcProfile_) · เทียบหน้า / ตำแหน่ง / อัปโหลดรูป ทำก่อนเข้าคิว
+    // คิว (lock) มีแค่ หาแถว + บันทึกเวลา + มาสาย → ตอนเช้าที่สแกนพร้อมกันหลายคน ไม่ต้องรอกันนาน
+    var me = hrcProfile_(b, u.id);
+    if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า — ปิดแล้วเปิดหน้าใหม่' };
+    var emp = me.emp, cfg = me.cfg;
+    if (!emp || emp.status === 'ลาออก') return { ok: false, error: 'บัญชีนี้ไม่ได้อยู่ในรายชื่อพนักงานที่ทำงานอยู่' };
+    var dist = hrcBest_(me.faces, d);
+    if (dist > HRC_MATCH_) return { ok: false, face: true, error: 'ใบหน้าไม่ตรงกับที่ลงทะเบียนไว้ — ถอดหน้ากาก / แว่นกันแดด หันหน้าตรงในที่สว่าง แล้วลองใหม่' };
+    // ตำแหน่ง: ตรวจซ้ำที่เซิร์ฟเวอร์
+    if (!(cfg.lat && cfg.lng)) return { ok: false, error: 'ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา' };
+    var g = geo || {}, lat = Number(g.lat), lng = Number(g.lng), acc = Math.round(Number(g.acc) || 9999);
+    if (!isFinite(lat) || !isFinite(lng) || !lat) return { ok: false, error: 'ไม่ได้รับตำแหน่ง — เปิด GPS แล้วลองใหม่' };
+    if (acc > Number(cfg.maxAcc || 100)) return { ok: false, error: 'ตำแหน่งยังไม่แม่นพอ (คลาดเคลื่อน ' + acc + ' ม.) — ออกไปที่โล่ง / เปิด GPS แล้วลองใหม่' };
+    var m = hrcMeters_(lat, lng, Number(cfg.lat), Number(cfg.lng));
+    if (m > Number(cfg.radius || 200)) return { ok: false, error: 'อยู่นอกพื้นที่บริษัท (ห่าง ' + m + ' ม.)' };
+    var now = purNow_(), at = hrcStampTime_(stamp), atS = at ? Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm:ss') : now;
+    var date = atS.slice(0, 10), hm = atS.slice(11, 16), day = hrcDay_(cfg, date), rid = 'F' + date.replace(/-/g, '') + '_' + emp.id;
+    // ตรวจจากเวลาวันนี้ที่จำไว้ก่อน (ไม่ต้องอัปโหลดรูปถ้าลงซ้ำ) · ตรวจกับชีตจริงอีกครั้งในคิว
+    var known = hrcRecGet_(emp.id, date);
+    if (kind === 'in' && known && known.timeIn) return { ok: false, error: 'วันนี้ลงเวลาเข้างานไปแล้ว ' + known.timeIn + ' น.', rec: known };
+    if (kind === 'out' && known === null) return { ok: false, error: 'ยังไม่ได้ลงเวลาเข้างานวันนี้' };
+    var tag = (emp.nickname || emp.fullName) + '_' + date + '_' + (kind === 'in' ? 'เข้า' : 'ออก') + '_' + hm.replace(':', '');
+    pid = hrcSavePunchPhoto_(b.dept, photo, tag, rid + '_' + kind);
+    var geoTxt = lat.toFixed(6) + ',' + lng.toFixed(6) + ' ±' + acc + ' ม. · ห่าง ' + m + ' ม.';
+    var res = purLocked_(function () {
+      var ss = b.ss;
+      // เข้างาน + จำได้ว่าวันนี้ยังไม่มีแถว = ไม่ต้องค้น (แถว F… สร้างจากการสแกนหน้าเท่านั้น) · อื่น ๆ = อ่านแถวที่จำเลขแถวไว้ / ค้นแถวเดียว
+      var k2 = hrcRecGet_(emp.id, date);   // อ่านใหม่ในคิว — กดซ้ำ 2 ครั้งพร้อมกัน ครั้งที่ 2 จะเห็นเวลาที่ครั้งแรกบันทึกแล้ว
+      var row = kind === 'in' && k2 === null ? null : hrcFindRow_(ss, rid, hrcRowHint_(rid));
       if (kind === 'in' && row && row.timeIn) return { ok: false, error: 'วันนี้ลงเวลาเข้างานไปแล้ว ' + row.timeIn + ' น.', rec: hrcRowOut_(row) };
       if (kind === 'out' && !(row && row.timeIn)) return { ok: false, error: 'ยังไม่ได้ลงเวลาเข้างานวันนี้' };
-      if (!row) row = { id: 'F' + date.replace(/-/g, '') + '_' + emp.id, date: date, machineId: HRC_SRC_, empId: emp.id, kind: '', editedAt: '' };
+      if (!row) row = { id: rid, date: date, machineId: HRC_SRC_, empId: emp.id, kind: '', editedAt: '' };
       row.name = emp.fullName; row.dept = emp.group || ''; row.dayStatus = day.work ? 'วันทำงาน' : 'วันหยุด';
       row.shift = day.work ? day.inT + '-' + day.outT : ''; row.importedAt = now;
-      var tag = (emp.nickname || emp.fullName) + '_' + date + '_' + (kind === 'in' ? 'เข้า' : 'ออก') + '_' + hm.replace(':', '');
-      var pid = hrcSavePunchPhoto_(b.dept, photo, tag, row.id + '_' + kind), geoTxt = lat.toFixed(6) + ',' + lng.toFixed(6) + ' ±' + acc + ' ม. · ห่าง ' + m + ' ม.';
+      var oldOut = '';
       if (kind === 'in') {
         row.timeIn = hm; row.inPhoto = pid; row.inGeo = geoTxt; row.inScore = hrcScore_(dist);
         var late = day.work ? hrcMin_(hm) - hrcMin_(day.inT) : 0; row.lateMin = late > 0 ? late : 0;
       } else {
-        if (row.outPhoto && pid && row.outPhoto !== pid) hrcTrashPhoto_(row.outPhoto);   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
+        if (row.outPhoto && pid && row.outPhoto !== pid) oldOut = row.outPhoto;   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
         row.timeOut = hm; row.outPhoto = pid; row.outGeo = geoTxt; row.outScore = hrcScore_(dist);
         var early = day.work ? hrcMin_(day.outT) - hrcMin_(hm) : 0; row.earlyMin = early > 0 ? early : 0;
       }
-      purWrite_(ss, 'hr_time', row);
-      if (kind === 'in') hrtSyncLeaves_(ss, [row], now);
+      purWrite_(ss, 'hr_time', row); saved = true;
+      if (!row._row) row._row = ss.getSheetByName(HRT_TABLE_.tab).getLastRow();   // แถวที่เพิ่งต่อท้าย (อยู่ในคิว ไม่มีใครเขียนแทรก)
+      hrcPutHint_(rid, row._row);
+      if (kind === 'in') hrcLeavesAfterIn_(ss, row, now, me.fingers);
       hrcPutRec_(emp.id, date, hrcRowOut_(row));
       rcTouchDept_('HR');
+      if (oldOut) hrcTrashPhoto_(oldOut);
       return { ok: true, kind: kind, time: hm, date: date, work: day.work, lateMin: Number(row.lateMin) || 0, earlyMin: Number(row.earlyMin) || 0,
         dist: m, score: hrcScore_(dist), rec: hrcRowOut_(row) };
     });
-  } catch (e) { return { ok: false, error: String(e.message || e) }; }
+    if (!res.ok && pid && !saved) hrcTrashPhoto_(pid);   // ลงเวลาไม่สำเร็จ = รูปที่อัปโหลดไว้ไม่ใช้
+    return res;
+  } catch (e) {
+    if (pid && !saved) try { hrcTrashPhoto_(pid); } catch (x) {}
+    return { ok: false, error: String(e.message || e) };
+  }
 }
 
 // ---------- ลบข้อมูล (ผู้ใช้ขอ 30/11/69: ช่วงทดสอบต้องลบได้) ----------
@@ -283,8 +338,8 @@ function hrTimeDelete(token, id) {
 }
 // ---------- หน้าตั้งค่าฝ่ายบุคคล ----------
 function hrClockAdmin(token) {
-  var dept = requireHr_(token), ss = hrBook_(dept); PUR_TABLES_.hr_faces = HRF_TABLE_;
-  PUR_TABLES_.hr_time = HRT_TABLE_;
+  requireHr_(token);
+  var ss = hrcBook_().rb();   // อ่านจากฐานข้อมูลสำเนา (เดิมอ่านชีตตรง ~4.5 วินาที, 3/12/69)
   var last = {}; purRead_(ss, 'hr_time').forEach(function (r) { if (r.machineId !== HRC_SRC_) return; var t = String(r.importedAt || ''); if (t > (last[r.empId] || '')) last[r.empId] = t; });
   var faces = purRead_(ss, 'hr_faces').map(function (f) { return { empId: f.empId, name: f.name, lineName: f.lineName, enrolledAt: String(f.enrolledAt || '').slice(0, 16), lastUsedAt: String(last[f.empId] || f.lastUsedAt || '').slice(0, 16), photo: f.photo || '' }; });
   var people = purRead_(ss, 'hr_emps').filter(function (e) { return e.status !== 'ลาออก'; }).map(hrcEmpOut_);
@@ -336,9 +391,9 @@ function hrClockReset(token, empId) {
 function hrClockMyPhoto(idToken, kind) {
   try {
     if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
-    var u = hrcUser_(idToken), b = hrcBook_(), me = purRead_(b.rb(), 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0];
+    var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
-    var date = purToday_(), row = hrcFindRow_(b.ss, 'F' + date.replace(/-/g, '') + '_' + me.empId), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
+    var date = purToday_(), rid = 'F' + date.replace(/-/g, '') + '_' + me.empId, row = hrcFindRow_(b.ss, rid, hrcRowHint_(rid)), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
     if (!id) return { ok: false, error: 'ยังไม่มีรูป' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + 'วันนี้' };
     var tm = row[kind === 'in' ? 'timeIn' : 'timeOut'] || '';
     // รูปใน Supabase = ลิงก์ชั่วคราว 24 ชม. ให้มือถือโหลดตรง (เร็วกว่าส่งรูปผ่านเซิร์ฟเวอร์, ผู้ใช้ขอ 3/12/69)
