@@ -13,7 +13,7 @@ var HRF_TABLE_ = { tab: 'ใบหน้าลงเวลา', cols: [
   ['faces', 'รหัสใบหน้า'], ['photo', 'รูปตอนลงทะเบียน'], ['enrolledAt', 'ลงทะเบียนเมื่อ'], ['lastUsedAt', 'ใช้ล่าสุด']] };
 var HRC_SRC_ = 'ใบหน้า';
 var HRC_MATCH_ = 0.36;      // ผู้ใช้ขอ 1/12/69: ต้องตรง 70% ขึ้นไป (hrcScore_ = (1 − ระยะ ÷ 1.2) × 100 → 0.36 = 70%) · เดิม 0.45 (63%)
-var HRC_OTHER_ = 0.006;     // ลงทะเบียนใหม่: ไม่รับเฉพาะหน้าที่ตรงกับคนอื่น 100% (ผู้ใช้สั่ง 3/12/69) · หน้าใกล้คนอื่น ≥ 70% ยังลงได้แต่บันทึกไว้ในประวัติ
+var HRC_OTHER_PCT_ = 95;    // ลงทะเบียนใหม่: ไม่รับเมื่อหน้าตรงกับคนที่ลงทะเบียนแล้ว ≥ 95% (ฝ่ายบุคคลขอ 3/12/69; เดิม 100%) · ใกล้ ≥ 70% ยังลงได้แต่บันทึกเตือนในประวัติ
 var HRC_CFG_DEFAULT_ = { lat: '', lng: '', radius: 200, maxAcc: 100, inTime: '07:00', outMonThu: '18:00', outFri: '16:00', emps: [] };
 
 // คอลัมน์รูป / ตำแหน่ง / ความตรงของหน้า อยู่ใน HRT_TABLE_ (HrTime.gs) — ห้ามมีโค้ดนอกฟังก์ชันที่อ้างไฟล์อื่น (ลำดับโหลดไฟล์ไม่แน่นอน)
@@ -198,10 +198,10 @@ function hrClockEnroll(idToken, empId, descs, photo, redo) {
       var mine = faces.filter(function (f) { return f.lineUserId === u.id; })[0];
       if (mine && !(redo && mine.empId === emp.id && hrcRecent_(mine))) return { ok: false, error: redo ? 'ลงทะเบียนใหม่ได้ภายใน 30 นาทีหลังลงทะเบียนเท่านั้น — แจ้งฝ่ายบุคคลให้ล้างข้อมูลใบหน้า' : 'บัญชี LINE นี้ลงทะเบียนไว้แล้ว — ปิดแล้วเปิดหน้าใหม่' };
       if (!mine && faces.some(function (f) { return f.empId === emp.id; })) return { ok: false, error: 'ชื่อนี้มีคนลงทะเบียนไว้แล้ว — ถ้าไม่ใช่คุณ แจ้งฝ่ายบุคคลให้ล้างข้อมูล' };
-      // หาคนที่หน้าใกล้ที่สุด → ไม่รับเฉพาะเมื่อตรง 100% (ผู้ใช้สั่ง 3/12/69) · ใกล้ ≥ 70% ลงได้แต่บันทึกเตือนในประวัติ
+      // หาคนที่หน้าใกล้ที่สุด → ไม่รับเมื่อตรง ≥ 95% (ฝ่ายบุคคลขอ 3/12/69) · ใกล้ ≥ 70% ลงได้แต่บันทึกเตือนในประวัติ
       var dup = null, dupD = 9;
       faces.forEach(function (f) { if (mine && f.empId === mine.empId) return; var fs = hrcFaces_(f); list.forEach(function (d) { var x = hrcBest_(fs, d); if (x < dupD) { dupD = x; dup = f; } }); });
-      if (dup && dupD < HRC_OTHER_) {
+      if (dup && hrcScore_(dupD) >= HRC_OTHER_PCT_) {
         try { purLogWrite_(b.ss, 'ลงทะเบียนใบหน้าไม่สำเร็จ (หน้าซ้ำ)', 'hr_faces', emp.id, (emp.nickname || emp.fullName) + ' · LINE ' + purClean_(u.name, 60) + ' → ใกล้กับ ' + dup.name + ' (ตรง ' + hrcScore_(dupD) + '%)'); } catch (e) {}
         return { ok: false, error: 'ใบหน้านี้ลงทะเบียนเป็นชื่ออื่นไว้แล้ว — ติดต่อฝ่ายบุคคล' };
       }
