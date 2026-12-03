@@ -91,7 +91,7 @@
   .pht { --k: var(--ok); --kb: #dcfce7; position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px 10px 10px; border: 1px solid #e2e8f0; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 6px 18px rgba(15,23,42,.06); font: inherit; color: var(--ink); text-align: left; min-height: 44px; }
   .pht.out { --k: var(--blue); --kb: #dbeafe; }
   button.pht { cursor: pointer; transition: transform .1s; } button.pht:active { transform: scale(.98); }
-  .pht .im { flex: none; width: 82px; height: 104px; border-radius: 14px; background: #0f172a; display: grid; place-items: center; overflow: hidden; color: #64748b; font-size: 12.5px; text-align: center; line-height: 1.35; }
+  .pht .im { flex: none; width: 72px; height: 92px; border-radius: 14px; background: #0f172a; display: grid; place-items: center; overflow: hidden; color: #64748b; font-size: 12.5px; text-align: center; line-height: 1.35; }
   .pht .im img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .pht .im.no { background: #f8fafc; border: 2px dashed #cbd5e1; } .pht .im.no i { display: block; font-style: normal; font-size: 26px; opacity: .55; margin-bottom: 2px; }
   .pht .im.ld { background: #e2e8f0; }
@@ -99,8 +99,10 @@
   .pht .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .pht .lb { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; color: var(--k); } .pht .lb::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
   .pht .lb small { font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #64748b; }
-  .pht .tt { font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: .5px; font-variant-numeric: tabular-nums; } .pht .tt small { font-size: 16px; font-weight: 700; color: var(--mut); margin-left: 4px; letter-spacing: 0; }
-  .pht.none { padding-top: 8px; padding-bottom: 8px; } .pht.none .im { width: 56px; height: 64px; font-size: 12px; } .pht.none .im.no i { font-size: 20px; } .pht.none .tt { color: #94a3b8; font-size: 28px; } .pht.none .lb { color: #64748b; } .pht.none .lb::before { background: #94a3b8; }
+  .pht .tt { font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: .5px; font-variant-numeric: tabular-nums; } .pht .tt small { font-size: 16px; font-weight: 700; color: var(--mut); margin-left: 4px; letter-spacing: 0; }
+  .pht.none { padding-top: 8px; padding-bottom: 8px; } .pht.none .im { width: 56px; height: 64px; font-size: 12px; } .pht.none .im.no i { font-size: 20px; } .pht.none .tt { color: #94a3b8; font-size: 24px; }
+  .pht .tt.ok { color: #15803d; } .pht .tt.late { color: #dc2626; } .pht .tt.ok small, .pht .tt.late small { color: inherit; opacity: .8; }
+  .pill.r { background: #fee2e2; color: #b91c1c; } .pht.none .lb { color: #64748b; } .pht.none .lb::before { background: #94a3b8; }
   .pht .st { display: flex; flex-wrap: wrap; gap: 5px; }
   .pill.n { background: #f1f5f9; color: #475569; border: 1px dashed #cbd5e1; }
   .pht .vw { flex: none; align-self: center; font-size: 13px; font-weight: 700; color: var(--k); background: var(--kb); border-radius: 99px; padding: 5px 10px; white-space: nowrap; }
@@ -357,8 +359,8 @@
   // การ์ด เข้างาน / ออกงาน: รูปซ้าย (ไม่ครอบรูป) · ป้าย · เวลาใหญ่ · สถานะ (ผู้ใช้ขอ 3/12/69) · มีรูป = แตะดูภาพใหญ่
   function phTag(kind, r) {
     if (!r[kind === 'in' ? 'timeIn' : 'timeOut']) return '<span class="pill n">' + (kind === 'out' && !r.timeIn ? 'ลงหลังเข้างาน' : 'ยังไม่ได้ลง') + '</span>';
-    if (kind === 'in') return r.lateMin > 0 ? '<span class="pill o">⏰ สาย ' + r.lateMin + ' นาที</span>' : '<span class="pill g">✓ ' + ((S.d.day || {}).work === false ? 'บันทึกแล้ว' : 'ตรงเวลา') + '</span>';
-    return r.earlyMin > 0 ? '<span class="pill o">↩ ออกก่อน ' + r.earlyMin + ' นาที</span>' : '<span class="pill g">✓ บันทึกแล้ว</span>';
+    if (kind === 'in') return r.lateMin > 0 ? '<span class="pill r">⏰ สาย ' + r.lateMin + ' นาที</span>' : '<span class="pill g">✓ ' + ((S.d.day || {}).work === false ? 'บันทึกแล้ว' : 'ตรงเวลา') + '</span>';
+    return r.earlyMin > 0 ? '<span class="pill r">↩ ออกก่อน ' + r.earlyMin + ' นาที</span>' : '<span class="pill g">✓ บันทึกแล้ว</span>';
   }
   function phTile(kind, r) {
     var tm = r[kind === 'in' ? 'timeIn' : 'timeOut'], nm = kind === 'in' ? 'เข้างาน' : 'ออกงาน', loc = phGet(S.d.today, kind), im, can = phHas(kind, r);
@@ -368,7 +370,7 @@
     else if (S.phErr && S.phErr[kind]) im = '<span class="im no">โหลดรูป<br>ไม่ได้<br>แตะลองใหม่</span>';
     else im = '<span class="im ld"><span class="spin mini"></span></span>';
     var inner = im + '<span class="rt"><span class="lb">' + nm + ' <small>' + (kind === 'in' ? 'IN' : 'OUT') + '</small></span>'
-      + '<span class="tt">' + (tm ? esc(tm) + '<small>น.</small>' : '--:--') + '</span><span class="st">' + phTag(kind, r) + '</span></span>'
+      + '<span class="tt' + (tm ? ((kind === 'in' ? r.lateMin : r.earlyMin) > 0 ? ' late' : ' ok') : '') + '">' + (tm ? esc(tm) + '<small>น.</small>' : '--:--') + '</span><span class="st">' + phTag(kind, r) + '</span></span>'
       + (can ? '<span class="vw" aria-hidden="true">ดูรูป ›</span>' : '');
     var cls = 'pht ' + kind + (tm ? '' : ' none');
     return can ? '<button type="button" class="' + cls + '" data-ph="' + kind + '" aria-label="' + nm + ' ' + (tm || '') + ' น. · แตะดูรูปภาพใหญ่">' + inner + '</button>'

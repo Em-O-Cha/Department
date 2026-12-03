@@ -1111,8 +1111,8 @@
     else if (q.rep !== 'docs') ctl = '<label class="pchk">ตั้งแต่ <input type="date" id="rFrom" value="' + q.rFrom + '"></label><label class="pchk">ถึง <input type="date" id="rTo" value="' + q.rTo + '"></label>';
     if (q.rep === 'leave') ctl += '<label class="pchk"><input type="checkbox" id="rAll"' + (q.rAll ? ' checked' : '') + '> แสดงทุกคน (รวมคนที่ไม่ได้ลา)</label>';
     $('main').innerHTML = '<h3>รายงาน / พิมพ์ PDF</h3><p class="lead">กด "พิมพ์ / บันทึก PDF" แล้วเลือกบันทึกเป็น PDF</p>'
-      + '<div class="pchips noprint">' + REPS.map(function (c) { return '<button class="chip' + (q.rep === c[0] ? ' on' : '') + '" data-rep="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'
-      + '<div class="pbar noprint">' + ctl + (q.rep === 'year'
+      + '<div class="pchips hrep noprint" role="tablist" aria-label="เลือกรายงาน">' + REPS.map(function (c) { return '<button class="chip' + (q.rep === c[0] ? ' on' : '') + '" data-rep="' + c[0] + '" role="tab" aria-selected="' + (q.rep === c[0]) + '">' + c[1].replace(/ \((.+)\)$/, ' <small>($1)</small>') + '</button>'; }).join('') + '</div>'
+      + '<div class="pbar noprint' + (q.rep === 'year' ? ' hybar' : '') + '">' + ctl + (q.rep === 'year'
         ? '<button class="btn btn-sm btn-primary" id="yXls">ดาวน์โหลด Excel</button><button class="btn btn-sm btn-line" id="yPdf">' + icon('print', 16) + ' ดาวน์โหลด PDF</button>'
         : '<button class="btn btn-sm btn-primary" id="rGo">ดูรายงาน</button><button class="btn btn-sm btn-line" id="rPrint">' + icon('print', 16) + ' พิมพ์ / บันทึก PDF</button>') + '</div><div id="rOut"></div>';
     on('[data-rep]', 'click', function (el) { q.rep = el.getAttribute('data-rep'); report(); }, $('main'));
@@ -1726,6 +1726,8 @@
     '.hpr{display:flex;gap:16px;align-items:flex-start;margin:8px 0}.hprimg{width:130px;height:163px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;display:inline-grid;place-items:center;background:#e2e8f0;font-size:40px;color:#64748b}',
     '.hkt{border-collapse:collapse;font-size:12.5px;flex:1}.hkt.full{width:100%}.hkt th{text-align:left;font-weight:600;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;padding:4px 8px;width:30%}.hkt td{border:1px solid #cbd5e1;padding:4px 8px}.hh{font-size:13px;margin:12px 0 4px;padding-left:8px;border-left:4px solid var(--c)}',
     '@media (max-width:700px){.hkvs{grid-template-columns:1fr}.hquota{grid-template-columns:repeat(3,1fr)}.hgrid{grid-template-columns:1fr}}',
+    // เมนูเลือกรายงานบนมือถือ: เรียงเป็น 2 คอลัมน์ ปุ่มกว้างเท่ากัน (ผู้ใช้ขอ 3/12/69)
+    '@media (max-width:700px){.pchips.hrep{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pchips.hrep .chip{margin:0;width:100%;min-height:52px;border-radius:12px;padding:6px 10px;font-size:14px;line-height:1.3;text-align:center;white-space:normal;display:flex;flex-direction:column;align-items:center;justify-content:center}.pchips.hrep .chip small{font-size:12px;opacity:.8}.hybar{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.hybar select{grid-column:1 / -1;min-height:44px}.hybar .btn{width:100%;min-height:44px;justify-content:center;margin:0}}',
     '.hcq{min-width:260px;flex:1 1 260px;max-width:420px}.hcq.none{border-color:#dc2626!important;background:#fef2f2}',
     '.hcnote{background:#ecfdf5;border:1px solid #86efac;color:#166534;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}',
     '.hlcard{background:#fff;color:#000;max-width:800px;margin:0 auto 18px;padding:18px 20px;border:1px solid #cbd5e1;border-radius:6px;font-family:Sarabun,"TH Sarabun New",sans-serif;font-size:13px}',
