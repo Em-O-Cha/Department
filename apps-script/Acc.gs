@@ -385,11 +385,9 @@ function accBuildReportSheet_(dept, map, m, title) {
   file.moveTo(folder);
   var sh = ss.getSheets()[0];
   sh.setName('ออเดอร์ 7-11');
-  // สินค้าหลัก 17 ตัวแสดงเสมอแม้ไม่มีออเดอร์ · สินค้าที่เพิ่มเอง (เช่น เจ) แสดงเมื่อมีออเดอร์ · ศูนย์ที่ไม่มีออเดอร์ตัดออก (ผู้ใช้ขอ 24/11/69)
+  // สินค้าหลัก 17 ตัวแสดงเสมอแม้ไม่มีออเดอร์ · สินค้าที่เพิ่มเอง (เช่น เจ) แสดงเมื่อมีออเดอร์ (ผู้ใช้ขอ 24/11/69) · ทุกศูนย์แสดงเสมอแม้ไม่มีออเดอร์ (ผู้ใช้ขอ 3/12/69)
   var byP = m.byProduct || {};
   if (map.products.some(function (p) { return p.main; })) map = Object.assign({}, map, { products: map.products.filter(function (p) { return p.main || (byP[p.key] || 0) > 0; }) });
-  var dz = (m.dcs || []).filter(function (d) { return d.cases; });
-  if (dz.length) m = Object.assign({}, m, { dcs: dz });
   var P = map.products, nP = P.length, firstCol = 4, lastCol = firstCol + nP - 1, totCol = lastCol + 1;
   var hasImg = P.some(function (p) { return p.img; }), H = hasImg ? 4 : 3, rName = hasImg ? 7 : 6;   // มีรูป = แถวรูปแทรกเหนือชื่อสินค้า
   var rows = 9 + (H - 3) + m.dcs.length * 3 + 2;
