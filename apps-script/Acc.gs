@@ -169,7 +169,11 @@ function accMap_(ss) {
   // สินค้าหลัก 17 ตัว (ต้นแบบ) แสดงเสมอ · สินค้าที่เพิ่มเอง (เช่น น้ำพริกเจ) แสดงเฉพาะเมื่อมีออเดอร์ (ผู้ใช้ขอ 24/11/69)
   var mainKeys = ACC_PRODUCT_DEFAULT_.map(function (p) { return p.key; });
   products.forEach(function (p) { p.main = mainKeys.indexOf(p.key) >= 0; });
-  return { dcs: dcs.map(accCleanDc_), products: products, holidays: accDates_(saved.holidays) };
+  // ศูนย์หลัก 10 แห่ง (ต้นแบบ) แสดงเสมอ · ศูนย์ที่เพิ่มเอง (เช่น ALL complex Offline) แสดงเฉพาะเมื่อมีออเดอร์ (ผู้ใช้ขอ 3/12/69)
+  var mainDcs = ACC_DC_DEFAULT_.map(function (d) { return d.name; });
+  dcs = dcs.map(accCleanDc_);
+  dcs.forEach(function (d) { d.main = mainDcs.indexOf(d.name) >= 0; });
+  return { dcs: dcs, products: products, holidays: accDates_(saved.holidays) };
 }
 function accDates_(a) { return (Array.isArray(a) ? a : []).map(String).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort().slice(0, 100); }
 function accList_(a, max) {
@@ -388,6 +392,9 @@ function accBuildReportSheet_(dept, map, m, title) {
   // สินค้าหลัก 17 ตัวแสดงเสมอแม้ไม่มีออเดอร์ · สินค้าที่เพิ่มเอง (เช่น เจ) แสดงเมื่อมีออเดอร์ (ผู้ใช้ขอ 24/11/69) · ทุกศูนย์แสดงเสมอแม้ไม่มีออเดอร์ (ผู้ใช้ขอ 3/12/69)
   var byP = m.byProduct || {};
   if (map.products.some(function (p) { return p.main; })) map = Object.assign({}, map, { products: map.products.filter(function (p) { return p.main || (byP[p.key] || 0) > 0; }) });
+  // ศูนย์หลักแสดงเสมอ · ศูนย์ที่เพิ่มเอง แสดงเมื่อมีออเดอร์ (ผู้ใช้ขอ 3/12/69)
+  var mainDc = {}; map.dcs.forEach(function (d) { if (d.main) mainDc[d.name] = 1; });
+  if (Object.keys(mainDc).length) m = Object.assign({}, m, { dcs: m.dcs.filter(function (d) { return mainDc[d.name] || d.cases > 0; }) });
   var P = map.products, nP = P.length, firstCol = 4, lastCol = firstCol + nP - 1, totCol = lastCol + 1;
   var hasImg = P.some(function (p) { return p.img; }), H = hasImg ? 4 : 3, rName = hasImg ? 7 : 6;   // มีรูป = แถวรูปแทรกเหนือชื่อสินค้า
   var rows = 9 + (H - 3) + m.dcs.length * 3 + 2;

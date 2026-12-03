@@ -189,8 +189,12 @@
       + '<tr class="a7grand"><td colspan="2" style="background:' + GRAND_BG + '">รวมทั้งหมด</td><td colspan="' + (P.length + 1) + '" style="background:' + GRAND_BG + '">' + n0(m.cases) + ' ลัง</td></tr></tfoot></table></div>';
     return h;
   };
-  // แสดงทุกศูนย์ แม้ไม่มีออเดอร์ (ผู้ใช้ขอ 3/12/69 — เดิมตัดออกตั้งแต่ 23/11/69)
-  function dzOnly(m) { return m; }
+  // ศูนย์หลัก 10 แห่งแสดงเสมอแม้ไม่มีออเดอร์ (ผู้ใช้ขอ 3/12/69) · ศูนย์ที่เพิ่มเอง (เช่น ALL complex Offline) แสดงเฉพาะเมื่อมีออเดอร์ (ผู้ใช้ขอ 3/12/69)
+  function dzOnly(m, map) {
+    var main = {}; ((map && map.dcs) || []).forEach(function (d) { if (d.main) main[d.name] = 1; });
+    if (!Object.keys(main).length) return m;   // ข้อมูลเก่าไม่มีธงศูนย์หลัก → แสดงทั้งหมด
+    return Object.assign({}, m, { dcs: m.dcs.filter(function (d) { return main[d.name] || d.cases > 0; }) });
+  }
   function mainOrOrdered(map, m) {
     var by = m.byProduct || {};
     if (!map.products.some(function (p) { return p.main; })) return map;   // ข้อมูลเก่าไม่มีธงสินค้าหลัก → แสดงทั้งหมด
@@ -199,7 +203,7 @@
   // หัวรายงาน + ตาราง + ช่องเซ็น (ใช้ทั้งหน้าจอและพิมพ์)
   function reportHtml(map, m, sub) {
     // ทุกศูนย์แสดงเสมอแม้ไม่มีออเดอร์ (ผู้ใช้ขอ 3/12/69) · สินค้าหลัก 17 ตัวแสดงเสมอ · สินค้าที่เพิ่มเอง (เช่น เจ) แสดงเมื่อมีออเดอร์ (ผู้ใช้ขอ 24/11/69)
-    map = mainOrOrdered(map, m);
+    m = dzOnly(m, map); map = mainOrOrdered(map, m);
     return '<div class="a7rep"><div class="a7head">' + logoHtml() + '<div class="a7title"><b>แบบฟอร์มบันทึกออเดอร์ 7-Eleven</b><span>บริษัท สปังกี้ ฟู้ด จำกัด</span></div>'
       + '<div class="a7meta"><div>วันที่สั่ง <b>' + thRange(m.poDates) + '</b></div><div>วันที่ส่ง <b>' + thRange(m.deliveryDates) + '</b></div>' + (sub ? '<div>' + sub + '</div>' : '') + '</div></div>'
       + H.tplHtml(map, m, { full: true, click: true })
@@ -901,7 +905,7 @@
           + (d.base && d.base !== d.date ? '<br><em>เลื่อนจาก ' + thDate(d.base) + (d.why ? ' (' + esc(d.why) + ')' : '') + '</em>' : '') + '</small></div><b>' + baht(d.amount) + '</b></div>';
       }).join('') + '<small class="muted">ส่งวันที่ 1–15 รับเงินวันที่ 10 เดือนถัดไป · ส่งวันที่ 16–31 รับเงินวันที่ 25 เดือนถัดไป · ตรงวันเสาร์-อาทิตย์หรือวันหยุดราชการ เลื่อนไปวันทำการถัดไป · รวม VAT</small>' : '<div class="muted">ไม่มียอดที่รอรับเงิน</div>') + '</div>'
       + '</div>';
-    html += '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('table', 18) + ' ตารางสรุปแบบต้นแบบรับออเดอร์ <small class="muted">' + thDate(r.from) + ' – ' + thDate(r.to) + '</small></h4>' + H.tplHtml(mainOrOrdered(map, m), dzOnly(m), { full: false }) + '</div>';
+    html += '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('table', 18) + ' ตารางสรุปแบบต้นแบบรับออเดอร์ <small class="muted">' + thDate(r.from) + ' – ' + thDate(r.to) + '</small></h4>' + H.tplHtml(mainOrOrdered(map, m), dzOnly(m, map), { full: false }) + '</div>';
     return html;
   };
 
