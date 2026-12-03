@@ -300,6 +300,7 @@
     if (!window.HRXLS || !H.data) return null;
     if (page === 'h_emp' || page === 'h_job') return HRXLS.registry(page);
     if (page === 'h_leave') return HRXLS.leaveMonth(H.q.lm || H.data.today.slice(0, 7));
+    if (page === 'h_rep' && H.q.rep === 'year') return yearFile('excel') || Promise.resolve();
     return null;
   };
   H.exportData = function (page) {
@@ -1086,7 +1087,7 @@
   }
 
   // ==================== รายงาน / พิมพ์ PDF ====================
-  var REPS = [['register', 'ทะเบียนประวัติพนักงาน'], ['profile', 'ประวัติพนักงานรายบุคคล'], ['leave', 'สรุปการลารายบุคคล'], ['card', 'บัตรบันทึกการลา (FM-HR-01-12)'], ['docs', 'เอกสารใกล้หมดอายุ'], ['train', 'สรุปการอบรม'], ['move', 'พนักงานเข้า-ออก']];
+  var REPS = [['register', 'ทะเบียนประวัติพนักงาน'], ['profile', 'ประวัติพนักงานรายบุคคล'], ['leave', 'สรุปการลารายบุคคล'], ['year', 'สรุปการลาประจำปี (แบบไฟล์ Excel)'], ['card', 'บัตรบันทึกการลา (FM-HR-01-12)'], ['docs', 'เอกสารใกล้หมดอายุ'], ['train', 'สรุปการอบรม'], ['move', 'พนักงานเข้า-ออก']];
   function report() {
     var q = H.q, t = H.data.today;
     q.rep = q.rep || 'register';
@@ -1103,12 +1104,24 @@
         + '<select id="rEmp" aria-label="พนักงาน"><option value="*"' + (q.rEmp === '*' ? ' selected' : '') + '>ทุกคนที่ทำงานอยู่ (1 คน / หน้า)</option>' + H.data.emps.filter(function (e) { return e.status !== 'ลาออก' || e.id === q.rEmp; }).map(function (e) { return '<option value="' + e.id + '" data-k="' + esc(cardKey(e)) + '"' + (q.rEmp === e.id ? ' selected' : '') + '>' + esc(empLabel(e)) + (e.group ? ' · ' + esc(e.group) : '') + '</option>'; }).join('') + '</select>'
         + '<select id="rY" aria-label="ปี">' + [ty + 1, ty, ty - 1, ty - 2].map(function (y) { return '<option value="' + y + '"' + (q.rY === String(y) ? ' selected' : '') + '>ปี ' + (y + 543) + '</option>'; }).join('') + '</select>';
     }
+    else if (q.rep === 'year') {
+      var yy = +t.slice(0, 4); q.rYear = q.rYear || String(yy);
+      ctl = '<select id="rYear" aria-label="ปี">' + [yy, yy - 1, yy - 2].map(function (y) { return '<option value="' + y + '"' + (q.rYear === String(y) ? ' selected' : '') + '>ปี ' + (y + 543) + '</option>'; }).join('') + '</select>';
+    }
     else if (q.rep !== 'docs') ctl = '<label class="pchk">ตั้งแต่ <input type="date" id="rFrom" value="' + q.rFrom + '"></label><label class="pchk">ถึง <input type="date" id="rTo" value="' + q.rTo + '"></label>';
     if (q.rep === 'leave') ctl += '<label class="pchk"><input type="checkbox" id="rAll"' + (q.rAll ? ' checked' : '') + '> แสดงทุกคน (รวมคนที่ไม่ได้ลา)</label>';
     $('main').innerHTML = '<h3>รายงาน / พิมพ์ PDF</h3><p class="lead">กด "พิมพ์ / บันทึก PDF" แล้วเลือกบันทึกเป็น PDF</p>'
       + '<div class="pchips noprint">' + REPS.map(function (c) { return '<button class="chip' + (q.rep === c[0] ? ' on' : '') + '" data-rep="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'
-      + '<div class="pbar noprint">' + ctl + '<button class="btn btn-sm btn-primary" id="rGo">ดูรายงาน</button><button class="btn btn-sm btn-line" id="rPrint">' + icon('print', 16) + ' พิมพ์ / บันทึก PDF</button></div><div id="rOut"></div>';
+      + '<div class="pbar noprint">' + ctl + (q.rep === 'year'
+        ? '<button class="btn btn-sm btn-primary" id="yXls">ดาวน์โหลด Excel</button><button class="btn btn-sm btn-line" id="yPdf">' + icon('print', 16) + ' ดาวน์โหลด PDF</button>'
+        : '<button class="btn btn-sm btn-primary" id="rGo">ดูรายงาน</button><button class="btn btn-sm btn-line" id="rPrint">' + icon('print', 16) + ' พิมพ์ / บันทึก PDF</button>') + '</div><div id="rOut"></div>';
     on('[data-rep]', 'click', function (el) { q.rep = el.getAttribute('data-rep'); report(); }, $('main'));
+    if (q.rep === 'year') {
+      $('rYear').addEventListener('change', function () { q.rYear = v('rYear'); run(); });
+      $('yXls').addEventListener('click', function () { yearFile('excel'); });
+      $('yPdf').addEventListener('click', function () { yearFile('pdf'); });
+      return run();
+    }
     var read = function () { ['rSt', 'rG', 'rB', 'rEmp', 'rFrom', 'rTo', 'rY'].forEach(function (id) { if ($(id)) q[id] = v(id); }); if ($('rAll')) q.rAll = $('rAll').checked; };
     $('rGo').addEventListener('click', function () { read(); run(); });
     if (q.rep === 'card') cardBind(read);
@@ -1121,6 +1134,7 @@
   function run() {
     var q = H.q, out = $('rOut');
     if (q.rep === 'card') return cardRun();
+    if (q.rep === 'year') return yearRun();
     if (q.rep === 'leave' && q.rFrom < String(+H.data.today.slice(0, 4) - 1) + '-01-01') {
       out.innerHTML = '<div class="panel"><span class="spinner dark"></span> กำลังโหลด…</div>';
       return call('hrLeaves', state.token, q.rFrom, q.rTo).then(function (r) { out.innerHTML = r.ok ? leaveRep(r.leaves) : esc(r.error); }).catch(onServerError);
@@ -1179,18 +1193,44 @@
     });
     var rows = H.data.emps.filter(function (e) { return sum[e.id] || (q.rAll && e.status !== 'ลาออก'); });   // ค่าเริ่มต้น: เฉพาะคนที่มีการลา
     var oneYear = from.slice(0, 4) === to.slice(0, 4) && loadedYear(from.slice(0, 4));   // คงเหลือ = สิทธิ์ทั้งปีของปีนั้น
-    var body = '<table class="hrt"><thead><tr><th>ลำดับ</th><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th>แผนก</th>' + ks.map(function (k) { return '<th class="c">' + LT[k] + (k === 'vacation' ? '<br><small>สิทธิ์รายคน (ชม.)</small>' : quotas[k] && k !== 'late' && k !== 'absent' ? '<br><small>สิทธิ์ ' + r2(quotas[k]) + ' ชม.</small>' : k === 'late' ? '<br><small>ครั้ง</small>' : '<br><small>ชม.</small>') + '</th>'; }).join('') + '<th class="c">รวมชั่วโมงลา</th></tr></thead><tbody>'
+    var body = '<table class="hrt"><thead><tr><th>ลำดับ</th><th>รูป</th><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th>แผนก</th>' + ks.map(function (k) { return '<th class="c">' + LT[k] + (k === 'vacation' ? '<br><small>สิทธิ์รายคน (ชม.)</small>' : quotas[k] && k !== 'late' && k !== 'absent' ? '<br><small>สิทธิ์ ' + r2(quotas[k]) + ' ชม.</small>' : k === 'late' ? '<br><small>ครั้ง</small>' : '<br><small>ชม.</small>') + '</th>'; }).join('') + '<th class="c">รวมชั่วโมงลา</th></tr></thead><tbody>'
       + rows.map(function (e, i) {
         var s = sum[e.id] || {}, tot = ks.filter(function (k) { return k !== 'late'; }).reduce(function (a, k) { return a + (s[k] || 0); }, 0);
-        return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(e.fullName) + (e.nickname ? ' (' + esc(e.nickname) + ')' : '') + '</td><td>' + esc(e.position) + '</td><td>' + esc(e.group) + '</td>'
+        return '<tr><td class="c">' + (i + 1) + '</td><td class="c">' + photo(e, 'hrimg') + '</td><td>' + esc(e.fullName) + (e.nickname ? ' (' + esc(e.nickname) + ')' : '') + '</td><td>' + esc(e.position) + '</td><td>' + esc(e.group) + '</td>'
           + ks.map(function (k) {
             var n = s[k] || 0, qq = oneYear ? quotaOf(e, k, from.slice(0, 4)) : null, rem = qq != null ? qq - usedOf(e.id, k, from.slice(0, 4)) : null;
             return '<td class="c' + (rem != null && rem < 0 ? ' neg b' : '') + '">' + (n ? r2(n) + (k === 'late' ? ' ครั้ง' + (s.min ? '<br><small>' + s.min + ' นาที</small>' : '') : '') : '')
               + (rem != null ? '<br><small>' + (rem < 0 ? 'เกิน ' + r2(-rem) : 'เหลือ ' + r2(rem)) + '</small>' : '') + '</td>';
           }).join('') + '<td class="c b">' + (tot ? fh(tot) : '') + '</td></tr>';
-      }).join('') + (rows.length ? '' : '<tr><td colspan="' + (ks.length + 5) + '" class="c muted" style="padding:20px">ไม่มีการลาในช่วงวันที่นี้</td></tr>') + '</tbody></table>';
+      }).join('') + (rows.length ? '' : '<tr><td colspan="' + (ks.length + 6) + '" class="c muted" style="padding:20px">ไม่มีการลาในช่วงวันที่นี้</td></tr>') + '</tbody></table>';
     return wrap('สรุปการลา ขาดงาน มาสาย รายบุคคล', '<span>ช่วงวันที่ <b>' + thDate(from) + ' – ' + thDate(to) + '</b></span><span>' + (q.rAll ? 'พนักงานทุกคน' : 'เฉพาะคนที่มีการลา') + ' <b>' + rows.length + '</b> คน</span>' + printedAt(), H.data.settings.fmLeave, body);
   }
+  // ==================== สรุปการลาประจำปี แบบไฟล์ Excel ของ HR (ผู้ใช้ขอ 3/12/69, hryear.js) ====================
+  // ม.ค.–พ.ย. 69 = ตัวเลขจากไฟล์ที่นำเข้า (แท็บ "สรุปการลารายเดือน (นำเข้าไฟล์)") · เดือนอื่น = ใบลาที่อนุมัติในระบบ · รวมเป็นวันคิด 8 ชม. = 1 วัน
+  function yearName() { return 'HR_สรุปการลาปี_' + (+(H.q.rYear || H.data.today.slice(0, 4)) + 543); }
+  function yearRun() {
+    var q = H.q, out = $('rOut'), y = q.rYear || H.data.today.slice(0, 4);
+    if (!window.HRYEAR) { out.innerHTML = '<div class="panel">โหลดหน้ารายงานไม่ครบ — กดรีเฟรชหน้าเว็บแล้วลองใหม่</div>'; return; }
+    var yd = H.yearData;
+    if (yd && yd.y === y && Date.now() - yd.at < 60000) { HRYEAR.mount(out, yd.d, H.photos); return; }
+    out.innerHTML = '<div class="panel"><span class="spinner dark"></span> กำลังดึงข้อมูลการลาทั้งปี…</div>';
+    var seq = (H.yearSeq = (H.yearSeq || 0) + 1);
+    call('hrLeaveYear', state.token, y).then(function (r) {
+      if (seq !== H.yearSeq || state.page !== 'h_rep' || H.q.rep !== 'year') return;
+      if (!r || !r.ok) { out.innerHTML = '<div class="panel">' + esc((r && r.error) || 'โหลดข้อมูลไม่ได้') + '</div>'; return; }
+      H.yearData = { y: y, at: Date.now(), d: r };
+      HRYEAR.mount(out, r, H.photos);
+    }).catch(onServerError);
+  }
+  function yearFile(kind) {
+    var yd = H.yearData, y = H.q.rYear || H.data.today.slice(0, 4);
+    if (!window.HRYEAR || !yd || yd.y !== y) { toast('รอให้ตารางขึ้นก่อน แล้วกดอีกครั้ง'); return null; }
+    var go = function (ph) { return kind === 'pdf' ? HRYEAR.pdf(yd.d, ph, yearName()) : HRYEAR.excel(yd.d, ph, yearName()); };
+    if (H.photosLoaded && Object.keys(H.photos || {}).length) return go(H.photos);
+    return call('hrPhotos', state.token).then(function (r) { if (r && r.ok) { H.photos = r.photos; H.photosLoaded = true; } return go(H.photos || {}); }).catch(function () { return go(H.photos || {}); });
+  }
+  H.exportPdf = function (page) { return page === 'h_rep' && H.q.rep === 'year' ? (yearFile('pdf') || true) : null; };
+
   // ==================== บัตรบันทึกการลา FM-HR-01-12 (ผู้ใช้ส่งแบบฟอร์ม Excel 30/11/69) ====================
   // เปิดดูทุกครั้ง = ดึงข้อมูลพนักงาน + การลาของปีนั้นจากระบบใหม่ (ไม่ใช้ของที่ค้างในหน้า) · นับเฉพาะใบลาที่อนุมัติแล้ว
   // ค้นหาพนักงานในบัตรบันทึกการลา (ผู้ใช้ขอ 30/11/69): พิมพ์แล้วกรองรายชื่อ เลือกคนแรกที่ตรงและแสดงบัตรทันที · เปลี่ยนชื่อ / ปี = แสดงทันที (ไม่ต้องกดดูรายงาน)
@@ -1681,6 +1721,7 @@
     '.hpendl{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:13px}.hpendl.click{cursor:pointer}.hpendl.click:hover{background:#e2e8f0}.hpendl small{color:#64748b}',
     '.hnewph{display:flex;align-items:center;gap:10px;margin-bottom:10px}.xsep{height:1px;background:var(--line);margin:8px 0}.hpend{margin-bottom:16px}.hpend>h4{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#fff7ed;border:1.5px solid #fdba74;color:#9a3412;font-size:16px}.hpr-row{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}.hpr-row .pinfo small{display:block}.hpr-btns{display:flex;gap:6px}.hok{background:#16a34a;color:#fff}.hno{background:#fee2e2;color:#b91c1c}.hform{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.hqr{background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line);min-width:176px;min-height:176px}.hline div{padding:6px 10px;border-radius:8px;background:#fffbeb;margin-bottom:6px;font-size:14px}.hline div.ok{background:#f0fdf4}.hposter{background:#fff;text-align:center;padding:30px;border-radius:14px}.hposter h2{font-size:40px;margin:10px 0 0}.hposter h3{font-size:24px;margin:6px 0 16px;color:#334155}.hposter #qrBig{display:inline-block;padding:14px;border:3px solid #0f172a;border-radius:16px}.hposter p{font-size:17px;margin:10px 0}.hposter .slogo{height:70px}',
     '.hrt{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:auto}.hrt th{background:#f1f5f9;border:1px solid #0f172a;padding:4px;text-align:center;font-size:11px}.hrt th small{font-weight:400;color:#475569}.hrt td{border:1px solid #0f172a;padding:4px;vertical-align:top}.hrt .c{text-align:center}.hrt .r{text-align:right}.hrt .b{font-weight:700}.hrt tfoot td{background:#f1f5f9;font-weight:700}.hrt.sm{font-size:11.5px;margin-bottom:6px}',
+    '.hyinfo{font-size:13.5px;color:#334155;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:8px 12px;margin:0 0 8px}.hyzoom{display:flex;gap:6px;align-items:center;margin:0 0 8px}.hyzoom .btn{min-height:40px;min-width:44px}.hyzv{min-width:48px;text-align:center;font-weight:700}.hywrap{overflow:auto;max-height:calc(100vh - 150px);border:1px solid #cbd5e1;border-radius:8px;background:#fff}.hyt{border-collapse:collapse;table-layout:fixed;color:#000;background:#fff}.hyt td{padding:0 2px;white-space:nowrap;overflow:hidden;line-height:1.05}.hyempty{padding:24px;text-align:center;color:#64748b}',
     '.hrimg{width:52px;height:65px;object-fit:cover;border-radius:4px;display:inline-grid;place-items:center;background:#e2e8f0;font-size:16px;font-weight:700;color:#64748b}',
     '.hpr{display:flex;gap:16px;align-items:flex-start;margin:8px 0}.hprimg{width:130px;height:163px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;display:inline-grid;place-items:center;background:#e2e8f0;font-size:40px;color:#64748b}',
     '.hkt{border-collapse:collapse;font-size:12.5px;flex:1}.hkt.full{width:100%}.hkt th{text-align:left;font-weight:600;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;padding:4px 8px;width:30%}.hkt td{border:1px solid #cbd5e1;padding:4px 8px}.hh{font-size:13px;margin:12px 0 4px;padding-left:8px;border-left:4px solid var(--c)}',
