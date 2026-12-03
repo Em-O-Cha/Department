@@ -115,7 +115,11 @@
   .hhd { display: flex; align-items: center; gap: 12px; color: #fff; padding: calc(16px + env(safe-area-inset-top)) 18px 6px; }
   .hhd .av.lg { width: 50px; height: 50px; box-shadow: 0 0 0 3px rgba(255,255,255,.18); }
   .hhd b { display: block; font-size: 19px; line-height: 1.25; } .hhd span { display: block; font-size: 14px; color: #c7d2fe; } .hhd .sys { font-size: 12.5px; color: #a5b4fc; }
-  .ring { --rz: min(72vw, 262px); width: var(--rz); height: var(--rz); min-height: var(--rz); max-height: var(--rz); flex: none; overflow: hidden; margin: 14px auto 0; border-radius: 50%; padding: 11px; background: conic-gradient(from 200deg, #f7c948, #e9a91f, #fbd46b, #e9a91f, #f7c948); box-shadow: 0 14px 40px rgba(8,12,60,.45), 0 0 0 6px rgba(247,201,72,.10); }
+  .ring { --rz: min(72vw, 262px); position: relative; width: var(--rz); height: var(--rz); min-height: var(--rz); max-height: var(--rz); flex: none; overflow: hidden; margin: 14px auto 0; border-radius: 50%; padding: 11px; background: none; }
+  .ring .arc { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 225deg, #f7c948 0deg, #e9a91f 70deg, #fbd46b 135deg, #e9a91f 200deg, #f7c948 270deg, transparent 270deg 360deg); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 11.5px), #000 calc(100% - 11px)); mask: radial-gradient(farthest-side, transparent calc(100% - 11.5px), #000 calc(100% - 11px)); pointer-events: none; }
+  .ring::before, .ring::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #f7c948; transform: rotate(225deg) translateY(calc(var(--rz) / -2 + 5.5px)); }
+  .ring::after { transform: rotate(135deg) translateY(calc(var(--rz) / -2 + 5.5px)); }
+  .ring .rin { box-shadow: none !important; background: radial-gradient(circle at 50% 38%, rgba(56,76,200,.75) 0%, rgba(40,56,170,.35) 42%, rgba(30,42,140,0) 70%) !important; }
   .ring .rin { width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #2f40b8 0%, #1d2a8a 55%, #16206b 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; box-shadow: inset 0 4px 18px rgba(0,0,0,.35); padding: 0 14px; }
   .ring .rd { font-size: 14.5px; color: #c7d2fe; } .ring .rt { font-size: 64px; font-weight: 200; line-height: 1.05; letter-spacing: 2px; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
   .ring .rs { font-size: 15px; font-weight: 700; color: #fbd46b; line-height: 1.35; } .ring .rs.off { color: #c7d2fe; font-weight: 600; }
@@ -423,7 +427,7 @@
     S.view = 'home';
     var tile = function (k, c, t) { return '<button type="button" class="tile" data-nav="' + k + '"><span class="ti ' + c + '">' + svg(IC[k]) + '</span><b>' + t + '</b><span>' + esc(tileSub(k)) + '</span></button>'; };
     show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>สวัสดี, ' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
-      + '<div class="ring"><div class="rin"><div class="rd">' + thDate(d.today) + '</div><div class="rt" id="clk" aria-label="เวลาตอนนี้">' + esc(d.now) + '</div><div class="rs' + (rs[1] ? ' ' + rs[1] : '') + '" id="rs">' + esc(rs[0]) + '</div></div></div>'
+      + '<div class="ring"><div class="arc"></div><div class="rin"><div class="rd">' + thDate(d.today) + '</div><div class="rt" id="clk" aria-label="เวลาตอนนี้">' + esc(d.now) + '</div><div class="rs' + (rs[1] ? ' ' + rs[1] : '') + '" id="rs">' + esc(rs[0]) + '</div></div></div>'
       + '<button class="cta' + (st === 'done' ? ' ghost' : '') + '" id="go" disabled>' + svg(IC.face) + (st === 'in' ? 'เช็คอิน' : st === 'out' ? 'เช็คเอาท์' : 'เช็คเอาท์ใหม่') + '</button>'
       + '<div class="hint" id="goHint"></div>'
       + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
