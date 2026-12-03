@@ -13,7 +13,7 @@
   body { margin: 0; font-family: Sarabun, system-ui, sans-serif; color: var(--ink); background: #f1f5f9; font-size: 16px; }
   .wrap { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #f8fafc; display: flex; flex-direction: column; }
   .hidden { display: none !important; }
-  .top { background: linear-gradient(135deg, #1e40af 0%, #2563eb 55%, #0ea5e9 100%); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 18px; border-radius: 0 0 24px 24px; }
+  .top { background: linear-gradient(135deg, #141d63 0%, #1f2c8f 50%, #2f42c4 100%); color: #fff; padding: calc(14px + env(safe-area-inset-top)) 16px 18px; border-radius: 0 0 24px 24px; }
   .who .sys { display: block; font-size: 13px; opacity: .85; margin-top: 1px; }
   .top small { opacity: .9; font-size: 13px; }
   .who { display: flex; gap: 12px; align-items: center; }
@@ -110,6 +110,67 @@
   .phv .box { background: #fff; border-radius: 18px; padding: 14px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; text-align: center; }
   .phv img { width: 100%; max-height: 62vh; object-fit: contain; border-radius: 12px; background: #0f172a; }
   .phv b { font-size: 18px; }
+  /* หน้าหลักแบบใหม่ (ผู้ใช้ขอ 3/12/69 จากภาพตัวอย่าง): พื้นน้ำเงินเข้ม · นาฬิกาวงแหวนทอง · ปุ่มสแกนสีขาวทรงแคปซูล · แผ่นล่างโค้งมีการ์ด + เมนูไอคอนสี + แถบเมนูล่าง */
+  .hm { min-height: 100vh; background: linear-gradient(180deg, #141d63 0%, #1f2c8f 34%, #2f42c4 62%, #3a50d6 100%); display: flex; flex-direction: column; }
+  .hhd { display: flex; align-items: center; gap: 12px; color: #fff; padding: calc(16px + env(safe-area-inset-top)) 18px 6px; }
+  .hhd .av.lg { width: 50px; height: 50px; box-shadow: 0 0 0 3px rgba(255,255,255,.18); }
+  .hhd b { display: block; font-size: 19px; line-height: 1.25; } .hhd span { display: block; font-size: 14px; color: #c7d2fe; } .hhd .sys { font-size: 12.5px; color: #a5b4fc; }
+  .ring { width: min(72vw, 262px); aspect-ratio: 1; margin: 14px auto 0; border-radius: 50%; padding: 11px; background: conic-gradient(from 200deg, #f7c948, #e9a91f, #fbd46b, #e9a91f, #f7c948); box-shadow: 0 14px 40px rgba(8,12,60,.45), 0 0 0 6px rgba(247,201,72,.10); }
+  .ring .rin { width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #2f40b8 0%, #1d2a8a 55%, #16206b 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #fff; box-shadow: inset 0 4px 18px rgba(0,0,0,.35); padding: 0 14px; }
+  .ring .rd { font-size: 14.5px; color: #c7d2fe; } .ring .rt { font-size: 64px; font-weight: 200; line-height: 1.05; letter-spacing: 2px; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+  .ring .rs { font-size: 15px; font-weight: 700; color: #fbd46b; line-height: 1.35; } .ring .rs.off { color: #c7d2fe; font-weight: 600; }
+  .cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 56px); margin: 22px auto 0; min-height: 60px; border: 0; border-radius: 999px; background: #fff; color: #1b2780; font: 800 19px Sarabun, sans-serif; box-shadow: 0 10px 26px rgba(8,12,60,.35); cursor: pointer; }
+  .cta svg { width: 26px; height: 26px; flex: none; } .cta:active:not(:disabled) { transform: scale(.98); }
+  .cta.ghost { background: rgba(255,255,255,.12); color: #fff; border: 1.5px solid rgba(255,255,255,.55); box-shadow: none; font-size: 17px; min-height: 52px; }
+  .cta:disabled { background: rgba(255,255,255,.35); color: rgba(27,39,128,.55); box-shadow: none; cursor: not-allowed; } .cta.ghost:disabled { color: rgba(255,255,255,.6); }
+  .hm .hint { color: #dbe2ff; margin: 8px 24px 0; font-size: 13.5px; } .hm .hint.wait { color: #fde68a; }
+  .hm .gps { margin: 12px 18px 0; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 14.5px; padding: 8px 12px; border-radius: 14px; }
+  .hm .gps small { font-size: 13px; color: #c7d2fe; } .hm .gps.ok { background: rgba(34,197,94,.18); border-color: rgba(134,239,172,.55); color: #dcfce7; } .hm .gps.ok small { color: #bbf7d0; }
+  .hm .gps.bad { background: #fef2f2; border-color: #fecaca; color: #991b1b; } .hm .gps.bad small { color: #7f1d1d; }
+  .hm > .msg { margin: 10px 18px 0; }
+  .sheet { margin-top: 22px; background: #f1f3f9; border-radius: 28px 28px 0 0; padding: 18px 16px calc(100px + env(safe-area-inset-bottom)); flex: 1; display: flex; flex-direction: column; gap: 12px; }
+  .grt { display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 20px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 6px 16px rgba(15,23,42,.05); }
+  .grt .gi { flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; background: #e0e7ff; }
+  .grt b { display: block; font-size: 16.5px; line-height: 1.35; } .grt span { display: block; font-size: 13.5px; color: #475569; line-height: 1.45; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; background: #fff; border: 0; border-radius: 20px; padding: 14px; min-height: 122px; text-align: left; font: inherit; color: var(--ink); box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 6px 16px rgba(15,23,42,.05); cursor: pointer; }
+  .tile:active { transform: scale(.98); }
+  .tile .ti { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #fff; margin-bottom: auto; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); }
+  .tile .ti svg { width: 25px; height: 25px; }
+  .tile b { font-size: 16.5px; margin-top: 12px; line-height: 1.25; } .tile span { font-size: 13px; color: #64748b; line-height: 1.35; }
+  .ti.c1 { background: linear-gradient(135deg, #60a5fa, #2563eb); } .ti.c2 { background: linear-gradient(135deg, #34d399, #059669); } .ti.c3 { background: linear-gradient(135deg, #c4b5fd, #7c3aed); } .ti.c4 { background: linear-gradient(135deg, #fdba74, #ea580c); }
+  .sheet .tdh { margin: 4px 2px -4px; }
+  /* แถบเมนูล่าง */
+  .bnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(calc(100% - 20px), 460px); z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(255,255,255,.97); border-radius: 26px; padding: 6px; box-shadow: 0 8px 28px rgba(15,23,42,.22); }
+  .bnav button { border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #334155; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 20px; cursor: pointer; padding: 2px; }
+  .bnav button svg { width: 24px; height: 24px; } .bnav button.on { background: #e8ecff; color: #1d2a8a; }
+  /* หน้าเมนูย่อย */
+  .sv { min-height: 100vh; background: #f1f3f9; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .svh { background: linear-gradient(135deg, #141d63, #2f42c4); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 12px 18px; border-radius: 0 0 24px 24px; display: flex; align-items: center; gap: 8px; }
+  .svh button { border: 0; background: rgba(255,255,255,.14); color: #fff; width: 44px; height: 44px; border-radius: 14px; font-size: 22px; cursor: pointer; flex: none; }
+  .svh b { font-size: 19px; display: block; } .svh span { font-size: 13px; color: #c7d2fe; display: block; }
+  .svb { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #fff; border-radius: 18px; padding: 14px; box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 6px 16px rgba(15,23,42,.05); }
+  .card h3 { margin: 0 0 8px; font-size: 16.5px; }
+  .lvc { display: flex; flex-direction: column; gap: 6px; } .lvc .lh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .lvc .lh b { font-size: 16px; } .lvc .lh em { font-style: normal; font-size: 13px; color: #64748b; }
+  .lvc .big { font-size: 26px; font-weight: 300; color: #1d2a8a; line-height: 1.1; } .lvc .big small { font-size: 14px; font-weight: 400; color: #475569; }
+  .bar { height: 8px; border-radius: 99px; background: #e2e8f0; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #60a5fa, #2563eb); }
+  .bar.lo i { background: linear-gradient(90deg, #fdba74, #ea580c); } .bar.over i { background: #dc2626; }
+  .lvc .ls { font-size: 13px; color: #475569; }
+  .lvg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .lvg .card { padding: 12px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #eef2f7; } .row:first-of-type { border-top: 0; }
+  .dbx { flex: none; width: 50px; border-radius: 12px; background: #eef2ff; color: #1d2a8a; text-align: center; padding: 5px 0; line-height: 1.1; } .dbx b { display: block; font-size: 20px; font-weight: 600; } .dbx small { font-size: 11.5px; }
+  .dbx.off { background: #f1f5f9; color: #64748b; }
+  .row .rm { flex: 1; min-width: 0; } .row .tms { display: flex; gap: 14px; font-size: 18px; font-weight: 300; font-variant-numeric: tabular-nums; } .row .tms i { font-style: normal; font-size: 12px; color: #64748b; display: block; font-weight: 600; }
+  .t-ok { color: #15803d; } .t-bad { color: #dc2626; } .t-no { color: #94a3b8; }
+  .row .st { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; } .row .st .pill { font-size: 12.5px; padding: 2px 9px; }
+  .sumg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; } .sumg div { background: #f8fafc; border-radius: 12px; padding: 8px 4px; } .sumg b { display: block; font-size: 22px; font-weight: 300; } .sumg span { font-size: 12.5px; color: #475569; }
+  .msel { width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; font: 600 16px Sarabun, sans-serif; background: #fff; min-height: 46px; }
+  .holi { width: 100%; border-radius: 14px; display: block; border: 1px solid #e2e8f0; }
+  .nxt { display: flex; gap: 12px; align-items: center; } .nxt .dbx { background: #fee2e2; color: #b91c1c; }
+  .kv { display: grid; grid-template-columns: 112px 1fr; gap: 8px 10px; font-size: 15px; } .kv dt { color: #64748b; } .kv dd { margin: 0; font-weight: 600; }
+  .mehd { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 4px 0 6px; } .mehd .av { width: 76px; height: 76px; font-size: 30px; background: #e0e7ff; color: #1d2a8a; } .mehd b { font-size: 19px; } .mehd span { font-size: 14px; color: #475569; }
+  .empty { text-align: center; color: #64748b; padding: 18px 8px; font-size: 14.5px; }
 </style>
 </head>
 <body>
@@ -327,28 +388,196 @@
     });
   }
 
-  // ---------- หน้าหลัก ----------
+  // ---------- หน้าหลัก (แบบใหม่ ผู้ใช้ขอ 3/12/69: นาฬิกาวงแหวน · พื้นน้ำเงิน · ปุ่มสแกนแคปซูล · เมนูไอคอน + แถบเมนูล่าง) ----------
+  function svg(p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+  var IC = {
+    face: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M9.5 15a3.5 3.5 0 0 0 5 0"/>',
+    home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h4.5v-5.5h4V20h4.5V10"/>',
+    leave: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M9 15.5l2 2 4-4"/>',
+    hist: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    hol: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
+    me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'
+  };
+  function stageOf() { var r = S.d.rec || {}; return !r.timeIn ? 'in' : (!r.timeOut ? 'out' : 'done'); }
+  // บรรทัดสีทองในวงนาฬิกา
+  function ringSub() {
+    var d = S.d, day = d.day || {}, st = stageOf(), now = ($('clk') && $('clk').textContent) || d.now;
+    if (day.unknown) return ['', ''];
+    if (!day.work) return ['🌴 วันหยุด · ลงเวลาได้ ไม่นับสาย', 'off'];
+    if (st === 'done') return ['✓ ลงเวลาครบแล้ววันนี้', ''];
+    if (st === 'in') return [(now > day.inT ? 'เลยเวลาเข้างาน ' : 'เวลาเข้างาน ') + day.inT + ' น.', ''];
+    return [(now >= day.outT ? 'ถึงเวลาเลิกงาน ' : 'เวลาเลิกงาน ') + day.outT + ' น.', ''];
+  }
+  function navHtml(cur) {
+    var it = [['home', 'หน้าหลัก'], ['leave', 'วันลา'], ['hist', 'ลงเวลา'], ['hol', 'วันหยุด'], ['me', 'ฉัน']];
+    return '<nav class="bnav" aria-label="เมนู">' + it.map(function (x) { return '<button type="button" data-nav="' + x[0] + '"' + (x[0] === cur ? ' class="on" aria-current="page"' : '') + '>' + svg(IC[x[0]]) + x[1] + '</button>'; }).join('') + '</nav>';
+  }
+  function bindNav() { Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (b) { b.onclick = function () { goView(b.getAttribute('data-nav')); }; }); }
+  function goView(v) { if (v === 'leave') return vLeave(); if (v === 'hist') return vHist(); if (v === 'hol') return vHol(); if (v === 'me') return vMe(); home(); }
+  function tileSub(k) {
+    if (k === 'leave') { var c = lsGet('clk_lv'), v = c && c.emp === S.d.emp.id && c.d && c.d.balance && c.d.balance.vacation; return v && v.left != null && v.std ? 'พักร้อนเหลือ ' + fmtN(v.left / v.std) + ' วัน' : 'วันลาคงเหลือ · ขอลา'; }
+    return { hist: 'เวลาเข้า-ออก ย้อนหลัง', hol: 'ประจำปี 2570', me: 'ข้อมูลพนักงานของฉัน' }[k];
+  }
   function home(note) {
-    var d = S.d, e = d.emp, r = d.rec || {}, day = d.day || {};
-    var stage = !r.timeIn ? 'in' : (!r.timeOut ? 'out' : 'done');
-    show('<div class="top"><div class="who"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div></div>'
-      + '<div class="bd">' + (note || '')
-      + '<div class="clock"><div class="t" id="clk" aria-label="เวลาตอนนี้">' + esc(d.now) + '</div><div class="d">' + thDate(d.today) + '</div>' + (day.unknown ? '' : day.work ? '<span class="wk">🕘 เวลางาน ' + esc(day.inT) + ' – ' + esc(day.outT) + ' น.</span>' : '<span class="wk off">🌴 วันนี้ไม่ใช่วันทำงาน · ไม่นับสาย</span>') + '</div>'
-      + '<div class="tdh"><b>ลงเวลาวันนี้</b></div>' + phStrip(r)
-      + (stage === 'done' ? '<div class="msg info"><b>วันนี้ลงเวลาครบแล้ว ✓</b>ถ้าออกงานจริงช้ากว่าที่บันทึก กด "สแกนออกงานใหม่" ได้</div>' : '')
-      + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
-      + '<button class="btn ' + (stage === 'in' ? '' : stage === 'out' ? 'out' : 'sec') + '" id="go" disabled>📷 ' + (stage === 'in' ? 'สแกนหน้า เข้างาน' : stage === 'out' ? 'สแกนหน้า ออกงาน' : 'สแกนออกงานใหม่') + '</button>'
+    var d = S.d, e = d.emp, r = d.rec || {}, st = stageOf(), rs = ringSub();
+    S.view = 'home';
+    var tile = function (k, c, t) { return '<button type="button" class="tile" data-nav="' + k + '"><span class="ti ' + c + '">' + svg(IC[k]) + '</span><b>' + t + '</b><span>' + esc(tileSub(k)) + '</span></button>'; };
+    show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>สวัสดี, ' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
+      + '<div class="ring"><div class="rin"><div class="rd">' + thDate(d.today) + '</div><div class="rt" id="clk" aria-label="เวลาตอนนี้">' + esc(d.now) + '</div><div class="rs' + (rs[1] ? ' ' + rs[1] : '') + '" id="rs">' + esc(rs[0]) + '</div></div></div>'
+      + '<button class="cta' + (st === 'done' ? ' ghost' : '') + '" id="go" disabled>' + svg(IC.face) + (st === 'in' ? 'เช็คอิน' : st === 'out' ? 'เช็คเอาท์' : 'เช็คเอาท์ใหม่') + '</button>'
       + '<div class="hint" id="goHint"></div>'
-      + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 ขอลา / ดูวันลาคงเหลือ</a>' : '')
-      + '<button type="button" class="pre" id="tTest" style="margin-top:4px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>'
-      + '</div>');
-    $('tTest').onclick = function () { testIntro(false); };
+      + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
+      + (note || '')
+      + '<div class="sheet">' + '<div class="tdh"><b>ลงเวลาวันนี้</b></div>' + phStrip(r)
+      + '<div class="tdh"><b>เมนู</b></div><div class="tiles">' + tile('leave', 'c1', 'สิทธิ์การลา') + tile('hist', 'c2', 'ประวัติการลงเวลา') + tile('hol', 'c3', 'ปฏิทินวันหยุด') + tile('me', 'c4', 'ประวัติของฉัน') + '</div>'
+      + '</div></div>' + navHtml('home'));
+    bindNav();
     Array.prototype.forEach.call(document.querySelectorAll('button[data-ph]'), function (b) { b.onclick = function () { showPhoto(b.getAttribute('data-ph')); }; });
     phLoad(r);
-    S.stage = stage;
+    S.stage = st;
     tick();
-    $('go').onclick = function () { scan(stage === 'in' ? 'in' : 'out'); };
+    $('go').onclick = function () { scan(st === 'in' ? 'in' : 'out'); };
     checkGps();
+  }
+  function fmtN(v) { v = Math.round((Number(v) || 0) * 100) / 100; return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  // หน้าเมนูย่อย: หัวน้ำเงิน + ปุ่มกลับ + แถบเมนูล่างเดียวกัน
+  function subShell(cur, title, sub, body) {
+    S.view = cur;
+    show('<div class="sv"><div class="svh"><button type="button" data-nav="home" aria-label="กลับหน้าหลัก">‹</button><div><b>' + title + '</b><span>' + esc(sub) + '</span></div></div><div class="svb" id="svb">' + body + '</div></div>' + navHtml(cur));
+    bindNav();
+  }
+  var LOADING = function (t) { return '<div class="card empty"><div class="spin"></div>' + t + '</div>'; };
+  var ERRBOX = function (e, id) { return '<div class="msg err"><b>โหลดข้อมูลไม่ได้</b>' + esc(nice(e)) + '</div><button type="button" class="btn sec" id="' + id + '">↻ ลองใหม่</button>'; };
+
+  // ---------- สิทธิ์การลา (ใช้ข้อมูลเดียวกับหน้าขอลา) ----------
+  var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
+  function leaveKey() { try { return new URL(S.d.leaveUrl).searchParams.get('k') || ''; } catch (e) { return ''; } }
+  function stPill(s) { return s === 'อนุมัติ' ? '<span class="pill g">✓ อนุมัติแล้ว</span>' : s === 'ไม่อนุมัติ' ? '<span class="pill r">✕ ไม่อนุมัติ</span>' : '<span class="pill o">⏳ รออนุมัติ</span>'; }
+  function dBox(iso, off) { var p = String(iso).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return '<span class="dbx' + (off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + MON[+p[1] - 1] + ' ' + String(+p[0] + 543).slice(2) + '</small></span>'; }
+  function vLeave() {
+    var url = S.d.leaveUrl, key = leaveKey(), c = lsGet('clk_lv');
+    var btn = url ? '<a class="btn" href="' + esc(url) + '" style="text-decoration:none">📝 ขอลา / แนบเอกสาร</a>' : '';
+    subShell('leave', 'สิทธิ์การลา', 'ปี ' + (new Date().getFullYear() + 543) + ' · นับเฉพาะใบลาที่อนุมัติแล้ว', LOADING('กำลังโหลดวันลา…'));
+    if (!key) { $('svb').innerHTML = '<div class="msg err"><b>ยังดูวันลาไม่ได้</b>ฝ่ายบุคคลยังไม่ได้เปิดใช้แบบฟอร์มขอลา — แจ้งฝ่ายบุคคล</div>'; return; }
+    var draw = function (x) {
+      if (S.view !== 'leave' || !$('svb')) return;
+      var b = x.balance || {}, std = (b.sick && b.sick.std) || 10, cards = '';
+      ['vacation', 'sick', 'personal', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].forEach(function (k) {
+        var v = b[k]; if (!v) return;
+        var main = ['vacation', 'sick', 'personal', 'birthday'].indexOf(k) >= 0;
+        if (!main && !v.used && !v.pending) return;
+        var q = v.quota, pct = q ? Math.min(100, Math.round((v.used || 0) / q * 100)) : 0, left = v.left;
+        cards += '<div class="card lvc"><div class="lh"><b>' + LTN[k] + '</b><em>' + (q == null ? 'ไม่จำกัดสิทธิ์' : 'สิทธิ์ ' + fmtN(q / std) + ' วัน') + '</em></div>'
+          + (q == null ? '<div class="big">ใช้ไป ' + fmtN((v.used || 0) / std) + ' <small>วัน</small></div>'
+            : '<div class="big">' + fmtN(left / std) + ' <small>วัน คงเหลือ</small></div><div class="bar' + (left < 0 ? ' over' : left <= std ? ' lo' : '') + '"><i style="width:' + pct + '%"></i></div>')
+          + '<div class="ls">' + (q == null ? '' : 'เหลือ ' + fmtN(left) + ' ชม. · ') + 'ใช้ไป ' + fmtN((v.used || 0) / std) + ' วัน' + (v.pending ? ' · <b style="color:#9a3412">รออนุมัติ ' + fmtN(v.pending / std) + ' วัน</b>' : '') + '</div></div>';
+      });
+      var rec = (x.recent || []).map(function (l) {
+        var len = l.type === 'late' ? (l.minutes || '') + ' นาที' : l.hours && l.hours < std ? fmtN(l.hours) + ' ชม.' : fmtN(l.days || 1) + ' วัน';
+        return '<div class="row">' + dBox(l.dateFrom) + '<div class="rm"><b>' + esc(LTN[l.type] || l.type) + '</b> · ' + esc(len) + (l.dateTo && l.dateTo !== l.dateFrom ? '<div class="ls" style="font-size:13px;color:#64748b">ถึง ' + esc(thDay(l.dateTo)) + '</div>' : '') + '<div class="st">' + stPill(l.status) + '</div></div></div>';
+      }).join('');
+      $('svb').innerHTML = btn + '<div class="lvg">' + cards + '</div>'
+        + '<div class="card"><h3>คำขอลาล่าสุดของฉัน</h3>' + (rec || '<div class="empty">ยังไม่มีคำขอลา</div>') + '</div>'
+        + '<div class="hint">1 วัน = ' + std + ' ชม. (จันทร์–พฤหัสบดี) · ข้อมูลไม่ตรง แจ้งฝ่ายบุคคล</div>';
+    };
+    if (c && c.emp === S.d.emp.id && c.d) draw(c.d);
+    var load = function () {
+      call('hrFormBalance', [key, S.d.emp.id]).then(function (x) {
+        if (!x || !x.ok) throw new Error((x && x.error) || 'โหลดวันลาไม่ได้');
+        var was = c && c.emp === S.d.emp.id ? JSON.stringify(c.d) : '';
+        lsSet('clk_lv', { emp: S.d.emp.id, d: x }); c = { emp: S.d.emp.id, d: x };
+        if (JSON.stringify(x) !== was) draw(x);
+      }).catch(function (e) { if (S.view !== 'leave' || (c && c.d)) return; $('svb').innerHTML = ERRBOX(e, 'lvRe'); $('lvRe').onclick = function () { $('svb').innerHTML = LOADING('กำลังโหลดวันลา…'); load(); }; });
+    };
+    load();
+  }
+  function thDay(iso) { var p = String(iso).split('-'); return (+p[2]) + ' ' + MON[+p[1] - 1] + ' ' + String(+p[0] + 543).slice(2); }
+
+  // ---------- ประวัติการลงเวลา (รายเดือน ของตัวเองเท่านั้น) ----------
+  var WDS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  function ymList() { var n = new Date(), out = []; for (var i = 0; i < 3; i++) { var d = new Date(n.getFullYear(), n.getMonth() - i, 1); out.push(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)); } return out; }
+  var MONF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+  function vHist(ym) {
+    ym = ym || S.hYm || ymList()[0]; S.hYm = ym;
+    var sel = '<select class="msel" id="hYm" aria-label="เลือกเดือน">' + ymList().map(function (m) { return '<option value="' + m + '"' + (m === ym ? ' selected' : '') + '>' + MONF[+m.slice(5) - 1] + ' ' + (+m.slice(0, 4) + 543) + '</option>'; }).join('') + '</select>';
+    subShell('hist', 'ประวัติการลงเวลา', 'เวลาเข้า-ออกงานของฉัน', sel + '<div id="hOut">' + LOADING('กำลังโหลดประวัติ…') + '</div>');
+    $('hYm').onchange = function () { vHist(this.value); };
+    var ck = 'clk_h_' + ym, c = lsGet(ck);
+    var draw = function (x) {
+      if (S.view !== 'hist' || !$('hOut') || S.hYm !== ym) return;
+      var days = (x.days || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+      var work = 0, late = 0, lateM = 0, early = 0;
+      var rows = days.map(function (r) {
+        if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.early > 0) early++;
+        var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
+        var tag = [];
+        if (r.late > 0) tag.push('<span class="pill r">⏰ สาย ' + r.late + ' นาที</span>');
+        if (r.early > 0) tag.push('<span class="pill r">↩ ออกก่อน ' + r.early + ' นาที</span>');
+        if (r.leave) tag.push('<span class="pill o">🗓 ' + esc(r.leave) + '</span>');
+        if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
+        if (r.in && !r.out && r.date !== S.d.today) tag.push('<span class="pill n">⚠ ไม่ได้สแกนออก</span>');
+        if (r.holiday && !r.in) tag.push('<span class="pill n">🌴 วันหยุด</span>');
+        var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
+        return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
+      }).join('');
+      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div><b class="' + (late ? 't-bad' : '') + '">' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><div><b class="' + (early ? 't-bad' : '') + '">' + early + '</b><span>ออกก่อน (ครั้ง)</span></div></div></div>'
+        + '<div class="card">' + (rows || '<div class="empty">ยังไม่มีการลงเวลาในเดือนนี้</div>') + '</div>'
+        + '<div class="hint">เวลาสีเขียว = ตรงเวลา · สีแดง = สาย / ออกก่อน · ข้อมูลไม่ตรง แจ้งฝ่ายบุคคล</div>';
+    };
+    if (c) draw(c);
+    var load = function () {
+      S.tokP.then(function (tok) { return call('hrClockMyTime', [tok, ym]); }).then(function (x) {
+        if (!x || !x.ok) throw new Error((x && x.error) || 'โหลดประวัติไม่ได้');
+        var was = JSON.stringify(c || null); lsSet(ck, x); c = x;
+        if (JSON.stringify(x) !== was) draw(x);
+      }).catch(function (e) { if (S.view !== 'hist' || c || !$('hOut')) return; $('hOut').innerHTML = ERRBOX(e, 'hRe'); $('hRe').onclick = function () { vHist(ym); }; });
+    };
+    load();
+  }
+
+  // ---------- ปฏิทินวันหยุด (รูปประกาศของบริษัท) ----------
+  var HOLI_IMG = 'holiday-2570.jpg';
+  var HOLI = [['2027-01-01', 'วันขึ้นปีใหม่'], ['2027-04-12', 'ก่อนวันสงกรานต์ 1 วัน'], ['2027-04-13', 'วันสงกรานต์'], ['2027-04-14', 'วันสงกรานต์'], ['2027-04-15', 'วันสงกรานต์'], ['2027-04-16', 'หลังวันสงกรานต์ 1 วัน'],
+    ['2027-05-03', 'ชดเชยวันแรงงานแห่งชาติ'], ['2027-07-19', 'ชดเชยวันอาสาฬหบูชา'], ['2027-08-12', 'วันแม่แห่งชาติ'], ['2027-08-13', 'หลังวันแม่ 1 วัน'], ['2027-10-25', 'ชดเชยวันปิยมหาราช'],
+    ['2027-12-29', 'ก่อนปีใหม่'], ['2027-12-30', 'ก่อนปีใหม่'], ['2027-12-31', 'วันสิ้นปี']];
+  function vHol() {
+    var today = S.d.today || ymd(new Date()), up = HOLI.filter(function (h) { return h[0] >= today; }).slice(0, 3);
+    var dd = function (a) { return Math.round((new Date(a) - new Date(today)) / 86400000); };
+    var nx = up.map(function (h, i) { var n = dd(h[0]); return '<div class="row nxt">' + dBox(h[0]) + '<div class="rm"><b>' + esc(h[1]) + '</b><div class="ls" style="font-size:13.5px;color:#475569">' + esc(thDate(h[0])) + ' · ' + (n === 0 ? 'วันนี้' : 'อีก ' + n + ' วัน') + '</div></div></div>'; }).join('');
+    subShell('hol', 'ปฏิทินวันหยุด', 'วันหยุดตามประเพณี ประจำปี 2570 (14 วัน)',
+      (nx ? '<div class="card"><h3>วันหยุดที่จะถึง</h3>' + nx + '</div>' : '')
+      + '<div class="card"><h3>ประกาศวันหยุดประจำปี 2570</h3><img class="holi" src="' + HOLI_IMG + '" alt="ประกาศวันหยุดตามประเพณี ประจำปี 2570 บริษัท สปังกี้ ฟู้ด จำกัด"><button type="button" class="btn sec" id="hBig" style="margin-top:10px">🔍 เปิดรูปเต็มจอ (ซูมได้)</button></div>');
+    $('hBig').onclick = function () {
+      var u = new URL(HOLI_IMG, location.href).href;
+      try { if (window.liff && liff.isInClient && liff.isInClient()) return liff.openWindow({ url: u, external: false }); } catch (e) {}
+      window.open(u, '_blank');
+    };
+  }
+
+  // ---------- ประวัติของฉัน (ข้อมูลพนักงาน) ----------
+  function age(iso) {
+    if (!iso) return ''; var p = String(iso).split('-'), s = new Date(+p[0], +p[1] - 1, +p[2]), n = new Date(), m = (n.getFullYear() - s.getFullYear()) * 12 + n.getMonth() - s.getMonth() - (n.getDate() < s.getDate() ? 1 : 0);
+    if (m < 0) return ''; var y = Math.floor(m / 12); m = m % 12; return (y ? y + ' ปี ' : '') + (m || !y ? m + ' เดือน' : '');
+  }
+  function vMe() {
+    var e = S.d.emp, c = lsGet('clk_me');
+    subShell('me', 'ประวัติของฉัน', 'ข้อมูลพนักงานในระบบฝ่ายบุคคล', '<div id="meOut"></div>');
+    var draw = function (x) {
+      if (S.view !== 'me' || !$('meOut')) return;
+      var p = (x && x.emp) || {}, f = (x && x.face) || {};
+      var kv = [['ชื่อ - สกุล', e.name], ['ชื่อเล่น', e.nick], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['รหัสพนักงาน', p.code], ['ประเภท', p.empType], ['วันเริ่มงาน', p.startDate ? thDay(p.startDate) : ''], ['อายุงาน', age(p.startDate)], ['สัญชาติ', p.nationality]]
+        .filter(function (k) { return k[1]; }).map(function (k) { return '<dt>' + k[0] + '</dt><dd>' + esc(k[1]) + '</dd>'; }).join('');
+      $('meOut').innerHTML = '<div class="card"><div class="mehd"><div class="av">' + esc((e.nick || e.name || '?').charAt(0)) + '</div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div>'
+        + '<div class="card"><h3>ข้อมูลพนักงาน</h3><dl class="kv">' + kv + '</dl>' + (x ? '' : '<div class="hint" style="margin-top:8px">กำลังโหลดข้อมูลเพิ่ม…</div>') + '</div>'
+        + '<div class="card"><h3>ใบหน้าที่ใช้ลงเวลา</h3><dl class="kv"><dt>ลงทะเบียนเมื่อ</dt><dd>' + esc(f.at ? thDay(f.at.slice(0, 10)) + (f.at.length > 10 ? ' ' + f.at.slice(11, 16) + ' น.' : '') : '—') + '</dd>' + (f.lineName ? '<dt>บัญชี LINE</dt><dd>' + esc(f.lineName) + '</dd>' : '') + '</dl>'
+        + '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button></div>'
+        + '<div class="hint">ข้อมูลไม่ถูกต้อง แจ้งฝ่ายบุคคลเพื่อแก้ไข</div>';
+      $('tTest').onclick = function () { testIntro(false); };
+    };
+    draw(c && c.id === e.id ? c.d : null);
+    S.tokP.then(function (tok) { return call('hrClockMe', [tok]); }).then(function (x) {
+      if (!x || !x.ok) throw 0; lsSet('clk_me', { id: e.id, d: x }); draw(x);
+    }).catch(function () { if (!(c && c.id === e.id)) draw({}); });
   }
   // ---------- รูปลงเวลาของตัวเอง (ผู้ใช้ขอ 30/11/69: ดูรูปที่ถ่ายไปแล้วได้ ทั้งเข้าและออก) ----------
   // รูปที่ถ่ายจากเครื่องนี้จำไว้ในเครื่อง (เฉพาะวันนี้) · ไม่มีในเครื่อง = ขอจากระบบ (เฉพาะรูปของตัวเอง)
@@ -416,12 +645,12 @@
   function tick() {
     clearInterval(S.tk);
     var p = String(S.d.now).split(':'), base = Date.now(), m0 = +p[0] * 60 + +p[1];
-    S.tk = setInterval(function () { var el = $('clk'); if (!el) return clearInterval(S.tk); var m = (m0 + Math.floor((Date.now() - base) / 60000)) % 1440; el.textContent = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }, 5000);
+    S.tk = setInterval(function () { var el = $('clk'); if (!el) return clearInterval(S.tk); var m = (m0 + Math.floor((Date.now() - base) / 60000)) % 1440; el.textContent = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); var rs = $('rs'); if (rs) rs.textContent = ringSub()[0]; }, 5000);
   }
   function meters(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); var h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return Math.round(R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))); }
   function checkGps(restart) {
     var g = S.d.geo, box = $('gps'), go = $('go');
-    var timeHint = S.stage === 'in' ? 'เวลาเข้างานนับตอนกดเมนู "ลงเวลา" (ถ้ากดสแกนภายใน 3 นาที) — หน้าโหลดช้า / ถ่ายใหม่ ไม่ทำให้สาย' : 'เวลาออกงาน = เวลาที่กดปุ่มสแกน';
+    var timeHint = S.stage === 'in' ? 'เวลาเข้างานนับตอนกดเมนู "ลงเวลา" (ถ้ากดเช็คอินภายใน 3 นาที) — หน้าโหลดช้า / ถ่ายใหม่ ไม่ทำให้สาย' : S.stage === 'done' ? 'วันนี้ลงเวลาครบแล้ว ✓ · ออกงานจริงช้ากว่าที่บันทึก กด "เช็คเอาท์ใหม่" ได้' : 'เวลาออกงาน = เวลาที่กดปุ่มเช็คเอาท์';
     var set = function (cls, t, sub, ok) {
       if (!$('gps')) return;
       var retry = cls === 'bad' && g.set && G.err !== 'nogeo';
@@ -430,7 +659,7 @@
       // ผู้ใช้ขอให้เข้าลงเวลาเร็ว (28/11/69): ระหว่างรอ GPS กดสแกนได้เลย — ตรวจตำแหน่งต่อไปพร้อมกับสแกนหน้า · ปิดปุ่มเฉพาะเมื่อตำแหน่งไม่ผ่านแน่ ๆ
       var pending = cls === '';
       go.disabled = !(ok || pending);
-      var h = $('goHint'); if (h) { h.className = 'hint' + (ok || pending ? '' : ' wait'); h.textContent = ok ? timeHint : pending ? '📍 กดสแกนได้เลย — ระบบตรวจตำแหน่งไปพร้อมกัน' : '🔒 กดสแกนได้เมื่ออยู่ในพื้นที่บริษัท'; }
+      var h = $('goHint'); if (h) { h.className = 'hint' + (ok || pending ? '' : ' wait'); h.textContent = ok ? timeHint : pending ? '📍 กดได้เลย — ระบบตรวจตำแหน่งไปพร้อมกัน' : '🔒 กดได้เมื่ออยู่ในพื้นที่บริษัท'; }
     };
     S.pos = null; clearTimeout(G.to);
     if (!g.set) return set('bad', 'ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา ✕', 'แจ้งฝ่ายบุคคล', false);

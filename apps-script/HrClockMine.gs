@@ -1,0 +1,60 @@
+// หน้าลงเวลา (clock.html) เมนูของพนักงานเอง (ผู้ใช้ขอ 3/12/69): ประวัติการลงเวลารายเดือน + ประวัติของฉัน
+// ยืนยันตัวตนด้วย LINE ID token เหมือน hrClockMyPhoto · เห็นเฉพาะข้อมูลของตัวเอง · อ่านจากฐานข้อมูลสำเนาของฝ่ายบุคคล
+
+// ym = 'yyyy-MM' (ย้อนหลังได้ไม่เกิน 12 เดือน) → days: [{ date, in, out, late, early, holiday, absent, leave }]
+function hrClockMyTime(idToken, ym) {
+  try {
+    ym = String(ym || '');
+    if (!/^\d{4}-\d{2}$/.test(ym)) return { ok: false, error: 'เลือกเดือนให้ถูกต้อง' };
+    var today = purToday_(), lim = hrAddDays_(today, -400).slice(0, 7);
+    if (ym > today.slice(0, 7) || ym < lim) return { ok: false, error: 'ดูย้อนหลังได้ไม่เกิน 12 เดือน' };
+    var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
+    if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
+    var rb = b.rb(), fingers = {}, byDate = {};
+    (me.fingers || []).forEach(function (m) { fingers[m] = 1; });
+    purRead_(rb, 'hr_time').forEach(function (r) {
+      if (String(r.date).slice(0, 7) !== ym) return;
+      if (r.empId !== me.empId && !fingers[r.machineId]) return;
+      (byDate[r.date] = byDate[r.date] || []).push(hrtOut_(r));
+    });
+    // ใบลา / ขาดงานที่อนุมัติแล้ว (ไม่นับมาสาย — มาสายดูจากเวลาเข้า)
+    var lv = {}, from = ym + '-01', to = ym + '-31';
+    purRead_(rb, 'hr_leaves').forEach(function (l) {
+      if (l.empId !== me.empId || l.status !== 'อนุมัติ' || l.type === 'late') return;
+      var f = String(l.dateFrom), t = String(l.dateTo || l.dateFrom);
+      if (t < from || f > to) return;
+      for (var d = f < from ? from : f, n = 0; d <= t && d <= to && n < 40; d = hrAddDays_(d, 1), n++) {
+        if (d.slice(0, 7) !== ym) continue;
+        var wd = new Date(d + 'T12:00:00Z').getUTCDay();
+        if ((wd === 0 || wd === 6) && !HR_CAL_TYPES_[l.type]) continue;   // ลาปกติไม่นับเสาร์-อาทิตย์
+        (lv[d] = lv[d] || []).push(l.type);
+      }
+    });
+    var dates = {}; Object.keys(byDate).concat(Object.keys(lv)).forEach(function (d) { if (d <= today) dates[d] = 1; });
+    var days = Object.keys(dates).sort().map(function (d) {
+      var m = byDate[d] ? hrtMergeDay_(byDate[d]) : null, o = { date: d, in: '', out: '', late: 0, early: 0 };
+      if (m) {
+        o.in = m.timeIn || ''; o.out = m.timeOut || ''; o.late = Number(m.lateMin) || 0; o.early = Number(m.earlyMin) || 0;
+        if (m.dayStatus === 'วันหยุด') { o.holiday = true; o.late = 0; o.early = 0; }
+        if (m.kind === 'absent') o.absent = true; else if (m.kind && m.kind !== 'ok') o.leave = HRT_KINDS_[m.kind] || '';
+      }
+      (lv[d] || []).forEach(function (t) { if (t === 'absent') o.absent = true; else if (!o.leave) o.leave = HR_LEAVE_TYPES_[t] || 'ลา'; });
+      return o;
+    });
+    return { ok: true, ym: ym, days: days };
+  } catch (e) { var msg = String(e.message || e); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดประวัติไม่ได้ — ลองใหม่อีกครั้ง' }; }
+}
+
+// ข้อมูลพนักงานของตัวเอง (เฉพาะข้อมูลทั่วไป ไม่ส่งเลขบัตร / ที่อยู่ / เงินเดือน)
+function hrClockMe(idToken) {
+  try {
+    var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
+    if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
+    var rb = b.rb(), e = hrById_(purRead_(rb, 'hr_emps'), me.empId) || {};
+    var f = purRead_(rb, 'hr_faces').filter(function (x) { return x.lineUserId === u.id; })[0] || {};
+    var at = f.enrolledAt || me.enrolledAt || ''; if (at instanceof Date) at = Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm'); at = String(at);
+    return { ok: true,
+      emp: { code: e.code || '', startDate: purDate_(e.startDate) || '', empType: e.empType || '', nationality: e.nationality || '' },
+      face: { at: at, lineName: f.lineName || '' } };
+  } catch (e2) { var msg = String(e2.message || e2); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดข้อมูลไม่ได้ — ลองใหม่อีกครั้ง' }; }
+}
