@@ -298,11 +298,13 @@ function perfEnd_() {
     var c = CacheService.getScriptCache(), list = JSON.parse(c.get('PERF_LOG') || '[]');
     list.unshift({ at: Utilities.formatDate(new Date(), PUR_TZ_, 'dd/MM HH:mm:ss'), fn: PERF_.fn, ms: Date.now() - PERF_.t0, cache: PERF_.rc, dbTabs: PERF_.db, sheetTabs: PERF_.sheet, dbMs: PERF_.dbMs || 0, rows: PERF_.rows || 0, sheetMs: PERF_.sheetMs || 0, upMs: PERF_.upMs || 0, pre: PERF_.pre || 0 });
     c.put('PERF_LOG', JSON.stringify(list.slice(0, 60)), 21600);
+    // คำสั่งที่ใช้เวลา ≥ 1 วินาที เก็บแยกอีกชุด (หน้าที่รีเฟรชทุก 5 วินาทีดันรายการเก่าออกจากชุดแรกภายในไม่กี่นาที)
+    if (list[0].ms >= 1000) { var sl = JSON.parse(c.get('PERF_SLOW') || '[]'); sl.unshift(list[0]); c.put('PERF_SLOW', JSON.stringify(sl.slice(0, 80)), 21600); }
   } catch (e) {}
   PERF_ = null;
 }
 // สาธารณะ (ไม่มีข้อมูลลับ): ชื่อคำสั่ง + เวลาที่ใช้ล่าสุด 60 รายการ
-function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]') }; }
+function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), slow: JSON.parse(c.get('PERF_SLOW') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]') }; }
 // สมุดย่อย CP Ram / ค่าใช้จ่าย ของสมุดเสมือน
 function dbSubBook_(main, book, id, prep) {
   var d = main.__db;
