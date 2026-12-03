@@ -6,12 +6,12 @@
 <meta name="robots" content="noindex, nofollow">
 <title>ใบลา · Spunky Food</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root { --c: #2563eb; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f1f5f9; --ok: #16a34a; --bad: #dc2626; --warn: #d97706; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'IBM Plex Sans Thai', 'Noto Sans Myanmar', system-ui, sans-serif; font-size: 16px; }
-  body.my { font-family: 'Noto Sans Myanmar', 'IBM Plex Sans Thai', system-ui, sans-serif; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: Sarabun, 'Noto Sans Myanmar', system-ui, sans-serif; font-size: 16px; }
+  body.my { font-family: 'Noto Sans Myanmar', Sarabun, system-ui, sans-serif; }
   .top { background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; padding: 14px 16px 18px; display: flex; align-items: center; gap: 12px; }
   .top img { height: 42px; background: #fff; border-radius: 10px; padding: 3px; }
   .top b { display: block; font-size: 19px; } .top span { font-size: 13px; opacity: .9; }
@@ -74,6 +74,57 @@
   .busybox { display: flex; gap: 14px; align-items: center; background: #fff; border-radius: 18px; padding: 18px 22px; box-shadow: 0 12px 40px rgba(15, 23, 42, .25); max-width: 360px; width: 100%; }
   .busybox b { display: block; font-size: 16px; color: var(--ink); } .busybox small { color: var(--muted); font-size: 13px; }
   .busysp { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--c); animation: s .8s linear infinite; }
+  /* หน้าตาใหม่ (ผู้ใช้ขอ 3/12/69: ให้ทันสมัยเหมือนหน้าลงเวลา) — หัวน้ำเงินเข้ม · การ์ดขอบมน · ปุ่มประเภทการลาแบบไอคอน · ปุ่มเลือกแบบแคปซูล */
+  :root { --c: #1f2c8f; --c2: #2f42c4; --bg: #f1f3f9; }
+  .top { background: linear-gradient(135deg, #141d63 0%, #1f2c8f 50%, #2f42c4 100%); padding: calc(14px + env(safe-area-inset-top)) 16px 30px; border-radius: 0 0 26px 26px; }
+  .top img { width: 48px; height: 48px; object-fit: contain; border-radius: 50%; padding: 5px; box-shadow: 0 0 0 3px rgba(255,255,255,.18); }
+  .top span { color: #c7d2fe; opacity: 1; }
+  .lang { background: rgba(255,255,255,.14); } .lang button.on { color: #1f2c8f; }
+  main { margin-top: -18px; position: relative; }
+  .card { border-radius: 22px; box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 8px 22px rgba(15,23,42,.07); padding: 18px 16px; }
+  h2 { font-size: 18px; display: flex; align-items: center; gap: 8px; } h2::before { content: ''; width: 5px; height: 18px; border-radius: 3px; background: linear-gradient(#2f42c4, #60a5fa); }
+  .me .ph { border-radius: 16px; box-shadow: 0 4px 12px rgba(15,23,42,.12); }
+  .link { text-decoration: none; background: #eef2ff; color: #1f2c8f; border-radius: 99px; padding: 5px 12px; margin-top: 6px; font-weight: 600; font-size: 13.5px; }
+  .bal { gap: 10px; }
+  .bal div { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 10px 6px 9px; position: relative; overflow: hidden; }
+  .bal div::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--k, #2f42c4); }
+  .bal .k-sick { --k: #3b82f6; } .bal .k-personal { --k: #f59e0b; } .bal .k-vacation { --k: #10b981; }
+  .bal b { display: block; font-size: 28px; font-weight: 300; color: #1f2c8f; line-height: 1.15; margin-top: 2px; } .bal b small { display: inline; font-size: 14px; font-weight: 600; color: #475569; }
+  .bal .bs { font-size: 12.5px; color: #64748b; } .bal .bp { display: block; font-size: 12px; color: #9a3412; font-weight: 700; margin-top: 2px; }
+  .types { gap: 10px; }
+  .types button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid #e2e8f0; border-radius: 18px; padding: 12px 4px 10px; min-height: 92px; color: #1e293b; font-size: 14.5px; line-height: 1.25; position: relative; box-shadow: 0 1px 2px rgba(15,23,42,.04); transition: transform .1s; }
+  .types button:active { transform: scale(.97); }
+  .types button i { font-style: normal; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: var(--tb, #eef2ff); }
+  .types button.on { background: linear-gradient(135deg, #1f2c8f, #2f42c4); border-color: transparent; color: #fff; box-shadow: 0 8px 18px rgba(31,44,143,.28); }
+  .types button.on i { background: rgba(255,255,255,.18); }
+  .types button.on::before { content: '✓'; position: absolute; top: 6px; right: 8px; font-size: 13px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #1f2c8f; display: grid; place-items: center; font-weight: 800; }
+  .types [data-type=sick] { --tb: #dbeafe; } .types [data-type=personal] { --tb: #fef3c7; } .types [data-type=vacation] { --tb: #d1fae5; } .types [data-type=birthday] { --tb: #fce7f3; }
+  .types [data-type=maternity], .types [data-type=paternity] { --tb: #ede9fe; } .types [data-type=ordain] { --tb: #ffedd5; } .types [data-type=other] { --tb: #f1f5f9; }
+  label { font-weight: 600; color: #334155; margin-top: 16px; }
+  input[type=date], input[type=time], textarea, select.sup { border-radius: 14px; background: #f8fafc; border-color: #e2e8f0; }
+  input[type=date]:focus, input[type=time]:focus, textarea:focus, select.sup:focus { outline: none; border-color: #2f42c4; background: #fff; box-shadow: 0 0 0 3px rgba(47,66,196,.15); }
+  .dconf { background: #eef2ff; color: #1f2c8f; border-radius: 12px; padding: 8px 12px; }
+  .modes { background: #eef1f6; border-radius: 16px; padding: 4px; gap: 4px; }
+  .modes button { border: 0 !important; background: transparent; border-radius: 12px; min-height: 44px; color: #475569; }
+  .modes button.on { background: #fff !important; color: #1f2c8f !important; box-shadow: 0 2px 8px rgba(15,23,42,.12); }
+  .modes button.on::before { content: '✓ '; }
+  .byme { background: #ecfdf5; border-color: #a7f3d0; border-radius: 14px; }
+  .fbtn { border: 1.5px dashed #94a3b8; background: #f8fafc; color: #1f2c8f; border-radius: 16px; width: 88px; height: 88px; font-size: 12.5px; }
+  .files img { width: 88px; height: 88px; border-radius: 16px; }
+  .sum { border-radius: 14px; border-left-width: 5px; }
+  .send { background: linear-gradient(135deg, #1f2c8f, #2f42c4); border-radius: 999px; min-height: 58px; font-size: 18.5px; font-weight: 800; box-shadow: 0 10px 24px rgba(31,44,143,.30); }
+  .send:active:not(:disabled) { transform: scale(.98); }
+  .recent > div { align-items: center; padding: 10px 0; }
+  .st { border-radius: 99px; padding: 3px 10px; font-size: 13px; } .st.ok { background: #dcfce7; color: #166534; } .st.no { background: #fee2e2; color: #b91c1c; } .st.wait { background: #ffedd5; color: #9a3412; }
+  .person { border: 1.5px solid #e2e8f0; border-radius: 18px; box-shadow: 0 1px 2px rgba(15,23,42,.04); } .person .ph { border-radius: 12px; }
+  .search { border-radius: 14px; background: #f8fafc; }
+  .chips button { border-color: #e2e8f0; min-height: 38px; } .chips button.on { background: #1f2c8f; border-color: #1f2c8f; }
+  /* พื้นหลังน้ำเงินเข้มไล่สีเหมือนหน้าลงเวลา (ผู้ใช้ขอ 3/12/69) — การ์ดสีขาวลอยบนพื้นน้ำเงิน */
+  html, body { background: #1f2c8f; } body { background: linear-gradient(180deg, #141d63 0%, #1f2c8f 34%, #2f42c4 70%, #3a50d6 100%) fixed; min-height: 100vh; }
+  .top { background: transparent; border-radius: 0; padding-bottom: 8px; }
+  main { margin-top: 0; }
+  main > .msg, main > .hint { color: #dbe2ff; } main > .msg .spin { border-color: rgba(255,255,255,.3); border-top-color: #fff; }
+  main > .send { box-shadow: 0 10px 24px rgba(8,12,60,.35); background: #fff; color: #1f2c8f; }
 </style>
 </head>
 <body>
@@ -201,6 +252,7 @@
   function stdH() { return Number(S.data.stdHours) || 10; }
   function r2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
   function rangeInfo(f, to) { var dh = dayHrs(), n = 0, h = 0, d = new Date(f + 'T00:00:00'), e = new Date(to + 'T00:00:00'); while (d <= e) { var w = d.getDay(); if (dh[w] > 0) { n++; h += dh[w]; } d.setDate(d.getDate() + 1); } return { n: n, h: h }; }
+  var TICON = { sick: '🤒', personal: '📋', vacation: '🏖️', birthday: '🎂', maternity: '🤰', paternity: '👶', ordain: '🙏', other: '📝' };
   var CAL = { maternity: 1, paternity: 1 };   // ลาคลอด / ลาดูแลบุตร (ชาย): นับทุกวัน (20/11/69)
   function calDays(f, to) { return Math.round((new Date(to + 'T00:00:00') - new Date(f + 'T00:00:00')) / 864e5) + 1; }
   function fh(h) { return r2(h) + ' ' + t('hrs') + ' (' + r2(h / stdH()) + ' ' + t('days') + ')'; }
@@ -227,7 +279,7 @@
     var sups = S.data.supervisors || [];
     $('app').innerHTML = '<div class="card"><div class="me">' + ph(e) + '<div><b>' + esc(e.name) + '</b><small>' + esc([e.nick, e.position].filter(String).join(' · ')) + '</small><button class="link" id="notMe">' + t('notMe') + '</button></div></div>'
       + balHtml() + '</div>'
-      + '<div class="card"><h2>' + t('type') + '</h2><div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { return '<button data-type="' + k + '"' + (F.type === k ? ' class="on"' : '') + '>' + t('types')[k] + '</button>'; }).join('') + '</div>'
+      + '<div class="card"><h2>' + t('type') + '</h2><div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { return '<button data-type="' + k + '"' + (F.type === k ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + '</button>'; }).join('') + '</div>'
       + '<div class="row2"><div><label>' + t('from') + '</label><input type="date" id="fFrom" value="' + F.from + '"></div><div><label>' + t('to') + '</label><input type="date" id="fTo" value="' + F.to + '" min="' + F.from + '"></div></div>'
       + (F.from ? '<div class="dconf">📅 ' + dmy(F.from) + (F.to && F.to !== F.from ? ' – ' + dmy(F.to) : '') + (ri.n ? ' · ' + ri.n + ' ' + t('days') : '') + '</div>' : '')
       + (F.from === F.to && !CAL[F.type] ? '<div class="modes">' + [['full', t('mFull')], ['half', t('mHalf')], ['hours', t('mHours')]].map(function (m) { return '<button type="button" data-mode="' + m[0] + '"' + (F.mode === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>'; }).join('') + '</div>'
@@ -260,7 +312,7 @@
   function hourMins(F) { var a = tmin(F.tf), b = tmin(F.tt); return a >= 0 && b > a ? b - a : 0; }
   function balHtml() {
     var B = S.bal && S.bal.balance;
-    return '<div class="bal">' + ['sick', 'personal', 'vacation'].map(function (k) { var b = B && B[k]; return '<div><span>' + t('types')[k] + '</span><b>' + (b && b.quota != null ? r2(b.left) + ' ' + t('hrs') : (S.bal === 'loading' ? '…' : '–')) + '</b><small>' + t('left') + (b && b.quota != null ? ' (' + r2(b.left / stdH()) + ' ' + t('days') + ')' : '') + (b && b.pending ? ' · ' + t('pending') + ' ' + r2(b.pending) + ' ' + t('hrs') : '') + '</small></div>'; }).join('') + '</div>';
+    return '<div class="bal">' + ['sick', 'personal', 'vacation'].map(function (k) { var b = B && B[k], q = b && b.quota != null; return '<div class="k-' + k + '"><span>' + t('types')[k] + '</span><b>' + (q ? r2(b.left / stdH()) + ' <small>' + t('days') + '</small>' : (S.bal === 'loading' ? '…' : '–')) + '</b><small class="bs">' + t('left') + (q ? ' ' + r2(b.left) + ' ' + t('hrs') : '') + '</small>' + (b && b.pending ? '<small class="bp">⏳ ' + t('pending') + ' ' + r2(b.pending) + ' ' + t('hrs') + '</small>' : '') + '</div>'; }).join('') + '</div>';
   }
   function recentHtml() {
     var r = S.bal && S.bal.recent; if (!r) return '';
@@ -375,5 +427,6 @@
   }).catch(function () {});
 })();
 </script>
+<script src="thdate.js"></script>
 </body>
 </html>
