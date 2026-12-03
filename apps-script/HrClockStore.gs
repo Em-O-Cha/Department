@@ -31,6 +31,19 @@ function hrcSbGet_(id) {
   var r = UrlFetchApp.fetch(hrcSbUrl_(cfg, String(id).slice(3)), { headers: deptDbHeaders_(cfg.key), muteHttpExceptions: true });
   return r.getResponseCode() === 200 ? r.getBlob().setContentType('image/jpeg') : null;
 }
+// ลิงก์ชั่วคราวของรูปใน Supabase (หลายรูปในครั้งเดียว) → { 'sb:…': 'https://…' }
+function hrcSbSign_(ids, sec) {
+  var cfg = hrcSbCfg_(), p = (ids || []).filter(hrcIsSb_).map(function (x) { return String(x).slice(3); }), out = {};
+  if (!cfg || !p.length) return out;
+  try {
+    var base = cfg.url.replace(/\/+$/, '') + '/storage/v1';
+    var r = UrlFetchApp.fetch(base + '/object/sign/' + HRC_SB_BUCKET_, { method: 'post', contentType: 'application/json', headers: deptDbHeaders_(cfg.key), muteHttpExceptions: true,
+      payload: JSON.stringify({ expiresIn: sec || 3600, paths: p }) });
+    if (r.getResponseCode() !== 200) return out;
+    (JSON.parse(r.getContentText()) || []).forEach(function (x) { if (x && x.signedURL && !x.error) out['sb:' + x.path] = base + x.signedURL; });
+  } catch (e) {}
+  return out;
+}
 function hrcSbDel_(ids) {
   var cfg = hrcSbCfg_(), p = (ids || []).filter(hrcIsSb_).map(function (x) { return String(x).slice(3); });
   if (!cfg || !p.length) return;

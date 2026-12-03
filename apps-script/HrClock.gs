@@ -340,18 +340,26 @@ function hrClockMyPhoto(idToken, kind) {
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
     var date = purToday_(), row = hrcFindRow_(b.ss, 'F' + date.replace(/-/g, '') + '_' + me.empId), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
     if (!id) return { ok: false, error: 'ยังไม่มีรูป' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + 'วันนี้' };
+    var tm = row[kind === 'in' ? 'timeIn' : 'timeOut'] || '';
+    // รูปใน Supabase = ลิงก์ชั่วคราว 24 ชม. ให้มือถือโหลดตรง (เร็วกว่าส่งรูปผ่านเซิร์ฟเวอร์, ผู้ใช้ขอ 3/12/69)
+    if (hrcIsSb_(id)) { var su = hrcSbSign_([id], 86400)[id]; if (su) return { ok: true, date: date, time: tm, url: su }; }
     var bl = hrcPhotoBlob_(id);
     if (!bl) return { ok: false, error: 'เปิดรูปไม่ได้ — ลองใหม่อีกครั้ง' };
     return { ok: true, date: date, time: row[kind === 'in' ? 'timeIn' : 'timeOut'] || '', url: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) };
   } catch (e) { var m = String(e.message || e); return { ok: false, error: /[\u0E00-\u0E7F]/.test(m) ? m : 'เปิดรูปไม่ได้ — ลองใหม่อีกครั้ง' }; }
 }
 // รูปที่ถ่ายตอนลงเวลา / ลงทะเบียน (ไม่เปิดสาธารณะ) → ส่งเป็น data URL ให้หน้า HR เท่านั้น
+// ดูรูป (ผู้ใช้ขอให้เร็วขึ้น 3/12/69 — เดิม 4.6–4.9 วินาที/รูป: อ่านแท็บลงเวลาทั้งแท็บจากชีต + ดึงรูปจาก Supabase ผ่านเซิร์ฟเวอร์)
+// รูปใน Supabase = ส่งลิงก์ชั่วคราว (1 ชม.) ให้มือถือโหลดตรง · รูปใน Drive = ตรวจว่าเป็นรูปของระบบด้วย TextFinder (ไม่อ่านทั้งแท็บ)
 function hrClockPhoto(token, fileId) {
   var dept = requireHr_(token), id = String(fileId || '');
   if (!/^[A-Za-z0-9_-]{20,}$/.test(id) && !hrcIsSb_(id)) return { ok: false, error: 'ไม่พบรูป' };
-  var ss = hrBook_(dept); PUR_TABLES_.hr_time = HRT_TABLE_; PUR_TABLES_.hr_faces = HRF_TABLE_;
-  var known = purRead_(ss, 'hr_time').some(function (r) { return r.inPhoto === id || r.outPhoto === id; }) || purRead_(ss, 'hr_faces').some(function (f) { return f.photo === id; });
-  if (!known) return { ok: false, error: 'ไม่พบรูป' };
+  if (hrcIsSb_(id)) { var su = hrcSbSign_([id])[id]; if (su) return { ok: true, url: su }; }
+  else {
+    var ss = hrBook_(dept), hit = null;
+    try { hit = ss.createTextFinder(id).matchEntireCell(true).findNext(); } catch (e) {}
+    if (!hit || [HRT_TABLE_.tab, HRF_TABLE_.tab].indexOf(hit.getSheet().getName()) < 0) return { ok: false, error: 'ไม่พบรูป' };
+  }
   try { var bl = hrcPhotoBlob_(id); if (!bl) throw new Error('x'); return { ok: true, url: 'data:' + bl.getContentType() + ';base64,' + Utilities.base64Encode(bl.getBytes()) }; }
   catch (e) { return { ok: false, error: 'เปิดรูปไม่ได้ (อาจถูกลบแล้ว)' }; }
 }

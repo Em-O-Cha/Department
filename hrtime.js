@@ -478,7 +478,7 @@
     var one = function (lab, t, ph, geo, sc) {
       if (!t) return '<div class="htfi"><b>' + lab + '</b><span class="muted">ยังไม่ได้ลงเวลา</span></div>';
       return '<div class="htfi"><b>' + lab + ' ' + esc(t) + ' น.</b>' + (sc ? '<span>🙂 หน้าตรง ' + esc(sc) + '%</span>' : '') + (geo ? '<span>📍 ' + esc(String(geo).split(' · ').pop()) + '</span>' : '')
-        + (ph ? '<button type="button" class="btn btn-sm btn-line" data-fph="' + esc(ph) + '">ดูรูปที่ถ่าย</button><div class="htfimg" data-fimg="' + esc(ph) + '"></div>' : '<span class="muted">ไม่มีรูป</span>') + '</div>';
+        + (ph ? '<div class="htfimg" data-fimg="' + esc(ph) + '" data-fauto="1"><span class="spinner dark"></span> <span class="muted">กำลังโหลดรูป…</span></div>' : '<span class="muted">ไม่มีรูป</span>') + '</div>';
     };
     var low = faceLow(r), reg = (T.facePh || {})[r.empId], cmp = '';
     if (low.length) {
@@ -490,10 +490,18 @@
     return cmp + '<div class="htfbox"><div class="muted" style="font-size:13px;margin-bottom:6px">📷 ลงเวลาด้วยใบหน้าผ่าน LINE</div><div class="htfg">' + one('เข้างาน', r.timeIn, r.inPhoto, r.inGeo, r.inScore) + one('ออกงาน', r.timeOut, r.outPhoto, r.outGeo, r.outScore) + '</div>'
       + (reg && !low.length ? '<button type="button" class="btn btn-sm btn-line" data-fph="' + esc(reg) + '" style="margin-top:8px">ดูรูปตอนลงทะเบียน</button><div class="htfimg" data-fimg="' + esc(reg) + '"></div>' : '') + '</div>';
   }
+  // รูปที่โหลดแล้วจำไว้ 50 นาที (ลิงก์ชั่วคราวจากระบบใช้ได้ 1 ชม.) — เปิดรายการเดิมซ้ำไม่ต้องรอ (ผู้ใช้ขอให้ดูรูปเร็วขึ้น 3/12/69)
+  var PHC = {};
+  function photoOf(id) {
+    var c = PHC[id];
+    if (c && Date.now() - c.t < 3000000) return Promise.resolve({ ok: true, url: c.url });
+    call.quiet = true; var pr = call('hrClockPhoto', state.token, id); call.quiet = false;
+    return pr.then(function (x) { if (x && x.ok) PHC[id] = { url: x.url, t: Date.now() }; return x; });
+  }
   function bindFacePhotos() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-fauto]'), function (box) {
       var id = box.getAttribute('data-fimg');
-      call.quiet = true; var pr = call('hrClockPhoto', state.token, id); call.quiet = false;
+      var pr = photoOf(id);
       var cap = box.parentNode && box.parentNode.querySelector('figcaption');
       pr.then(function (x) { box.innerHTML = x && x.ok ? '<img src="' + x.url + '" alt="' + esc(cap ? cap.textContent : 'รูปใบหน้า') + '">' : '<span class="muted">' + esc((x && x.error) || 'เปิดรูปไม่ได้') + '</span>'; })
         .catch(function () { box.innerHTML = '<span class="muted">เปิดรูปไม่ได้</span>'; });
@@ -502,7 +510,7 @@
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-fph'), box = document.querySelector('[data-fimg="' + id + '"]');
         b.disabled = true; b.textContent = 'กำลังโหลดรูป…';
-        call('hrClockPhoto', state.token, id).then(function (x) {
+        photoOf(id).then(function (x) {
           if (!x.ok) { b.disabled = false; b.textContent = 'ดูรูปที่ถ่าย'; return toast(x.error); }
           b.remove(); box.innerHTML = '<img src="' + x.url + '" alt="รูปที่ถ่ายตอนลงเวลา">';
         }).catch(function (e) { b.disabled = false; b.textContent = 'ดูรูปที่ถ่าย'; onServerError(e); });
