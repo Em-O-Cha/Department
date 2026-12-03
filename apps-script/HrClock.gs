@@ -155,17 +155,22 @@ function hrClockEnroll(idToken, empId, descs, photo, redo) {
     for (var i = 0; i < list.length; i++) for (var j = i + 1; j < list.length; j++)
       if (hrcDist_(list[i], list[j]) > 0.5) return { ok: false, error: 'รูปที่ถ่ายไม่ใช่หน้าเดียวกันทั้งหมด — ถ่ายใหม่คนเดียวในกล้อง' };
     return purLocked_(function () {
-      var ss = b.ss, cfg = hrcCfg_(ss), faces = purRead_(ss, 'hr_faces');
+      // อ่านจากฐานข้อมูลสำเนา (Supabase) — เดิมอ่านชีตตรง 3 แท็บ + เก็บรูปลง Drive ใช้ ~7 วินาที (ผู้ใช้บอกว่าลงทะเบียนนานเกิน 10 วินาที 3/12/69)
+      var rb = b.rb(), cfg = hrcCfg_(rb), faces = purRead_(rb, 'hr_faces');
       if (cfg.emps.indexOf(String(empId)) < 0) return { ok: false, error: 'ชื่อนี้ยังไม่ได้เปิดให้ลงเวลาด้วยใบหน้า — ติดต่อฝ่ายบุคคล' };
-      var emp = hrById_(purRead_(ss, 'hr_emps'), String(empId));
+      var emp = hrById_(purRead_(rb, 'hr_emps'), String(empId));
       if (!emp || emp.status === 'ลาออก') return { ok: false, error: 'ไม่พบชื่อนี้ในทะเบียนพนักงาน' };
       var mine = faces.filter(function (f) { return f.lineUserId === u.id; })[0];
       if (mine && !(redo && mine.empId === emp.id && hrcRecent_(mine))) return { ok: false, error: redo ? 'ลงทะเบียนใหม่ได้ภายใน 30 นาทีหลังลงทะเบียนเท่านั้น — แจ้งฝ่ายบุคคลให้ล้างข้อมูลใบหน้า' : 'บัญชี LINE นี้ลงทะเบียนไว้แล้ว — ปิดแล้วเปิดหน้าใหม่' };
       if (!mine && faces.some(function (f) { return f.empId === emp.id; })) return { ok: false, error: 'ชื่อนี้มีคนลงทะเบียนไว้แล้ว — ถ้าไม่ใช่คุณ แจ้งฝ่ายบุคคลให้ล้างข้อมูล' };
       var dup = faces.filter(function (f) { if (mine && f.empId === mine.empId) return false; var fs = hrcFaces_(f); return list.some(function (d) { return hrcBest_(fs, d) < HRC_OTHER_; }); })[0];
       if (dup) return { ok: false, error: 'ใบหน้านี้ลงทะเบียนเป็นชื่ออื่นไว้แล้ว — ติดต่อฝ่ายบุคคล' };
-      var now = purNow_(), pid = hrcSavePhoto_(b.dept, photo, (emp.nickname || emp.fullName) + '_ลงทะเบียนใบหน้า_' + now.slice(0, 10));
-      purWrite_(ss, 'hr_faces', { id: emp.id, empId: emp.id, name: emp.fullName, lineUserId: u.id, lineName: purClean_(u.name, 80),
+      var ss = b.ss, now = purNow_();
+      // ลงทะเบียนใหม่ (redo) = เขียนทับแถวเดิม (เดิมเพิ่มแถวใหม่ แล้วระบบยังใช้แถวเก่า) · หาเลขแถวจริงจากชีต
+      var old = mine ? purRead_(ss, 'hr_faces').filter(function (f) { return f.lineUserId === u.id; })[0] : null;
+      var pid = hrcSavePunchPhoto_(b.dept, photo, (emp.nickname || emp.fullName) + '_ลงทะเบียนใบหน้า_' + now.slice(0, 10), 'enroll_' + emp.id);
+      if (old && old.photo && old.photo !== pid) hrcTrashPhoto_(old.photo);
+      purWrite_(ss, 'hr_faces', { _row: old ? old._row : 0, id: emp.id, empId: emp.id, name: emp.fullName, lineUserId: u.id, lineName: purClean_(u.name, 80),
         faces: JSON.stringify(list.map(function (d) { return d.map(function (x) { return Math.round(x * 10000) / 10000; }); })), photo: pid, enrolledAt: now, lastUsedAt: '' });
       purLogWrite_(ss, mine ? 'ลงทะเบียนใบหน้าใหม่ (หลังทดสอบไม่ผ่าน)' : 'ลงทะเบียนใบหน้าลงเวลา', 'hr_faces', emp.id, (emp.nickname || emp.fullName) + ' · LINE ' + u.name + ' · ' + list.length + ' รูป');
       hrcBump_('HRC_VER');
@@ -320,7 +325,7 @@ function hrClockReset(token, empId) {
     var ss = hrBook_(dept); PUR_TABLES_.hr_faces = HRF_TABLE_;
     var row = purRead_(ss, 'hr_faces').filter(function (f) { return f.empId === String(empId); })[0];
     if (!row) return { ok: false, error: 'ไม่พบข้อมูลใบหน้าของคนนี้' };
-    if (row.photo) try { DriveApp.getFileById(row.photo).setTrashed(true); } catch (e) {}
+    if (row.photo) hrcTrashPhoto_(row.photo);
     purSheet_(ss, 'hr_faces').deleteRow(row._row);
     purLogWrite_(ss, 'ล้างข้อมูลใบหน้าลงเวลา', 'hr_faces', row.empId, row.name + ' · LINE ' + row.lineName);
     hrcBump_('HRC_VER');
