@@ -164,7 +164,7 @@
   .grid .card.lightc .icon, .lightc .dialog-head .icon { color: #1f2937; }
   .card.lightc .foot .go, .grid .card.lightc .name, .lightc .nav button.active { color: #5c5200; }
   .lightc .nav button.active svg.ic, .lightc .tile .icon, .lightc .empty .icon, .lightc #drIcon { color: #6b5f00 !important; }
-  @media (max-width: 1023px) { .topbar .lock { display: none; } .topbar .sub { display: none; } .topbar .pg { display: block; font-size: 12.5px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; } .topbar > div:nth-child(3) { min-width: 0; } }
+  @media (max-width: 1023px) { .topbar .lock { display: none; } .topbar .sub { display: none; } .topbar .pg { display: block; font-size: 12.5px; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .topbar > div:nth-child(3) { min-width: 0; flex: 1 1 0; } .topbar > .spacer { display: none; } }
   .topbar .lock svg.ic { width: 16px; height: 16px; }
   .topbar .dl { padding: 8px 12px; font-size: 13px; gap: 5px; white-space: nowrap; }
   .topbar .dl svg.ic { width: 16px; height: 16px; }
@@ -339,6 +339,12 @@
   .main.dash .pbar { border-radius: 16px; box-shadow: var(--dsh); border: 1px solid var(--dline); background: #fff; }
   .main.dash table th { color: #64748b; font-weight: 600; }
   .main.dash .xhead, .main.dash .xsec { border-radius: 14px; }
+  /* เมนูปุ่มเลือก (chip) บนมือถือ: คอลัมน์เท่ากัน (chipTidy) */
+  @media (max-width: 700px) {
+    .cgrid { display: grid !important; grid-template-columns: repeat(var(--cg, 2), minmax(0, 1fr)); gap: 8px !important; flex: 1 1 100% !important; width: 100%; max-width: 100%; overflow: visible !important; }
+    .cgrid > .chip { margin: 0 !important; width: 100%; min-width: 0; min-height: 44px; border-radius: 12px !important; padding: 6px 8px !important; text-align: center; white-space: normal !important; line-height: 1.3; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .cgrid[data-cgr="1"] > .chip:last-child { grid-column: 1 / -1; }
+  }
   @media (max-width: 560px) {
     .main.dash .kpi { padding: 14px 15px; border-radius: 18px; }
     .main.dash .kpi b { font-size: 24px; }
@@ -1717,6 +1723,27 @@
     var next = box.nextElementSibling;
     if (next && next.classList.contains('lead')) next.remove();   // ไม่แสดงคำอธิบายใต้หัวข้อทุกฝ่าย (ผู้ใช้ขอ 22/11/69)
   }).observe($('main'), { childList: true });
+
+  // เมนูปุ่มเลือก (chip) ทุกฝ่าย: บนมือถือจัดเป็นคอลัมน์ ปุ่มกว้างเท่ากัน (ผู้ใช้ขอ 3/12/69 "ทุกเมนูในระบบองค์กรเรียงให้เรียบร้อย")
+  // แถวที่มีแต่ปุ่ม .chip ≥ 2 ปุ่ม → 2 คอลัมน์ (ชื่อสั้นทุกปุ่ม ≤ 10 ตัวอักษร และจำนวนปุ่มลงตัว 3 หรือเป็นเลขคี่ → 3 คอลัมน์) · ปุ่มเศษท้ายแถวกว้างเต็ม
+  function chipTidy() {
+    var seen = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#main .chip, #modalForm .chip'), function (c) {
+      var p = c.parentElement; if (!p || seen.indexOf(p) >= 0) return; seen.push(p);
+      var kids = p.children, n = kids.length, ok = n >= 2, mx = 0;
+      for (var i = 0; i < n && ok; i++) {
+        if (!kids[i].classList.contains('chip')) ok = false;
+        else mx = Math.max(mx, (kids[i].textContent || '').replace(/\s+/g, ' ').trim().length);
+      }
+      if (!ok) { if (p.classList.contains('cgrid')) p.classList.remove('cgrid'); return; }
+      var cols = n >= 3 && mx <= 10 && (n % 3 === 0 || n % 2) ? 3 : 2, rest = n % cols;   // 4 / 8 ปุ่ม = 2×2 / 2×4
+      p.classList.add('cgrid'); p.style.setProperty('--cg', cols);
+      p.setAttribute('data-cgr', rest === 1 ? '1' : '');
+    });
+  }
+  var chipT = 0;
+  new MutationObserver(function () { if (!chipT) chipT = requestAnimationFrame(function () { chipT = 0; chipTidy(); }); })
+    .observe(document.body, { childList: true, subtree: true });
 
   call('getDepartments').then(function (list) {
     state.depts = list; renderHome();
