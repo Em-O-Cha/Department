@@ -52,7 +52,7 @@
   .done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 16px 16px; }
   .ck { width: 96px; height: 96px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-size: 54px; font-weight: 800; }
   .ck.x { background: var(--no); }
-  .done h2 { margin: 4px 0 0; font-size: 22px; } .done .tm { font-size: 42px; font-weight: 800; color: #166534; line-height: 1; }
+  .done h2 { margin: 4px 0 0; font-size: 22px; } .done .acl { font-size: 15px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 999px; padding: 6px 14px; } .done .acl b { font-size: 17px; } .done .tm { font-size: 42px; font-weight: 800; color: #166534; line-height: 1; }
   .det { width: 100%; text-align: left; background: #f8fafc; border-radius: 12px; padding: 10px 12px; font-size: 14.5px; line-height: 1.75; color: #334155; }
   /* ลงทะเบียน */
   .search { width: 100%; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 12px; font: 16px Sarabun, sans-serif; }
@@ -571,12 +571,21 @@
       : (r.work && r.earlyMin > 0 ? '<span class="pill o">ออกก่อนเวลา ' + r.earlyMin + ' นาที</span>' : '<span class="pill g">✓ บันทึกแล้ว</span>');
     if (photo) phPut(r.date || S.d.today, kind, photo);
     show('<div class="done"><div class="ck">✓</div><h2>' + (kind === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว') + '</h2><div class="tm">' + esc(r.time) + ' น.</div>' + tag
+      + '<div class="acl" id="acl" role="status" aria-live="polite">ปิดหน้านี้อัตโนมัติใน <b id="aclN">3</b> วินาที</div>'
       + '<div class="det">📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)<br>📅 ' + thDate(r.date) + '</div>'
       + (photo ? '<img class="rph" src="' + photo + '" alt="รูปที่ใช้ลงเวลา">' : '')
       + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ในกล่อง "วันนี้" หน้าลงเวลา</div>'
-      + '<button class="btn sec" id="back">กลับหน้าลงเวลา</button><button class="btn out" id="close">ปิด</button></div>');
-    $('back').onclick = function () { home(); };
-    $('close').onclick = function () { try { liff.closeWindow(); } catch (e) { home(); } };
+      + '<button class="btn out" id="close">ปิดเลย</button><button class="btn sec" id="back">อยู่หน้านี้ต่อ (ไม่ปิด)</button></div>');
+    var n = 3, done = false, t = setInterval(function () { n--; if (n > 0) { $('aclN').textContent = n; return; } finish(); }, 1000);
+    var stop = function () { clearInterval(t); };
+    var finish = function () {
+      if (done) return; done = true; stop();
+      var inLine = false; try { inLine = !!(window.liff && liff.isInClient && liff.isInClient()); } catch (e) {}
+      if (inLine) { $('acl').textContent = 'กำลังปิดหน้า…'; try { liff.closeWindow(); return; } catch (e) {} }
+      home();
+    };
+    $('close').onclick = finish;
+    $('back').onclick = function () { done = true; stop(); home(); };
   }
 
   // ---------- ลงทะเบียนครั้งแรก ----------
