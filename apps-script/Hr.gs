@@ -164,7 +164,7 @@ function hrActive_(e) { return e.status !== 'ลาออก'; }
 // พนักงาน Job (แท็บ "พนักงาน Job", HrJob.gs) ใช้ระบบการลาร่วมกัน (ผู้ใช้ขอ 19/11/69) — แปลงเป็นรูปแบบเดียวกับพนักงาน
 // ใช้เฉพาะงานการลา / แบบฟอร์ม QR / เช็คพนักงานรายวัน · ทะเบียนพนักงานและ Dashboard ยังนับเฉพาะแท็บ "พนักงาน"
 function hrJobAsEmp_(j) {
-  return { id: j.id, fullName: j.name, nickname: j.nickname, building: j.building, group: 'Job', position: 'พนักงาน Job', empType: 'Job', startDate: j.startDate, nationality: j.nationality, gender: j.gender,
+  return { id: j.id, fullName: j.name, nickname: j.nickname, building: j.building, group: 'Job', position: 'พนักงาน Job', empType: 'Job', startDate: j.startDate, endDate: j.endDate, nationality: j.nationality, gender: j.gender,
     status: j.status === 'ลาออก' ? 'ลาออก' : 'ทำงาน', photoThumb: j.photoThumb, seq: 10000 + (Number(j.seq) || 0), isJob: true };
 }
 function hrJobsAsEmps_(ss) { PUR_TABLES_.hr_jobs = HRJ_TABLE_; PUR_NUM_KEYS_.seq = 1; hrjInitNat_(ss); return purRead_(ss, 'hr_jobs').map(hrJobAsEmp_); }
@@ -507,10 +507,14 @@ function hrDashboard_(dept, from, to) {
   emps.forEach(function (e) { idx[e.id] = e; });
   var cnt = function (arr, fn) { var o = {}; arr.forEach(function (x) { var k = fn(x) || 'ไม่ระบุ'; o[k] = (o[k] || 0) + 1; }); return Object.keys(o).map(function (k) { return { name: k, n: o[k] }; }).sort(function (a, b) { return b.n - a.n; }); };
   // คนเข้า-ออก · อัตราการลาออก (เทียบจำนวนพนักงานเฉลี่ยต้น-ปลายช่วง)
-  var hires = emps.filter(function (e) { return e.startDate && e.startDate >= from && e.startDate <= to; });
-  var exits = emps.filter(function (e) { return e.status === 'ลาออก' && e.endDate && e.endDate >= from && e.endDate <= to; });
-  var headAt = function (d) { return emps.filter(function (e) { return (!e.startDate || e.startDate <= d) && !(e.status === 'ลาออก' && e.endDate && e.endDate < d); }).length; };
-  var avgHead = (headAt(from) + headAt(to)) / 2;
+  // พนักงาน Job นับเข้า-ออกด้วย แต่แยกตัวเลขให้เห็น (ผู้ใช้ขอ 3/12/69) · นับจากวันเริ่มงาน / วันที่ลาออกในทะเบียน
+  var jobsAll = hrJobsAsEmps_(ss), people = emps.concat(jobsAll);
+  var isHire = function (e) { return e.startDate && e.startDate >= from && e.startDate <= to; };
+  var isExit = function (e) { return e.status === 'ลาออก' && e.endDate && e.endDate >= from && e.endDate <= to; };
+  var hires = people.filter(isHire), exits = people.filter(isExit);
+  var jobN = function (a) { return a.filter(function (e) { return e.isJob; }).length; };
+  var headAt = function (d, all) { return (all ? people : emps).filter(function (e) { return (!e.startDate || e.startDate <= d) && !(e.status === 'ลาออก' && e.endDate && e.endDate < d); }).length; };
+  var avgHead = (headAt(from, 1) + headAt(to, 1)) / 2;   // อัตราลาออกรวม Job (ตัวเลขเข้า-ออกรวม Job) · กราฟจำนวนพนักงานยังนับเฉพาะพนักงานประจำ
   // อายุงาน / อายุตัว
   var years = function (a) { return a ? hrDays_(a, today) / 365.25 : null; };
   var ten = active.map(function (e) { return years(e.startDate); }).filter(function (x) { return x != null && x >= 0; });
@@ -575,14 +579,16 @@ function hrDashboard_(dept, from, to) {
   var trend = months.map(function (ym) {
     var end = ym + '-31', mf = ym + '-01', ml = Utilities.formatDate(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0), PUR_TZ_, 'yyyy-MM-dd');
     var part = allApproved.filter(function (l) { return l.type !== 'late' && l.dateFrom <= ml && (l.dateTo || l.dateFrom) >= mf; }).map(function (l) { return hrLeavePart_(l, st, mf, ml); });
-    return { ym: ym, head: headAt(end > today ? today : end), hires: emps.filter(function (e) { return String(e.startDate).slice(0, 7) === ym; }).length,
-      exits: emps.filter(function (e) { return e.status === 'ลาออก' && String(e.endDate).slice(0, 7) === ym; }).length,
+    return { ym: ym, head: headAt(end > today ? today : end), hires: people.filter(function (e) { return String(e.startDate).slice(0, 7) === ym; }).length,
+      exits: people.filter(function (e) { return e.status === 'ลาออก' && String(e.endDate).slice(0, 7) === ym; }).length,
+      hiresJob: jobsAll.filter(function (e) { return String(e.startDate).slice(0, 7) === ym; }).length,
+      exitsJob: jobsAll.filter(function (e) { return e.status === 'ลาออก' && String(e.endDate).slice(0, 7) === ym; }).length,
       leaveDays: r2(part.reduce(function (s, x) { return s + x.d; }, 0)), leaveHours: r2(part.reduce(function (s, x) { return s + x.h; }, 0)) };
   });
   // ข้อสังเกต
   var insights = [];
   insights.push({ level: 'ok', text: 'พนักงานปัจจุบัน ' + active.length + ' คน' + (foreign.length ? ' (ต่างด้าว ' + foreign.length + ' คน)' : '') });
-  if (hires.length || exits.length) insights.push({ level: exits.length > hires.length ? 'warn' : 'ok', text: 'เข้าใหม่ ' + hires.length + ' คน · ลาออก ' + exits.length + ' คน' + (avgHead ? ' · อัตราลาออก ' + Math.round(exits.length / avgHead * 1000) / 10 + '%' : '') });
+  if (hires.length || exits.length) insights.push({ level: exits.length > hires.length ? 'warn' : 'ok', text: 'เข้าใหม่ ' + hires.length + ' คน' + (jobN(hires) ? ' (Job ' + jobN(hires) + ')' : '') + ' · ลาออก ' + exits.length + ' คน' + (jobN(exits) ? ' (Job ' + jobN(exits) + ')' : '') + (avgHead ? ' · อัตราลาออก ' + Math.round(exits.length / avgHead * 1000) / 10 + '%' : '') });
   var expired = exp.filter(function (x) { return x.left < 0; });
   if (expired.length) insights.push({ level: 'bad', text: 'เอกสารหมดอายุแล้ว ' + expired.length + ' รายการ (เช่น ' + expired[0].name + ' · ' + expired[0].type + ')' });
   if (exp.length - expired.length) insights.push({ level: 'warn', text: 'เอกสารจะหมดอายุใน ' + alertDays + ' วัน ' + (exp.length - expired.length) + ' รายการ' });
@@ -595,10 +601,10 @@ function hrDashboard_(dept, from, to) {
   if (disc.length) insights.push({ level: 'warn', text: 'มีการลงโทษทางวินัย ' + disc.length + ' ครั้ง' });
   if (trains.length) insights.push({ level: 'ok', text: 'อบรม ' + trains.length + ' หลักสูตร · ' + Object.keys(trained).length + ' คน · รวม ' + trainHours + ' ชั่วโมง-คน' });
   else insights.push({ level: 'warn', text: 'ยังไม่มีการอบรมในช่วงนี้' });
-  var jobsActive = hrJobsAsEmps_(ss).filter(hrActive_);
+  var jobsActive = jobsAll.filter(hrActive_);
   return {
     from: from, to: to, today: today, kind: 'hr',
-    head: { active: active.length, total: emps.length, foreign: foreign.length, hires: hires.length, exits: exits.length,
+    head: { active: active.length, total: emps.length, foreign: foreign.length, hires: hires.length, exits: exits.length, hiresJob: jobN(hires), exitsJob: jobN(exits),
       turnover: avgHead ? Math.round(exits.length / avgHead * 1000) / 10 : null,
       byGroup: cnt(active, function (e) { return e.group; }), byBuilding: cnt(active, function (e) { return e.building; }),
       byNationality: cnt(active, function (e) { return e.nationality; }), natSplit: hrNatSplit_(active, jobsActive), natGender: hrNatGender_(active.concat(jobsActive)), byGender: cnt(active, function (e) { return e.gender; }),
@@ -606,8 +612,8 @@ function hrDashboard_(dept, from, to) {
       avgTenure: ten.length ? Math.round(ten.reduce(function (s, x) { return s + x; }, 0) / ten.length * 10) / 10 : null,
       tenure: band(ten, [1, 3, 5, 10], ['ต่ำกว่า 1 ปี', '1–3 ปี', '3–5 ปี', '5–10 ปี', '10 ปีขึ้นไป']), tenureKnown: ten.length,
       ages: band(ages, [25, 35, 45, 55], ['ต่ำกว่า 25', '25–34', '35–44', '45–54', '55 ขึ้นไป']), agesKnown: ages.length,
-      hireList: hires.map(function (e) { return { name: e.fullName, position: e.position, date: e.startDate }; }),
-      exitList: exits.map(function (e) { return { name: e.fullName, position: e.position, date: e.endDate, reason: e.endReason }; }) },
+      hireList: hires.map(function (e) { return { name: e.fullName, nickname: e.nickname, position: e.isJob ? e.building || '' : e.position, date: e.startDate, job: !!e.isJob }; }),
+      exitList: exits.map(function (e) { return { name: e.fullName, nickname: e.nickname, position: e.isJob ? e.building || '' : e.position, date: e.endDate, reason: e.endReason, job: !!e.isJob }; }) },
     leave: { byType: Object.keys(byType).map(function (k) { return byType[k]; }).sort(function (a, b) { return b.hours - a.hours || b.times - a.times; }), absenteeism: absenteeism, stdHours: st.stdHours,
       top: topLeave.slice(0, 8), pending: pend,
       late: { times: lateSum.times, minutes: lateSum.minutes, people: Object.keys(lateEmp).length,
