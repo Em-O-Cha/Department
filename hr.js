@@ -179,6 +179,7 @@
     c.width = w; c.height = h; c.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, w, h); return c;
   }
   // ไฟล์ → { b64, mime, name } (รูปใหญ่ย่อเหลือด้านยาว 1800px)
+  H.prepFile = prepFile;
   function prepFile(file) {
     var mime = file.type || (/\.pdf$/i.test(file.name) ? 'application/pdf' : '');
     if (mime === 'application/pdf') return readB64(file).then(function (d) { return { b64: d.split(',')[1], mime: mime, name: file.name }; });

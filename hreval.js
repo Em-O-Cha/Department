@@ -15,6 +15,11 @@
     ['ความรับผิดชอบและวินัย (Responsibility)', 'ความเอาใจใส่ในหน้าที่ การปฏิบัติตามกฎระเบียบ และการตรงต่อเวลา'],
     ['การทำงานร่วมกับผู้อื่น (Teamwork)', 'การประสานงาน การสื่อสาร และการให้ความร่วมมือภายในทีม'],
     ['ความคิดริเริ่มและพัฒนาตนเอง (Initiative)', 'การเสนอแนวทางปรับปรุงงานและการเรียนรู้ทักษะใหม่ๆ']];
+  var GRADES = { A: 'เกรด A (ดีเยี่ยม)', B: 'เกรด B (ดีมาก)', C: 'เกรด C (ดี)', D: 'เกรด D (ควรปรับปรุง)', E: 'เกรด E (ไม่ผ่านเกณฑ์)' };
+  var GCOL = { A: '#15803d', B: '#2563eb', C: '#0891b2', D: '#d97706', E: '#dc2626' };
+  function gradeOf(t) { return t === '' || t == null || !isFinite(Number(t)) ? '' : t >= 90 ? 'A' : t >= 80 ? 'B' : t >= 70 ? 'C' : t >= 60 ? 'D' : 'E'; }
+  function isDone(p) { return !!(p.ev && p.ev.done); }
+  function filesOf(p) { return (p.ev && p.ev.files) || []; }
   var TENS = [['น้อยกว่า 1 ปี', 'การปรับตัว การเรียนรู้งาน และการผ่านเกณฑ์มาตรฐานเบื้องต้น', 15, 'กรอกคะแนนตามช่วงอายุงานจริง'],
     ['1 – 3 ปี', 'ความชำนาญงาน การทำงานได้ด้วยตนเอง และการลดข้อผิดพลาด', 18, 'คะแนนสูงสุดไม่เกิน 18 คะแนน'],
     ['มากกว่า 3 ปีขึ้นไป', 'ความเชี่ยวชาญเชิงลึก การสอนงานรุ่นน้อง และความผูกพันองค์กร', 20, 'คะแนนสูงสุดไม่เกิน 20 คะแนน']];
@@ -45,8 +50,10 @@
   function people() {
     var q = E.q, k = q.s.replace(/\s+/g, '').toLowerCase();
     return E.data.people.filter(function (p) {
+      if (q.f === 'done' && !isDone(p)) return false;
+      if (q.f === 'wait' && isDone(p)) return false;
       if (q.f === 'nostart' && p.startDate) return false;
-      if (q.f === 'edit' && !p.ev) return false;
+      if (q.f === 'edit' && !(p.ev && HREV_OV(p.ev))) return false;
       if (!k) return true;
       return [p.fullName, p.nickname, p.code, p.group, p.position].join(' ').replace(/\s+/g, '').toLowerCase().indexOf(k) >= 0;
     });
@@ -70,20 +77,21 @@
   }
   function draw() {
     var d = E.data, q = E.q, all = d.people, list = people();
-    var nost = all.filter(function (p) { return !p.startDate; }).length, ed = all.filter(function (p) { return p.ev; }).length;
-    var full = all.filter(function (p) { return score(p, p.ev).p1 === 20; }).length;
+    var nost = all.filter(function (p) { return !p.startDate; }).length, ed = all.filter(function (p) { return p.ev && HREV_OV(p.ev); }).length;
+    var done = all.filter(isDone).length, gc = {}; all.forEach(function (p) { var g = isDone(p) && p.ev.grade; if (g) gc[g] = (gc[g] || 0) + 1; });
     if ((q.f === 'nostart' && !nost) || (q.f === 'edit' && !ed)) q.f = 'all';
     var chip = function (k, t, n) { return '<button class="chip' + (q.f === k ? ' on' : '') + '" data-evf="' + k + '">' + t + ' <b>' + n + '</b></button>'; };
     $('evOut').innerHTML = '<div class="panel pbox evinfo"><div><b>รอบประเมิน</b> ' + esc(thLong(d.from)) + ' – ' + esc(thLong(d.evalDate)) + ' · <b>วันที่ประเมิน / ลงชื่อ</b> ' + esc(thLong(d.evalDate)) + '</div>'
       + '<div><b>ผู้อนุมัติ / HR</b> ' + (d.approver ? esc(d.approver) : '<span class="everr">ยังไม่ได้ตั้งชื่อ</span>') + ' <button class="link-btn" id="evAppr">แก้ชื่อ</button></div>'
       + '<div class="evparts"><span class="evpt hr">HR · คิดให้อัตโนมัติ</span> ส่วนที่ 1 วันลา / ขาด / สาย (20) + ส่วนที่ 3 อายุงาน (20)'
       + '<br><span class="evpt sup">หัวหน้างาน · เขียนในกระดาษ</span> ชื่อผู้ประเมิน · ส่วนที่ 2 ผลการปฏิบัติงาน (60) · ส่วนที่ 4 สรุป / เกรด / ข้อเสนอแนะ</div>'
-      + '<div class="muted">ส่วนที่ 1 คิดจากใบลาที่อนุมัติแล้วในระบบ (8 ชม. = 1 วัน) และจำนวนครั้งที่มาสาย · แก้ตัวเลขได้ที่ปุ่ม "แก้ตัวเลขวันลา"</div></div>'
+      + '<div class="muted">ส่วนที่ 1 คิดจากใบลาที่อนุมัติแล้วในระบบ (8 ชม. = 1 วัน) และจำนวนครั้งที่มาสาย · แก้ตัวเลขได้ที่ปุ่ม "แก้ตัวเลขวันลา" · ได้แบบประเมินคืนแล้ว กด "บันทึกผล / แนบไฟล์สแกน"</div></div>'
       + '<div class="kpis"><div class="kpi" style="--k:#2563eb"><b>' + all.length + '</b><span>พนักงานที่ต้องประเมิน</span></div>'
-      + '<div class="kpi" style="--k:#16a34a"><b>' + full + '</b><span>ส่วนที่ 1 ได้เต็ม 20</span><small>ไม่ขาด ไม่สาย ป่วย+กิจ ≤ 3 วัน</small></div>'
+      + '<div class="kpi" style="--k:#16a34a"><b>' + done + '</b><span>ประเมินเสร็จแล้ว</span>' + (Object.keys(gc).length ? '<small>' + Object.keys(GRADES).filter(function (g) { return gc[g]; }).map(function (g) { return g + ' ' + gc[g]; }).join(' · ') + '</small>' : '') + '</div>'
+      + '<div class="kpi" style="--k:#ea580c"><b>' + (all.length - done) + '</b><span>รอผลจากหัวหน้างาน</span></div>'
       + '<div class="kpi" style="--k:' + (nost ? '#dc2626' : '#64748b') + '"><b>' + nost + '</b><span>ไม่มีวันเริ่มงาน</span><small>' + (nost ? 'ส่วนที่ 3 คิดไม่ได้ — ใส่ในทะเบียนพนักงาน' : 'ครบทุกคน') + '</small></div></div>'
       + '<div class="pbar evtools noprint"><select id="evYear" class="hsel" aria-label="ปีที่ประเมิน">' + yearOpts() + '</select><input type="search" id="evQ" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / รหัส / แผนก" value="' + esc(q.s) + '" aria-label="ค้นหาพนักงาน">'
-      + '<span class="evchips">' + chip('all', 'ทั้งหมด', all.length) + (nost ? chip('nostart', '⚠ ไม่มีวันเริ่มงาน', nost) : '') + (ed ? chip('edit', '✎ แก้ตัวเลขแล้ว', ed) : '') + '</span>'
+      + '<span class="evchips">' + chip('all', 'ทั้งหมด', all.length) + chip('wait', '⏳ รอผล', all.length - done) + chip('done', '✓ เสร็จแล้ว', done) + (nost ? chip('nostart', '⚠ ไม่มีวันเริ่มงาน', nost) : '') + (ed ? chip('edit', '✎ แก้ตัวเลขแล้ว', ed) : '') + '</span>'
       + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="evCrit">' + icon('book', 16) + ' เกณฑ์การให้คะแนน</button>'
       + '<button class="btn btn-sm btn-primary" id="evAll">' + icon('print', 16) + ' พิมพ์ทุกคน (' + list.length + ' คน)</button></div>'
       + '<div class="evlist" id="evList">' + (list.length ? list.map(rowHtml).join('') : '<div class="panel muted">' + (all.length ? 'ไม่พบพนักงานตามที่ค้นหา / กรอง — ลองล้างคำค้นหรือกด "ทั้งหมด"' : 'ไม่มีพนักงานที่ทำงานอยู่ ณ วันที่ประเมิน') + '</div>') + '</div>';
@@ -100,20 +108,25 @@
     });
     on('[data-eved]', 'click', function (el) { editDlg(byId(el.getAttribute('data-eved'))); });
     on('[data-evpr]', 'click', function (el) { previewDlg(byId(el.getAttribute('data-evpr'))); });
+    on('[data-evres]', 'click', function (el) { resultDlg(byId(el.getAttribute('data-evres'))); });
   }
   function yearOpts() { var ty = +(E.data ? E.data.today : String(new Date().getFullYear())).slice(0, 4); return [ty + 1, ty, ty - 1, ty - 2].map(function (y) { return '<option value="' + y + '"' + (E.year === String(y) ? ' selected' : '') + '>ปี ' + (y + 543) + '</option>'; }).join(''); }
   function photoOf(p) { try { return window.HRM && HRM.photoHtml && HRM.photos ? HRM.photoHtml(p, 'hph') : ''; } catch (e) { return ''; } }
   function byId(id) { return E.data.people.filter(function (p) { return p.id === id; })[0]; }
   function rowHtml(p) {
-    var sc = score(p, p.ev), t = sc.ten, ph = photoOf(p);
-    var st = sc.hr !== '' ? '<span class="evst ok">✓ ส่วน HR ' + sc.hr + ' / 40</span>' : '<span class="evst bad">⚠ ไม่มีวันเริ่มงาน</span>';
-    return '<div class="evrow">' + ph + '<div class="evm"><b>' + esc(p.fullName) + (p.nickname ? ' <small>(' + esc(p.nickname) + ')</small>' : '') + '</b>'
+    var sc = score(p, p.ev), t = sc.ten, ph = photoOf(p), ev = p.ev || {}, nf = filesOf(p).length;
+    var st = isDone(p) ? '<span class="evst ok"' + (ev.grade ? ' style="--g:' + GCOL[ev.grade] + '"' : '') + '>✓ ประเมินเสร็จ' + (ev.total !== '' && ev.total != null ? ' · ' + ev.total + ' คะแนน เกรด ' + ev.grade : '') + '</span>'
+      : '<span class="evst wait">⏳ รอผลจากหัวหน้างาน</span>';
+    return '<div class="evrow' + (isDone(p) ? ' done' : '') + '">' + ph + '<div class="evm"><b>' + esc(p.fullName) + (p.nickname ? ' <small>(' + esc(p.nickname) + ')</small>' : '') + '</b>'
       + '<small>' + esc([p.position, p.group].filter(Boolean).join(' · ') || '-') + '</small>'
-      + '<small>ส่วนที่ 1: <b>' + sc.p1 + '/20</b> (ป่วย+กิจ ' + n2(sc.sp) + ' วัน · ขาด ' + n2(sc.ab) + ' วัน · สาย ' + sc.lt + ' ครั้ง)' + (p.ev ? ' <span class="evedt">✎ แก้ตัวเลข</span>' : '') + '</small>'
-      + '<small>ส่วนที่ 3: <b>' + (sc.p3 === '' ? '–' : sc.p3 + '/20') + '</b> (อายุงาน ' + (t ? t.y + ' ปี ' + t.m + ' เดือน' : 'ไม่มีวันเริ่มงาน') + ')</small></div>'
+      + '<small>ส่วนที่ 1: <b>' + sc.p1 + '/20</b> (ป่วย+กิจ ' + n2(sc.sp) + ' วัน · ขาด ' + n2(sc.ab) + ' วัน · สาย ' + sc.lt + ' ครั้ง)' + (p.ev && HREV_OV(p.ev) ? ' <span class="evedt">✎ แก้ตัวเลข</span>' : '') + '</small>'
+      + '<small>ส่วนที่ 3: <b>' + (sc.p3 === '' ? '–' : sc.p3 + '/20') + '</b> (อายุงาน ' + (t ? t.y + ' ปี ' + t.m + ' เดือน' : '<span class="everr">ไม่มีวันเริ่มงาน</span>') + ')</small>'
+      + (nf || (isDone(p) && ev.doneDate) ? '<small class="evfl">' + (nf ? '📎 ไฟล์สแกน ' + nf + ' ไฟล์' : '📎 ยังไม่มีไฟล์สแกน') + (isDone(p) && ev.doneDate ? ' · ได้รับคืน ' + esc(thLong(ev.doneDate)) : '') + '</small>' : '') + '</div>'
       + '<div class="evr">' + st + '<span class="evbtns"><button class="btn btn-sm btn-line" data-eved="' + esc(p.id) + '">แก้ตัวเลขวันลา</button>'
-      + '<button class="btn btn-sm btn-primary" data-evpr="' + esc(p.id) + '">' + icon('print', 15) + ' พิมพ์</button></span></div></div>';
+      + '<button class="btn btn-sm btn-line" data-evpr="' + esc(p.id) + '">' + icon('print', 15) + ' พิมพ์</button></span>'
+      + '<button class="btn btn-sm btn-primary evresb" data-evres="' + esc(p.id) + '">' + (isDone(p) ? '✓ ดู / แก้ผลประเมิน' : '📎 บันทึกผล / แนบไฟล์สแกน') + '</button></div></div>';
   }
+  function HREV_OV(ev) { return ['sick', 'personal', 'vacation', 'absent', 'late'].some(function (k) { return ev[k] !== '' && ev[k] != null; }); }
 
   // ==================== แก้ตัวเลขวันลา / ขาด / สาย (ส่วนที่ 1) ====================
   function editDlg(p, draft) {
@@ -166,10 +179,113 @@
         return call('hrEvalSave', state.token, E.data.year, p.id, rec).then(function (r) {
           if (!r.ok) { E.afterPrint = ''; return r.error; }
           var x = { id: r.id }; ['sick', 'personal', 'vacation', 'absent', 'late'].forEach(function (k) { x[k] = rec[k]; });
-          p.ev = x; dirty = false;
+          p.ev = Object.assign({}, p.ev || {}, x); dirty = false;
           closeModal(); draw();
           toast('บันทึกแล้ว · ส่วนที่ 1 = ' + r.p1 + ' คะแนน' + (r.hr !== '' ? ' · ส่วน HR ' + r.hr + ' / 40' : ''));
           if (E.afterPrint === p.id) { E.afterPrint = ''; previewDlg(p); }
+        });
+      }
+    });
+  }
+  // ==================== บันทึกผลเมื่อประเมินเสร็จ + แนบไฟล์สแกน (หลายไฟล์) ====================
+  function resultDlg(p, draft) {
+    if (!p) return;
+    var ev = p.ev || {}, d = E.data, MAXF = 20, MAXB = 15 * 1024 * 1024;
+    // ยังไม่เคยบันทึกผล + ยังไม่มีไฟล์ = เปิดมาเพื่อบันทึกว่าเสร็จ → ติ๊ก "เสร็จแล้ว" ไว้ให้
+    var f = draft || { done: !!ev.done || (!filesOf(p).length && (ev.total === '' || ev.total == null) && !ev.note), doneDate: ev.doneDate || d.today, total: ev.total == null ? '' : ev.total, note: ev.note || '', pend: [] };
+    var dirty = !!draft;
+    var fileRow = function (x) { return '<div class="evfile"><span class="evfi">' + (/pdf/.test(x.mime) ? 'PDF' : 'รูป') + '</span><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a><small>' + esc(window.thDay ? thDay(x.at, true) : x.at) + '</small><button type="button" class="btn btn-sm btn-line evdel" data-evdel="' + esc(x.id) + '" aria-label="ลบไฟล์ ' + esc(x.name) + '">🗑 ลบ</button></div>'; };
+    var body = '<div class="evdlg">'
+      + '<div class="evsec"><h4>1. ไฟล์แบบประเมินที่สแกน <small>(PDF / รูป · ได้หลายไฟล์ · สูงสุด ' + MAXF + ' ไฟล์)</small></h4>'
+      + '<div id="evFiles"></div>'
+      + '<div class="evup"><label class="btn btn-line evupb">📄 เลือกไฟล์ (PDF / รูป)<input type="file" id="evPick" accept="application/pdf,image/*" multiple hidden></label>'
+      + '<label class="btn btn-line evupb">📷 ถ่ายรูป<input type="file" id="evCam" accept="image/*" capture="environment" hidden></label></div>'
+      + '<p class="evhint">ไฟล์จะถูกอัปโหลดเมื่อกด "บันทึกผล" · เก็บในโฟลเดอร์ฝ่ายบุคคล (ไม่เปิดสาธารณะ)</p></div>'
+      + '<div class="evsec"><h4>2. ผลการประเมิน <small>(ตามแบบที่หัวหน้างานกรอก)</small></h4>'
+      + '<label class="evck"><input type="checkbox" id="evDone"' + (f.done ? ' checked' : '') + '> <b>ประเมินเสร็จเรียบร้อยแล้ว</b> (ได้รับแบบประเมินคืนครบ)</label>'
+      + '<div class="pgrid evrg"><div class="pf"><label for="evDD">วันที่ได้รับแบบประเมินคืน</label><input type="date" id="evDD" value="' + esc(f.doneDate || '') + '"></div>'
+      + '<div class="pf"><label for="evTot">คะแนนรวม (เต็ม 100) <small>ไม่บังคับ</small></label><input type="number" id="evTot" inputmode="decimal" min="0" max="100" step="any" value="' + esc(f.total === '' ? '' : f.total) + '" placeholder="เช่น 85"></div></div>'
+      + '<div id="evGr" class="evgr"></div>'
+      + '<p class="evhint">ส่วน HR ในระบบ = ' + (function () { var sc = score(p, ev); return 'ส่วนที่ 1: ' + sc.p1 + ' + ส่วนที่ 3: ' + (sc.p3 === '' ? '–' : sc.p3) + (sc.hr === '' ? '' : ' = ' + sc.hr + ' / 40'); })() + ' · คะแนนรวมใส่ตามที่เขียนในกระดาษ (รวมส่วนที่ 2 ของหัวหน้างานแล้ว)</p>'
+      + '<div class="pf full"><label for="evNote">หมายเหตุ <small>ไม่บังคับ</small></label><textarea id="evNote" rows="2" maxlength="600">' + esc(f.note) + '</textarea></div></div></div>';
+    openModal({
+      wide: true, color: color(), icon: 'check', title: 'บันทึกผลประเมิน ปี ' + (+d.year + 543), sub: p.fullName + (p.nickname ? ' (' + p.nickname + ')' : '') + ' · ' + [p.position, p.group].filter(Boolean).join(' · '),
+      body: body, ok: 'บันทึกผล', sticky: true,
+      onCancel: function () {
+        if (!dirty) return;
+        var keep = f;
+        ask({ title: 'ปิดโดยไม่บันทึก?', text: (f.pend.length ? 'ไฟล์ที่เลือกไว้ ' + f.pend.length + ' ไฟล์จะยังไม่ถูกอัปโหลด · ' : '') + 'สิ่งที่แก้ไว้จะไม่ถูกเก็บ', ok: 'ปิด ไม่บันทึก', cancel: 'กลับไปแก้ต่อ', tone: 'danger' }).then(function (ok) { if (!ok) resultDlg(p, keep); });
+      },
+      onOpen: function () {
+        var box = $('mBody');
+        var paintFiles = function () {
+          var cur = filesOf(p), html = cur.map(fileRow).join('')
+            + f.pend.map(function (x, i) { return '<div class="evfile new"><span class="evfi">' + (/pdf/i.test(x.type || x.name) ? 'PDF' : 'รูป') + '</span><span class="evfn">' + esc(x.name || 'รูปถ่าย') + '</span><small>ใหม่ · ' + (x.size / 1048576).toFixed(1) + ' MB · รออัปโหลด</small><button type="button" class="btn btn-sm btn-line evdel" data-evpx="' + i + '" aria-label="เอาออก">✕ เอาออก</button></div>'; }).join('');
+          $('evFiles').innerHTML = html || '<div class="evnofile">ยังไม่มีไฟล์ — กด "เลือกไฟล์" หรือ "ถ่ายรูป" (เลือกหลายไฟล์พร้อมกันได้)</div>';
+          on('[data-evpx]', 'click', function (el) { f.pend.splice(+el.getAttribute('data-evpx'), 1); paintFiles(); }, box);
+          on('[data-evdel]', 'click', function (el) {
+            var id = el.getAttribute('data-evdel'), x = cur.filter(function (y) { return y.id === id; })[0];
+            ask({ title: 'ลบไฟล์นี้?', text: (x ? x.name : '') + ' จะถูกลบออกจากระบบ', ok: 'ลบไฟล์', cancel: 'ยกเลิก', tone: 'danger' }).then(function (ok) {
+              if (!ok) return;
+              el.disabled = true; el.textContent = 'กำลังลบ…';
+              call('hrEvalRemoveFile', state.token, d.year, p.id, id).then(function (r) {
+                if (!r.ok) { el.disabled = false; el.textContent = '🗑 ลบ'; return toast(r.error || 'ลบไม่ได้'); }
+                p.ev = Object.assign({}, p.ev || {}, { files: r.ev.files }); paintFiles(); draw(); toast('ลบไฟล์แล้ว');
+              }).catch(onServerError);
+            });
+          }, box);
+        };
+        var add = function (list) {
+          var bad = [];
+          Array.prototype.forEach.call(list || [], function (x) {
+            var ok = /pdf$/i.test(x.type) || /\.pdf$/i.test(x.name) || /^image\//.test(x.type);
+            if (!ok) bad.push(x.name + ' (ไม่ใช่ PDF / รูป)');
+            else if (/pdf/i.test(x.type || x.name) && x.size > MAXB) bad.push(x.name + ' (ใหญ่เกิน 15 MB)');
+            else if (filesOf(p).length + f.pend.length >= MAXF) bad.push(x.name + ' (เกิน ' + MAXF + ' ไฟล์)');
+            else f.pend.push(x);
+          });
+          dirty = true; paintFiles();
+          if (bad.length) ask({ title: 'เพิ่มไม่ได้ ' + bad.length + ' ไฟล์', text: bad.join(' · '), ok: 'ตกลง', cancel: false, tone: 'info' });
+        };
+        $('evPick').addEventListener('change', function () { add(this.files); this.value = ''; });
+        $('evCam').addEventListener('change', function () { add(this.files); this.value = ''; });
+        var gr = function () {
+          var t = num($('evTot').value), g = gradeOf(t), bad = t !== '' && (t < 0 || t > 100);
+          $('evTot').classList.toggle('bad', bad);
+          $('evGr').innerHTML = bad ? '<span class="everr">คะแนนรวมต้องอยู่ระหว่าง 0 – 100</span>' : g ? '<span class="evgrade" style="--g:' + GCOL[g] + '">' + t + ' คะแนน → ' + GRADES[g] + '</span>' : '';
+        };
+        $('evTot').addEventListener('input', function () { f.total = num(this.value); dirty = true; gr(); });
+        $('evDD').addEventListener('change', function () { f.doneDate = this.value; dirty = true; });
+        $('evDone').addEventListener('change', function () { f.done = this.checked; dirty = true; if (f.done && !$('evDD').value) { $('evDD').value = d.today; f.doneDate = d.today; } });
+        $('evNote').addEventListener('input', function () { f.note = this.value; dirty = true; });
+        paintFiles(); gr();
+        setTimeout(function () { var a = document.activeElement; if (a && box.contains(a)) a.blur(); }, 60);
+      },
+      check: function () {
+        var t = num($('evTot').value);
+        if (t !== '' && (t < 0 || t > 100)) return 'คะแนนรวมต้องอยู่ระหว่าง 0 – 100';
+        if (f.done && !$('evDD').value) return 'ใส่วันที่ได้รับแบบประเมินคืน';
+        return '';
+      },
+      submit: function () {
+        var ok = $('mOk'), list = f.pend.slice(), i = 0, fails = [];
+        var label = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + t; };
+        var up = function () {
+          if (i >= list.length) return Promise.resolve();
+          var x = list[i++]; label('กำลังอัปโหลดไฟล์ ' + i + ' / ' + list.length + '…');
+          return HRM.prepFile(x).then(function (pp) { return call('hrEvalUpload', state.token, d.year, p.id, pp.name, pp.mime, pp.b64, p.stat); })
+            .then(function (r) { if (!r.ok) throw new Error(r.error); p.ev = Object.assign({}, p.ev || {}, r.ev); f.pend.splice(f.pend.indexOf(x), 1); })
+            .catch(function (e) { fails.push((x.name || 'รูปถ่าย') + ': ' + (e && e.message || 'อัปโหลดไม่ได้')); }).then(up);
+        };
+        return up().then(function () {
+          label('กำลังบันทึกผล…');
+          return call('hrEvalSaveResult', state.token, d.year, p.id, { done: f.done, doneDate: $('evDD').value, total: num($('evTot').value), note: f.note, stat: p.stat });
+        }).then(function (r) {
+          if (!r.ok) return r.error;
+          p.ev = Object.assign({}, p.ev || {}, r.ev); dirty = false;
+          if (fails.length) { draw(); dirty = true; resultDlg(p, f); return 'อัปโหลดไม่สำเร็จ ' + fails.length + ' ไฟล์ — ' + fails.join(' · ') + ' (กดบันทึกผลอีกครั้งเพื่อลองใหม่)'; }
+          closeModal(); draw();
+          toast(r.ev.done ? 'บันทึกผลประเมินเสร็จแล้ว' + (list.length ? ' · แนบไฟล์ ' + list.length + ' ไฟล์' : '') : 'บันทึกแล้ว (ยังไม่เสร็จ)');
         });
       }
     });
@@ -231,8 +347,8 @@
       + '<tr>' + c('จุดเด่นของผู้รับการประเมิน:', 'lb', ' colspan="2"') + c('', 'in tall', ' colspan="5"') + '</tr>'
       + '<tr>' + c('สิ่งที่ควรพัฒนา / แผนการอบรม:', 'lb', ' colspan="2"') + c('', 'in tall', ' colspan="5"') + '</tr>'
       + '</tbody></table>'
-      + '<div class="evsig">' + [['ผู้รับการประเมิน', p.fullName], ['ผู้ประเมิน', ''], ['ผู้อนุมัติ / HR', d.approver]].map(function (s) {
-        return '<div><span>ลงชื่อ ....................................... ' + s[0] + '</span><span>( ' + (s[1] ? esc(cleanName(s[1])) : '..................................................') + ' )</span><small>วันที่ ' + sigDate + '</small></div>';
+      + '<div class="evsig">' + [['ผู้รับการประเมิน', p.fullName, sigDate], ['ผู้ประเมิน', '', '...... / ...... / ..........'], ['ผู้อนุมัติ / HR', d.approver, sigDate]].map(function (s) {
+        return '<div><span>ลงชื่อ ....................................... ' + s[0] + '</span><span>( ' + (s[1] ? esc(cleanName(s[1])) : '..................................................') + ' )</span><small>วันที่ ' + s[2] + '</small></div>';
       }).join('') + '</div></div>';
   }
   function criteriaHtml() {
@@ -296,11 +412,11 @@
   E.exportData = function () {
     if (!E.data) return null;
     var rows = [['ลำดับ', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'รหัส', 'ตำแหน่ง', 'แผนก / ฝ่าย', 'วันที่เริ่มงาน', 'อายุงาน', 'ลาป่วย (วัน)', 'ลากิจ (วัน)', 'ลาพักร้อน (วัน)', 'ขาดงาน (วัน)', 'มาสาย (ครั้ง)',
-      'ส่วนที่ 1 (20)', 'ส่วนที่ 3 (20)', 'รวมส่วน HR (40)']];
+      'ส่วนที่ 1 (20)', 'ส่วนที่ 3 (20)', 'รวมส่วน HR (40)', 'ประเมินเสร็จแล้ว', 'วันที่ได้รับคืน', 'คะแนนรวม (100)', 'เกรด', 'ไฟล์สแกน (ไฟล์)', 'หมายเหตุ']];
     E.data.people.forEach(function (p, i) {
       var ev = p.ev || {}, sc = score(p, ev), t = sc.ten;
       rows.push([i + 1, p.fullName, p.nickname || '', p.code || '', p.position || '', p.group || '', thLong(p.startDate), t ? t.y + ' ปี ' + t.m + ' เดือน' : '',
-        val(p, ev, 'sick'), val(p, ev, 'personal'), val(p, ev, 'vacation'), val(p, ev, 'absent'), val(p, ev, 'late'), sc.p1, sc.p3, sc.hr]);
+        val(p, ev, 'sick'), val(p, ev, 'personal'), val(p, ev, 'vacation'), val(p, ev, 'absent'), val(p, ev, 'late'), sc.p1, sc.p3, sc.hr, ev.done ? 'เสร็จแล้ว' : 'รอผล', ev.done ? thLong(ev.doneDate) : '', ev.total == null ? '' : ev.total, ev.grade ? GRADES[ev.grade] : '', filesOf(p).length, ev.note || '']);
     });
     return { sheets: [{ name: 'ประเมินผลงาน ' + (+E.data.year + 543), rows: rows }] };
   };
@@ -315,7 +431,12 @@
     '.evrow{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:10px 12px}',
     '.evrow .hph{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#eef2ff;color:#3730a3;font-weight:700}',
     '.evm{flex:1;min-width:0;display:grid;gap:2px}.evm b{font-size:15px}.evm small{color:#475569;font-size:13px}.evr{display:grid;gap:6px;justify-items:end;flex:none}.evbtns{display:flex;gap:6px}',
-    '.evst{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}.evst.ok{background:#f0fdf4;color:#15803d}.evst.bad{background:#fef2f2;color:#b91c1c}.evedt{color:#1d4ed8;font-weight:600}',
+    '.evst{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}.evst.ok{--g:#15803d;background:color-mix(in srgb,var(--g) 14%,#fff);color:var(--g)}.evst.wait{background:#fff7ed;color:#c2410c}.evst.bad{background:#fef2f2;color:#b91c1c}',
+    '.evrow.done{border-color:#bbf7d0;background:#f7fef9}.evfl{color:#1d4ed8!important}.evresb{min-height:40px}',
+    '.evfile{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed #e2e8f0;flex-wrap:wrap}.evfile a,.evfile .evfn{flex:1 1 160px;min-width:0;word-break:break-all;font-weight:600}.evfile small{color:#64748b;font-size:12.5px}.evfile.new{background:#eff6ff;border-radius:8px;padding:8px}',
+    '.evfi{flex:none;font-size:11px;font-weight:700;background:#1e3a5f;color:#fff;border-radius:6px;padding:2px 6px}.evdel{min-height:40px}.evnofile{color:#64748b;font-size:14px;padding:8px 0}',
+    '.evup{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.evupb{min-height:44px;display:inline-flex;align-items:center;cursor:pointer}.evck{display:flex;gap:8px;align-items:center;font-size:15px;margin-bottom:10px;min-height:44px}.evck input{width:22px;height:22px}',
+    '.evrg{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media (max-width:640px){.evrg{grid-template-columns:1fr}}.evgr{margin:6px 0 8px}.evgrade{display:inline-block;background:color-mix(in srgb,var(--g) 14%,#fff);color:var(--g);border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px}#evTot.bad{border-color:#dc2626;background:#fef2f2}.evedt{color:#1d4ed8;font-weight:600}',
     '.evparts{font-size:13.5px;line-height:1.9}.evpt{display:inline-block;border-radius:999px;padding:1px 10px;font-weight:700;font-size:12.5px;margin-right:4px}.evpt.hr{background:#dcfce7;color:#166534}.evpt.sup{background:#fef3c7;color:#92400e}',
     '@media (max-width:640px){.evrow{flex-wrap:wrap}.evr{width:100%;justify-items:stretch}.evbtns .btn{flex:1;min-height:44px}.evst{justify-self:start}}',
     '.evdlg{display:grid;gap:14px}.evsec{border:1px solid #e2e8f0;border-radius:12px;padding:12px}.evsec h4{margin:0 0 8px;color:#1e3a5f}.evsec h4 small{color:#64748b;font-weight:400}',
