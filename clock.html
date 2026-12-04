@@ -173,7 +173,7 @@
   .holi { width: 100%; border-radius: 14px; display: block; border: 1px solid #e2e8f0; }
   .nxt { display: flex; gap: 12px; align-items: center; } .nxt .dbx { background: #fee2e2; color: #b91c1c; }
   .kv { display: grid; grid-template-columns: 112px 1fr; gap: 8px 10px; font-size: 15px; } .kv dt { color: #64748b; } .kv dd { margin: 0; font-weight: 600; }
-  .mehd { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 4px 0 6px; } .mehd .av { width: 76px; height: 76px; font-size: 30px; background: #e0e7ff; color: #1d2a8a; } .mehd b { font-size: 19px; } .mehd span { font-size: 14px; color: #475569; }
+  .mehd { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 4px 0 6px; } .mehd .av { width: 76px; height: 76px; font-size: 30px; background: #e0e7ff; color: #1d2a8a; } .mehd .av.ph { width: 96px; height: 96px; overflow: hidden; padding: 0; border: 3px solid #fff; box-shadow: 0 2px 10px rgba(15,23,42,.18); } .mehd .av.ph img { width: 100%; height: 100%; object-fit: cover; display: block; } .mehd b { font-size: 19px; } .mehd span { font-size: 14px; color: #475569; }
   .empty { text-align: center; color: #64748b; padding: 18px 8px; font-size: 14.5px; }
 </style>
 </head>
@@ -433,7 +433,7 @@
       + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
       + (note || '')
       + '<div class="sheet">' + '<div class="tdh"><b>ลงเวลาวันนี้</b></div>' + phStrip(r)
-      + '<div class="tdh"><b>เมนู</b></div><div class="tiles">' + tile('leave', 'c1', 'สิทธิ์การลา') + tile('hist', 'c2', 'ประวัติการลงเวลา') + tile('hol', 'c3', 'ปฏิทินวันหยุด') + tile('me', 'c4', 'ประวัติของฉัน') + '</div>'
+      + '<div class="tdh"><b>เมนู</b></div><div class="tiles">' + tile('leave', 'c1', 'สิทธิ์การลา') + tile('hist', 'c2', 'ประวัติการลงเวลา') + tile('hol', 'c3', 'ปฏิทินวันหยุด') + tile('me', 'c4', 'ข้อมูลของฉัน') + '</div>'
       + '</div></div>' + navHtml('home'));
     bindNav();
     Array.prototype.forEach.call(document.querySelectorAll('button[data-ph]'), function (b) { b.onclick = function () { showPhoto(b.getAttribute('data-ph')); }; });
@@ -525,8 +525,7 @@
         return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
       }).join('');
       $('hOut').innerHTML = '<div class="card"><div class="sumg"><div><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div><b class="' + (late ? 't-bad' : '') + '">' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><div><b class="' + (early ? 't-bad' : '') + '">' + early + '</b><span>ออกก่อน (ครั้ง)</span></div></div></div>'
-        + '<div class="card">' + (rows || '<div class="empty">ยังไม่มีการลงเวลาในเดือนนี้</div>') + '</div>'
-        + '<div class="hint">เวลาสีเขียว = ตรงเวลา · สีแดง = สาย / ออกก่อน · ข้อมูลไม่ตรง แจ้งฝ่ายบุคคล</div>';
+        + '<div class="card">' + (rows || '<div class="empty">ยังไม่มีการลงเวลาในเดือนนี้</div>') + '</div>';
     };
     if (c) draw(c);
     var load = function () {
@@ -558,20 +557,20 @@
     };
   }
 
-  // ---------- ประวัติของฉัน (ข้อมูลพนักงาน) ----------
+  // ---------- ข้อมูลของฉัน (ข้อมูลพนักงาน + รูปจากทะเบียน, ผู้ใช้ขอ 4/12/69) ----------
   function age(iso) {
     if (!iso) return ''; var p = String(iso).split('-'), s = new Date(+p[0], +p[1] - 1, +p[2]), n = new Date(), m = (n.getFullYear() - s.getFullYear()) * 12 + n.getMonth() - s.getMonth() - (n.getDate() < s.getDate() ? 1 : 0);
     if (m < 0) return ''; var y = Math.floor(m / 12); m = m % 12; return (y ? y + ' ปี ' : '') + (m || !y ? m + ' เดือน' : '');
   }
   function vMe() {
     var e = S.d.emp, c = lsGet('clk_me');
-    subShell('me', 'ประวัติของฉัน', 'ข้อมูลพนักงานในระบบฝ่ายบุคคล', '<div id="meOut"></div>');
+    subShell('me', 'ข้อมูลของฉัน', 'ข้อมูลพนักงานในระบบฝ่ายบุคคล', '<div id="meOut"></div>');
     var draw = function (x) {
       if (S.view !== 'me' || !$('meOut')) return;
       var p = (x && x.emp) || {}, f = (x && x.face) || {};
       var kv = [['ชื่อ - สกุล', e.name], ['ชื่อเล่น', e.nick], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['รหัสพนักงาน', p.code], ['ประเภท', p.empType], ['วันเริ่มงาน', p.startDate ? thDay(p.startDate) : ''], ['อายุงาน', age(p.startDate)], ['สัญชาติ', p.nationality]]
         .filter(function (k) { return k[1]; }).map(function (k) { return '<dt>' + k[0] + '</dt><dd>' + esc(k[1]) + '</dd>'; }).join('');
-      $('meOut').innerHTML = '<div class="card"><div class="mehd"><div class="av">' + esc((e.nick || e.name || '?').charAt(0)) + '</div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div>'
+      $('meOut').innerHTML = '<div class="card"><div class="mehd"><div class="av' + (x && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.photo || '') ? ' ph"><img src="' + x.photo + '" alt="รูปของ ' + esc(e.nick || e.name || '') + '">' : '">' + esc((e.nick || e.name || '?').charAt(0))) + '</div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div>'
         + '<div class="card"><h3>ข้อมูลพนักงาน</h3><dl class="kv">' + kv + '</dl>' + (x ? '' : '<div class="hint" style="margin-top:8px">กำลังโหลดข้อมูลเพิ่ม…</div>') + '</div>'
         + '<div class="card"><h3>ใบหน้าที่ใช้ลงเวลา</h3><dl class="kv"><dt>ลงทะเบียนเมื่อ</dt><dd>' + esc(f.at ? thDay(f.at.slice(0, 10)) + (f.at.length > 10 ? ' ' + f.at.slice(11, 16) + ' น.' : '') : '—') + '</dd>' + (f.lineName ? '<dt>บัญชี LINE</dt><dd>' + esc(f.lineName) + '</dd>' : '') + '</dl>'
         + '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button></div>'

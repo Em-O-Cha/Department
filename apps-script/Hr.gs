@@ -421,6 +421,7 @@ function hrUploadFile(token, ownerType, ownerId, fileName, mimeType, base64, thu
       if (old) try { DriveApp.getFileById(old.id).setTrashed(true); } catch (e) {}
       row.photo = JSON.stringify(rec);
       if (typeof thumb === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(thumb) && thumb.length < 48000) row.photoThumb = thumb;
+      try { hrcBump_('HRC_VER'); } catch (e) {}   // หน้า "ข้อมูลของฉัน" ในหน้าลงเวลาจำรูปไว้ → เปลี่ยนรูปแล้วต้องขึ้นรูปใหม่
     } else {
       var files = purParseFiles_(row.files); files.push(rec); row.files = JSON.stringify(files);
     }

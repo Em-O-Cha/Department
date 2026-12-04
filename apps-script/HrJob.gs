@@ -47,6 +47,7 @@ function hrSaveJob(token, j) {
     else if (hrjThumb_(j.photoThumb)) rec.photoThumb = j.photoThumb;
     rec.updatedAt = now;
     purWrite_(ss, 'hr_jobs', rec);
+    try { hrcBump_('HRC_VER'); } catch (e) {}   // หน้าลงเวลาจำชื่อ / รูปไว้ → ต้องเป็นค่าใหม่
     purLogWrite_(ss, row ? 'แก้ข้อมูลพนักงาน Job' : 'เพิ่มพนักงาน Job', 'hr_jobs', rec.id, rec.name);
     return { ok: true, job: hrjOut_(rec) };
   });

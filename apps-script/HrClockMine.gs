@@ -46,6 +46,19 @@ function hrClockMyTime(idToken, ym) {
 }
 
 // ข้อมูลพนักงานของตัวเอง (เฉพาะข้อมูลทั่วไป ไม่ส่งเลขบัตร / ที่อยู่ / เงินเดือน)
+// รูปพนักงาน (รูปย่อในทะเบียน) สำหรับหน้า "ข้อมูลของฉัน" (ผู้ใช้ขอ 4/12/69) · รูปอยู่ในชีตเท่านั้น (ไม่อยู่ในฐานข้อมูลสำเนา) → อ่านชีตครั้งเดียวแล้วจำไว้ 6 ชม.
+// HRC_VER เปลี่ยนเมื่อแก้ทะเบียนพนักงาน (hrSaveEmp) → รูปใหม่ขึ้นเอง
+function hrcMyThumb_(b, empId) {
+  var C = CacheService.getScriptCache(), k = 'HRCPH_' + empId + '_' + hrcVer_('HRC_VER'), hit = C.get(k);
+  if (hit != null) return hit === '-' ? '' : hit;
+  var t = '';
+  try {
+    var e = hrPeople_(b.ss).filter(function (x) { return x.id === empId; })[0];
+    if (e && /^data:image\//.test(String(e.photoThumb))) t = String(e.photoThumb);
+  } catch (e2) { return ''; }
+  try { C.put(k, t || '-', 21600); } catch (e3) {}
+  return t;
+}
 function hrClockMe(idToken) {
   try {
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
@@ -53,7 +66,7 @@ function hrClockMe(idToken) {
     var rb = b.rb(), e = hrById_(purRead_(rb, 'hr_emps'), me.empId) || {};
     var f = purRead_(rb, 'hr_faces').filter(function (x) { return x.lineUserId === u.id; })[0] || {};
     var at = f.enrolledAt || me.enrolledAt || ''; if (at instanceof Date) at = Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm'); at = String(at);
-    return { ok: true,
+    return { ok: true, photo: hrcMyThumb_(b, me.empId),
       emp: { code: e.code || '', startDate: purDate_(e.startDate) || '', empType: e.empType || '', nationality: e.nationality || '' },
       face: { at: at, lineName: f.lineName || '' } };
   } catch (e2) { var msg = String(e2.message || e2); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดข้อมูลไม่ได้ — ลองใหม่อีกครั้ง' }; }
