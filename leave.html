@@ -108,7 +108,7 @@
   .dconf { background: #eef2ff; color: #1f2c8f; border-radius: 12px; padding: 8px 12px; }
   .modes { background: #eef1f6; border-radius: 16px; padding: 4px; gap: 4px; }
   .rlab { margin-top: 12px; }
-  .rmodes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 2px; }
+  .rmodes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 2px; } .rmodes.by { grid-template-columns: repeat(2, 1fr); margin-bottom: 10px; } .rmodes.by .rm span { white-space: normal; }
   .rm { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; margin: 0 !important; padding: 8px 6px; border: 2px solid #e2e8f0; border-radius: 14px; background: #fff; font-weight: 600; color: #475569; cursor: pointer; }
   .rm input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; accent-color: #1f2c8f; }
   .rm span { font-size: 15px; line-height: 1.25; white-space: nowrap; } .rm.on { border-color: #1f2c8f; background: #eef2ff; color: #1f2c8f; }
@@ -316,7 +316,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       + (F.from ? '<div class="dconf">📅 ' + dmy(F.from) + (F.to && F.to !== F.from ? ' – ' + dmy(F.to) : '') + (F.mode === 'hours' ? (hm ? ' · ' + r2(hm / 60) + ' ' + t('hrs') : '') : F.mode === 'half' ? ' · ' + t('mHalf') : ri.n ? ' · ' + ri.n + ' ' + t('days') : '') + '</div>' : '')
       + (F.type === 'birthday' ? bdHtml(e, F) : '')
       // ใครกรอกใบลานี้ (ผู้ใช้ขอ 20/11/69): กรอกเอง = ชื่อคนนั้น · หัวหน้ากรอกให้ = เลือกชื่อหัวหน้า (จำไว้ในเครื่อง)
-      + '<label>' + t('by') + ' *</label><div class="modes by">' + [['self', t('bySelf')], ['sup', t('bySup')]].map(function (m) { return '<button type="button" data-by="' + m[0] + '"' + (F.by === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>'; }).join('') + '</div>'
+      + '<label class="rlab">' + t('by') + ' *</label><div class="rmodes by" role="radiogroup" aria-label="' + esc(t('by')) + '">' + [['self', t('bySelf')], ['sup', t('bySup')]].map(function (m) { return '<label class="rm' + (F.by === m[0] ? ' on' : '') + '"><input type="radio" name="fBy" value="' + m[0] + '"' + (F.by === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>'
       + (F.by === 'self' ? '<div class="byme">' + t('byName') + ': <b>' + esc(e.nick ? e.nick + ' (' + e.name + ')' : e.name) + '</b></div>' : '')
       + (F.by === 'sup' ? '<select id="fSup" class="sup"><option value="">' + esc(t('supPh')) + '</option>' + sups.map(function (x) { return '<option value="' + esc(x.id) + '"' + (F.sup === x.id ? ' selected' : '') + '>' + esc((x.nick ? x.nick + ' · ' : '') + x.name + (x.position ? ' (' + x.position + ')' : '')) + '</option>'; }).join('') + '</select>' : '')
       + '<label for="fReason"' + (F.type === 'other' ? ' style="color:#b91c1c"' : '') + '>' + (F.type === 'other' ? t('reasonReq') + ' *' : t('reason')) + '</label><textarea id="fReason" rows="2"' + (F.type === 'other' ? ' required aria-required="true" style="border-color:#dc2626"' : '') + ' placeholder="' + esc(t('reasonPh')) + '">' + esc(F.reason) + '</textarea>'
@@ -336,7 +336,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     if ($('fTT')) $('fTT').addEventListener('change', function () { F.tt = $('fTT').value; formView(); });
     $('fReason').addEventListener('input', function () { F.reason = $('fReason').value; });
     if ($('fSup')) $('fSup').addEventListener('change', function () { F.sup = $('fSup').value; set('sup', F.sup); });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-by]'), function (b) { b.addEventListener('click', function () { F.by = b.getAttribute('data-by'); set('by', F.by); formView(); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=fBy]'), function (b) { b.addEventListener('change', function () { F.by = b.value; set('by', F.by); formView(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-pick') === 'cam'); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-rm]'), function (im) { im.addEventListener('click', function () { F.files.splice(+im.getAttribute('data-rm'), 1); formView(); }); });
     $('send').addEventListener('click', submit);
@@ -413,7 +413,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     if (!F.from) return fail(t('needDate'), '#fFrom');
     var hours = F.mode === 'hours' && F.from === (F.to || F.from);
     if (hours && !hourMins(F)) return fail(t('needTime'), '#fTF');
-    if (!F.by) return fail(t('needBy'), '.modes.by');
+    if (!F.by) return fail(t('needBy'), '.rmodes.by');
     if (F.by === 'sup' && !F.sup) return fail(t('needSup'), '#fSup');
     if (F.type === 'other' && !String(F.reason || '').trim()) return fail(t('needReason'), '#fReason');   // ลาอื่น ๆ ต้องมีเหตุผล (ผู้ใช้ขอ 27/11/69)
     if (F.type === 'birthday') { var bc = bdCheck(me(), F); if (bc && bc.err) return fail(bc.err, '.bdbox'); }
