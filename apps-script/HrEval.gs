@@ -1,17 +1,14 @@
 // ==================== แบบฟอร์มประเมินผลการปฏิบัติงานประจำปี (ฝ่ายบุคคล) ====================
 // ผู้ใช้ขอ 4/12/69 พร้อมไฟล์ Excel "แบบฟอร์มประเมิน" (2 แท็บ: แบบฟอร์มประเมิน / เกณฑ์การให้คะแนน)
 // รอบประเมิน = 1 ม.ค. – 15 ธ.ค. ของปีนั้น · วันที่ประเมิน / วันที่ลงชื่อ = 15 ธ.ค. ทุกปี
-// ผู้ประเมิน = พนักงานคนนั้นเอง · ผู้อนุมัติ / HR = ตั้งค่า evalApprover (ค่าเริ่มต้นอยู่ใน HrEvalPeople.gs ที่ไม่คัดลอกไป repo สาธารณะ)
-// ส่วนที่ 1 (20) คำนวณจากใบลาที่อนุมัติ (8 ชม. = 1 วัน) + มาสาย (ครั้ง) · HR แก้ตัวเลขได้ (ช่องว่าง = ใช้ค่าจากระบบ)
-// ส่วนที่ 2 (60) ให้คะแนน 1–5 ทั้ง 6 ข้อ × 2 (สูตรในไฟล์ =E/10*10 รวมได้แค่ 30 แต่หมายเหตุเขียน "(คะแนนรวม ÷ 30) × 60" → ใช้ × 2)
-// ส่วนที่ 3 (20) คะแนนตามช่วงอายุงาน (DATEDIF ปีเต็ม ณ วันที่ประเมิน): < 1 ปี ไม่เกิน 15 · 1–3 ปี ไม่เกิน 18 · > 3 ปี ไม่เกิน 20
+// ผู้ใช้แก้ 4/12/69: ผู้ประเมิน = หัวหน้างาน (แบบฟอร์มเว้นว่างให้เขียนชื่อเอง) · ผู้อนุมัติ / HR = ตั้งค่า evalApprover (ค่าเริ่มต้นอยู่ใน HrEvalPeople.gs ที่ไม่คัดลอกไป repo สาธารณะ)
+// ส่วนที่ 1 (20) คำนวณตามเกณฑ์จากใบลาที่อนุมัติ (8 ชม. = 1 วัน) + มาสาย (ครั้ง) · HR แก้ตัวเลขได้ (ช่องว่าง = ใช้ค่าจากระบบ)
+// ส่วนที่ 2 (60) และส่วนที่ 4 (สรุป / เกรด / ข้อเสนอแนะ) = หัวหน้างานเขียนในกระดาษ → ระบบไม่เก็บ
+// ส่วนที่ 3 (20) ให้คะแนนเต็มของช่วงอายุงานอัตโนมัติ (DATEDIF ปีเต็ม ณ วันที่ประเมิน): < 1 ปี 15 · 1–3 ปี 18 · > 3 ปี 20
 var HREV_TABLE_ = { tab: 'ประเมินผลงานประจำปี', cols: [
   ['id', 'รหัส'], ['year', 'ปี (ค.ศ.)'], ['empId', 'รหัสพนักงานในระบบ'], ['name', 'ชื่อ-นามสกุล'],
   ['sick', 'ลาป่วย (วัน) แก้เอง'], ['personal', 'ลากิจ (วัน) แก้เอง'], ['vacation', 'ลาพักร้อน (วัน) แก้เอง'], ['absent', 'ขาดงาน (วัน) แก้เอง'], ['late', 'มาสาย (ครั้ง) แก้เอง'],
-  ['s1', 'คุณภาพของงาน (1-5)'], ['s2', 'ปริมาณงานและความรวดเร็ว (1-5)'], ['s3', 'ความรู้ความสามารถในงาน (1-5)'], ['s4', 'ความรับผิดชอบและวินัย (1-5)'], ['s5', 'การทำงานร่วมกับผู้อื่น (1-5)'], ['s6', 'ความคิดริเริ่มและพัฒนาตนเอง (1-5)'],
-  ['c1', 'ความคิดเห็น ข้อ 1'], ['c2', 'ความคิดเห็น ข้อ 2'], ['c3', 'ความคิดเห็น ข้อ 3'], ['c4', 'ความคิดเห็น ข้อ 4'], ['c5', 'ความคิดเห็น ข้อ 5'], ['c6', 'ความคิดเห็น ข้อ 6'],
-  ['p3', 'คะแนนส่วนที่ 3 (อายุงาน)'], ['strong', 'จุดเด่น'], ['improve', 'สิ่งที่ควรพัฒนา / แผนการอบรม'],
-  ['p1', 'คะแนนส่วนที่ 1'], ['p2', 'คะแนนส่วนที่ 2'], ['total', 'คะแนนรวม'], ['grade', 'เกรด'], ['updatedAt', 'แก้ไขเมื่อ']] };
+  ['p1', 'คะแนนส่วนที่ 1'], ['p3', 'คะแนนส่วนที่ 3 (อายุงาน)'], ['hr', 'คะแนนส่วน HR (1+3)'], ['updatedAt', 'แก้ไขเมื่อ']] };
 var HREV_DAY_H_ = 8;   // 8 ชม. = 1 วัน (เหมือนรายงานสรุปการลาประจำปี)
 var HREV_OVR_ = ['sick', 'personal', 'vacation', 'absent', 'late'];
 function hrevPrep_() { PUR_TABLES_.hr_evals = HREV_TABLE_; hrlsPrep_(); }
@@ -29,18 +26,14 @@ function hrevTenure_(start, at) {
   return { y: Math.floor(m / 12), m: m % 12 };
 }
 function hrevNum_(v) { if (v === '' || v == null) return ''; var n = Number(String(v).replace(/,/g, '')); return isFinite(n) ? n : ''; }
-// คะแนนตามไฟล์ (ใช้ทั้งตอนบันทึกและหน้าเว็บ)
+// คะแนนส่วนของ HR ตามเกณฑ์ (ส่วนที่ 1 + 3)
+function hrevMax3_(ten) { return !ten ? '' : ten.y < 1 ? 15 : ten.y <= 3 ? 18 : 20; }
 function hrevScore_(st, ev, ten) {
   var v = function (k) { return ev[k] !== '' && ev[k] != null ? Number(ev[k]) : Number(st[k]) || 0; };
   var sp = v('sick') + v('personal'), ab = v('absent'), lt = v('late');
   var p1 = ab === 0 && lt === 0 && sp <= 3 ? 20 : ab === 0 && lt <= 2 && sp <= 6 ? 15 : ab <= 1 && lt <= 5 && sp <= 10 ? 10 : 5;
-  var s = [1, 2, 3, 4, 5, 6].map(function (i) { return Number(ev['s' + i]) || 0; }), done2 = s.every(function (x) { return x >= 1 && x <= 5; });
-  var p2 = done2 ? s.reduce(function (a, b) { return a + b; }, 0) * 2 : '';
-  var max3 = !ten ? 0 : ten.y < 1 ? 15 : ten.y <= 3 ? 18 : 20;
-  var p3 = ev.p3 === '' || ev.p3 == null ? '' : Math.min(max3, Math.max(0, Number(ev.p3) || 0));
-  var total = p2 !== '' && p3 !== '' ? p1 + p2 + p3 : '';
-  var grade = total === '' ? '' : total >= 90 ? 'A' : total >= 80 ? 'B' : total >= 70 ? 'C' : total >= 60 ? 'D' : 'E';
-  return { p1: p1, p2: p2, p3: p3, max3: max3, total: total, grade: grade };
+  var p3 = hrevMax3_(ten);
+  return { p1: p1, p3: p3, hr: p3 === '' ? '' : p1 + p3 };
 }
 
 // API: ข้อมูลประเมินทั้งปี (พนักงานที่ทำงานอยู่ ณ วันที่ประเมิน)
@@ -69,7 +62,7 @@ function hrEvalLoad(token, year) {
     var s = stat[e.id], o = { sick: r2(s.sick / HREV_DAY_H_), personal: r2(s.personal / HREV_DAY_H_), vacation: r2(s.vacation / HREV_DAY_H_), absent: r2(s.absent / HREV_DAY_H_), late: s.late, lateMin: s.lateMin };
     var q = {}; ['sick', 'personal', 'vacation'].forEach(function (k) { var h = hrQuota_(st, e, k, year, at < today ? at : today); q[k] = h == null ? '' : r2(h / HREV_DAY_H_); });
     var ev = evals[e.id] || null, x = {};
-    if (ev) { x = { id: ev.id }; HREV_OVR_.concat(['s1', 's2', 's3', 's4', 's5', 's6', 'p3']).forEach(function (k) { x[k] = hrevNum_(ev[k]); }); ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'strong', 'improve', 'updatedAt'].forEach(function (k) { x[k] = String(ev[k] || ''); }); }
+    if (ev) { x = { id: ev.id, updatedAt: String(ev.updatedAt || '') }; HREV_OVR_.forEach(function (k) { x[k] = hrevNum_(ev[k]); }); }
     return { id: e.id, seq: e.seq, code: e.code, fullName: e.fullName, nickname: e.nickname, position: e.position, group: e.group, building: e.building, startDate: e.startDate,
       stat: o, quota: q, fileLate: fileLate[e.id] || 0, ev: ev ? x : null };
   });
@@ -90,20 +83,12 @@ function hrEvalSave(token, year, empId, rec) {
       if (n !== '' && (n < 0 || n > 366)) return { ok: false, error: 'ตัวเลขวันลา / มาสายต้องอยู่ระหว่าง 0 – 366' };
       o[HREV_OVR_[k]] = n;
     }
-    for (var i = 1; i <= 6; i++) {
-      var s = hrevNum_(rec['s' + i]);
-      if (s !== '' && !(s >= 1 && s <= 5 && Math.round(s) === s)) return { ok: false, error: 'คะแนนส่วนที่ 2 ต้องเป็นจำนวนเต็ม 1 – 5' };
-      o['s' + i] = s; o['c' + i] = hrText_(rec['c' + i], 300);
-    }
-    var ten = hrevTenure_(e.startDate, hrevDate_(year)), max3 = !ten ? 0 : ten.y < 1 ? 15 : ten.y <= 3 ? 18 : 20, p3 = hrevNum_(rec.p3);
-    if (p3 !== '' && (p3 < 0 || p3 > max3)) return { ok: false, error: 'คะแนนส่วนที่ 3 ต้องอยู่ระหว่าง 0 – ' + max3 + ' (ตามช่วงอายุงาน)' };
-    o.p3 = p3; o.strong = hrText_(rec.strong, 600); o.improve = hrText_(rec.improve, 600);
-    var sc = hrevScore_(rec.stat || {}, o, ten);
-    o.p1 = sc.p1; o.p2 = sc.p2; o.total = sc.total; o.grade = sc.grade;
+    var sc = hrevScore_(rec.stat || {}, o, hrevTenure_(e.startDate, hrevDate_(year)));
+    o.p1 = sc.p1; o.p3 = sc.p3; o.hr = sc.hr;
     if (old) o._row = old._row;
     purWrite_(ss, 'hr_evals', o);
-    purLogWrite_(ss, old ? 'แก้แบบประเมินผลงาน' : 'บันทึกแบบประเมินผลงาน', 'hr_evals', id, e.fullName + ' · ปี ' + (+year + 543) + (sc.total !== '' ? ' · ' + sc.total + ' คะแนน เกรด ' + sc.grade : ''));
-    return { ok: true, id: id, total: sc.total, grade: sc.grade };
+    purLogWrite_(ss, old ? 'แก้ตัวเลขวันลา (แบบประเมิน)' : 'บันทึกตัวเลขวันลา (แบบประเมิน)', 'hr_evals', id, e.fullName + ' · ปี ' + (+year + 543) + ' · ส่วนที่ 1 = ' + sc.p1 + (sc.hr !== '' ? ' · ส่วน HR ' + sc.hr + ' / 40' : ''));
+    return { ok: true, id: id, p1: sc.p1, p3: sc.p3, hr: sc.hr };
   });
 }
 // API: ชื่อผู้อนุมัติ / HR ที่พิมพ์ในแบบฟอร์ม
