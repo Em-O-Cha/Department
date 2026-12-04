@@ -299,12 +299,6 @@
     // ลงชื่อ
     V('A43', '( ' + cleanName(p.fullName) + ' )'); V('C43', '( .................................................. )'); V('F43', '( ' + (d.approver ? cleanName(d.approver) : '..................................................') + ' )');
     V('A44', 'วันที่ 15 / 12 / ' + by); V('C44', 'วันที่ ........ / ........ / ............'); V('F44', 'วันที่ 15 / 12 / ' + by);
-    // วันที่ได้รับแบบประเมินคืน (HR)
-    var lab = ws.getCell('A46'), box = ws.getCell('C46');
-    ws.mergeCells('A46:B46'); ws.mergeCells('C46:D46');
-    lab.value = 'วันที่ HR ได้รับแบบประเมินคืน:'; lab.style = JSON.parse(JSON.stringify(ws.getCell('A9').style));
-    box.value = isDone(p) ? xDate(ev.doneDate) : null; box.style = JSON.parse(JSON.stringify(ws.getCell('C7').style));
-    ws.getRow(46).height = ws.getRow(9).height || 20;
     ws.views = [{ state: 'normal', zoomScale: 85, activeCell: 'E22', showGridLines: true }];
     // ค่าที่คำนวณไว้ในไฟล์ (cached) ต้องตรงกับคนนี้ — โปรแกรมดูไฟล์บางตัว (มือถือ / พรีวิว) ไม่คำนวณสูตรใหม่ จะโชว์ค่านี้
     ws.eachRow({ includeEmpty: false }, function (row) { row.eachCell({ includeEmpty: false }, function (c) {
