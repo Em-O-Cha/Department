@@ -179,10 +179,12 @@
   html, body { background: #141d63; }
   .wrap, .hm, .sv { background: linear-gradient(180deg, #141d63 0%, #1f2c8f 34%, #2f42c4 62%, #3a50d6 100%) fixed; }
   .hm { background-attachment: scroll; }
-  .sheet { background: rgba(255,255,255,.08); }
+  .sheet { background: #c7d2fe; box-shadow: 0 -10px 30px rgba(6,10,50,.25); }   /* ฟ้าอ่อน แยกจากส่วนบน (ผู้ใช้เลือก 4/12/69) */
+  .lvc .big .d8 { font-size: 14px; color: #64748b; font-weight: 400; }
   .svh { background: transparent; border-radius: 0; padding-bottom: 6px; }
   .sheet > .tdh b, .svb > .tdh b { color: #fff; } .sheet > .tdh span, .svb > .tdh span { color: #c7d2fe; }
-  .svb .hint, #vMain > .hint, .sheet > .hint { color: #dbe2ff; } .svb .hint.wait { color: #fde68a; } .svb .card .hint { color: #475569; }
+  .sheet > .tdh b { color: #1d2a8a; } .sheet > .tdh span { color: #334155; }
+  .svb .hint, #vMain > .hint { color: #dbe2ff; } .sheet > .hint { color: #1e293b; } .svb .hint.wait { color: #fde68a; } .svb .card .hint { color: #475569; }
   .done { background: #fff; margin: calc(16px + env(safe-area-inset-top)) 14px 16px; border-radius: 24px; box-shadow: 0 10px 30px rgba(8,12,60,.35); }
   .top { background: transparent; border-radius: 0; }
   #vMain > .bd { background: #fff; margin: 4px 14px 16px; border-radius: 24px; box-shadow: 0 10px 30px rgba(8,12,60,.35); flex: none; }
@@ -477,24 +479,27 @@
     if (!key) { $('svb').innerHTML = '<div class="msg err"><b>ยังดูวันลาไม่ได้</b>ฝ่ายบุคคลยังไม่ได้เปิดใช้แบบฟอร์มขอลา — แจ้งฝ่ายบุคคล</div>'; return; }
     var draw = function (x) {
       if (S.view !== 'leave' || !$('svb')) return;
-      var b = x.balance || {}, std = (b.sick && b.sick.std) || 10, cards = '';
+      // สิทธิ์การลาแสดงเป็นชั่วโมง (ผู้ใช้ขอ 4/12/69: คิดจาก 8 ชม. ไม่แสดงจำนวนวัน)
+      var b = x.balance || {}, std = (b.sick && b.sick.std) || 10, cards = '', H8 = 8;
+      var hh = function (v) { return fmtN(v || 0) + ' <small>ชม.</small>'; };
+      var dd = function (v) { return window.LV_MODE === 'B' ? ' <span class="d8">(' + fmtN((v || 0) / H8) + ' วัน)</span>' : ''; };
       ['vacation', 'sick', 'personal', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].forEach(function (k) {
         var v = b[k]; if (!v) return;
         var main = ['vacation', 'sick', 'personal', 'birthday'].indexOf(k) >= 0;
         if (!main && !v.used && !v.pending) return;
         var q = v.quota, pct = q ? Math.min(100, Math.round((v.used || 0) / q * 100)) : 0, left = v.left;
-        cards += '<div class="card lvc"><div class="lh"><b>' + LTN[k] + '</b><em>' + (q == null ? 'ไม่จำกัดสิทธิ์' : 'สิทธิ์ ' + fmtN(q / std) + ' วัน') + '</em></div>'
-          + (q == null ? '<div class="big">ใช้ไป ' + fmtN((v.used || 0) / std) + ' <small>วัน</small></div>'
-            : '<div class="big">' + fmtN(left / std) + ' <small>วัน คงเหลือ</small></div><div class="bar' + (left < 0 ? ' over' : left <= std ? ' lo' : '') + '"><i style="width:' + pct + '%"></i></div>')
-          + '<div class="ls">' + (q == null ? '' : 'เหลือ ' + fmtN(left) + ' ชม. · ') + 'ใช้ไป ' + fmtN((v.used || 0) / std) + ' วัน' + (v.pending ? ' · <b style="color:#9a3412">รออนุมัติ ' + fmtN(v.pending / std) + ' วัน</b>' : '') + '</div></div>';
+        cards += '<div class="card lvc"><div class="lh"><b>' + LTN[k] + '</b><em>' + (q == null ? 'ไม่จำกัดสิทธิ์' : 'สิทธิ์ ' + fmtN(q) + ' ชม.' + (window.LV_MODE === 'B' ? ' (' + fmtN(q / H8) + ' วัน)' : '')) + '</em></div>'
+          + (q == null ? '<div class="big">ใช้ไป ' + hh(v.used) + '</div>'
+            : '<div class="big">' + hh(left) + ' <small>คงเหลือ</small>' + dd(left) + '</div><div class="bar' + (left < 0 ? ' over' : left <= H8 ? ' lo' : '') + '"><i style="width:' + pct + '%"></i></div>')
+          + '<div class="ls">ใช้ไป ' + fmtN(v.used || 0) + ' ชม.' + (v.pending ? ' · <b style="color:#9a3412">รออนุมัติ ' + fmtN(v.pending) + ' ชม.</b>' : '') + '</div></div>';
       });
       var rec = (x.recent || []).map(function (l) {
-        var len = l.type === 'late' ? (l.minutes || '') + ' นาที' : l.hours && l.hours < std ? fmtN(l.hours) + ' ชม.' : fmtN(l.days || 1) + ' วัน';
+        var len = l.type === 'late' ? (l.minutes || '') + ' นาที' : l.hours ? fmtN(l.hours) + ' ชม.' : fmtN((l.days || 1) * H8) + ' ชม.';
         return '<div class="row">' + dBox(l.dateFrom) + '<div class="rm"><b>' + esc(LTN[l.type] || l.type) + '</b> · ' + esc(len) + (l.dateTo && l.dateTo !== l.dateFrom ? '<div class="ls" style="font-size:13px;color:#64748b">ถึง ' + esc(thDay(l.dateTo)) + '</div>' : '') + '<div class="st">' + stPill(l.status) + '</div></div></div>';
       }).join('');
       $('svb').innerHTML = btn + '<div class="lvg">' + cards + '</div>'
         + '<div class="card"><h3>คำขอลาล่าสุดของฉัน</h3>' + (rec || '<div class="empty">ยังไม่มีคำขอลา</div>') + '</div>'
-        + '<div class="hint">1 วัน = ' + std + ' ชม. (จันทร์–พฤหัสบดี) · ข้อมูลไม่ตรง แจ้งฝ่ายบุคคล</div>';
+        + '<div class="hint">' + (window.LV_MODE === 'B' ? 'คิด 1 วัน = 8 ชม. · ' : '') + 'ข้อมูลไม่ตรง แจ้งฝ่ายบุคคล</div>';
     };
     if (c && c.emp === S.d.emp.id && c.d) draw(c.d);
     var load = function () {
