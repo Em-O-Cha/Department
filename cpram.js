@@ -376,7 +376,7 @@
         return '<tr><td data-l="รหัสสินค้า"><input data-sp="' + i + '" data-k="code" value="' + esc(r.code) + '" inputmode="numeric" placeholder="เช่น 72400524" aria-label="รหัสสินค้า"></td><td data-l="ชื่อสินค้า"><input data-sp="' + i + '" data-k="name" value="' + esc(r.name) + '" placeholder="ชื่อสินค้า" aria-label="ชื่อสินค้า"></td><td data-l="ชิ้นต่อ 1 ลัง"><input data-sp="' + i + '" data-k="perCase" value="' + esc(r.perCase || '') + '" inputmode="numeric" placeholder="เช่น 200 (ว่าง = หน่วยตามใบ PO)" aria-label="ชิ้นต่อ 1 ลัง"></td><td><button class="icon-btn" data-rmp="' + i + '" aria-label="ลบแถวนี้">' + icon('x', 16) + '</button></td></tr>';
       }).join('') + (cfg.products.length ? '' : '<tr><td colspan="4" class="muted">ยังไม่มี</td></tr>')
       + '</tbody></table></div><button class="btn btn-line btn-sm" id="cpAddP" style="margin-top:8px">+ เพิ่มสินค้า</button></div>'
-      + '<p class="muted cpnote">การตั้งค่านี้ใช้กับใบ PO ที่นำเข้าครั้งต่อไป — รายการที่บันทึกไปแล้วไม่เปลี่ยน</p>'
+      + '<p class="muted cpnote">กดบันทึกแล้ว ระบบเปลี่ยนคลัง / สถานที่ส่งของรายการเดิมที่ตรงกับรหัสให้ด้วย (ชื่อสินค้าใช้กับใบ PO ที่นำเข้าครั้งต่อไป)</p>'
       + '<div class="a7bar"><button class="btn btn-line" id="cpSUndo">ยกเลิกการแก้ไข</button><button class="btn btn-primary" id="cpSSave">' + icon('check', 18) + ' บันทึกการตั้งค่า</button></div>';
     on('input[data-ss]', 'input', function (el) { cfg.ships[+el.getAttribute('data-ss')][el.getAttribute('data-k')] = el.value; el.classList.remove('bad'); });
     on('input[data-sp]', 'input', function (el) { cfg.products[+el.getAttribute('data-sp')][el.getAttribute('data-k')] = el.value; el.classList.remove('bad'); });
@@ -404,7 +404,7 @@
       var btn = this; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> กำลังบันทึก';
       call('cpSaveMap', state.token, JSON.stringify({ full: 1, ships: ships.map(function (r) { return { key: r.key, wh: r.wh, place: r.place }; }), products: prods.map(function (r) { return { code: r.code, name: r.name, perCase: r.perCase || '' }; }) })).then(function (x) {
         if (!x.ok) throw new Error(x.error);
-        C.data.map = x.map; C.set = null; if (C.imp && C.imp.preview) C.imp.stale = 1; C.settingsPage(); toast('บันทึกการตั้งค่าแล้ว');
+        C.data.map = x.map; C.set = null; if (C.imp && C.imp.preview) C.imp.stale = 1; if (x.months) C.data = null; C.settingsPage(); toast(x.months ? 'บันทึกแล้ว · อัปเดตคลัง / สถานที่ส่งของรายการเดิม ' + x.months + ' เดือน' : 'บันทึกการตั้งค่าแล้ว');
       }).catch(function (e) { btn.disabled = false; btn.innerHTML = icon('check', 18) + ' บันทึกการตั้งค่า'; toast(e.message || 'บันทึกไม่สำเร็จ'); });
     });
   };

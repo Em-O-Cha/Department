@@ -93,7 +93,30 @@ function cpMatchProduct_(map, code) { var p = map.products.filter(function (x) {
 function cpMatchShip_(map, shipTo) {
   var t = accNorm_(shipTo), code = (String(shipTo).match(/^\s*(\d+)/) || [])[1] || '';
   if (!t) return null;
-  return map.ships.filter(function (s) { var k = accNorm_(s.key); return /^\d+$/.test(k) ? k === code : t.indexOf(k) >= 0; })[0] || null;
+  // หลายรายการตรงกัน → เลือกที่ตรงที่สุด: รหัสล้วนตรงกัน ก่อน แล้วคำค้นที่ยาวกว่า (ผู้ใช้เจอ 4/12/69: คีย์สั้นที่ตั้งไว้ก่อนชนะคีย์เต็ม)
+  var hits = map.ships.filter(function (s) { var k = accNorm_(s.key); return k && (/^\d+$/.test(k) ? k === code : t.indexOf(k) >= 0); });
+  hits.sort(function (a, b) { var ka = accNorm_(a.key), kb = accNorm_(b.key); return (ka === t ? 0 : 1) - (kb === t ? 0 : 1) || kb.length - ka.length; });
+  return hits[0] || null;
+}
+// ใส่คลัง / สถานที่ส่งตามการตั้งค่าปัจจุบันให้แถวเดิมทุกแถว (ผู้ใช้ขอ 4/12/69: แก้ตั้งค่าแล้วแถวที่นำเข้าก่อนหน้าไม่เปลี่ยน) — คืนเดือนที่เปลี่ยน
+function cpReapplyShips_(ss, map) {
+  var sh = purSheet_(ss, 'cp_lines'), n = sh.getLastRow() - 1; if (n < 1) return [];
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), T = PUR_TABLES_.cp_lines.cols, lab = {};
+  T.forEach(function (c) { lab[c[0]] = c[1]; });
+  var cS = head.indexOf(lab.shipTo), cW = head.indexOf(lab.wh), cP = head.indexOf(lab.place), cD = head.indexOf(lab.deliveryDate);
+  if (cS < 0 || cW < 0 || cP < 0) return [];
+  var data = sh.getRange(2, 1, n, head.length).getValues(), W = [], P = [], months = {}, changed = 0;
+  data.forEach(function (r) {
+    var ship = cpMatchShip_(map, String(r[cS]).replace(/^'/, '')), w = String(r[cW]).replace(/^'/, ''), pl = String(r[cP]).replace(/^'/, '');
+    if (ship && (w !== ship.wh || pl !== ship.place)) {
+      w = ship.wh; pl = ship.place; changed++;
+      var d = r[cD]; d = d instanceof Date ? Utilities.formatDate(d, PUR_TZ_, 'yyyy-MM') : String(d).replace(/^'/, '').slice(0, 7); if (d) months[d] = 1;
+    }
+    W.push(["'" + w]); P.push(["'" + pl]);
+  });
+  if (!changed) return [];
+  sh.getRange(2, cW + 1, n, 1).setValues(W); sh.getRange(2, cP + 1, n, 1).setValues(P);
+  return Object.keys(months);
 }
 
 // รับข้อมูลจากหน้าเว็บ: [{poNo, poDate, shipTo, termDays, page, file, lines:[{lineNo, prNo, itemCode, deliveryDate, qty, unit, price, amount}], totals:{sub, discount, vat, net}}]
@@ -173,7 +196,7 @@ function cpLoad(token) {
   try { ss = cpBook_(main); } catch (e) { err = 'เปิดชีต CP Ram ไม่ได้ — ตรวจว่าแชร์ให้บัญชีระบบเป็นผู้แก้ไขแล้ว'; }
   var lines = [], imports = [], moves = [];
   if (ss) {
-    lines = purRead_(ss, 'cp_lines').map(function (x) { delete x._row; Object.keys(x).forEach(function (k) { if (typeof x[k] === 'string') x[k] = x[k].replace(/^'/, ''); }); x.dueDate = cpDue_(x.deliveryDate) || x.dueDate; return x; });
+    lines = purRead_(ss, 'cp_lines').map(function (x) { delete x._row; Object.keys(x).forEach(function (k) { if (typeof x[k] === 'string') x[k] = x[k].replace(/^'/, ''); }); x.dueDate = cpDue_(x.deliveryDate) || x.dueDate; var sp = cpMatchShip_(map, x.shipTo); if (sp) { x.wh = sp.wh; x.place = sp.place; } return x; });
     moves = purRead_(ss, 'cp_moves').map(function (x) { delete x._row; Object.keys(x).forEach(function (k) { if (typeof x[k] === 'string') x[k] = x[k].replace(/^'/, ''); }); return x; })
       .sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 100);
     imports = purRead_(ss, 'cp_imports').map(function (x) { delete x._row; Object.keys(x).forEach(function (k) { if (typeof x[k] === 'string') x[k] = x[k].replace(/^'/, ''); }); return x; }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 30);
@@ -273,8 +296,10 @@ function cpSaveMap(token, json) {
     var o = { products: products, ships: ships }; if (cfg.full || cpMapFull_(main)) o.full = 1;
     row.value = JSON.stringify(o);
     purWrite_(main, 'acc_settings', row);
-    purLogWrite_(main, 'แก้การจับคู่ CP Ram', 'acc_settings', 'cpramMap', products.length + ' สินค้า · ' + ships.length + ' สถานที่ส่ง');
-    return { ok: true, map: cpMap_(main) };
+    var nm = cpMap_(main), fixed = 0;
+    try { var ss = cpBook_(main); if (ss) { var ms = cpReapplyShips_(ss, nm); fixed = ms.length; if (ms.length) cpRebuildMonths_(ss, ms); } } catch (e) {}
+    purLogWrite_(main, 'แก้การจับคู่ CP Ram', 'acc_settings', 'cpramMap', products.length + ' สินค้า · ' + ships.length + ' สถานที่ส่ง' + (fixed ? ' · อัปเดตแถวเดิม ' + fixed + ' เดือน' : ''));
+    return { ok: true, map: nm, months: fixed };
   });
 }
 // สถานะ (รอส่ง / ส่งสินค้าแล้ว / ยกเลิก) + หมายเหตุ ของรายการ
