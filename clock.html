@@ -145,9 +145,17 @@
   .ti.c1 { background: linear-gradient(135deg, #60a5fa, #2563eb); } .ti.c2 { background: linear-gradient(135deg, #34d399, #059669); } .ti.c3 { background: linear-gradient(135deg, #c4b5fd, #7c3aed); } .ti.c4 { background: linear-gradient(135deg, #fdba74, #ea580c); }
   .sheet .tdh { margin: 4px 2px -4px; }
   /* แถบเมนูล่าง */
-  .bnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(calc(100% - 20px), 460px); z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(255,255,255,.97); border-radius: 26px; padding: 6px; box-shadow: 0 8px 28px rgba(15,23,42,.22); }
-  .bnav button { border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #334155; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 20px; cursor: pointer; padding: 2px; }
-  .bnav button svg { width: 24px; height: 24px; } .bnav button.on { background: #e8ecff; color: #1d2a8a; }
+  .bnav { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(calc(100% - 20px), 460px); z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px; border-radius: 30px; isolation: isolate;
+    background: linear-gradient(135deg, rgba(255,255,255,.58), rgba(255,255,255,.26) 55%, rgba(255,255,255,.40));
+    -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%);
+    border: 1px solid rgba(255,255,255,.65);
+    box-shadow: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 1px rgba(255,255,255,.25), inset 0 0 12px rgba(255,255,255,.18), 0 10px 30px rgba(15,23,42,.28), 0 2px 6px rgba(15,23,42,.12); }
+  .bnav::before { content: ""; position: absolute; inset: 1px 14px auto; height: 45%; border-radius: 30px 30px 18px 18px; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; z-index: -1; }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bnav { background: rgba(255,255,255,.94); } }
+  .bnav button { position: relative; border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #1e293b; text-shadow: 0 1px 0 rgba(255,255,255,.55); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 24px; cursor: pointer; padding: 2px; transition: background .2s, box-shadow .2s, transform .15s; -webkit-tap-highlight-color: transparent; }
+  .bnav button:active { transform: scale(.94); }
+  .bnav button svg { width: 24px; height: 24px; } .bnav button.on { color: #1d2a8a; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.62)); border: 1px solid rgba(255,255,255,.9); box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px rgba(29,42,138,.10), 0 4px 12px rgba(29,42,138,.20); }
+  .bnav button:focus-visible { outline: 2px solid #1d2a8a; outline-offset: 2px; }
   /* หน้าเมนูย่อย */
   .sv { min-height: 100vh; background: #f1f3f9; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .svh { background: linear-gradient(135deg, #141d63, #2f42c4); color: #fff; padding: calc(12px + env(safe-area-inset-top)) 12px 18px; border-radius: 0 0 24px 24px; display: flex; align-items: center; gap: 8px; }
