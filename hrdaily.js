@@ -9,6 +9,7 @@
   var COMPANY_TH = 'บริษัท สปังกี้ ฟู้ด จำกัด', COMPANY_EN = 'Spunky Food Co., Ltd.';
 
   function th(iso) { return window.thDay(iso); }
+  function hhmm(t) { var d = new Date(t || Date.now()); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function n0(v) { return Number(v || 0).toLocaleString('th-TH'); }
   function on(sel, ev, fn, root) { Array.prototype.forEach.call((root || $('main')).querySelectorAll(sel), function (el) { el.addEventListener(ev, function (e) { fn(el, e); }); }); }
   function splitNames(s) { return String(s || '').split(/[,\n]+/).map(function (x) { return x.trim(); }).filter(String); }
@@ -19,7 +20,7 @@
     return call('hrDailyLoad', state.token, date || '').then(apply).catch(onServerError);
   }
   function apply(r) {
-      D.lastSig = JSON.stringify(r);
+      D.lastSig = JSON.stringify(r); D.at = Date.now();   // เวลาของข้อมูลล่าสุด → ช่องไม่ลงเวลา "(ถึง HH:mm น.)" (ผู้ใช้ขอ 4/12/69)
       D.data = r; D.date = r.date; D.dirty = false;
       D.day = r.day ? r.day : {
         resign: 0, resignNames: [],
@@ -55,6 +56,7 @@
     pr.then(function (r) {
       D.busy = false;
       if (r && r.date && state.page === 'h_day' && window.HRM && HRM.synced) HRM.synced();
+      if (r && r.date === D.date) { D.at = Date.now(); Array.prototype.forEach.call(document.querySelectorAll('.hdncat'), function (el) { el.textContent = '(ถึง ' + hhmm(D.at) + ' น.)'; }); }
       if (!r || !r.date || r.date !== D.date || state.page !== 'h_day' || !mine() || JSON.stringify(r) === D.lastSig) return;
       if (window.HRM && HRM.synced) HRM.synced();
       if (window.HRM && HRM.busy && HRM.busy()) return;
@@ -111,7 +113,9 @@
       if (seen[x.empId]) return; seen[x.empId] = 1; out.nLate++;
       put('late', 'lateX', x, function (n) { return n + (x.minutes ? ' (' + x.minutes + ' นาที)' : ''); });
     });
-    (out.nc0.list || []).forEach(function (x) { out.nNc++; put('nc', 'ncX', x, function (n) { return n; }); });
+    // คนที่ HR ใส่ลา / ลาออกเองในหน้านี้ (ไม่มีใบลาในระบบ) ก็ไม่ขึ้นในช่องไม่ลงเวลา
+    var away = function (x) { var h = matchRole(day, x); return h && (h.r.leaves.some(function (l) { return !isLate(l) && l.name === h.n; }) || (h.r.resigns || []).some(function (l) { return l.name === h.n; })); };
+    (out.nc0.list || []).forEach(function (x) { if (away(x)) return; out.nNc++; put('nc', 'ncX', x, function (n) { return n; }); });
     return out;
   }
   function applyRecords(day, recs) {
@@ -186,10 +190,10 @@
         + '<td class="hdn">' + (r.note ? '<div>' + esc(r.note) + '</div>' : '') + (r.resigns || []).map(function (x, k) { return '<div class="hdrn">' + (k + 1) + '.' + esc(resignText(x)) + '</div>'; }).join('') + '</td><td class="hdl">' + r.leaves.filter(function (l) { return !isLate(l); }).map(function (l, i) { return '<div>' + (i + 1) + '.' + esc(leaveText(l)) + '</div>'; }).join('') + '</td>'
         + '<td class="hdlt">' + list(sc.late[ri]) + '</td><td class="hdnc">' + list(sc.nc[ri]) + '</td></tr>';
     }).join('');
-    var ncNote = !nc0.on ? 'ยังไม่ได้ตั้งคนลงเวลาด้วยใบหน้า' : nc0.future ? 'ยังไม่ถึงวัน' : nc0.holiday ? 'วันหยุด' : nc0.today ? 'ถึงตอนนี้' : '';
+    var ncNote = !nc0.on ? 'ยังไม่ได้ตั้งคนลงเวลาด้วยใบหน้า' : nc0.future ? 'ยังไม่ถึงวัน' : nc0.holiday ? 'วันหยุด' : nc0.today ? 'ถึง ' + hhmm(D.at) + ' น.' : '';
     var extra = (sc.lateX.length ? '<div class="hdx"><b>มาสาย (ไม่พบชื่อในตาราง):</b> ' + esc(sc.lateX.join(', ')) + '</div>' : '')
       + (sc.ncX.length ? '<div class="hdx"><b>ไม่ลงเวลา (ไม่พบชื่อในตาราง):</b> ' + esc(sc.ncX.join(', ')) + '</div>' : '');
-    return '<div class="hdimg">' + brandHtml() + '<div class="hdt">จำนวนพนักงาน วันที่ ' + th(date) + '</div><table class="hdtab"><thead><tr><th>ฝ่ายงาน</th><th>ชื่อ</th><th>จำนวนพนักงาน</th><th>หมายเหตุ</th><th>การลา</th><th class="hdlth">มาสาย</th><th class="hdnch">ไม่ลงเวลา' + (ncNote ? '<small>(' + ncNote + ')</small>' : '') + '</th></tr></thead><tbody>' + rows + '</tbody>'
+    return '<div class="hdimg">' + brandHtml() + '<div class="hdt">จำนวนพนักงาน วันที่ ' + th(date) + '</div><table class="hdtab"><thead><tr><th>ฝ่ายงาน</th><th>ชื่อ</th><th>จำนวนพนักงาน</th><th>หมายเหตุ</th><th>การลา</th><th class="hdlth">มาสาย</th><th class="hdnch">ไม่ลงเวลา' + (ncNote ? '<small' + (nc0.today ? ' class="hdncat"' : '') + '>(' + ncNote + ')</small>' : '') + '</th></tr></thead><tbody>' + rows + '</tbody>'
       + '<tfoot><tr><td class="hdr hdf1" colspan="2">รวมพนักงานทั้งหมด</td><td class="hdf hdc"><b>' + n0(total) + '</b></td><td class="hdf">ลาออกทั้งหมด <b>' + n0(resignCount(day)) + '</b> คน' + (day.resignNames || []).map(function (n, i) { return '<div class="hdrn">' + (i + 1) + '.' + esc(n) + '</div>'; }).join('') + '</td><td class="hdf">ลางานทั้งหมด <b>' + n0(lv) + '</b> คน</td>'
       + '<td class="hdf">มาสายทั้งหมด <b>' + n0(sc.nLate) + '</b> คน</td><td class="hdf">ไม่ลงเวลาทั้งหมด <b>' + n0(sc.nNc) + '</b> คน</td></tr></tfoot></table>' + extra + groupHtml(day) + '</div>';
   }
