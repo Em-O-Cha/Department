@@ -56,6 +56,22 @@
   }
   function thDate(iso) { return window.thDay(iso); }
   function days(a, b) { var p = a.split('-'), q = b.split('-'); return Math.round((new Date(+q[0], +q[1] - 1, +q[2]) - new Date(+p[0], +p[1] - 1, +p[2])) / 864e5); }
+  // อายุงาน / อายุ นับจากวันที่จริงถึงวันนี้ (ขึ้นเองทุกวัน · ผู้ใช้ขอ 4/12/69)
+  function todayIso() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function ymdDiff(a, b) {
+    if (!a) return null;
+    var p = a.split('-').map(Number), q = (b || todayIso()).split('-').map(Number);
+    var y = q[0] - p[0], m = q[1] - p[1], d = q[2] - p[2];
+    if (d < 0) { m--; d += new Date(q[0], q[1] - 1, 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    return y < 0 ? null : { y: y, m: m, d: d };
+  }
+  function tenure(e) {   // จนถึงวันที่ออก ถ้าลาออกแล้ว
+    var t = ymdDiff(e.startDate, e.status === 'ลาออก' && e.endDate ? e.endDate : '');
+    if (!t) return '';
+    return [t.y ? t.y + ' ปี' : '', t.m ? t.m + ' เดือน' : '', t.d + ' วัน'].filter(String).join(' ');
+  }
+  function ageOf(birth) { var t = ymdDiff(birth); return t ? t.y + ' ปี' : ''; }
   function yrs(a) { if (!a) return ''; var n = days(a, H.data.today) / 365.25; return n < 1 ? Math.max(0, Math.round(n * 12)) + ' เดือน' : (Math.floor(n * 10) / 10) + ' ปี'; }
   function ymLabel(ym) { return MONTHS[+ym.slice(5, 7) - 1] + ' ' + (+ym.slice(0, 4) + 543); }
   function jobTag(x) { return x && x.job ? ' <em class="hjobtag">Job</em>' : ''; }   // ป้าย Job ในรายชื่อเข้า-ออก (ผู้ใช้ขอ 3/12/69)
@@ -291,18 +307,18 @@
   }   // หน้าลงเวลานำเข้าแล้ว → ดึงการลาใหม่ (มาสาย / ขาดงานจากเครื่องสแกน)
   H.reset = function () { H.dcache = null; H.dashSig = ''; if (window.HRTIME) HRTIME.reset(); H.jobs = null; if (H.pollT) { clearInterval(H.pollT); H.pollT = null; } if (window.HRDAILY) HRDAILY.reset(); H.data = null; H.q = {}; H.photos = {}; H.photosLoaded = false; pageSize(''); };
   // ปุ่ม "Excel" บนแถบด้านบน: ทะเบียนพนักงาน / พนักงาน Job ส่งข้อมูลครบทุกช่อง (หน้าอื่นอ่านจากหน้าจอ)
-  var XP_EMP = [['code', 'รหัสพนักงาน'], ['seq', 'ลำดับ'], ['vacDays', 'วันลาพักร้อน (วัน/ปี)'], ['fullName', 'ชื่อ-นามสกุล'], ['nickname', 'ชื่อเล่น'], ['gender', 'เพศ'], ['nationality', 'สัญชาติ'], ['religion', 'ศาสนา'],
-    ['birthDate', 'วันเกิด'], ['idNo', 'เลขบัตรประชาชน / พาสปอร์ต'], ['phone', 'เบอร์โทร'], ['addrReg', 'ที่อยู่ตามทะเบียนบ้าน'], ['addrNow', 'ที่อยู่ปัจจุบัน'], ['building', 'อาคาร'],
-    ['position', 'ตำแหน่ง'], ['group', 'แผนก'], ['empType', 'ประเภทการจ้าง'], ['startDate', 'วันเริ่มงาน'], ['status', 'สถานะ'], ['endDate', 'วันที่ออก'], ['endReason', 'เหตุผลที่ออก'],
+  var XP_EMP = [['code', 'รหัสพนักงาน'], ['seq', 'ลำดับ'], ['vacDays', 'วันลาพักร้อน (วัน/ปี)'], ['fullName', 'ชื่อ-นามสกุล'], ['nameAlt', 'ชื่อ-นามสกุล (อีกภาษา)'], ['nickname', 'ชื่อเล่น'], ['gender', 'เพศ'], ['nationality', 'สัญชาติ'], ['religion', 'ศาสนา'],
+    ['birthDate', 'วันเกิด'], ['_age', 'อายุ'], ['idNo', 'เลขบัตรประชาชน / พาสปอร์ต'], ['phone', 'เบอร์โทร'], ['addrReg', 'ที่อยู่ตามทะเบียนบ้าน'], ['addrNow', 'ที่อยู่ปัจจุบัน'], ['building', 'อาคาร'],
+    ['position', 'ตำแหน่ง'], ['group', 'แผนก'], ['empType', 'ประเภทการจ้าง'], ['startDate', 'วันเริ่มงาน'], ['_tenure', 'อายุงาน'], ['status', 'สถานะ'], ['endDate', 'วันที่ออก'], ['endReason', 'เหตุผลที่ออก'],
     ['emergencyName', 'ผู้ติดต่อฉุกเฉิน'], ['emergencyPhone', 'เบอร์ผู้ติดต่อฉุกเฉิน'], ['education', 'วุฒิการศึกษา'], ['note', 'หมายเหตุ']];
   var XP_JOB = [['seq', 'ลำดับ'], ['name', 'ชื่อ'], ['nickname', 'ชื่อเล่น'], ['gender', 'เพศ'], ['nationality', 'สัญชาติ'], ['building', 'อาคาร'], ['startDate', 'วันเริ่มงาน'],
     ['religion', 'ศาสนา'], ['agent', 'ผู้แนะนำ / ผู้ดูแล'], ['phone', 'เบอร์โทร'], ['status', 'สถานะ'], ['endDate', 'วันที่ออก'], ['note', 'หมายเหตุ']];
   function xpRows(cols, list) {
     return [cols.map(function (c) { return c[1]; })].concat(list.map(function (r) {
-      return cols.map(function (c) { var v = r[c[0]]; if (v == null) return ''; if (/Date$/.test(c[0])) return v ? dd(v) : ''; return c[0] === 'seq' && v !== '' && !isNaN(v) ? Number(v) : String(v); });
+      return cols.map(function (c) { if (c[0] === '_age') return ageOf(r.birthDate); if (c[0] === '_tenure') return tenure(r); var v = r[c[0]]; if (v == null) return ''; if (/Date$/.test(c[0])) return v ? dd(v) : ''; return c[0] === 'seq' && v !== '' && !isNaN(v) ? Number(v) : String(v); });
     }));
   }
-  H.XP_EMP = XP_EMP; H.XP_JOB = XP_JOB;
+  H.XP_EMP = XP_EMP; H.XP_JOB = XP_JOB; H.ageOf = ageOf; H.tenure = tenure;
   // ปุ่ม Excel ด้านบน: ทะเบียนพนักงาน / Job = ไฟล์จัดรูปแบบพร้อมรูป · หน้าการลา = ตารางสรุปการลารายเดือน (ผู้ใช้ขอ 27/11/69, hrxls.js)
   H.exportFile = function (page) {
     if (!window.HRXLS || !H.data) return null;
@@ -645,7 +661,7 @@
       + '<button class="btn btn-sm btn-primary" id="eNew">' + icon('plus', 16) + ' เพิ่มพนักงาน</button></div>'
       + '<div class="hgrid">' + (rows.map(function (e) {
         return '<button class="hcard' + (e.status === 'ลาออก' ? ' off' : '') + '" data-emp="' + e.id + '">' + photo(e) + '<div class="hinfo"><b>' + esc(e.fullName) + '</b>'
-          + '<span>' + esc([e.nickname, e.code].filter(String).join(' · ')) + '</span><small>' + esc(e.position || '-') + '</small>'
+          + '<span>' + esc([e.nickname, e.code].filter(String).join(' · ')) + '</span><small>' + esc(e.position || '-') + '</small>' + (e.startDate ? '<small class="htenure">อายุงาน ' + esc(tenure(e)) + '</small>' : '')
           + '<small class="muted">' + esc([e.group, e.building, e.nationality].filter(String).join(' · ')) + (e.status !== 'ทำงาน' ? ' · <b class="' + (e.status === 'ลาออก' ? 'neg' : 'warn') + '">' + esc(e.status) + '</b>' : '') + '</small></div></button>';
       }).join('') || '<div class="panel muted">ไม่พบพนักงาน</div>') + '</div>';
     on('[data-est]', 'click', function (el) { q.est = el.getAttribute('data-est'); emps(); }, $('main'));
@@ -671,9 +687,9 @@
     $('main').innerHTML = '<div class="swalk-h"><button class="btn btn-sm btn-line" id="pBack">' + icon('back', 16) + ' ทะเบียนพนักงาน</button><div><h3 style="margin:0">' + esc(e.fullName) + '</h3><span class="muted">' + esc([e.nickname, e.code, e.position].filter(String).join(' · ')) + '</span></div>'
       + '<button class="btn btn-sm btn-line" id="pCard">' + icon('print', 16) + ' บัตรบันทึกการลา</button><button class="btn btn-sm btn-line" id="pPrint">' + icon('print', 16) + ' พิมพ์ประวัติ</button><button class="btn btn-sm btn-primary" id="pEdit">' + icon('edit', 16) + ' แก้ไข</button></div>'
       + '<div class="hprof panel"><div class="hprof-ph">' + photo(e, 'hbig') + '<button type="button" class="btn btn-sm btn-line" data-ph="cam">' + icon('camera', 16) + ' ถ่ายรูป</button><button type="button" class="btn btn-sm btn-line" data-ph="lib">' + icon('clip', 16) + ' เลือกรูป</button></div>'
-      + '<div class="hkvs">' + row('สถานะ', e.status + (e.status === 'ลาออก' && e.endDate ? ' (' + thDate(e.endDate) + ')' : '')) + row('รหัสพนักงาน', e.code) + row('ตำแหน่ง', e.position) + row('แผนก', e.group) + row('อาคาร', e.building)
-      + row('ประเภทการจ้าง', e.empType) + row('วันเริ่มงาน', e.startDate ? thDate(e.startDate) + ' (อายุงาน ' + yrs(e.startDate) + ')' : '') + row('เพศ', e.gender) + row('สัญชาติ', e.nationality) + row('ศาสนา', e.religion)
-      + row('วันเกิด', e.birthDate ? thDate(e.birthDate) + ' (อายุ ' + yrs(e.birthDate) + ')' : '') + row('เลขบัตร / พาสปอร์ต', e.idNo) + row('เบอร์โทร', e.phone) + row('วุฒิการศึกษา', e.education)
+      + '<div class="hkvs">' + row('สถานะ', e.status + (e.status === 'ลาออก' && e.endDate ? ' (' + thDate(e.endDate) + ')' : '')) + row('ชื่ออีกภาษา', e.nameAlt) + row('รหัสพนักงาน', e.code) + row('ตำแหน่ง', e.position) + row('แผนก', e.group) + row('อาคาร', e.building)
+      + row('ประเภทการจ้าง', e.empType) + row('วันเริ่มงาน', e.startDate ? thDate(e.startDate) : '') + row('อายุงาน', tenure(e)) + row('เพศ', e.gender) + row('สัญชาติ', e.nationality) + row('ศาสนา', e.religion)
+      + row('วันเกิด', e.birthDate ? thDate(e.birthDate) : '') + row('อายุ', ageOf(e.birthDate)) + row('เลขบัตร / พาสปอร์ต', e.idNo) + row('เบอร์โทร', e.phone) + row('วุฒิการศึกษา', e.education)
       + row('ที่อยู่ตามทะเบียนบ้าน', e.addrReg) + row('ที่อยู่ปัจจุบัน', e.addrNow) + row('ผู้ติดต่อฉุกเฉิน', [e.emergencyName, e.emergencyPhone].filter(String).join(' · ')) + row('เหตุผลที่ออก', e.endReason) + row('หมายเหตุ', e.note)
       + '</div></div>'
       + '<div class="pgrid">'
@@ -723,7 +739,7 @@
     wide({
       icon: 'HR', title: isNew ? 'เพิ่มพนักงาน' : 'แก้ไขข้อมูล ' + e.fullName, sub: 'ทะเบียนประวัติพนักงาน',
       body: (isNew ? '<div class="hnewph"><span id="npPrev">' + photo(null) + '</span><button type="button" class="btn btn-sm btn-line" data-np="cam">' + icon('camera', 16) + ' ถ่ายรูป</button><button type="button" class="btn btn-sm btn-line" data-np="lib">' + icon('clip', 16) + ' เลือกรูป</button></div>' : '')
-        + '<div class="pform">' + F('mName', 'ชื่อ-นามสกุล * (มีคำนำหน้า เช่น นาย / นางสาว / MISS.)', e.fullName) + F('mNick', 'ชื่อเล่น', e.nickname)
+        + '<div class="pform">' + F('mName', 'ชื่อ-นามสกุล * (มีคำนำหน้า เช่น นาย / นางสาว / MISS.)', e.fullName) + F('mAlt', 'ชื่อ-นามสกุล อีกภาษา (อังกฤษ หรือ ไทย)', e.nameAlt) + F('mNick', 'ชื่อเล่น', e.nickname)
         + F('mCode', 'รหัสพนักงาน', e.code) + S('mStatus', 'สถานะ', STATUS.map(function (x) { return [x, x]; }), e.status)
         + F('mPos', 'ตำแหน่ง', e.position, 'text', ' list="hPos"') + '<datalist id="hPos">' + uniq(H.data.emps.map(function (x) { return x.position; })).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>'
         + S('mGroup', 'แผนก', opts(uniq(list(s.groups).concat([e.group])), '— ไม่ระบุ —'), e.group) + S('mBld', 'อาคาร', opts(uniq(list(s.buildings).concat([e.building])), '— ไม่ระบุ —'), e.building)
@@ -743,7 +759,7 @@
       },
       check: function () { return v('mName') ? '' : 'ระบุชื่อ-นามสกุล'; },
       submit: function () {
-        var rec = { id: e.id || '', fullName: v('mName'), nickname: v('mNick'), code: v('mCode'), status: v('mStatus'), position: v('mPos'), group: v('mGroup'), building: v('mBld'), empType: v('mType'),
+        var rec = { id: e.id || '', fullName: v('mName'), nameAlt: v('mAlt'), nickname: v('mNick'), code: v('mCode'), status: v('mStatus'), position: v('mPos'), group: v('mGroup'), building: v('mBld'), empType: v('mType'),
           startDate: v('mStart'), endDate: v('mEnd'), vacDays: v('mVac'), gender: v('mGender'), nationality: v('mNat'), religion: v('mRel'), birthDate: v('mBirth'), idNo: v('mIdNo'), phone: v('mPhone'),
           education: v('mEdu'), emergencyName: v('mEmName'), emergencyPhone: v('mEmPhone'), addrReg: v('mAddr1'), addrNow: v('mAddr2'), endReason: v('mEndR'), note: v('mNote') };
         return call('hrSaveEmp', state.token, rec).then(function (r) {
@@ -1185,8 +1201,8 @@
     var tr = H.data.trainings.filter(function (t) { return t.attendees.indexOf(e.id) >= 0; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     var ds = H.data.disc.filter(function (x) { return x.empId === e.id; });
     var body = '<div class="hpr"><div>' + photo(e, 'hprimg') + '</div><table class="hkt">' + r('ชื่อ-นามสกุล', e.fullName) + r('ชื่อเล่น', e.nickname) + r('รหัสพนักงาน', e.code) + r('ตำแหน่ง', e.position) + r('แผนก / อาคาร', [e.group, e.building].filter(String).join(' / '))
-      + r('ประเภทการจ้าง', e.empType) + r('วันเริ่มงาน', e.startDate ? thDate(e.startDate) + ' (อายุงาน ' + yrs(e.startDate) + ')' : '') + r('สิทธิ์ลาพักร้อน', vacDaysOf(e) != null ? vacDaysOf(e) + ' วัน/ปี = ' + fh(vacDaysOf(e) * stdH()) : 'ค่าเริ่มต้น' + (H.data.settings.quotaDays && H.data.settings.quotaDays.vacation != null ? ' ' + H.data.settings.quotaDays.vacation + ' วัน/ปี' : '')) + r('สถานะ', e.status + (e.endDate ? ' ' + thDate(e.endDate) : '')) + '</table></div>'
-      + '<h5 class="hh">ข้อมูลส่วนตัว</h5><table class="hkt full">' + r('เพศ', e.gender) + r('สัญชาติ / ศาสนา', [e.nationality, e.religion].filter(String).join(' / ')) + r('วันเกิด', e.birthDate ? thDate(e.birthDate) + ' (อายุ ' + yrs(e.birthDate) + ')' : '')
+      + r('ประเภทการจ้าง', e.empType) + r('วันเริ่มงาน', e.startDate ? thDate(e.startDate) : '') + r('อายุงาน', tenure(e)) + r('สิทธิ์ลาพักร้อน', vacDaysOf(e) != null ? vacDaysOf(e) + ' วัน/ปี = ' + fh(vacDaysOf(e) * stdH()) : 'ค่าเริ่มต้น' + (H.data.settings.quotaDays && H.data.settings.quotaDays.vacation != null ? ' ' + H.data.settings.quotaDays.vacation + ' วัน/ปี' : '')) + r('สถานะ', e.status + (e.endDate ? ' ' + thDate(e.endDate) : '')) + '</table></div>'
+      + '<h5 class="hh">ข้อมูลส่วนตัว</h5><table class="hkt full">' + r('เพศ', e.gender) + r('สัญชาติ / ศาสนา', [e.nationality, e.religion].filter(String).join(' / ')) + r('วันเกิด', e.birthDate ? thDate(e.birthDate) : '') + r('อายุ', ageOf(e.birthDate))
       + r('เลขบัตรประชาชน / พาสปอร์ต', e.idNo) + r('เบอร์โทร', e.phone) + r('วุฒิการศึกษา', e.education) + r('ที่อยู่ตามทะเบียนบ้าน', e.addrReg) + r('ที่อยู่ปัจจุบัน', e.addrNow)
       + r('ผู้ติดต่อฉุกเฉิน', [e.emergencyName, e.emergencyPhone].filter(String).join(' · ')) + '</table>'
       + '<h5 class="hh">เอกสาร</h5><table class="hrt sm"><thead><tr><th>ประเภท</th><th>เลขที่</th><th>วันที่ออก</th><th>วันหมดอายุ</th></tr></thead><tbody>' + (dc.map(function (d) { return '<tr><td>' + esc(DT[d.type] || d.type) + '</td><td>' + esc(d.number) + '</td><td>' + dd(d.issueDate) + '</td><td>' + dd(d.expiryDate) + '</td></tr>'; }).join('') || '<tr><td colspan="4" class="c muted">-</td></tr>') + '</tbody></table>'
@@ -1723,7 +1739,7 @@
     '.hlgcode{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}.hlgcode code{background:#f1f5f9;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:15px;font-weight:700;user-select:all}',
     '.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.hcard{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:left;box-shadow:var(--shadow);color:inherit}.hcard:hover{border-color:var(--c)}.hcard.off{opacity:.55}.hjb{margin:18px 0 8px;padding:6px 12px;border-radius:10px;background:color-mix(in srgb,var(--c) 12%,white);color:var(--c)}.hjb span{font-weight:600;font-size:14px;color:#475569;margin-left:6px}',
     '.hph{width:64px;height:80px;object-fit:cover;border-radius:10px;flex:none;background:#e2e8f0;display:inline-grid;place-items:center;font-weight:700;font-size:22px;color:#64748b}.hph.sm{width:40px;height:50px;font-size:15px;border-radius:8px}.hph.xs{width:28px;height:35px;font-size:12px;border-radius:6px}',
-    '.hinfo{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px}.hinfo b{font-size:14.5px}.hinfo span{color:#334155}.hinfo small{font-size:12px}',
+    '.hinfo{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px}.hinfo b{font-size:14.5px}.hinfo span{color:#334155}.hinfo small{font-size:12px}.hinfo small.htenure{color:#15803d;font-weight:600}',
     '.hprof{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px}.hprof-ph{display:flex;flex-direction:column;gap:6px;align-items:center}.hbig{width:150px;height:188px;object-fit:cover;border-radius:14px;background:#e2e8f0;display:inline-grid;place-items:center;font-size:48px;font-weight:700;color:#64748b}',
     '.hkvs{flex:1;min-width:260px;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}.hkv{display:flex;flex-direction:column;font-size:14px;border-bottom:1px dashed var(--line);padding-bottom:4px}.hkv span{font-size:12px;color:var(--muted)}',
     '.hquota{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}.hquota div{background:#f8fafc;border-radius:10px;padding:6px;text-align:center}.hquota span{display:block;font-size:11.5px;color:var(--muted)}.hquota b{font-size:18px}.hquota small{font-size:11px;color:var(--muted);margin-left:2px}.hquota em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:#15803d}.hquota em.neg{color:#dc2626}.hqinfo{margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border-left:4px solid #94a3b8;font-size:13.5px}.hqinfo:empty{display:none}.hqinfo.ok{background:#f0fdf4;border-color:#16a34a}.hqinfo.warn{background:#fffbeb;border-color:#d97706}.hqinfo.bad{background:#fef2f2;border-color:#dc2626}.hqrow{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}.hqrow b{font-size:16px}.hbal td small{display:block;font-size:11px;color:var(--muted)}.hbal tr{cursor:pointer}.hbal tr:hover td{background:#f8fafc}',

@@ -14,7 +14,7 @@ var HR_TABLES_ = {
     ['empType', 'ประเภทการจ้าง'], ['startDate', 'วันเริ่มงาน'], ['status', 'สถานะ'], ['endDate', 'วันที่ออก'], ['endReason', 'เหตุผลที่ออก'],
     ['emergencyName', 'ผู้ติดต่อฉุกเฉิน'], ['emergencyPhone', 'เบอร์ผู้ติดต่อฉุกเฉิน'], ['education', 'วุฒิการศึกษา'], ['note', 'หมายเหตุ'],
     ['photoThumb', 'รูปย่อ'], ['photo', 'รูปถ่าย (ไฟล์)'], ['files', 'เอกสารแนบ'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด'],
-    ['vacDays', 'วันลาพักร้อน (วัน/ปี)']] },   // พักร้อนรายคน (ผู้ใช้ขอ 20/11/69): ชม. = วัน × ชม. จ.–พฤ. · ว่าง = ใช้ค่าเริ่มต้นในหน้าตั้งค่า
+    ['vacDays', 'วันลาพักร้อน (วัน/ปี)'], ['nameAlt', 'ชื่อ-นามสกุล (อีกภาษา)']] },   // พักร้อนรายคน (ผู้ใช้ขอ 20/11/69): ชม. = วัน × ชม. จ.–พฤ. · ว่าง = ใช้ค่าเริ่มต้นในหน้าตั้งค่า
   hr_docs: { tab: 'เอกสารพนักงาน', cols: [
     ['id', 'รหัส'], ['empId', 'รหัสพนักงานในระบบ'], ['type', 'ประเภทเอกสาร'], ['number', 'เลขที่'], ['issueDate', 'วันที่ออก'],
     ['expiryDate', 'วันหมดอายุ'], ['note', 'หมายเหตุ'], ['files', 'ไฟล์แนบ'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
@@ -239,7 +239,7 @@ function hrPhotos(token) {
 }
 
 // ---------- พนักงาน ----------
-var HR_EMP_FIELDS_ = { code: 30, fullName: 120, nickname: 60, gender: 10, nationality: 40, religion: 40, idNo: 40, phone: 40, addrReg: 400, addrNow: 400,
+var HR_EMP_FIELDS_ = { code: 30, fullName: 120, nameAlt: 160, nickname: 60, gender: 10, nationality: 40, religion: 40, idNo: 40, phone: 40, addrReg: 400, addrNow: 400,
   building: 40, position: 80, group: 60, empType: 30, endReason: 300, emergencyName: 120, emergencyPhone: 40, education: 120, note: 500 };
 function hrSaveEmp(token, e) {
   var dept = requireHr_(token);

@@ -74,7 +74,7 @@
     list.forEach(function (r, k) {
       var row = ws.getRow(k + 3);
       colsO.forEach(function (c, i) {
-        var cell = row.getCell(i + 1), v = c[0] === '__ph' ? '' : r[c[0]];
+        var cell = row.getCell(i + 1), v = c[0] === '__ph' ? '' : c[0] === '_age' ? window.HRM.ageOf(r.birthDate) : c[0] === '_tenure' ? window.HRM.tenure(r) : r[c[0]];
         if (v == null) v = '';
         if (/Date$/.test(c[0])) v = thD(v);
         else if (c[0] === 'seq' && v !== '' && !isNaN(v)) v = Number(v);
