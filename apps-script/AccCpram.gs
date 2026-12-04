@@ -297,7 +297,7 @@ function cpSaveMap(token, json) {
     row.value = JSON.stringify(o);
     purWrite_(main, 'acc_settings', row);
     var nm = cpMap_(main), fixed = 0;
-    try { var ss = cpBook_(main); if (ss) { var ms = cpReapplyShips_(ss, nm); fixed = ms.length; if (ms.length) cpRebuildMonths_(ss, ms); } } catch (e) {}
+    try { var ss = cpBook_(main); if (ss) { var ms = cpReapplyShips_(ss, nm); fixed = ms.length; if (ms.length) { cpRebuildMonths_(ss, ms); cpRefreshFiles_(dept, main, ss, ms); } } } catch (e) {}
     purLogWrite_(main, 'แก้การจับคู่ CP Ram', 'acc_settings', 'cpramMap', products.length + ' สินค้า · ' + ships.length + ' สถานที่ส่ง' + (fixed ? ' · อัปเดตแถวเดิม ' + fixed + ' เดือน' : ''));
     return { ok: true, map: nm, months: fixed };
   });
@@ -498,6 +498,26 @@ function cpFlex_(lines, hasImg, files) {
   var bubbleOf = function () { return { type: 'bubble', size: 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '14px', backgroundColor: '#FFFFFF', contents: [inner[0], { type: 'box', layout: 'vertical', paddingStart: '6px', paddingEnd: '6px', paddingTop: '6px', paddingBottom: '4px', contents: body }] } }; };
   return { type: 'flex', altText: 'ออเดอร์ CP Ram · ' + Object.keys(pos).length + ' ใบสั่ง · ส่ง ' + accDotRange_(dl) + ' · รวม ' + total.toLocaleString() + ' ' + cpUnitOf_(live),
     contents: bubbleOf() };
+}
+// ไฟล์ PDF / Excel ที่สร้างไว้แล้วของเดือนที่แถวเปลี่ยน → สร้างใหม่ (ผู้ใช้ขอ 4/12/69: แก้คลัง / สถานที่ส่งแล้ว ไฟล์ที่ดาวน์โหลดต้องเปลี่ยนด้วย)
+// การนำเข้า 4 รายการล่าสุด (ที่หน้าเว็บแสดง) สร้างใหม่ทันที · ที่เก่ากว่าลบไฟล์เดิม (กดสร้างใหม่ได้) · ไฟล์ทั้งเดือน / ทุกเดือน ลบไฟล์เดิม (หน้าเว็บสร้างใหม่ทุกครั้งที่กด)
+function cpRefreshFiles_(dept, main, ss, months) {
+  var mo = {}; (months || []).forEach(function (m) { mo[m] = 1; });
+  var hit = function (m) { return months === null ? true : !!mo[m]; }, done = 0;
+  var lines = purRead_(ss, 'cp_lines'), byImp = {};
+  lines.forEach(function (x) { var m = String(x.deliveryDate || '').replace(/^'/, '').slice(0, 7); (byImp[x.importId] = byImp[x.importId] || {})[m] = 1; });
+  purRead_(ss, 'cp_imports').sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).forEach(function (imp, i) {
+    if (!imp.pdfUrl && !imp.xlsxUrl) return;
+    if (!Object.keys(byImp[imp.id] || {}).some(hit)) return;
+    if (i < 4) { try { var ls = cpImportLines_(ss, imp); if (ls.length) { cpImportFiles_(dept, ss, imp, ls); done++; return; } } catch (e) {} }
+    cpTrash_([imp.pdfUrl, imp.xlsxUrl, imp.sheetUrl]); imp.pdfUrl = ''; imp.xlsxUrl = ''; imp.sheetUrl = ''; purWrite_(ss, 'cp_imports', imp); done++;
+  });
+  purRead_(main, 'acc_settings').filter(function (r) { var k = String(r.id || ''); return k === 'cpramFiles_all' || (k.indexOf('cpramFiles_') === 0 && hit(k.slice(11))); }).forEach(function (r) {
+    var o = {}; try { o = JSON.parse(r.value || '{}'); } catch (e) {}
+    if (!o.pdfUrl && !o.xlsxUrl) return;
+    cpTrash_([o.pdfUrl, o.xlsxUrl, o.sheetUrl]); r.value = '{}'; purWrite_(main, 'acc_settings', r);
+  });
+  return done;
 }
 function cpImportLines_(ss, imp) {
   var lines = purRead_(ss, 'cp_lines').filter(function (x) { return x.importId === imp.id; });
