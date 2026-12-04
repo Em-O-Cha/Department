@@ -190,6 +190,17 @@
   .nxt { display: flex; gap: 12px; align-items: center; } .nxt .dbx { background: #fee2e2; color: #b91c1c; }
   .kv { display: grid; grid-template-columns: 112px 1fr; gap: 8px 10px; font-size: 15px; } .kv dt { color: #64748b; } .kv dd { margin: 0; font-weight: 600; }
   .mehd { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 4px 0 6px; } .mehd .av { width: 76px; height: 76px; font-size: 30px; background: #e0e7ff; color: #1d2a8a; } .mehd .av.ph { width: 96px; height: 96px; overflow: hidden; padding: 0; border: 3px solid #fff; box-shadow: 0 2px 10px rgba(15,23,42,.18); } .mehd .av.ph img { width: 100%; height: 100%; object-fit: cover; display: block; } .mehd b { font-size: 19px; } .mehd span { font-size: 14px; color: #475569; }
+  /* ประวัติการลงเวลา = แบบ C (ขาว + แถบสีด้านบน + เงา) · ข้อมูลของฉัน = แบบ B (สีสดไล่เฉด) — ผู้ใช้เลือก 4/12/69 */
+  #hOut .sumg div { background: #fff; border-radius: 16px; padding: 10px 4px; border-top: 5px solid #3b82f6; box-shadow: 0 4px 14px rgba(15,23,42,.10); }
+  #hOut .sumg .s2 { border-top-color: #f97316; } #hOut .sumg .s3 { border-top-color: #a855f7; }
+  #hOut .sumg b { font-size: 26px; font-weight: 600; color: #1d4ed8; } #hOut .sumg .s2 b { color: #c2410c; } #hOut .sumg .s3 b { color: #7c3aed; }
+  #hOut .sumg span { color: #334155; font-weight: 600; }
+  .si { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; align-items: center; justify-content: center; font-style: normal; font-size: 15px; background: #f1f5f9; margin-bottom: 2px; }
+  #hOut .dbx { background: #fff; border: 2px solid #6366f1; color: #1d2a8a; box-shadow: 0 3px 8px rgba(99,102,241,.25); } #hOut .dbx.off { border-color: #cbd5e1; color: #64748b; box-shadow: none; }
+  #meOut .mehd { background: linear-gradient(150deg, #1d2a8a, #4f46e5); border-radius: 16px; padding: 16px 10px; margin: -2px; } #meOut .mehd b { color: #fff; } #meOut .mehd span { color: #c7d2fe; } #meOut .mehd .av:not(.ph) { background: #fff; }
+  #meOut .card h3 { color: #1d2a8a; }
+  #meOut .kv { grid-template-columns: auto 1fr; gap: 6px 0; } #meOut .kv dt, #meOut .kv dd { padding: 7px 8px; background: #f5f7ff; display: flex; align-items: center; } #meOut .kv dt { gap: 8px; border-radius: 12px 0 0 12px; padding-right: 12px; color: #475569; } #meOut .kv dd { border-radius: 0 12px 12px 0; }
+  .ki { flex: none; width: 30px; height: 30px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 15px; background: linear-gradient(150deg, #6366f1, #1d2a8a); }
   .empty { text-align: center; color: #64748b; padding: 18px 8px; font-size: 14.5px; }
   /* พื้นหลังสีน้ำเงินทุกหน้า (ผู้ใช้ขอ 4/12/69) — การ์ดยังเป็นสีขาว · ข้อความที่วางบนพื้นโดยตรงเป็นสีอ่อน */
   html, body { background: #141d63; }
@@ -603,7 +614,7 @@
         var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
         return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
       }).join('');
-      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div><b class="' + (late ? 't-bad' : '') + '">' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><div><b class="' + (early ? 't-bad' : '') + '">' + early + '</b><span>ออกก่อน (ครั้ง)</span></div></div></div>'
+      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div class="s2"><em class="si" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><div class="s3"><em class="si" aria-hidden="true">↩️</em><b>' + early + '</b><span>ออกก่อน (ครั้ง)</span></div></div></div>'
         + '<div class="card">' + (rows || '<div class="empty">ยังไม่มีการลงเวลาในเดือนนี้</div>') + '</div>';
     };
     if (c) draw(c);
@@ -647,11 +658,12 @@
     var draw = function (x) {
       if (S.view !== 'me' || !$('meOut')) return;
       var p = (x && x.emp) || {}, f = (x && x.face) || {};
+      var KI = function (t) { return '<em class="ki" aria-hidden="true">' + ({ 'ชื่อ - สกุล': '👤', 'ชื่อเล่น': '💬', 'ตำแหน่ง': '💼', 'แผนก': '🏢', 'รหัสพนักงาน': '🪪', 'ประเภท': '📋', 'วันเริ่มงาน': '📅', 'อายุงาน': '⏳', 'สัญชาติ': '🌏', 'ลงทะเบียนเมื่อ': '📷', 'บัญชี LINE': '💚' }[t] || '•') + '</em>' + t; };
       var kv = [['ชื่อ - สกุล', e.name], ['ชื่อเล่น', e.nick], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['รหัสพนักงาน', p.code], ['ประเภท', p.empType], ['วันเริ่มงาน', p.startDate ? thDay(p.startDate) : ''], ['อายุงาน', age(p.startDate)], ['สัญชาติ', p.nationality]]
-        .filter(function (k) { return k[1]; }).map(function (k) { return '<dt>' + k[0] + '</dt><dd>' + esc(k[1]) + '</dd>'; }).join('');
+        .filter(function (k) { return k[1]; }).map(function (k) { return '<dt>' + KI(k[0]) + '</dt><dd>' + esc(k[1]) + '</dd>'; }).join('');
       $('meOut').innerHTML = '<div class="card"><div class="mehd"><div class="av' + (x && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.photo || '') ? ' ph"><img src="' + x.photo + '" alt="รูปของ ' + esc(e.nick || e.name || '') + '">' : '">' + esc((e.nick || e.name || '?').charAt(0))) + '</div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div>'
         + '<div class="card"><h3>ข้อมูลพนักงาน</h3><dl class="kv">' + kv + '</dl>' + (x ? '' : '<div class="hint" style="margin-top:8px">กำลังโหลดข้อมูลเพิ่ม…</div>') + '</div>'
-        + '<div class="card"><h3>ใบหน้าที่ใช้ลงเวลา</h3><dl class="kv"><dt>ลงทะเบียนเมื่อ</dt><dd>' + esc(f.at ? thDay(f.at.slice(0, 10)) + (f.at.length > 10 ? ' ' + f.at.slice(11, 16) + ' น.' : '') : '—') + '</dd>' + (f.lineName ? '<dt>บัญชี LINE</dt><dd>' + esc(f.lineName) + '</dd>' : '') + '</dl>'
+        + '<div class="card"><h3>ใบหน้าที่ใช้ลงเวลา</h3><dl class="kv"><dt>' + KI('ลงทะเบียนเมื่อ') + '</dt><dd>' + esc(f.at ? thDay(f.at.slice(0, 10)) + (f.at.length > 10 ? ' ' + f.at.slice(11, 16) + ' น.' : '') : '—') + '</dd>' + (f.lineName ? '<dt>' + KI('บัญชี LINE') + '</dt><dd>' + esc(f.lineName) + '</dd>' : '') + '</dl>'
         + '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button></div>'
         + '<div class="hint">ข้อมูลไม่ถูกต้อง แจ้งฝ่ายบุคคลเพื่อแก้ไข</div>';
       $('tTest').onclick = function () { testIntro(false); };
