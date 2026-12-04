@@ -111,22 +111,28 @@ function hrDailyLoad(token, date) {
 // วันหยุด / วันในอนาคต = ไม่แสดง · วันนี้ = ยังไม่ลงเวลาถึงตอนนี้
 function hrdNoClock_(ss, d, recs) {
   try {
-    var cfg = hrcCfg_(ss);
-    if (!cfg.emps.length) return { on: false, list: [] };
-    if (d > purToday_()) return { on: true, future: true, list: [] };
-    if (!(hrDayHours_(hrSettings_(ss))[purToDate_(d).getDay()] > 0)) return { on: true, holiday: true, list: [] };
-    var tm = hrtMap_(ss), done = {}, away = {}, people = {};
+    if (d > purToday_()) return { on: true, future: true, list: [], late: [] };
+    var cfg = hrcCfg_(ss), tm = hrtMap_(ss), done = {}, away = {}, people = {}, byEmp = {};
+    hrPeople_(ss).forEach(function (e) { people[e.id] = e; });
+    var who = function (id, extra) { var e = people[id]; return Object.assign({ empId: String(id), job: !!e.isJob, nick: String(e.nickname || ''), full: String(e.fullName || '') }, extra || {}); };
     purRead_(ss, 'hr_time').forEach(function (r) {
-      if (purDate_(r.date) !== d || !(hrtTime_(r.timeIn) || hrtTime_(r.timeOut))) return;
-      if (r.empId) done[r.empId] = 1;
-      if (r.machineId && tm[r.machineId]) done[tm[r.machineId]] = 1;
+      if (purDate_(r.date) !== d) return;
+      var id = r.empId || tm[r.machineId];
+      if (!id) return;
+      (byEmp[id] = byEmp[id] || []).push(r);
+      if (hrtTime_(r.timeIn) || hrtTime_(r.timeOut)) done[id] = 1;
     });
     (recs || []).forEach(function (x) { if (!x.late) away[x.empId] = 1; });
-    hrPeople_(ss).forEach(function (e) { people[e.id] = e; });
-    return { on: true, today: d === purToday_(), list: cfg.emps.filter(function (id) { var e = people[id]; return e && hrActive_(e) && !done[id] && !away[id]; }).map(function (id) {
-      var e = people[id]; return { empId: String(id), job: !!e.isJob, nick: String(e.nickname || ''), full: String(e.fullName || '') };
-    }) };
-  } catch (e) { return { on: false, list: [], error: String(e.message || e) }; }
+    // มาสายจากเวลาสแกนโดยตรง (หน้า + นิ้วที่จับคู่ไว้ รวมแบบเข้าเร็วสุด) — ขึ้นแม้รายการมาสายในหน้าการลาถูกลบ (ผู้ใช้ขอ 4/12/69)
+    var late = Object.keys(byEmp).filter(function (id) { return people[id] && !away[id]; }).map(function (id) {
+      var m = hrtMergeDay_(byEmp[id].map(function (r) { return Object.assign({}, r, { timeIn: hrtTime_(r.timeIn), timeOut: hrtTime_(r.timeOut) }); }));
+      var ok = m && m.dayStatus !== 'วันหยุด' && !(m.kind && m.kind !== 'ok') && Number(m.lateMin) > 0;
+      return ok ? who(id, { minutes: Math.round(Number(m.lateMin)) }) : null;
+    }).filter(Boolean);
+    if (!cfg.emps.length) return { on: false, list: [], late: late };
+    if (!(hrDayHours_(hrSettings_(ss))[purToDate_(d).getDay()] > 0)) return { on: true, holiday: true, list: [], late: late };
+    return { on: true, today: d === purToday_(), late: late, list: cfg.emps.filter(function (id) { var e = people[id]; return e && hrActive_(e) && !done[id] && !away[id]; }).map(function (id) { return who(id); }) };
+  } catch (e) { return { on: false, list: [], late: [], error: String(e.message || e) }; }
 }
 // คนที่ไม่มีชื่อในตาราง (เช่น พนักงานไลน์ผลิตที่อยู่ในฝ่ายงานแบบกรอกจำนวน): HR เลือกฝ่ายงานครั้งแรกแล้วระบบจำไว้ (ผู้ใช้ถาม 20/11/69)
 // hr_settings "dailyRoleMap" = { empId: ชื่อฝ่ายงาน } → ครั้งต่อไปใบลาของคนนี้เข้าแถวนั้นเอง

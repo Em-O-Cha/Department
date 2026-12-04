@@ -111,7 +111,8 @@
       (out[key][i] = out[key][i] || []).push(txt(hit.n));
     };
     var seen = {};
-    (d.records || []).filter(function (x) { return x.late; }).forEach(function (x) {
+    // มาสาย = เวลาสแกนของวันนั้น (noClock.late จาก hr_time) + รายการมาสายในระบบการลา · คนเดียวกันนับครั้งเดียว
+    (out.nc0.late || []).concat((d.records || []).filter(function (x) { return x.late; })).forEach(function (x) {
       if (seen[x.empId]) return; seen[x.empId] = 1; out.nLate++;
       put('late', 'lateX', x, function (n) { return n + (x.minutes ? ' (' + x.minutes + ' นาที)' : ''); });
     });
