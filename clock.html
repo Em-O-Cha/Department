@@ -152,9 +152,16 @@
     box-shadow: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 1px rgba(255,255,255,.25), inset 0 0 12px rgba(255,255,255,.18), 0 10px 30px rgba(15,23,42,.28), 0 2px 6px rgba(15,23,42,.12); }
   .bnav::before { content: ""; position: absolute; inset: 1px 14px auto; height: 45%; border-radius: 30px 30px 18px 18px; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; z-index: -1; }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bnav { background: rgba(255,255,255,.94); } }
-  .bnav button { position: relative; border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #1e293b; text-shadow: 0 1px 0 rgba(255,255,255,.55); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 24px; cursor: pointer; padding: 2px; transition: background .2s, box-shadow .2s, transform .15s; -webkit-tap-highlight-color: transparent; }
-  .bnav button:active { transform: scale(.94); }
-  .bnav button svg { width: 24px; height: 24px; } .bnav button.on { color: #1d2a8a; background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.62)); border: 1px solid rgba(255,255,255,.9); box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px rgba(29,42,138,.10), 0 4px 12px rgba(29,42,138,.20); }
+  .bnav { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .bnav button { position: relative; z-index: 1; border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #1e293b; text-shadow: 0 1px 0 rgba(255,255,255,.55); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 24px; cursor: pointer; padding: 2px; transition: color .2s, transform .2s; -webkit-tap-highlight-color: transparent; }
+  .bnav button svg { width: 24px; height: 24px; transition: transform .25s cubic-bezier(.3,1.5,.5,1); } .bnav button.on { color: #1d2a8a; }
+  .bnav.press button.on:not(.hov) { color: #1e293b; } .bnav button.hov { color: #1d2a8a; } .bnav button.hov svg { transform: scale(1.12); }
+  /* เลนส์กระจกที่เลื่อนตามนิ้ว (แบบ iPhone): กดค้างแล้วลากไปเมนูอื่นได้โดยไม่ต้องยกนิ้ว */
+  .bnav .lens { position: absolute; top: 6px; bottom: 6px; left: 0; width: 20%; z-index: 0; pointer-events: none; border-radius: 24px; transform: translateX(var(--x, 0px)) scale(var(--s, 1)); transition: transform .42s cubic-bezier(.3,1.35,.5,1), width .3s, background .2s, box-shadow .2s;
+    background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.62)); border: 1px solid rgba(255,255,255,.9); box-shadow: inset 0 1px 1px #fff, inset 0 -2px 4px rgba(29,42,138,.10), 0 4px 12px rgba(29,42,138,.20); }
+  .bnav .lens.nt { transition: none; }
+  .bnav.press .lens { --s: 1.12; background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.22)); box-shadow: inset 0 1px 2px #fff, inset 0 0 10px rgba(255,255,255,.6), inset 0 -3px 8px rgba(29,42,138,.12), 0 8px 22px rgba(29,42,138,.28); }
+  .bnav.drag .lens { transition: transform .08s linear, background .2s, box-shadow .2s; }
   .bnav button:focus-visible { outline: 2px solid #1d2a8a; outline-offset: 2px; }
   /* หน้าเมนูย่อย */
   .sv { min-height: 100vh; background: #f1f3f9; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -438,7 +445,55 @@
     var it = [['home', 'หน้าหลัก'], ['leave', 'วันลา'], ['hist', 'ลงเวลา'], ['hol', 'วันหยุด'], ['me', 'ฉัน']];
     return '<nav class="bnav" aria-label="เมนู">' + it.map(function (x) { return '<button type="button" data-nav="' + x[0] + '"' + (x[0] === cur ? ' class="on" aria-current="page"' : '') + '>' + svg(IC[x[0]]) + x[1] + '</button>'; }).join('') + '</nav>';
   }
-  function bindNav() { Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (b) { b.onclick = function () { goView(b.getAttribute('data-nav')); }; }); }
+  function bindNav() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (b) {
+      if (b.parentNode && b.parentNode.classList && b.parentNode.classList.contains('bnav')) return;
+      b.onclick = function () { goView(b.getAttribute('data-nav')); };
+    });
+    bindBnav();
+  }
+  // แถบเมนูล่าง: แตะ = ไปหน้านั้น · กดค้างแล้วลากนิ้วไปเมนูอื่น = เลนส์กระจกเลื่อนตาม ปล่อยนิ้วที่ไหนไปหน้านั้น
+  function bindBnav() {
+    var nav = document.querySelector('.bnav'); if (!nav) return;
+    var btns = Array.prototype.slice.call(nav.querySelectorAll('button')), n = btns.length, cur = 0, i;
+    for (i = 0; i < n; i++) if (btns[i].classList.contains('on')) cur = i;
+    var lens = document.createElement('i'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true'); nav.insertBefore(lens, nav.firstChild);
+    function place(k, x) { var b = btns[k]; lens.style.width = b.offsetWidth + 'px'; lens.style.setProperty('--x', (x != null ? x : b.offsetLeft) + 'px'); }
+    function idxAt(cx) { var rel = cx - nav.getBoundingClientRect().left, k; for (k = 0; k < n; k++) if (rel < btns[k].offsetLeft + btns[k].offsetWidth) return k; return n - 1; }
+    function lensX() { try { var t = getComputedStyle(lens).transform, M = window.DOMMatrix || window.WebKitCSSMatrix; return t && t !== 'none' && M ? new M(t).m41 : null; } catch (_) { return null; } }
+    function hov(k) { btns.forEach(function (b, j) { b.classList.toggle('hov', j === k); }); }
+    // เริ่มเลนส์จากตำแหน่งที่เห็นอยู่ก่อนเปลี่ยนหน้า แล้วค่อยไหลไปเมนูใหม่
+    var from = S.navX; S.navX = null;
+    lens.classList.add('nt'); place(cur, from); void lens.offsetWidth; lens.classList.remove('nt');
+    place(cur);
+    var st = null;
+    function end() { nav.classList.remove('press', 'drag'); hov(-1); st = null; }
+    nav.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return;
+      st = { id: e.pointerId, x0: e.clientX, drag: false, k: idxAt(e.clientX) };
+      try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+      nav.classList.add('press'); hov(st.k); place(st.k);
+    });
+    nav.addEventListener('pointermove', function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      if (!st.drag && Math.abs(e.clientX - st.x0) < 5) return;
+      st.drag = true; nav.classList.add('drag');
+      var w = btns[0].offsetWidth, x = e.clientX - nav.getBoundingClientRect().left - w / 2;
+      x = Math.max(btns[0].offsetLeft, Math.min(btns[n - 1].offsetLeft, x));
+      place(st.k, x);
+      var k = idxAt(e.clientX);
+      if (k !== st.k) { st.k = k; hov(k); try { if (navigator.vibrate) navigator.vibrate(6); } catch (_) {} }
+    });
+    nav.addEventListener('pointerup', function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      var k = st.k, dragged = st.drag; end();
+      if (dragged && k === cur) { place(cur); return; }
+      S.navX = lensX();
+      goView(btns[k].getAttribute('data-nav'));
+    });
+    nav.addEventListener('pointercancel', function () { end(); place(cur); });
+    btns.forEach(function (b) { b.onclick = function (e) { if (e.detail === 0) { S.navX = lensX(); goView(b.getAttribute('data-nav')); } }; });  // คีย์บอร์ด
+  }
   function goView(v) { if (v === 'leave') return vLeave(); if (v === 'hist') return vHist(); if (v === 'hol') return vHol(); if (v === 'me') return vMe(); home(); }
   function tileSub(k) {
     if (k === 'leave') { var c = lsGet('clk_lv'), v = c && c.emp === S.d.emp.id && c.d && c.d.balance && c.d.balance.vacation; return v && v.left != null ? 'พักร้อนเหลือ ' + fmtN(v.left) + ' ชม.' : 'วันลาคงเหลือ · ขอลา'; }
