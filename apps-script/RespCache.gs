@@ -9,7 +9,7 @@ var RC_READ_ = {
   accLoad: 'own', accBudgetLoad: 'own', accDashboard: 'own', accCompare: 'own', accMonthly: 'own', apLoad: 'own', apIncome: 'own', cpLoad: 'own', exLoad: 'own',
   purLoad: 'own', purMoves: 'own', purReport: 'own', purStockReport: 'own', purPriceReport: 'own', purPriceHistory: 'own', purVendorMetrics: 'own', purVendorReport: 'own',
   sheLoad: 'own', sheChecks: 'own', sheMonthReport: 'own', sheFindingReport: 'own', sheDashboard: 'own', sheMonthly: 'own', sheDocs: 'own',
-  hrLoad: 'own', hrPhotos: 'own', hrDailyLoad: 'own', hrDashboard: 'own', hrLeaves: 'own', hrLeaveYear: 'own', hrTimeList: 'own', hrJobs: 'own',
+  hrLoad: 'own', hrPhotos: 'own', hrDailyLoad: 'own', hrDashboard: 'own', hrLeaves: 'own', hrLeaveYear: 'own', hrEvalLoad: 'own', hrTimeList: 'own', hrJobs: 'own',
   qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', logLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
   costLoad: 'all', execOverview: 'all', execDashboard: 'target', execPart: 'target'
 };

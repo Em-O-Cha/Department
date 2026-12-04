@@ -21,6 +21,7 @@
     { id: 'h_day', label: 'เช็คพนักงานรายวัน (ส่ง LINE)', ic: 'users' },
     { id: 'h_emp', label: 'ทะเบียนพนักงาน', ic: 'users' },
     { id: 'h_job', label: 'ทะเบียนพนักงาน Job', ic: 'users' },
+    { id: 'h_eval', label: 'ประเมินผลงานประจำปี', ic: 'check' },
     { group: 'เวลาทำงาน & การลา', color: '#16A34A' },
     { id: 'h_leave', label: 'การลา / ขาด / มาสาย', ic: 'cal' },
     { id: 'h_time', label: 'ลงเวลาเข้า-ออก', ic: 'cal' },
@@ -228,6 +229,7 @@
   H.redraw = function () {
     var m = /^p:(.+)$/.exec(H.view || '');
     if (m && state.page === 'h_emp' && emp(m[1])) return profile(m[1], true);
+    if (state.page === 'h_eval' && window.HREVAL && HREVAL.redraw) return HREVAL.redraw();   // รูปโหลดเสร็จ → วาดรายการใหม่ ไม่โหลดซ้ำ
     H.render(state.page);
   };
   function again(id) { if (H.view === 'p:' + id && state.page === 'h_emp') profile(id, true); }
@@ -305,7 +307,7 @@
       keepScroll(function () { H.redraw(); });
     }, function () { H.ticking = false; });
   }   // หน้าลงเวลานำเข้าแล้ว → ดึงการลาใหม่ (มาสาย / ขาดงานจากเครื่องสแกน)
-  H.reset = function () { H.dcache = null; H.dashSig = ''; if (window.HRTIME) HRTIME.reset(); H.jobs = null; if (H.pollT) { clearInterval(H.pollT); H.pollT = null; } if (window.HRDAILY) HRDAILY.reset(); H.data = null; H.q = {}; H.photos = {}; H.photosLoaded = false; pageSize(''); };
+  H.reset = function () { H.dcache = null; H.dashSig = ''; if (window.HRTIME) HRTIME.reset(); H.jobs = null; if (H.pollT) { clearInterval(H.pollT); H.pollT = null; } if (window.HRDAILY) HRDAILY.reset(); if (window.HREVAL) HREVAL.reset(); H.data = null; H.q = {}; H.photos = {}; H.photosLoaded = false; pageSize(''); };
   // ปุ่ม "Excel" บนแถบด้านบน: ทะเบียนพนักงาน / พนักงาน Job ส่งข้อมูลครบทุกช่อง (หน้าอื่นอ่านจากหน้าจอ)
   var XP_EMP = [['code', 'รหัสพนักงาน'], ['seq', 'ลำดับ'], ['vacDays', 'วันลาพักร้อน (วัน/ปี)'], ['fullName', 'ชื่อ-นามสกุล'], ['nameAlt', 'ชื่อ-นามสกุล (อีกภาษา)'], ['nickname', 'ชื่อเล่น'], ['gender', 'เพศ'], ['nationality', 'สัญชาติ'], ['religion', 'ศาสนา'],
     ['birthDate', 'วันเกิด'], ['_age', 'อายุ'], ['idNo', 'เลขบัตรประชาชน / พาสปอร์ต'], ['phone', 'เบอร์โทร'], ['addrReg', 'ที่อยู่ตามทะเบียนบ้าน'], ['addrNow', 'ที่อยู่ปัจจุบัน'], ['building', 'อาคาร'],
@@ -328,6 +330,7 @@
     return null;
   };
   H.exportData = function (page) {
+    if (page === 'h_eval' && window.HREVAL) return HREVAL.exportData();
     if (page === 'h_emp' && H.data) {
       var e = H.data.emps.slice().sort(function (a, b) { return (Number(a.seq) || 9999) - (Number(b.seq) || 9999); });
       return { sheets: [{ name: 'ทำงานอยู่', rows: xpRows(XP_EMP, e.filter(function (x) { return x.status !== 'ลาออก'; })) }, { name: 'ลาออกแล้ว', rows: xpRows(XP_EMP, e.filter(function (x) { return x.status === 'ลาออก'; })) }] };
@@ -407,7 +410,7 @@
     }
     if ((page === 'h_leave' || page === 'h_dash') && !H.justPolled) { H.justPolled = true; setTimeout(function () { H.justPolled = false; pollLeaves(true); }, 300); }
     H.view = page;
-    ({ h_dash: dash, h_day: function () { window.HRDAILY.page(); }, h_emp: emps, h_job: jobs, h_time: function () { window.HRTIME.page(); }, h_leave: leaves, h_doc: docs, h_train: trainings, h_disc: discs, h_rep: report, h_set: settings, h_log: logPage }[page] || dash)();
+    ({ h_dash: dash, h_day: function () { window.HRDAILY.page(); }, h_emp: emps, h_job: jobs, h_time: function () { window.HRTIME.page(); }, h_eval: function () { if (window.HREVAL) HREVAL.page(); else $('main').innerHTML = '<div class="panel">โหลดหน้าประเมินไม่ครบ — กดรีเฟรชหน้าเว็บแล้วลองใหม่</div>'; }, h_leave: leaves, h_doc: docs, h_train: trainings, h_disc: discs, h_rep: report, h_set: settings, h_log: logPage }[page] || dash)();
   };
   function pageSize(sz) {   // ขนาดกระดาษตอนพิมพ์ (แนวนอน/แนวตั้ง) ของรายงานที่เปิดอยู่
     var el = document.getElementById('hrPage');
