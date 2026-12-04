@@ -812,7 +812,7 @@
       + '<div class="pbar hlvbar"><label class="pchk">เดือน ' + monthSel('lM', q.lm) + '</label>'
       + '<select id="lS" class="hsel" aria-label="เรียงตามวันที่"><option value="asc"' + (q.ls === 'asc' ? ' selected' : '') + '>วันที่ เก่า → ใหม่</option><option value="desc"' + (q.ls === 'desc' ? ' selected' : '') + '>วันที่ ใหม่ → เก่า</option></select>'
       + (q.lc === 'all' || q.lc === 'leave' ? '<select id="lT" class="hsel" aria-label="ประเภทการลา"><option value="">การลาทุกประเภท</option>' + Object.keys(LT).filter(function (k) { return k !== 'late' && k !== 'absent'; }).map(function (k) { return '<option value="' + k + '"' + (q.lt === k ? ' selected' : '') + '>' + LT[k] + '</option>'; }).join('') + '</select>' : '')
-      + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="lCard">' + icon('print', 16) + ' บัตรบันทึกการลา</button><button class="btn btn-sm btn-primary" id="lNew">' + icon('plus', 16) + ' บันทึกการลา</button></div>'
+      + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="lYear">' + icon('print', 16) + ' สรุปการลาประจำปี</button><button class="btn btn-sm btn-line" id="lCard">' + icon('print', 16) + ' บัตรบันทึกการลา</button><button class="btn btn-sm btn-primary" id="lNew">' + icon('plus', 16) + ' บันทึกการลา</button></div>'
       + '<div class="pchips hlcats">' + [['all', 'ทั้งหมด', cnt.leave + cnt.absent + cnt.late]].concat(LCAT.map(function (c) { return [c[0], c[1], cnt[c[0]]]; })).map(function (c) { return '<button class="chip' + (q.lc === c[0] ? ' on' : '') + '" data-lc="' + c[0] + '">' + c[1] + ' <b>' + c[2] + '</b></button>'; }).join('') + '</div>'
       + (sections || '<div class="panel muted">ไม่มีรายการในเดือนนี้</div>')
       + '<div class="panel hmpanel"><div class="hmhead"><h4>📊 ' + esc(mt ? mt.title : 'ตารางสรุปเดือนนี้') + ' <small class="muted">(นับเฉพาะที่อนุมัติแล้ว)</small></h4>'
@@ -825,6 +825,7 @@
     on('[data-lc]', 'click', function (el) { q.lc = el.getAttribute('data-lc'); leaves(); }, $('main'));
     $('lNew').addEventListener('click', function () { leaveModal(null); });
     $('lCard').addEventListener('click', function () { H.q.rep = 'card'; go('h_rep'); });
+    $('lYear').addEventListener('click', function () { H.q.rep = 'year'; go('h_rep'); });   // ผู้ใช้ขอ 4/12/69: ปุ่มลัดไปรายงานสรุปการลาประจำปี
     $('lXls').addEventListener('click', function () {
       var b = this; b.disabled = true; b.innerHTML = '<span class="spinner dark"></span> กำลังสร้างไฟล์…';
       HRXLS.leaveMonth(q.lm).catch(function (e) { toast('สร้างไฟล์ไม่ได้: ' + (e && e.message || e)); }).then(function () { b.disabled = false; b.innerHTML = icon('dl', 16) + ' ดาวน์โหลด Excel'; });
