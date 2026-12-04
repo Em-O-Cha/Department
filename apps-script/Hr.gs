@@ -328,6 +328,10 @@ function hrSaveLeave(token, x) {
     if (!f) return 'ระบุวันที่';
     if (t < f) return 'วันที่สิ้นสุดต้องไม่ก่อนวันเริ่ม';
     var oldDays = Number(rec.days), oldMin = Number(rec.minutes) || 0, wasLate = rec.type === 'late';
+    // ลาวันเกิด: ครบ 1 ปี + เฉพาะเดือนเกิด (ตรวจเมื่อเป็นใบใหม่ หรือแก้ประเภท / วันที่ / พนักงาน · ไม่ตรวจใบที่ไม่อนุมัติ)
+    if (x.type === 'birthday' && x.status !== 'ไม่อนุมัติ' && (!rec.updatedAt || rec.type !== 'birthday' || rec.dateFrom !== f || (rec.dateTo || rec.dateFrom) !== t || rec.empId !== x.empId)) {
+      var be = hrBdayErr_(hrById_(emps, x.empId), f, t); if (be) return be;
+    }
     rec.type = x.type; rec.dateFrom = f; rec.dateTo = t;
     var d = hrNum_(x.days);
     // ลาเป็นชั่วโมง (นาทีอยู่ในช่อง minutes): ถ้า HR ไม่ได้แก้จำนวนวัน คงชั่วโมงเดิมไว้

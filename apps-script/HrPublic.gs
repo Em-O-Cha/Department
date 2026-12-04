@@ -151,6 +151,7 @@ function hrFormInit_(dept) {
 }
 function hrFormEmp_(e) {
   return { id: e.id, name: e.fullName, nick: e.nickname, building: e.building, group: e.group, position: e.position, job: !!e.isJob, gender: e.gender || '',
+    bm: /^\d{4}-\d{2}-\d{2}/.test(String(e.birthDate)) ? +String(e.birthDate).slice(5, 7) : 0, y1: hrYear1_(e),   // ลาวันเกิด: เดือนเกิด + วันที่ทำงานครบ 1 ปี
     photo: /^data:image\//.test(String(e.photoThumb)) ? e.photoThumb : '' };
 }
 // ค้นชื่อ / ชื่อเล่น (พิมพ์แล้วค่อยขึ้น) — คืนไม่เกิน 8 คน
@@ -176,8 +177,29 @@ function hrQuota_(st, e, k, year, today) {
   var q = k === 'vacation' ? hrVacQuota_(st, e) : (st.quotaMap || {})[k];
   if (q == null || q === '') return null;
   q = Number(q) || 0;
-  if (k === 'vacation' && e && e.startDate) { var ref = year + '-12-31' < today ? year + '-12-31' : today; if (hrDays_(e.startDate, ref) < 365) return 0; }
+  var ref = year + '-12-31' < today ? year + '-12-31' : today;
+  if (k === 'vacation' && e && e.startDate) { if (hrDays_(e.startDate, ref) < 365) return 0; }
+  if (k === 'birthday' && e) { var y1 = hrYear1_(e); if (!y1 || y1 > ref) return 0; }   // ลาวันเกิด: ต้องทำงานครบ 1 ปีขึ้นไป (ผู้ใช้ขอ 4/12/69)
   return q;
+}
+// วันที่ทำงานครบ 1 ปี (วันเริ่มงาน + 1 ปี) · ไม่มีวันเริ่มงาน = ''
+function hrYear1_(e) {
+  var s = String((e && e.startDate) || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  var r = (+s.slice(0, 4) + 1) + s.slice(4);
+  return r.slice(5) === '02-29' ? r.slice(0, 5) + '03-01' : r;
+}
+var HR_TH_MONTHS_ = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+// ลาวันเกิด (ผู้ใช้ขอ 4/12/69): ต้องทำงานครบ 1 ปีขึ้นไป ณ วันที่เริ่มลา และลาได้เฉพาะในเดือนเกิดเท่านั้น → '' = ผ่าน
+function hrBdayErr_(e, f, t) {
+  var bd = String((e && e.birthDate) || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(bd)) return 'ลาวันเกิดไม่ได้: ยังไม่มีวันเกิดในทะเบียนพนักงาน (ติดต่อฝ่ายบุคคล)';
+  var y1 = hrYear1_(e);
+  if (!y1) return 'ลาวันเกิดไม่ได้: ยังไม่มีวันเริ่มงานในทะเบียนพนักงาน (ติดต่อฝ่ายบุคคล)';
+  if (f < y1) return 'ลาวันเกิดได้เมื่อทำงานครบ 1 ปีขึ้นไป (ครบ 1 ปีวันที่ ' + hrThDate_(y1) + ')';
+  var m = bd.slice(5, 7);
+  if (f.slice(5, 7) !== m || t.slice(0, 7) !== f.slice(0, 7)) return 'ลาวันเกิดได้เฉพาะในเดือนเกิด (เดือน' + HR_TH_MONTHS_[+m - 1] + ')';
+  return '';
 }
 // ลาพักร้อนรายคน: วัน (ทะเบียน) × ชม. มาตรฐาน · ไม่ได้ใส่ = ค่าเริ่มต้น
 function hrVacQuota_(st, e) {
@@ -236,6 +258,7 @@ function hrFormSubmit(key, r) {
     // ลาคลอดสำหรับผู้หญิง · ลาดูแลบุตรสำหรับผู้ชาย (ถ้าทะเบียนระบุเพศไว้)
     if (r.type === 'maternity' && e.gender === 'ชาย') return { ok: false, error: 'ลาคลอดสำหรับพนักงานหญิง' };
     if (r.type === 'paternity' && e.gender === 'หญิง') return { ok: false, error: 'ลาดูแลบุตรสำหรับพนักงานชาย' };
+    if (r.type === 'birthday') { var be = hrBdayErr_(e, f, t); if (be) return { ok: false, error: be }; }
     var days = HR_CAL_TYPES_[r.type] ? hrDays_(f, t) + 1 : r.half === true && f === t ? 0.5 : hrWorkDays_(f, t, st);
     if (!days) return { ok: false, error: 'วันที่เลือกเป็นวันหยุด' };
     // ลาเป็นชั่วโมง (ผู้ใช้ขอ 19/11/69): วันเดียว + เวลาเริ่ม–สิ้นสุด → เก็บนาทีในช่อง "นาที" · จำนวนวัน = ชั่วโมง ÷ 8 (HR_HOURS_PER_DAY_)

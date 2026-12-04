@@ -103,6 +103,8 @@
   label { font-weight: 600; color: #334155; margin-top: 16px; }
   input[type=date], input[type=time], textarea, select.sup { border-radius: 14px; background: #f8fafc; border-color: #e2e8f0; }
   input[type=date]:focus, input[type=time]:focus, textarea:focus, select.sup:focus { outline: none; border-color: #2f42c4; background: #fff; box-shadow: 0 0 0 3px rgba(47,66,196,.15); }
+  .bdbox { margin-top: 8px; font-size: 14.5px; line-height: 1.5; color: #9d174d; background: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 12px; padding: 8px 12px; }
+  .bdbox .bdres { font-weight: 700; color: #15803d; margin-top: 2px; } .bdbox.bad { color: #991b1b; background: #fef2f2; border-color: #fca5a5; } .bdbox.bad .bdres { color: #b91c1c; }
   .dconf { background: #eef2ff; color: #1f2c8f; border-radius: 12px; padding: 8px 12px; }
   .modes { background: #eef1f6; border-radius: 16px; padding: 4px; gap: 4px; }
   .modes button { border: 0 !important; background: transparent; border-radius: 12px; min-height: 44px; color: #475569; }
@@ -144,6 +146,7 @@
       total: 'รวม', overQ: 'เกินสิทธิ์', willLeft: 'หลังอนุมัติจะเหลือ', sent: 'ส่งคำขอลาแล้ว', sentSub: 'รอฝ่ายบุคคลอนุมัติ — ดูสถานะได้ที่หน้านี้', again: 'ขอลาอีกครั้ง',
       recent: 'คำขอล่าสุดของฉัน', att: 'แนบเอกสาร', attN: 'แนบแล้ว', attUp: 'กำลังอัปโหลด…', attOk: 'แนบเอกสารแล้ว HR จะเห็นในใบลานี้', attFail: 'แนบไม่สำเร็จ ลองใหม่อีกครั้ง', none: 'ยังไม่มี', hint: 'พิมพ์ชื่อหรือชื่อเล่นของคุณ แล้วแตะชื่อตัวเอง', notFound: 'ไม่พบชื่อ — ลองพิมพ์ใหม่ หรือเลือก "ทั้งหมด"', myReq: 'คำขอที่เพิ่งส่ง', badLink: 'ลิงก์ไม่ถูกต้อง — สแกน QR ที่ฝ่ายบุคคลติดไว้อีกครั้ง', needType: 'เลือกประเภทการลา', needDate: 'เลือกวันที่', sup: 'หัวหน้างาน', supPh: '— เลือกหัวหน้าที่กรอกให้ —', needSup: 'เลือกหัวหน้าที่กรอกใบลาให้', needReason: 'ลาอื่น ๆ ต้องใส่เหตุผลก่อนส่ง', reasonReq: 'เหตุผล (จำเป็นสำหรับลาอื่น ๆ)', by: 'ใครกรอกใบลานี้', bySelf: 'กรอกเอง', bySup: 'หัวหน้ากรอกให้', needBy: 'เลือกว่าใครกรอกใบลานี้', byName: 'ผู้กรอก',
       st: { 'รออนุมัติ': 'รออนุมัติ', 'อนุมัติ': 'อนุมัติแล้ว', 'ไม่อนุมัติ': 'ไม่อนุมัติ' },
+bdRule: 'ลาวันเกิด: ต้องทำงานครบ 1 ปีขึ้นไป และลาได้เฉพาะในเดือนเกิด', bdMonth: 'เดือนเกิดของคุณ', bdNoBd: 'ยังไม่มีวันเกิดในทะเบียน — ติดต่อฝ่ายบุคคล', bdNoStart: 'ยังไม่มีวันเริ่มงานในทะเบียน — ติดต่อฝ่ายบุคคล', bdYear: 'ยังทำงานไม่ครบ 1 ปี — ลาวันเกิดได้ตั้งแต่', bdOut: 'วันที่เลือกไม่อยู่ในเดือนเกิด — เลือกวันในเดือน', bdOk: 'ลาวันเกิดได้', mon: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
       types: { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่นๆ' }, calNote: 'นับทุกวันรวมวันหยุด', paid: 'จ่ายค่าจ้าง', unpaid: 'ไม่รับค่าจ้าง' },
     my: { title: 'ခွင့်လွှာ', sub: 'Spunky Food Co., Ltd.\nHR', pick: 'သင့်နာမည်ကို ရွေးပါ', search: 'နာမည် ရှာရန်', all: 'အားလုံး', notMe: 'ကျွန်ုပ် မဟုတ်ပါ / နာမည်ပြောင်းရန်',
       bal: 'ယခုနှစ် ကျန်ရှိသော ခွင့်ရက်', left: 'ကျန်', days: 'ရက်', pending: 'အတည်ပြုရန် စောင့်ဆဲ', type: 'ခွင့်အမျိုးအစား', from: 'စတင်သည့်ရက်', to: 'ပြီးဆုံးသည့်ရက်', half: 'နေ့တစ်ဝက် ခွင့်', mFull: 'တစ်နေ့လုံး', mHalf: 'နေ့တစ်ဝက်', mHours: 'နာရီဖြင့်', tFrom: 'စတင်ချိန်', tTo: 'ပြီးဆုံးချိန်', hrs: 'နာရီ', mins: 'မိနစ်', needTime: 'အချိန်ကို မှန်ကန်စွာ ရွေးပါ',
@@ -151,6 +154,7 @@
       total: 'စုစုပေါင်း', overQ: 'ခွင့်ရက်ထက် ကျော်နေသည်', willLeft: 'အတည်ပြုပြီးနောက် ကျန်မည်', sent: 'ခွင့်တောင်းခံချက် ပို့ပြီးပါပြီ', sentSub: 'HR အတည်ပြုရန် စောင့်ပါ — ဤစာမျက်နှာတွင် အခြေအနေ ကြည့်နိုင်သည်', again: 'ထပ်မံ ခွင့်တောင်းရန်',
       recent: 'ကျွန်ုပ်၏ နောက်ဆုံး ခွင့်တောင်းခံချက်များ', att: 'စာရွက်စာတမ်း ပူးတွဲရန်', attN: 'ပူးတွဲပြီး', attUp: 'တင်နေသည်…', attOk: 'ပူးတွဲပြီးပါပြီ။ HR မှ ကြည့်နိုင်ပါသည်', attFail: 'မအောင်မြင်ပါ။ ထပ်ကြိုးစားပါ', none: 'မရှိသေးပါ', hint: 'သင့်နာမည် (သို့) အမည်ပြောင်ကို ရိုက်ပြီး သင့်နာမည်ကို နှိပ်ပါ', notFound: 'ဤနာမည် မတွေ့ပါ — ထပ်ရိုက်ကြည့်ပါ', myReq: 'ယခုပို့လိုက်သော ခွင့်တောင်းခံချက်', badLink: 'လင့်ခ် မမှန်ပါ — HR ကပ်ထားသော QR ကို ပြန်စကင်ဖတ်ပါ', needType: 'ခွင့်အမျိုးအစား ရွေးပါ', needDate: 'ရက်စွဲ ရွေးပါ', sup: 'အလုပ်ကြီးကြပ်သူ (ခေါင်းဆောင်)', supPh: '— ဖြည့်ပေးသော ခေါင်းဆောင် ရွေးပါ —', needSup: 'ဖြည့်ပေးသော ခေါင်းဆောင်ကို ရွေးပါ', needReason: 'အခြားခွင့်အတွက် အကြောင်းပြချက် ရေးပါ', reasonReq: 'အကြောင်းပြချက် (အခြားခွင့်အတွက် မဖြစ်မနေ)', by: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', bySelf: 'ကိုယ်တိုင် ဖြည့်သည်', bySup: 'ခေါင်းဆောင်က ဖြည့်ပေးသည်', needBy: 'ဘယ်သူ ဖြည့်သလဲ ရွေးပါ', byName: 'ဖြည့်သူ',
       st: { 'รออนุมัติ': 'စောင့်ဆဲ', 'อนุมัติ': 'ခွင့်ပြုပြီး', 'ไม่อนุมัติ': 'ခွင့်မပြုပါ' },
+bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်ပြည့်ပြီးမှ ယူနိုင်ပြီး မွေးလအတွင်းသာ ယူနိုင်သည်', bdMonth: 'သင့်မွေးလ', bdNoBd: 'မှတ်တမ်းတွင် မွေးနေ့ မရှိသေးပါ — HR ကို ဆက်သွယ်ပါ', bdNoStart: 'မှတ်တမ်းတွင် အလုပ်စတင်သည့်ရက် မရှိသေးပါ — HR ကို ဆက်သွယ်ပါ', bdYear: 'အလုပ် ၁ နှစ် မပြည့်သေးပါ — မွေးနေ့ခွင့် ယူနိုင်မည့်ရက်', bdOut: 'ရွေးထားသောရက်သည် မွေးလ မဟုတ်ပါ — ဤလအတွင်း ရွေးပါ', bdOk: 'မွေးနေ့ခွင့် ယူနိုင်သည်', mon: ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ'],
       types: { sick: 'ဖျားနာခွင့်', personal: 'ကိစ္စခွင့်', vacation: 'နှစ်စဉ်ခွင့်', birthday: 'မွေးနေ့ခွင့်', maternity: 'မီးဖွားခွင့်', paternity: 'ကလေးပြုစုခွင့် (အမျိုးသား)', ordain: 'ရဟန်းခံခွင့်', other: 'အခြားခွင့်' }, calNote: 'အားလပ်ရက်များ အပါအဝင် ရက်တိုင်း ရေတွက်သည်', paid: 'လစာပေးသည်', unpaid: 'လစာမပေးပါ' }
   };
   var S = { lang: get('lang') || 'th', data: null, photos: {}, me: get('me') || '', emp: null, found: null, bal: null, f: { type: '', from: '', to: '', half: false, mode: 'full', tf: '', tt: '', reason: '', files: [], sup: get('sup') || '', by: get('by') || '' }, grp: '' };
@@ -257,6 +261,23 @@
   var CAL = { maternity: 1, paternity: 1 };   // ลาคลอด / ลาดูแลบุตร (ชาย): นับทุกวัน (20/11/69)
   function calDays(f, to) { return Math.round((new Date(to + 'T00:00:00') - new Date(f + 'T00:00:00')) / 864e5) + 1; }
   function fh(h) { return r2(h) + ' ' + t('hrs') + ' (' + r2(h / stdH()) + ' ' + t('days') + ')'; }
+  // ลาวันเกิด (ผู้ใช้ขอ 4/12/69): ครบ 1 ปีขึ้นไป + เฉพาะเดือนเกิด · ข้อมูลเก่าในเครื่องที่ยังไม่มี bm → ไม่ตรวจ (เซิร์ฟเวอร์ตรวจซ้ำอยู่แล้ว)
+  function bdCheck(e, F) {
+    if (!e || e.bm === undefined) return null;
+    if (!e.bm) return { err: t('bdNoBd') };
+    var mn = t('mon')[e.bm - 1];
+    if (!e.y1) return { err: t('bdNoStart'), mn: mn };
+    if (F.from && F.from < e.y1) return { err: t('bdYear') + ' ' + dmy(e.y1), mn: mn };
+    var mm = ('0' + e.bm).slice(-2), to = F.to || F.from;
+    if (F.from && (F.from.slice(5, 7) !== mm || to.slice(0, 7) !== F.from.slice(0, 7))) return { err: t('bdOut') + mn, mn: mn };
+    return { mn: mn };
+  }
+  function bdHtml(e, F) {
+    var c = bdCheck(e, F);
+    if (!c) return '<div class="bdbox">🎂 ' + t('bdRule') + '</div>';
+    return '<div class="bdbox' + (c.err ? ' bad' : '') + '" role="status"><div>🎂 ' + t('bdRule') + '</div>' + (c.mn ? '<div>' + t('bdMonth') + ': <b>' + esc(c.mn) + '</b></div>' : '')
+      + '<div class="bdres">' + (c.err ? '⚠ ' + esc(c.err) : '✓ ' + t('bdOk')) + '</div></div>';
+  }
   function formView() {
     var e = me(), F = S.f, today = S.data.today;
     if (!F.from) { F.from = today; F.to = today; }
@@ -283,6 +304,7 @@
       + '<div class="card"><h2>' + t('type') + '</h2><div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { return '<button data-type="' + k + '"' + (F.type === k ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + '</button>'; }).join('') + '</div>'
       + '<div class="row2"><div><label>' + t('from') + '</label><input type="date" id="fFrom" value="' + F.from + '"></div><div><label>' + t('to') + '</label><input type="date" id="fTo" value="' + F.to + '" min="' + F.from + '"></div></div>'
       + (F.from ? '<div class="dconf">📅 ' + dmy(F.from) + (F.to && F.to !== F.from ? ' – ' + dmy(F.to) : '') + (ri.n ? ' · ' + ri.n + ' ' + t('days') : '') + '</div>' : '')
+      + (F.type === 'birthday' ? bdHtml(e, F) : '')
       + (F.from === F.to && !CAL[F.type] ? '<div class="modes">' + [['full', t('mFull')], ['half', t('mHalf')], ['hours', t('mHours')]].map(function (m) { return '<button type="button" data-mode="' + m[0] + '"' + (F.mode === m[0] ? ' class="on"' : '') + '>' + m[1] + '</button>'; }).join('') + '</div>'
         + (F.mode === 'hours' ? '<div class="row2"><div><label>' + t('tFrom') + '</label><input type="time" id="fTF" value="' + esc(F.tf) + '"></div><div><label>' + t('tTo') + '</label><input type="time" id="fTT" value="' + esc(F.tt) + '"></div></div>' : '') : '')
       // ใครกรอกใบลานี้ (ผู้ใช้ขอ 20/11/69): กรอกเอง = ชื่อคนนั้น · หัวหน้ากรอกให้ = เลือกชื่อหัวหน้า (จำไว้ในเครื่อง)
@@ -294,7 +316,11 @@
       + sum + '<div class="err" id="err"></div><button class="send" id="send">' + t('send') + '</button></div>'
       + recentHtml();
     $('notMe').addEventListener('click', function () { S.me = ''; S.emp = null; set('me', ''); S.bal = null; S.q = ''; S.found = null; render(); });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-type]'), function (b) { b.addEventListener('click', function () { F.type = b.getAttribute('data-type'); formView(); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-type]'), function (b) { b.addEventListener('click', function () {
+      F.type = b.getAttribute('data-type');
+      // เลือกลาวันเกิด → ถ้าวันที่ยังไม่อยู่ในเดือนเกิด ย้ายไปวันนี้ (ถ้าเป็นเดือนเกิด) หรือวันที่ 1 ของเดือนเกิดปีนี้
+      if (F.type === 'birthday' && e.bm) { var mm = ('0' + e.bm).slice(-2), td = S.data.today; if ((F.from || '').slice(5, 7) !== mm) { F.from = F.to = td.slice(5, 7) === mm ? td : td.slice(0, 5) + mm + '-01'; } }
+      formView(); }); });
     $('fFrom').addEventListener('change', function () { F.from = $('fFrom').value; if (!F.to || F.to < F.from) F.to = F.from; formView(); });
     $('fTo').addEventListener('change', function () { F.to = $('fTo').value; formView(); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-mode]'), function (b) { b.addEventListener('click', function () { F.mode = b.getAttribute('data-mode'); formView(); }); });
@@ -382,6 +408,7 @@
     if (!F.by) return fail(t('needBy'), '.modes.by');
     if (F.by === 'sup' && !F.sup) return fail(t('needSup'), '#fSup');
     if (F.type === 'other' && !String(F.reason || '').trim()) return fail(t('needReason'), '#fReason');   // ลาอื่น ๆ ต้องมีเหตุผล (ผู้ใช้ขอ 27/11/69)
+    if (F.type === 'birthday') { var bc = bdCheck(me(), F); if (bc && bc.err) return fail(bc.err, '.bdbox'); }
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; err.textContent = '';
     call('hrFormSubmit', KEY, { empId: S.me, type: F.type, dateFrom: F.from, dateTo: F.to || F.from, half: F.half && F.from === F.to, timeFrom: hours ? F.tf : '', timeTo: hours ? F.tt : '', filledBy: F.by, supervisorId: F.by === 'sup' ? F.sup : '', reason: F.reason }).then(function (r) {
       var i = 0;
