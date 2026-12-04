@@ -4,7 +4,7 @@
 // รอบประเมิน 1 ม.ค. – 15 ธ.ค. · วันที่ประเมิน / วันที่ลงชื่อ = 15 ธ.ค. ของปีนั้น
 // ผู้ใช้แก้ 4/12/69: HR ให้คะแนนเฉพาะส่วนที่ 1 (ตามเกณฑ์วันลา / ขาด / สาย) + ส่วนที่ 3 (คะแนนเต็มของช่วงอายุงาน) อัตโนมัติ
 // ส่วนที่ 2 / ส่วนที่ 4 และชื่อผู้ประเมิน = หัวหน้างานเขียนในกระดาษ (พิมพ์เว้นว่าง) · พิมพ์ได้รายคน และทุกคน (1 คน / A4 แนวตั้ง)
-// สแกนรวมหลายคน (4/12/69): QR มุมล่างขวาของแบบที่พิมพ์ → อ่านแล้วแยกหน้าให้แต่ละคน (แบบเก่าไม่มี QR → OCR ชื่อ)
+// สแกนรวมหลายคน (4/12/69): อ่านชื่อ / รหัสพนักงานด้วย OCR แล้วแยกหน้าให้แต่ละคน (ไม่พิมพ์ QR บนเอกสาร — ผู้ใช้ขอ; ถ้ามี QR เก่าก็ยังอ่านได้)
 (function () {
   var E = window.HREVAL = { data: null, year: '', q: { f: 'all', s: '' }, sel: {} };
   var DAY_H = 8;
@@ -454,7 +454,7 @@
       }).then(function (w) {
         var one = function () {
           if (i >= need.length) return Promise.resolve();
-          var u = need[i++]; prog('ไม่มี QR — กำลังอ่านชื่อจากหน้า ' + i + ' / ' + need.length + '…');
+          var u = need[i++]; prog('กำลังอ่านชื่อพนักงาน หน้า ' + i + ' / ' + need.length + '…');
           return w.recognize(u.ocr).then(function (r) { u.hit = matchText(r.data && r.data.text); }).catch(function () {}).then(function () { delete u.ocr; }).then(one);
         };
         return one();
@@ -488,8 +488,8 @@
     openModal({
       color: color(), icon: 'doc', title: 'อัปโหลดสแกนรวมหลายคน', sub: 'ปี ' + (+E.data.year + 543) + ' · ระบบแยกหน้าให้แต่ละคนเอง',
       body: '<div class="evscinfo"><b>วิธีใช้</b><ol><li>สแกนแบบประเมินที่หัวหน้างานเขียนแล้ว รวมหลายคนเป็นไฟล์ PDF เดียวได้ (หรือถ่ายรูปทีละหน้า)</li>'
-        + '<li>ระบบอ่าน <b>QR มุมล่างขวา</b> ของแต่ละหน้า แล้วแนบเฉพาะหน้าของคนนั้นให้คนนั้น</li>'
-        + '<li>แบบที่พิมพ์ก่อนมี QR → ระบบอ่านชื่อจากตัวหนังสือแทน (ช้ากว่า) — ตรวจรายชื่อก่อนบันทึก</li></ol></div>'
+        + '<li>ระบบอ่าน <b>ชื่อ-นามสกุล / รหัสพนักงาน</b> ที่หัวกระดาษของแต่ละหน้า แล้วแนบเฉพาะหน้าของคนนั้นให้คนนั้น</li>'
+        + '<li>ใช้เวลาอ่านประมาณ 3–5 วินาทีต่อหน้า — ตรวจรายชื่อในหน้าถัดไปก่อนบันทึก</li></ol></div>'
         + '<div id="evScF"></div><div class="evup"><label class="btn btn-line evupb">📄 เลือกไฟล์ PDF / รูป (หลายไฟล์ได้)<input type="file" id="evScPick" accept="application/pdf,.pdf,image/*" multiple hidden></label>'
         + '<label class="btn btn-line evupb">📷 ถ่ายรูป<input type="file" id="evScCam" accept="image/*" capture="environment" hidden></label></div>',
       ok: 'อ่านไฟล์ & แยกหน้า', cancel: 'ยกเลิก', sticky: true,
@@ -502,7 +502,7 @@
       check: function () { return files.length ? '' : 'เลือกไฟล์สแกนก่อน (กด "เลือกไฟล์ PDF / รูป")'; },
       submit: function () {
         var ok = $('mOk'), prog = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + esc(t); };
-        prog('กำลังเปิดไฟล์…');
+        prog('กำลังเปิดไฟล์…');   // หน้าที่ไม่มี QR → OCR ชื่อ
         return scanRead(files, prog).then(function (r) {
           if (!r.units.length) return 'ไม่พบหน้าในไฟล์ที่เลือก';
           closeModal(); scanSplit(r, files);
@@ -511,7 +511,7 @@
     });
   }
   var SRC = {
-    qr: ['ok', '✓ อ่าน QR'], code: ['info', '✓ อ่านรหัสพนักงาน'], name: ['info', 'อ่านจากชื่อ · ตรวจด้วย'], cont: ['warn', '⚠ ต่อจากหน้าก่อน · ตรวจด้วย'],
+    qr: ['ok', '✓ อ่าน QR'], code: ['ok', '✓ อ่านรหัสพนักงานได้'], name: ['info', 'อ่านจากชื่อ · ตรวจด้วย'], cont: ['warn', '⚠ ต่อจากหน้าก่อน · ตรวจด้วย'],
     none: ['bad', '⚠ หาชื่อไม่พบ · เลือกพนักงาน'], gone: ['bad', '⚠ QR ของคนที่ไม่อยู่ในรายชื่อปีนี้'], blank: ['gray', 'หน้าว่าง · ไม่ใช้'], year: ['bad', '⚠ QR เป็นแบบประเมินปีอื่น · ไม่ใช้']
   };
   function scanSplit(r, files) {
@@ -524,7 +524,7 @@
     };
     var groups = function () { var g = [], at = {}; U.forEach(function (u) { if (!u.emp || u.emp === '-') return; if (!(u.emp in at)) { at[u.emp] = g.length; g.push({ id: u.emp, units: [] }); } g[at[u.emp]].units.push(u); }); return g; };
     var summary = function () {
-      var g = groups(), miss = U.filter(function (u) { return u.emp === ''; }).length, chk = U.filter(function (u) { return u.emp && u.emp !== '-' && u.src !== 'qr' && !u.seen; }).length;
+      var g = groups(), miss = U.filter(function (u) { return u.emp === ''; }).length, chk = U.filter(function (u) { return u.emp && u.emp !== '-' && u.src !== 'qr' && u.src !== 'code' && !u.seen; }).length;
       var el = $('evScSum'); if (!el) return;
       el.innerHTML = '<div class="evscst"><span><b>' + U.length + '</b> หน้า</span><span class="ok"><b>' + g.length + '</b> คน จะได้ไฟล์</span>' + (miss ? '<span class="bad">⚠ <b>' + miss + '</b> หน้ายังไม่ได้เลือกพนักงาน</span>' : '') + (chk ? '<span class="warn"><b>' + chk + '</b> หน้าควรตรวจชื่อ</span>' : '') + '</div>'
         + (g.length ? '<details class="evscwho"' + (g.length <= 8 ? ' open' : '') + '><summary>รายชื่อที่จะได้ไฟล์ (' + g.length + ' คน)</summary><div>' + g.map(function (x) { var p = byId(x.id); return '<span>' + esc(pname(x.id)) + ' · ' + x.units.length + ' หน้า' + (p && isDone(p) ? ' <i>(เสร็จแล้ว · เพิ่มไฟล์)</i>' : '') + '</span>'; }).join('') + '</div></details>' : '')
@@ -534,7 +534,7 @@
       var b = $('mOk'); if (b && !b.disabled) b.textContent = g.length ? 'บันทึกเข้าระบบ (' + g.length + ' คน)' : 'บันทึกเข้าระบบ';
     };
     var paintOnly = function () {
-      Array.prototype.forEach.call(document.querySelectorAll('.evsc'), function (c) { var u = U[+c.getAttribute('data-evsc')]; c.classList.toggle('hide', !!opt.only && !!u && !(u.emp === '' || (u.emp !== '-' && u.src !== 'qr' && !u.seen))); });
+      Array.prototype.forEach.call(document.querySelectorAll('.evsc'), function (c) { var u = U[+c.getAttribute('data-evsc')]; c.classList.toggle('hide', !!opt.only && !!u && !(u.emp === '' || (u.emp !== '-' && u.src !== 'qr' && u.src !== 'code' && !u.seen))); });
     };
     var card = function (u, i) {
       var s = SRC[u.src] || SRC.none, src = r.srcs[u.fi] || {};
@@ -669,8 +669,7 @@
       + '</tbody></table>'
       + '<div class="evsig">' + [['ผู้รับการประเมิน', p.fullName, sigDate], ['ผู้ประเมิน', '', '...... / ...... / ..........'], ['ผู้อนุมัติ / HR', d.approver, sigDate]].map(function (s) {
         return '<div><span>ลงชื่อ ....................................... ' + s[0] + '</span><span>( ' + (s[1] ? esc(cleanName(s[1])) : '..................................................') + ' )</span><small>วันที่ ' + s[2] + '</small></div>';
-      }).join('') + '</div>'
-      + '<div class="evqrrow"><small>QR สำหรับแยกไฟล์สแกนเข้าระบบอัตโนมัติ · ห้ามขีดเขียนทับ<br>' + esc(p.code || '') + ' · ปี ' + by + '</small><div class="evqr" data-qr="' + esc(QR_TAG + '|' + d.year + '|' + p.id) + '"></div></div></div>';
+      }).join('') + '</div></div>';   // ไม่พิมพ์ QR บนเอกสาร (ผู้ใช้ขอ 4/12/69) — แยกไฟล์สแกนด้วยการอ่านชื่อ / รหัสพนักงาน
   }
   function criteriaHtml() {
     var tr = function (cells, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + cells.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; };
