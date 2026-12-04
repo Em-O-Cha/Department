@@ -93,7 +93,7 @@ function hrdLineCommand_(ev) {
 }
 // วันนั้น: ข้อมูลที่บันทึกไว้ หรือ (ยังไม่มี) ตั้งต้นจากรายชื่อ + จำนวนล่าสุดของฝ่ายที่กรอกจำนวนเอง
 function hrDailyLoad(token, date) {
-  var dept = requireHr_(token), ss = hrReadBook_(dept, function () { hrPrepDaily_(); hrPrepJob_(); }), d = accDate_(date) || purToday_();
+  var dept = requireHr_(token), ss = hrReadBook_(dept, function () { hrPrepDaily_(); hrPrepJob_(); hrPrepTime_(); }), d = accDate_(date) || purToday_();
   // รหัสแถว = "D" + yyyy-MM-dd (ข้อความ — ถ้าเป็นวันที่ล้วน ชีตจะแปลงเป็นค่าวันที่แล้วเทียบไม่ได้)
   var all = purRead_(ss, 'hr_daily').filter(function (x) { return /^D\d{4}-\d{2}-\d{2}$/.test(String(x.id)); }).map(function (x) { x.d = String(x.id).slice(1); return x; })
     .sort(function (a, b) { return b.d.localeCompare(a.d); });
@@ -101,9 +101,32 @@ function hrDailyLoad(token, date) {
   if (row) { try { day = JSON.parse(row.data || 'null'); } catch (e) { day = null; } }
   var prev = all.filter(function (x) { return x.d < d; })[0], lastCounts = {};
   if (prev) { try { (JSON.parse(prev.data || '{}').roles || []).forEach(function (r) { if (!r.names || !r.names.length) lastCounts[r.role] = hrdNet_(r); }); } catch (e) {} }
+  var recs = hrdRecords_(ss, d);
   return { ok: true, today: purToday_(), date: d, roles: hrdRoles_(ss), day: day, sentAt: row ? row.sentAt : '', lastCounts: lastCounts,
     days: all.slice(0, 14).map(function (x) { return { date: x.d, total: x.total, leaveCount: x.leaveCount, sentAt: x.sentAt }; }),
-    leaveTypes: HRD_LEAVE_TYPES_, line: hrdLineInfo_(), records: hrdRecords_(ss, d), roleMap: hrdRoleMap_(ss) };
+    leaveTypes: HRD_LEAVE_TYPES_, line: hrdLineInfo_(), records: recs, roleMap: hrdRoleMap_(ss), noClock: hrdNoClock_(ss, d, recs) };
+}
+// ช่อง "ไม่ลงเวลา" ในตารางเช็คพนักงาน (ผู้ใช้ขอ 4/12/69): คนที่ HR ติ๊กให้ใช้ลงเวลาด้วยใบหน้า (clockCfg.emps) ที่ยังทำงานอยู่
+// วันทำงานนั้นไม่มีเวลาเข้า / ออกเลย (ทั้งสแกนหน้าและสแกนนิ้วที่จับคู่ไว้) และไม่ได้ลา / ขาด (มีบันทึกในระบบการลา)
+// วันหยุด / วันในอนาคต = ไม่แสดง · วันนี้ = ยังไม่ลงเวลาถึงตอนนี้
+function hrdNoClock_(ss, d, recs) {
+  try {
+    var cfg = hrcCfg_(ss);
+    if (!cfg.emps.length) return { on: false, list: [] };
+    if (d > purToday_()) return { on: true, future: true, list: [] };
+    if (!(hrDayHours_(hrSettings_(ss))[purToDate_(d).getDay()] > 0)) return { on: true, holiday: true, list: [] };
+    var tm = hrtMap_(ss), done = {}, away = {}, people = {};
+    purRead_(ss, 'hr_time').forEach(function (r) {
+      if (purDate_(r.date) !== d || !(hrtTime_(r.timeIn) || hrtTime_(r.timeOut))) return;
+      if (r.empId) done[r.empId] = 1;
+      if (r.machineId && tm[r.machineId]) done[tm[r.machineId]] = 1;
+    });
+    (recs || []).forEach(function (x) { if (!x.late) away[x.empId] = 1; });
+    hrPeople_(ss).forEach(function (e) { people[e.id] = e; });
+    return { on: true, today: d === purToday_(), list: cfg.emps.filter(function (id) { var e = people[id]; return e && hrActive_(e) && !done[id] && !away[id]; }).map(function (id) {
+      var e = people[id]; return { empId: String(id), job: !!e.isJob, nick: String(e.nickname || ''), full: String(e.fullName || '') };
+    }) };
+  } catch (e) { return { on: false, list: [], error: String(e.message || e) }; }
 }
 // คนที่ไม่มีชื่อในตาราง (เช่น พนักงานไลน์ผลิตที่อยู่ในฝ่ายงานแบบกรอกจำนวน): HR เลือกฝ่ายงานครั้งแรกแล้วระบบจำไว้ (ผู้ใช้ถาม 20/11/69)
 // hr_settings "dailyRoleMap" = { empId: ชื่อฝ่ายงาน } → ครั้งต่อไปใบลาของคนนี้เข้าแถวนั้นเอง
