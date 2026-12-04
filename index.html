@@ -832,12 +832,14 @@
     return false;
   }
   var liveRun = false;
+  function subView() { return !!$('main').querySelector('[id$="Back"]:not(#lgBack)'); }
   function liveTick() {
     if (!state.dept || state.admin || document.hidden || liveRun) return;
     var m = deptModule(), mod = state.dept.module, page = state.page;
     if (!m || !LIVE_PAGES[mod] || !LIVE_PAGES[mod][page] || !m.load || !m.data) return;
     if (!$('modalOverlay').classList.contains('hidden') || document.querySelector('.askov,.busyov')) return;
     var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('main').contains(a)) return;
+    if (subView()) return;   // เปิดหน้ารายละเอียดย่อย (มีปุ่มย้อนกลับ) — ไม่วาดหน้ารายการทับ (ผู้ใช้แจ้ง 4/12/69: เด้งออกจากหน้าที่เปิดอยู่)
     if (m.cur || mainDirty()) return;   // เปิดฟอร์มในหน้า (เช่น เคสข้อร้องเรียน) หรือมีค่าที่กรอกค้าง
     var old = JSON.stringify(m.data), keep = m.data;
     liveRun = true; m.loading = null;
@@ -845,7 +847,7 @@
     p.then(function () {
       liveRun = false;
       if (JSON.stringify(m.data) === old) return;
-      if (state.page !== page || deptModule() !== m || !$('modalOverlay').classList.contains('hidden') || m.cur || mainDirty()) return;   // ระหว่างรอ ผู้ใช้เปลี่ยนหน้า / เปิดฟอร์ม → ไว้รอบหน้า
+      if (state.page !== page || deptModule() !== m || !$('modalOverlay').classList.contains('hidden') || m.cur || subView() || mainDirty()) return;   // ระหว่างรอ ผู้ใช้เปลี่ยนหน้า / เปิดฟอร์ม → ไว้รอบหน้า
       var y = window.scrollY, all0 = $('main').querySelectorAll('*'), sel = [];
       for (var i = 0; i < all0.length; i++) if (all0[i].scrollTop || all0[i].scrollLeft) sel.push([i, all0[i].scrollTop, all0[i].scrollLeft]);   // ตำแหน่งเลื่อนของกล่องตาราง
       renderNav(); m.render(page);
@@ -1758,7 +1760,7 @@
 <script src="purchasing.js?v=41"></script>
 <script src="poapprove.js?v=10"></script>
 <script src="safety.js?v=31"></script>
-<script src="hr.js?v=67"></script>
+<script src="hr.js?v=68"></script>
 <script src="hryear.js?v=1"></script>
 <script src="hrxls.js?v=8"></script>
 <script src="hrdaily.js?v=26"></script>

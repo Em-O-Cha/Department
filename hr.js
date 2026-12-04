@@ -202,14 +202,22 @@
     H.loading = call('hrLoad', state.token).then(function (d) {
       H.data = d; H.idx = {}; d.emps.concat(d.jobs || []).forEach(function (e) { H.idx[e.id] = e; }); H.loading = null;   // jobs = พนักงาน Job (ใช้ในการลาเท่านั้น)
       if (!H.pollT) H.pollT = setInterval(hrTick, 5000);   // ทุก 5 วินาที (ผู้ใช้ขอ 1/12/69 ทุกหน้า) · เดิมทุก 10 วินาที (ผู้ใช้ขอ 30/11/69; เดิม 1 นาที)
-      if (!H.photosLoaded) { H.photosLoaded = true; call('hrPhotos', state.token).then(function (r) { if (r.ok) { H.photos = r.photos; if (String(state.page).indexOf('h_') === 0 && state.page !== 'h_dash') H.render(state.page); } }).catch(function () { H.photosLoaded = false; }); }
+      if (!H.photosLoaded) { H.photosLoaded = true; call('hrPhotos', state.token).then(function (r) { if (r.ok) { H.photos = r.photos; if (String(state.page).indexOf('h_') === 0 && state.page !== 'h_dash') keepScroll(function () { H.redraw(); }); } }).catch(function () { H.photosLoaded = false; }); }
       return d;
     }, function (e) { H.loading = null; throw e; });
     return H.loading;
   };
+  // หน้าที่เปิดอยู่จริง (ผู้ใช้แจ้ง 4/12/69: ออกจากหน้าประวัติ / แก้ไขพนักงานแล้วเด้งกลับมา) — งานที่เสร็จทีหลังวาดเฉพาะหน้าที่ยังเปิดอยู่
+  H.view = '';
+  H.redraw = function () {
+    var m = /^p:(.+)$/.exec(H.view || '');
+    if (m && state.page === 'h_emp' && emp(m[1])) return profile(m[1], true);
+    H.render(state.page);
+  };
+  function again(id) { if (H.view === 'p:' + id && state.page === 'h_emp') profile(id, true); }
   function reload(msg) {
     if (msg) toast(msg);
-    return H.load().then(function () { if (String(state.page).indexOf('h_') === 0) H.render(state.page); }).catch(onServerError);
+    return H.load().then(function () { if (String(state.page).indexOf('h_') === 0) H.redraw(); }).catch(onServerError);
   }
   // คำขอลาใหม่จากแบบฟอร์มพนักงาน (สแกน QR): เช็คเองทุก 1 นาที + ตอนเปิดหน้าภาพรวม / การลา — ไม่ต้องรีเฟรชหน้า (19/11/69)
   function addDays(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -278,7 +286,7 @@
       if (d && d.emps && state.page === pg) H.synced();
       if (!d || !d.emps || !H.data || state.page !== pg || hrBusy() || hrSig(d) === hrSig(H.data)) return;
       H.data = d; H.idx = {}; d.emps.concat(d.jobs || []).forEach(function (e) { H.idx[e.id] = e; });
-      keepScroll(function () { H.render(pg); });
+      keepScroll(function () { H.redraw(); });
     }, function () { H.ticking = false; });
   }   // หน้าลงเวลานำเข้าแล้ว → ดึงการลาใหม่ (มาสาย / ขาดงานจากเครื่องสแกน)
   H.reset = function () { H.dcache = null; H.dashSig = ''; if (window.HRTIME) HRTIME.reset(); H.jobs = null; if (H.pollT) { clearInterval(H.pollT); H.pollT = null; } if (window.HRDAILY) HRDAILY.reset(); H.data = null; H.q = {}; H.photos = {}; H.photosLoaded = false; pageSize(''); };
@@ -382,6 +390,7 @@
       return;
     }
     if ((page === 'h_leave' || page === 'h_dash') && !H.justPolled) { H.justPolled = true; setTimeout(function () { H.justPolled = false; pollLeaves(true); }, 300); }
+    H.view = page;
     ({ h_dash: dash, h_day: function () { window.HRDAILY.page(); }, h_emp: emps, h_job: jobs, h_time: function () { window.HRTIME.page(); }, h_leave: leaves, h_doc: docs, h_train: trainings, h_disc: discs, h_rep: report, h_set: settings, h_log: logPage }[page] || dash)();
   };
   function pageSize(sz) {   // ขนาดกระดาษตอนพิมพ์ (แนวนอน/แนวตั้ง) ของรายงานที่เปิดอยู่
@@ -615,6 +624,7 @@
     });
   }
   function emps() {
+    H.view = 'h_emp';
     var q = H.q, all = H.data.emps;
     q.est = q.est || 'active';
     var rows = all.filter(function (e) {
@@ -647,8 +657,9 @@
     on('[data-emp]', 'click', function (el) { profile(el.getAttribute('data-emp')); }, $('main'));
   }
   // ประวัติรายบุคคล (หน้าเต็ม)
-  function profile(id) {
+  function profile(id, keep) {
     var e = emp(id); if (!e) return;
+    H.view = 'p:' + id;
     if (state.page !== 'h_emp') { state.page = 'h_emp'; renderNav(); }
     var y = H.data.today.slice(0, 4), quotas = H.data.settings.quotaMap || {};
     var lv = H.data.leaves.filter(function (l) { return l.empId === id; }).sort(function (a, b) { return String(b.dateFrom).localeCompare(String(a.dateFrom)); });
@@ -686,15 +697,15 @@
     $('pPrint').addEventListener('click', function () { H.q.rep = 'profile'; H.q.rEmp = id; go('h_rep'); });
     $('pCard').addEventListener('click', function () { H.q.rep = 'card'; H.q.rEmp = id; H.q.rY = y; go('h_rep'); });
     on('[data-ph]', 'click', function (el) {
-      pick(function (files) { if (!files[0]) return; toast('กำลังอัปโหลดรูป…'); uploadPhoto(id, files[0]).then(function () { toast('เปลี่ยนรูปแล้ว'); profile(id); }).catch(function (err) { toast(err.message); }); }, el.getAttribute('data-ph') === 'cam');
+      pick(function (files) { if (!files[0]) return; toast('กำลังอัปโหลดรูป…'); uploadPhoto(id, files[0]).then(function () { toast('เปลี่ยนรูปแล้ว'); again(id); }).catch(function (err) { toast(err.message); }); }, el.getAttribute('data-ph') === 'cam');
     }, $('main'));
     on('[data-new]', 'click', function (el) { var k = el.getAttribute('data-new'); ({ leave: leaveModal, doc: docModal, disc: discModal })[k](null, id); }, $('main'));
     on('[data-lv]', 'click', function (el) { leaveModal(H.data.leaves.filter(function (x) { return x.id === el.getAttribute('data-lv'); })[0]); }, $('main'));
     on('[data-dc]', 'click', function (el) { docModal(H.data.docs.filter(function (x) { return x.id === el.getAttribute('data-dc'); })[0]); }, $('main'));
     on('[data-ds]', 'click', function (el) { discModal(H.data.disc.filter(function (x) { return x.id === el.getAttribute('data-ds'); })[0]); }, $('main'));
-    on('[data-att]', 'click', function (el) { pick(function (files) { uploadFiles('emp', id, files).then(function (r) { reload(r.fails ? 'อัปโหลดไม่สำเร็จ ' + r.fails + ' ไฟล์' : 'แนบไฟล์แล้ว').then(function () { profile(id); }); }); }, el.getAttribute('data-src') === 'cam', 'image/*,application/pdf'); }, $('main'));
-    on('[data-rmf]', 'click', function (el) { removeFile(el, function () { profile(id); }); }, $('main'));
-    window.scrollTo(0, 0);
+    on('[data-att]', 'click', function (el) { pick(function (files) { uploadFiles('emp', id, files).then(function (r) { reload(r.fails ? 'อัปโหลดไม่สำเร็จ ' + r.fails + ' ไฟล์' : 'แนบไฟล์แล้ว'); }); }, el.getAttribute('data-src') === 'cam', 'image/*,application/pdf'); }, $('main'));
+    on('[data-rmf]', 'click', function (el) { removeFile(el, function () { again(id); }); }, $('main'));
+    if (!keep) window.scrollTo(0, 0);
   }
   function removeFile(el, after) {
     ask('ลบไฟล์นี้?').then(function (ok) {
@@ -739,7 +750,7 @@
           if (!r.ok) return r.error;
           var id = r.emp.id;
           return (pend ? uploadPhoto(id, pend).catch(function () { toast('อัปโหลดรูปไม่สำเร็จ'); }) : Promise.resolve()).then(function () {
-            closeModal(); return reload('บันทึกแล้ว').then(function () { profile(id); });
+            var from = H.view; closeModal(); return reload('บันทึกแล้ว').then(function () { if (from === 'p:' + id ? H.view === from && state.page === 'h_emp' : isNew && from === 'h_emp' && H.view === 'h_emp' && state.page === 'h_emp') profile(id, from === 'p:' + id); });
           });
         });
       }
