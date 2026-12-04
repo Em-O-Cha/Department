@@ -4,6 +4,7 @@
 // รอบประเมิน 1 ม.ค. – 15 ธ.ค. · วันที่ประเมิน / วันที่ลงชื่อ = 15 ธ.ค. ของปีนั้น
 // ผู้ใช้แก้ 4/12/69: HR ให้คะแนนเฉพาะส่วนที่ 1 (ตามเกณฑ์วันลา / ขาด / สาย) + ส่วนที่ 3 (คะแนนเต็มของช่วงอายุงาน) อัตโนมัติ
 // ส่วนที่ 2 / ส่วนที่ 4 และชื่อผู้ประเมิน = หัวหน้างานเขียนในกระดาษ (พิมพ์เว้นว่าง) · พิมพ์ได้รายคน และทุกคน (1 คน / A4 แนวตั้ง)
+// สแกนรวมหลายคน (4/12/69): QR มุมล่างขวาของแบบที่พิมพ์ → อ่านแล้วแยกหน้าให้แต่ละคน (แบบเก่าไม่มี QR → OCR ชื่อ)
 (function () {
   var E = window.HREVAL = { data: null, year: '', q: { f: 'all', s: '' } };
   var DAY_H = 8;
@@ -93,6 +94,7 @@
       + '<div class="pbar evtools noprint"><select id="evYear" class="hsel" aria-label="ปีที่ประเมิน">' + yearOpts() + '</select><input type="search" id="evQ" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / รหัส / แผนก" value="' + esc(q.s) + '" aria-label="ค้นหาพนักงาน">'
       + '<span class="evchips">' + chip('all', 'ทั้งหมด', all.length) + chip('wait', '⏳ รอผล', all.length - done) + chip('done', '✓ เสร็จแล้ว', done) + (nost ? chip('nostart', '⚠ ไม่มีวันเริ่มงาน', nost) : '') + (ed ? chip('edit', '✎ แก้ตัวเลขแล้ว', ed) : '') + '</span>'
       + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="evCrit">' + icon('book', 16) + ' เกณฑ์การให้คะแนน</button>'
+      + '<button class="btn btn-sm btn-line" id="evScan">📑 อัปโหลดสแกนรวมหลายคน</button>'
       + '<button class="btn btn-sm btn-primary" id="evAll">' + icon('print', 16) + ' พิมพ์ทุกคน (' + list.length + ' คน)</button></div>'
       + '<div class="evlist" id="evList">' + (list.length ? list.map(rowHtml).join('') : '<div class="panel muted">' + (all.length ? 'ไม่พบพนักงานตามที่ค้นหา / กรอง — ลองล้างคำค้นหรือกด "ทั้งหมด"' : 'ไม่มีพนักงานที่ทำงานอยู่ ณ วันที่ประเมิน') + '</div>') + '</div>';
     on('[data-evf]', 'click', function (el) { q.f = el.getAttribute('data-evf'); draw(); });
@@ -100,6 +102,7 @@
     var tq; $('evQ').addEventListener('input', function () { var t = this; clearTimeout(tq); tq = setTimeout(function () { q.s = t.value; var pos = t.selectionStart; draw(); var n = $('evQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }, 250); });
     $('evAppr').addEventListener('click', approverDlg);
     $('evCrit').addEventListener('click', criteriaDlg);
+    $('evScan').addEventListener('click', function () { scanPick(); });
     $('evAll').addEventListener('click', function () {
       if (!list.length) return toast('ไม่มีพนักงานในรายการ');
       var miss = list.filter(function (p) { return !p.startDate; }).length;
@@ -299,6 +302,297 @@
     });
   }
 
+  // ==================== สแกนรวมหลายคน → แยกหน้าให้แต่ละคน (ผู้ใช้ขอ 4/12/69) ====================
+  // แบบที่พิมพ์จากระบบมี QR (HREV|ปี|รหัสพนักงานในระบบ) มุมล่างขวา → อ่าน QR ได้แม่นยำ
+  // แบบที่ไม่มี QR (พิมพ์ก่อนหน้านี้) → OCR ไทย + อังกฤษ ส่วนบนของหน้า แล้วเทียบรหัส / ชื่อพนักงาน (ต้องตรวจในหน้าตัวอย่าง)
+  // หน้าที่หาไม่พบ = ต่อจากหน้าก่อนในไฟล์เดียวกัน · หน้าว่าง (สแกน 2 หน้า) = ไม่ใช้ · ผู้ใช้เปลี่ยนคน / ไม่ใช้หน้าได้ทุกหน้า
+  // บันทึก: รวมหน้าของแต่ละคนเป็น PDF 1 ไฟล์ (pdf-lib) → hrEvalUpload → (ถ้าติ๊ก) hrEvalSaveResult = ประเมินเสร็จแล้ว
+  var QR_TAG = 'HREV';
+  var LIB = {
+    qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+    jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
+    pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+    pdflib: 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+    ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
+  };
+  var libP = {}, ocrW = null;
+  function lib(u, ready) {
+    if (ready()) return Promise.resolve();
+    if (!libP[u]) libP[u] = new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = u;
+      sc.onload = function () { ok(); };
+      sc.onerror = function () { delete libP[u]; sc.remove(); no(new Error('โหลดตัวอ่านไฟล์ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); };
+      document.head.appendChild(sc);
+    });
+    return libP[u];
+  }
+  function needPdf() { return lib(LIB.pdf, function () { return !!window.pdfjsLib; }).then(function () { if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfw; }); }
+  // ใส่รูป QR ลงใน [data-qr] (สร้างครั้งเดียวต่อช่อง) · โหลดไลบรารีไม่ได้ = พิมพ์ได้ตามปกติแต่ไม่มี QR
+  function qrFill(root) {
+    var els = Array.prototype.filter.call(root.querySelectorAll('[data-qr]'), function (el) { return !el.firstChild; });
+    if (!els.length) return Promise.resolve();
+    return lib(LIB.qr, function () { return !!window.QRCode; }).then(function () {
+      els.forEach(function (el) {
+        try {
+          var tmp = document.createElement('div');
+          new window.QRCode(tmp, { text: el.getAttribute('data-qr'), width: 160, height: 160, correctLevel: window.QRCode.CorrectLevel.M });
+          var cv = tmp.querySelector('canvas'), src = cv ? cv.toDataURL('image/png') : (tmp.querySelector('img') || {}).src;
+          if (src) el.innerHTML = '<img src="' + src + '" alt="QR">';
+        } catch (e) {}
+      });
+    }).catch(function () {});
+  }
+  function skel(s) {   // เทียบชื่อจาก OCR: เหลือแต่พยัญชนะไทย + A-Z 0-9 (OCR มักอ่านสระ / วรรณยุกต์ผิด)
+    return String(s || '').toUpperCase().replace(/^\s*(นางสาว|น\.ส\.|นาง|นาย|ด\.ช\.|ด\.ญ\.|MRS\.?|MR\.?|MISS\.?|MS\.?)\s*/, '').replace(/[^ก-ฮA-Z0-9]/g, '');
+  }
+  function bigr(s) { var o = []; for (var i = 0; i < s.length - 1; i++) o.push(s.substr(i, 2)); return o; }
+  function matchText(text) {   // → { id, how: 'code' | 'name', sc } หรือ null
+    var ppl = E.data.people, up = String(text || '').toUpperCase().replace(/\s+/g, '');
+    var byCode = ppl.filter(function (p) { var c = String(p.code || '').toUpperCase().replace(/\s+/g, ''); return c.length >= 4 && up.indexOf(c) >= 0; });
+    if (byCode.length === 1) return { id: byCode[0].id, how: 'code', sc: 100 };
+    var t = skel(text), set = {}; bigr(t).forEach(function (b) { set[b] = 1; });
+    var best = null, second = 0;
+    ppl.forEach(function (p) {
+      var bg = bigr(skel(p.fullName)); if (bg.length < 3) return;
+      var hit = bg.filter(function (b) { return set[b]; }).length / bg.length;
+      if (!best || hit > best.sc) { if (best) second = Math.max(second, best.sc); best = { id: p.id, how: 'name', sc: hit }; } else second = Math.max(second, hit);
+    });
+    return best && best.sc >= 0.6 && best.sc - second >= 0.15 ? { id: best.id, how: 'name', sc: Math.round(best.sc * 100) } : null;
+  }
+  function cvCrop(src, x, y, w, h, maxW) {
+    var s = Math.min(1, maxW / w), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(src, x, y, w, h, 0, 0, c.width, c.height); return c;
+  }
+  function qrRead(c) {
+    try { var im = c.getContext('2d').getImageData(0, 0, c.width, c.height), r = window.jsQR(im.data, c.width, c.height, { inversionAttempts: 'attemptBoth' }); return r && r.data || ''; } catch (e) { return ''; }
+  }
+  function qrPage(cv) {   // มุมล่างขวา → มุมบนซ้าย (สแกนกลับหัว) → ทั้งหน้า (หมุน 90°)
+    var W = cv.width, H = cv.height, tries = [[W * 0.45, H * 0.6, W * 0.55, H * 0.4, 1100], [0, 0, W * 0.55, H * 0.4, 1100], [0, 0, W, H, 1300]];
+    for (var i = 0; i < tries.length; i++) {
+      var t = tries[i], v = qrRead(cvCrop(cv, t[0], t[1], t[2], t[3], t[4])), m = /^HREV\|(\d{4})\|(.+)$/.exec(v);
+      if (m) return { year: m[1], id: m[2] };
+    }
+    return null;
+  }
+  function inkRatio(c) {   // หน้าว่าง = แทบไม่มีหมึก
+    var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = 0;
+    for (var i = 0; i < d.length; i += 16) if ((d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 < 150) n++;
+    return n / (d.length / 16);
+  }
+  function imgEl(file) { return new Promise(function (ok, no) { var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('เปิดรูป ' + file.name + ' ไม่ได้')); }; im.src = u; }); }
+  function isPdf(f) { return /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || ''); }
+  // อ่านทุกหน้าของทุกไฟล์ → units [{fi, pi, kind, thumb, jpg?, qr?, hit?, blank, ocr?}]
+  function scanRead(files, prog) {
+    var units = [], srcs = [];
+    var unitOf = function (cv, fi, pi, kind) {
+      var th = cvCrop(cv, 0, 0, cv.width, cv.height, 520), u = { fi: fi, pi: pi, kind: kind, thumb: th.toDataURL('image/jpeg', 0.72), blank: inkRatio(th) < 0.004 };
+      if (kind === 'img') u.jpg = cvCrop(cv, 0, 0, cv.width, cv.height, 1800).toDataURL('image/jpeg', 0.85);
+      if (!u.blank) { u.qr = qrPage(cv); if (!u.qr) u.ocr = cvCrop(cv, 0, 0, cv.width, cv.height * 0.42, 1800).toDataURL('image/jpeg', 0.9); }
+      units.push(u);
+    };
+    var total = 0, done = 0, tick = function () { done++; prog('กำลังอ่านหน้า ' + done + (total ? ' / ' + total : '') + '…'); };
+    return Promise.all([lib(LIB.jsqr, function () { return !!window.jsQR; }), files.some(isPdf) ? needPdf() : null]).then(function () {
+      var fi = 0;
+      var next = function () {
+        if (fi >= files.length) return Promise.resolve();
+        var f = files[fi], my = fi++;
+        if (!isPdf(f)) { total++; return imgEl(f).then(function (im) { var c = cvCrop(im, 0, 0, im.naturalWidth, im.naturalHeight, 1800); unitOf(c, my, 0, 'img'); srcs[my] = { name: f.name || 'รูปถ่าย' }; tick(); }).then(next); }
+        return f.arrayBuffer().then(function (buf) {
+          var bytes = new Uint8Array(buf); srcs[my] = { name: f.name, bytes: bytes };
+          return window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise.then(function (pdf) {
+            total += pdf.numPages; var pi = 1;
+            var pg = function () {
+              if (pi > pdf.numPages) return Promise.resolve();
+              var at = pi++;
+              return pdf.getPage(at).then(function (page) {
+                var v1 = page.getViewport({ scale: 1 }), sc = Math.min(3, 1700 / v1.width), vp = page.getViewport({ scale: sc });
+                var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+                var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                return page.render({ canvasContext: g, viewport: vp }).promise.then(function () { unitOf(c, my, at - 1, 'pdf'); c.width = c.height = 1; tick(); });
+              }).then(pg);
+            };
+            return pg();
+          });
+        }).catch(function (e) { throw new Error('เปิดไฟล์ ' + f.name + ' ไม่ได้ (' + (e && e.message || e) + ')'); }).then(next);
+      };
+      return next();
+    }).then(function () {
+      var need = units.filter(function (u) { return u.ocr; });
+      if (!need.length) return;
+      var i = 0;
+      return lib(LIB.ocr, function () { return !!window.Tesseract; }).then(function () {
+        return ocrW || window.Tesseract.createWorker(['tha', 'eng'], 1).then(function (w) { ocrW = w; return w; });
+      }).then(function (w) {
+        var one = function () {
+          if (i >= need.length) return Promise.resolve();
+          var u = need[i++]; prog('ไม่มี QR — กำลังอ่านชื่อจากหน้า ' + i + ' / ' + need.length + '…');
+          return w.recognize(u.ocr).then(function (r) { u.hit = matchText(r.data && r.data.text); }).catch(function () {}).then(function () { delete u.ocr; }).then(one);
+        };
+        return one();
+      }).catch(function () { need.forEach(function (u) { delete u.ocr; u.ocrFail = true; }); });   // อ่านชื่อไม่ได้ → ให้ผู้ใช้เลือกเอง
+    }).then(function () {
+      // กำหนดคน: QR → OCR → ต่อจากหน้าก่อน (ไฟล์เดียวกัน) · หน้าว่าง = ไม่ใช้
+      var ids = {}; E.data.people.forEach(function (p) { ids[p.id] = 1; });
+      var prev = null;
+      units.forEach(function (u) {
+        if (prev && prev.fi !== u.fi) prev = null;
+        if (u.blank) { u.emp = '-'; u.src = 'blank'; return; }
+        if (u.qr && u.qr.year !== String(E.data.year)) { u.emp = '-'; u.src = 'year'; prev = null; return; }
+        if (u.qr && ids[u.qr.id]) { u.emp = u.qr.id; u.src = 'qr'; }
+        else if (u.qr) { u.emp = ''; u.src = 'gone'; }
+        else if (u.hit) { u.emp = u.hit.id; u.src = u.hit.how; }
+        else if (prev && prev.emp && prev.emp !== '-') { u.emp = prev.emp; u.src = 'cont'; }
+        else { u.emp = ''; u.src = 'none'; }
+        prev = u;
+      });
+      return { units: units, srcs: srcs };
+    });
+  }
+  function scanPick(keep) {
+    var files = keep || [];
+    var draw2 = function () {
+      var b = $('evScF'); if (!b) return;
+      b.innerHTML = files.length ? files.map(function (f, i) { return '<div class="evfile new"><span class="evfi">' + (isPdf(f) ? 'PDF' : 'รูป') + '</span><span class="evfn">' + esc(f.name || 'รูปถ่าย') + '</span><small>' + (f.size / 1048576).toFixed(1) + ' MB</small><button type="button" class="btn btn-sm btn-line evdel" data-evsx="' + i + '" aria-label="เอาออก">✕ เอาออก</button></div>'; }).join('')
+        : '<div class="evnofile">ยังไม่ได้เลือกไฟล์</div>';
+      on('[data-evsx]', 'click', function (el) { files.splice(+el.getAttribute('data-evsx'), 1); draw2(); }, b);
+    };
+    openModal({
+      color: color(), icon: 'doc', title: 'อัปโหลดสแกนรวมหลายคน', sub: 'ปี ' + (+E.data.year + 543) + ' · ระบบแยกหน้าให้แต่ละคนเอง',
+      body: '<div class="evscinfo"><b>วิธีใช้</b><ol><li>สแกนแบบประเมินที่หัวหน้างานเขียนแล้ว รวมหลายคนเป็นไฟล์ PDF เดียวได้ (หรือถ่ายรูปทีละหน้า)</li>'
+        + '<li>ระบบอ่าน <b>QR มุมล่างขวา</b> ของแต่ละหน้า แล้วแนบเฉพาะหน้าของคนนั้นให้คนนั้น</li>'
+        + '<li>แบบที่พิมพ์ก่อนมี QR → ระบบอ่านชื่อจากตัวหนังสือแทน (ช้ากว่า) — ตรวจรายชื่อก่อนบันทึก</li></ol></div>'
+        + '<div id="evScF"></div><div class="evup"><label class="btn btn-line evupb">📄 เลือกไฟล์ PDF / รูป (หลายไฟล์ได้)<input type="file" id="evScPick" accept="application/pdf,.pdf,image/*" multiple hidden></label>'
+        + '<label class="btn btn-line evupb">📷 ถ่ายรูป<input type="file" id="evScCam" accept="image/*" capture="environment" hidden></label></div>',
+      ok: 'อ่านไฟล์ & แยกหน้า', cancel: 'ยกเลิก', sticky: true,
+      onOpen: function () {
+        var add = function (l) { Array.prototype.forEach.call(l || [], function (x) { if (isPdf(x) || /^image\//.test(x.type || '')) files.push(x); else toast('ข้ามไฟล์ ' + x.name + ' — รับเฉพาะ PDF / รูป'); }); draw2(); };
+        $('evScPick').addEventListener('change', function () { add(this.files); this.value = ''; });
+        $('evScCam').addEventListener('change', function () { add(this.files); this.value = ''; });
+        draw2();
+      },
+      check: function () { return files.length ? '' : 'เลือกไฟล์สแกนก่อน (กด "เลือกไฟล์ PDF / รูป")'; },
+      submit: function () {
+        var ok = $('mOk'), prog = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + esc(t); };
+        prog('กำลังเปิดไฟล์…');
+        return scanRead(files, prog).then(function (r) {
+          if (!r.units.length) return 'ไม่พบหน้าในไฟล์ที่เลือก';
+          closeModal(); scanSplit(r, files);
+        }).catch(function (e) { return (e && e.message) || 'อ่านไฟล์ไม่ได้ ลองใหม่อีกครั้ง'; });
+      }
+    });
+  }
+  var SRC = {
+    qr: ['ok', '✓ อ่าน QR'], code: ['info', '✓ อ่านรหัสพนักงาน'], name: ['info', 'อ่านจากชื่อ · ตรวจด้วย'], cont: ['warn', '⚠ ต่อจากหน้าก่อน · ตรวจด้วย'],
+    none: ['bad', '⚠ หาชื่อไม่พบ · เลือกพนักงาน'], gone: ['bad', '⚠ QR ของคนที่ไม่อยู่ในรายชื่อปีนี้'], blank: ['gray', 'หน้าว่าง · ไม่ใช้'], year: ['bad', '⚠ QR เป็นแบบประเมินปีอื่น · ไม่ใช้']
+  };
+  function scanSplit(r, files) {
+    var d = E.data, U = r.units, opt = { done: true, date: d.today }, ppl = d.people.slice().sort(function (a, b) { return String(a.fullName).localeCompare(String(b.fullName), 'th'); });
+    var dup = {}; ppl.forEach(function (p) { var k = cleanName(p.fullName); dup[k] = (dup[k] || 0) + 1; });
+    var pname = function (id) { var p = byId(id); return p ? (p.nickname ? p.nickname + ' · ' : '') + cleanName(p.fullName) : ''; };
+    var sel = function (u, i) {
+      return '<select class="evscsel' + (u.emp === '' ? ' bad' : '') + '" data-evsu="' + i + '" aria-label="พนักงานของหน้า ' + (i + 1) + '"><option value=""' + (u.emp === '' ? ' selected' : '') + '>— เลือกพนักงาน —</option><option value="-"' + (u.emp === '-' ? ' selected' : '') + '>✕ ไม่ใช้หน้านี้</option>'
+        + ppl.map(function (p) { return '<option value="' + esc(p.id) + '"' + (u.emp === p.id ? ' selected' : '') + '>' + esc(cleanName(p.fullName) + (p.nickname ? ' (' + p.nickname + ')' : '') + (dup[cleanName(p.fullName)] > 1 && p.code ? ' · ' + p.code : '')) + '</option>'; }).join('') + '</select>';
+    };
+    var groups = function () { var g = [], at = {}; U.forEach(function (u) { if (!u.emp || u.emp === '-') return; if (!(u.emp in at)) { at[u.emp] = g.length; g.push({ id: u.emp, units: [] }); } g[at[u.emp]].units.push(u); }); return g; };
+    var summary = function () {
+      var g = groups(), miss = U.filter(function (u) { return u.emp === ''; }).length, chk = U.filter(function (u) { return u.emp && u.emp !== '-' && u.src !== 'qr' && !u.seen; }).length;
+      var el = $('evScSum'); if (!el) return;
+      el.innerHTML = '<div class="evscst"><span><b>' + U.length + '</b> หน้า</span><span class="ok"><b>' + g.length + '</b> คน จะได้ไฟล์</span>' + (miss ? '<span class="bad">⚠ <b>' + miss + '</b> หน้ายังไม่ได้เลือกพนักงาน</span>' : '') + (chk ? '<span class="warn"><b>' + chk + '</b> หน้าควรตรวจชื่อ</span>' : '') + '</div>'
+        + (g.length ? '<details class="evscwho"' + (g.length <= 8 ? ' open' : '') + '><summary>รายชื่อที่จะได้ไฟล์ (' + g.length + ' คน)</summary><div>' + g.map(function (x) { var p = byId(x.id); return '<span>' + esc(pname(x.id)) + ' · ' + x.units.length + ' หน้า' + (p && isDone(p) ? ' <i>(เสร็จแล้ว · เพิ่มไฟล์)</i>' : '') + '</span>'; }).join('') + '</div></details>' : '')
+        + (U.length > 6 && (miss || chk) ? '<label class="evck evonly"><input type="checkbox" id="evScOnly"' + (opt.only ? ' checked' : '') + '> แสดงเฉพาะหน้าที่ต้องตรวจ / ต้องเลือก</label>' : '');
+      var oc = $('evScOnly'); if (oc) oc.addEventListener('change', function () { opt.only = this.checked; paintOnly(); });
+      paintOnly();
+      var b = $('mOk'); if (b && !b.disabled) b.textContent = g.length ? 'บันทึกเข้าระบบ (' + g.length + ' คน)' : 'บันทึกเข้าระบบ';
+    };
+    var paintOnly = function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.evsc'), function (c) { var u = U[+c.getAttribute('data-evsc')]; c.classList.toggle('hide', !!opt.only && !!u && !(u.emp === '' || (u.emp !== '-' && u.src !== 'qr' && !u.seen))); });
+    };
+    var card = function (u, i) {
+      var s = SRC[u.src] || SRC.none, src = r.srcs[u.fi] || {};
+      return '<div class="evsc ' + s[0] + (u.emp === '-' ? ' off' : '') + '" data-evsc="' + i + '"><button type="button" class="evscimg" data-evzoom="' + i + '" aria-label="ดูหน้า ' + (i + 1) + ' ขนาดใหญ่"><img src="' + u.thumb + '" alt=""></button>'
+        + '<div class="evscm"><b>หน้า ' + (i + 1) + '</b><small>' + esc(src.name || '') + (u.kind === 'pdf' ? ' · หน้า ' + (u.pi + 1) : '') + '</small><span class="evsctag">' + s[1] + (u.src === 'name' && u.hit ? ' ' + u.hit.sc + '%' : '') + '</span>' + sel(u, i) + '</div></div>';
+    };
+    openModal({
+      wide: true, color: color(), icon: 'doc', title: 'แยกหน้าตามพนักงาน', sub: 'ตรวจว่าแต่ละหน้าเป็นของใคร แล้วกดบันทึก · ปี ' + (+d.year + 543), sticky: true,
+      body: '<div id="evScSum"></div>'
+        + '<div class="evscopt"><label class="evck"><input type="checkbox" id="evScDone"' + (opt.done ? ' checked' : '') + '> ติ๊กว่า "ประเมินเสร็จแล้ว" ให้ทุกคนที่ได้ไฟล์</label><div class="pf"><label for="evScDate">วันที่ได้รับแบบประเมินคืน</label><input type="date" id="evScDate" value="' + esc(opt.date) + '"></div></div>'
+        + '<div class="evscgrid">' + U.map(card).join('') + '</div>',
+      ok: 'บันทึกเข้าระบบ', cancel: 'ยกเลิก',
+      onCancel: function () { ask({ title: 'ยกเลิกการแยกหน้า?', text: 'ยังไม่มีไฟล์ถูกบันทึก · ต้องอ่านไฟล์ใหม่อีกครั้งถ้าจะทำต่อ', ok: 'ยกเลิก ไม่บันทึก', cancel: 'กลับไปตรวจต่อ', tone: 'danger' }).then(function (y) { if (!y) scanSplit(r, files); }); },
+      onOpen: function () {
+        var box = $('mBody');
+        on('[data-evsu]', 'change', function (el) {
+          var u = U[+el.getAttribute('data-evsu')]; u.emp = el.value; u.seen = true; if (u.src === 'none' || u.src === 'gone') u.src = u.emp === '-' ? 'blank' : 'cont';
+          el.classList.toggle('bad', !u.emp); var c = el.closest('.evsc'); c.classList.toggle('off', u.emp === '-'); summary();
+        }, box);
+        on('[data-evzoom]', 'click', function (el) { el.closest('.evsc').classList.toggle('big'); }, box);
+        $('evScDone').addEventListener('change', function () { opt.done = this.checked; $('evScDate').disabled = !opt.done; });
+        $('evScDate').addEventListener('change', function () { opt.date = this.value; });
+        summary();
+        setTimeout(function () { var a = document.activeElement; if (a && box.contains(a)) a.blur(); }, 60);
+      },
+      check: function () {
+        var miss = []; U.forEach(function (u, i) { if (u.emp === '') miss.push(i + 1); });
+        if (miss.length) { var f = box1('[data-evsu="' + (miss[0] - 1) + '"]'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return 'หน้า ' + miss.join(', ') + ' ยังไม่ได้เลือกพนักงาน (ถ้าไม่ใช่แบบประเมิน เลือก "ไม่ใช้หน้านี้")'; }
+        if (!groups().length) return 'ยังไม่มีหน้าที่จะบันทึก';
+        if (opt.done && !$('evScDate').value) return 'ใส่วันที่ได้รับแบบประเมินคืน';
+        return '';
+      },
+      submit: function () {
+        var ok = $('mOk'), g = groups(), i = 0, fails = [], okN = 0, cache = {};
+        var label = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + esc(t); };
+        var srcDoc = function (fi) { return cache[fi] || (cache[fi] = window.PDFLib.PDFDocument.load(r.srcs[fi].bytes, { ignoreEncryption: true })); };
+        var build = function (grp) {
+          var PL = window.PDFLib;
+          return PL.PDFDocument.create().then(function (out) {
+            var k = 0;
+            var add = function () {
+              if (k >= grp.units.length) return out.save();
+              var u = grp.units[k++];
+              if (u.kind === 'pdf') return srcDoc(u.fi).then(function (src) { return out.copyPages(src, [u.pi]); }).then(function (pp) { out.addPage(pp[0]); }).then(add);
+              return out.embedJpg(u.jpg).then(function (im) {
+                var W = 595.28, H = 841.89, s = Math.min(W / im.width, H / im.height), w = im.width * s, h = im.height * s;
+                out.addPage([W, H]).drawImage(im, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+              }).then(add);
+            };
+            return add();
+          });
+        };
+        var b64 = function (bytes) { var s = '', n = 0x8000; for (var j = 0; j < bytes.length; j += n) s += String.fromCharCode.apply(null, bytes.subarray(j, j + n)); return btoa(s); };
+        var one = function () {
+          if (i >= g.length) return Promise.resolve();
+          var grp = g[i++], p = byId(grp.id); label('กำลังบันทึก ' + i + ' / ' + g.length + ' · ' + (p ? p.nickname || cleanName(p.fullName) : '') + '…');
+          return build(grp).then(function (bytes) {
+            if (bytes.length > 15 * 1048576) throw new Error('ไฟล์ใหญ่เกิน 15 MB (' + grp.units.length + ' หน้า)');
+            return call('hrEvalUpload', state.token, d.year, p.id, 'สแกน ' + grp.units.length + ' หน้า.pdf', 'application/pdf', b64(bytes), p.stat);
+          }).then(function (x) {
+            if (!x.ok) throw new Error(x.error);
+            p.ev = Object.assign({}, p.ev || {}, x.ev);
+            if (!opt.done || isDone(p)) return;
+            var ev = p.ev || {};
+            return call('hrEvalSaveResult', state.token, d.year, p.id, { done: true, doneDate: opt.date, total: ev.total == null ? '' : ev.total, note: ev.note || '', stat: p.stat }).then(function (y) { if (y.ok) p.ev = Object.assign({}, p.ev, y.ev); });
+          }).then(function () { okN++; grp.units.forEach(function (u) { u.saved = true; }); })
+            .catch(function (e) { fails.push(cleanName(p ? p.fullName : grp.id) + ': ' + (e && e.message || 'บันทึกไม่ได้')); }).then(one);
+        };
+        label('กำลังเตรียมไฟล์…');
+        return lib(LIB.pdflib, function () { return !!window.PDFLib; }).then(one).then(function () {
+          draw();
+          if (fails.length) {
+            r.units = U = U.filter(function (u) { return !u.saved; });
+            scanSplit(r, files);
+            $('mErr').textContent = (okN ? 'บันทึกแล้ว ' + okN + ' คน · ' : '') + 'ไม่สำเร็จ ' + fails.length + ' คน — ' + fails.join(' · ') + ' (กดบันทึกอีกครั้งเพื่อลองใหม่)';
+            return;
+          }
+          closeModal(); toast('แนบไฟล์สแกนให้ ' + okN + ' คนแล้ว' + (opt.done ? ' · ติ๊กประเมินเสร็จแล้ว' : ''));
+        });
+      }
+    });
+  }
+  function box1(sel) { return $('mBody') && $('mBody').querySelector(sel); }
+
   // ==================== แบบฟอร์ม (หน้าตาตามไฟล์ Excel) ====================
   function formHtml(p) {
     var d = E.data, ev = p.ev || {}, sc = score(p, ev), t = sc.ten, at = d.evalDate, by = +d.year + 543;
@@ -349,7 +643,8 @@
       + '</tbody></table>'
       + '<div class="evsig">' + [['ผู้รับการประเมิน', p.fullName, sigDate], ['ผู้ประเมิน', '', '...... / ...... / ..........'], ['ผู้อนุมัติ / HR', d.approver, sigDate]].map(function (s) {
         return '<div><span>ลงชื่อ ....................................... ' + s[0] + '</span><span>( ' + (s[1] ? esc(cleanName(s[1])) : '..................................................') + ' )</span><small>วันที่ ' + s[2] + '</small></div>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>'
+      + '<div class="evqrrow"><small>QR สำหรับแยกไฟล์สแกนเข้าระบบอัตโนมัติ · ห้ามขีดเขียนทับ<br>' + esc(p.code || '') + ' · ปี ' + by + '</small><div class="evqr" data-qr="' + esc(QR_TAG + '|' + d.year + '|' + p.id) + '"></div></div></div>';
   }
   function criteriaHtml() {
     var tr = function (cells, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + cells.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; };
@@ -382,6 +677,7 @@
       wide: true, color: color(), icon: 'print', title: 'ตัวอย่างแบบประเมิน', sub: p.fullName + ' · ปี ' + (+E.data.year + 543),
       body: '<div class="evwarn">ส่วนที่ 1 และ 3 ใส่คะแนนให้แล้ว · ชื่อผู้ประเมิน ส่วนที่ 2 และส่วนที่ 4 เว้นว่างให้หัวหน้างานเขียน' + (sc.p3 === '' ? ' · ⚠ ไม่มีวันเริ่มงาน ส่วนที่ 3 จะเว้นว่าง' : '') + '</div>' + '<div class="evprev">' + formHtml(p) + '</div>',
       ok: 'พิมพ์ / บันทึก PDF', cancel: 'ปิด',
+      onOpen: function () { qrFill($('mBody')); },
       submit: function () { closeModal(); printForms([p], 'แบบประเมินผลงาน ' + (+E.data.year + 543) + ' ' + p.fullName); }
     });
   }
@@ -393,6 +689,10 @@
   function printHtml(html, title) {
     var box = $('evPrt'); if (!box) { box = document.createElement('div'); box.id = 'evPrt'; document.body.appendChild(box); }
     box.innerHTML = html;
+    if (box.querySelector('[data-qr]')) return qrFill(box).then(function () { printNow(box, title); });
+    printNow(box, title);
+  }
+  function printNow(box, title) {
     var pg = $('evPage'); if (!pg) { pg = document.createElement('style'); pg.id = 'evPage'; document.head.appendChild(pg); }
     pg.textContent = '@page{size:A4 portrait;margin:8mm}';
     var hrp = $('hrPage'), keep = hrp ? hrp.textContent : null; if (hrp) hrp.textContent = '';
@@ -456,6 +756,18 @@
     '.evf tr.evfin td{background:#ebf3fa;color:#1e3a5f;border-bottom:3px double #1e3a5f;height:30px}.evf td.huge{font-size:18px}.evf td.gr{font-size:13px}.evf td.ok{color:#15803d}.evf td.tall{height:30px}',
     '.evsig{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:36px;text-align:center}.evsig div{display:grid;gap:6px}.evsig small{font-size:9.5px}',
     '.evcrit .evf td{height:22px}',
+    '.evqrrow{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:14px}.evqrrow small{font-size:8.5px;color:#64748b;text-align:right;line-height:1.4}.evqr{width:68px;height:68px;flex:none}.evqr img{width:68px;height:68px;display:block;image-rendering:pixelated}',
+    '.evscinfo{background:#eff6ff;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px}.evscinfo ol{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}',
+    '.evscst{display:flex;flex-wrap:wrap;gap:8px;font-size:14px;margin-bottom:6px}.evscst span{background:#f1f5f9;border-radius:999px;padding:4px 12px}.evscst .ok{background:#dcfce7;color:#166534}.evscst .bad{background:#fef2f2;color:#b91c1c}.evscst .warn{background:#fff7ed;color:#c2410c}',
+    '.evscwho{font-size:13px;margin-bottom:10px}.evscwho summary{cursor:pointer;font-weight:700;color:#166534;min-height:32px;display:flex;align-items:center}.evscwho>div{display:flex;flex-wrap:wrap;gap:6px}.evsc.hide{display:none}.evonly{font-size:14px}.evscwho span{border:1px solid #bbf7d0;background:#f7fef9;border-radius:8px;padding:3px 8px}.evscwho i{color:#64748b;font-style:normal}',
+    '.evscopt{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:flex-end;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px}.evscopt .evck{margin:0}.evscopt .pf{min-width:180px}',
+    '.evscgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}',
+    '.evsc{display:flex;gap:10px;border:2px solid #e2e8f0;border-radius:12px;padding:8px;background:#fff}.evsc.ok{border-color:#86efac}.evsc.info{border-color:#93c5fd}.evsc.warn{border-color:#fdba74;background:#fffbf5}.evsc.bad{border-color:#fca5a5;background:#fff8f8}.evsc.gray,.evsc.off{opacity:.6}',
+    '.evscimg{flex:none;width:92px;padding:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:zoom-in;align-self:flex-start}.evscimg img{width:100%;display:block;border-radius:5px}',
+    '.evsc.big{flex-direction:column;grid-column:1/-1}.evsc.big .evscimg{width:100%;max-width:720px;cursor:zoom-out}',
+    '.evscm{flex:1;min-width:0;display:grid;gap:4px;align-content:start}.evscm b{font-size:15px}.evscm small{color:#64748b;font-size:12.5px;word-break:break-all}',
+    '.evsctag{font-size:12.5px;font-weight:700}.evsc.ok .evsctag{color:#15803d}.evsc.info .evsctag{color:#1d4ed8}.evsc.warn .evsctag{color:#c2410c}.evsc.bad .evsctag{color:#b91c1c}.evsc.gray .evsctag{color:#64748b}',
+    '.evscsel{width:100%;min-height:44px;font-size:14px;border:1px solid #cbd5e1;border-radius:8px}.evscsel.bad{border:2px solid #dc2626;background:#fef2f2}',
     '#evPrt{position:absolute;left:-10000px;top:0;visibility:hidden}#evPrt .evpg{width:733px;padding:0}',
     '@media print{body.evprint>*:not(#evPrt){display:none!important}body.evprint #evPrt{display:block!important;position:static;visibility:visible}#evPrt .evpg{width:733px;padding:0;margin:0;break-after:page;page-break-after:always;box-shadow:none}#evPrt .evpg:last-child{break-after:auto;page-break-after:auto}#evPrt .evf tr{break-inside:avoid}}'
   ].join('\n');
