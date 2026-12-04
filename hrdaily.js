@@ -81,10 +81,12 @@
   // ใส่บันทึกของวันนั้นลงชื่อในตาราง (จับคู่ชื่อเล่น / ชื่อจริง) · ที่จับคู่ไม่ได้ไปอยู่ใน D.unmatched ให้เลือกฝ่ายเอง
   // บันทึกที่ถูกยกเลิก / ไม่อนุมัติ → เอาออก · ที่ผู้ใช้กดเอาออกเอง (skipSrc) ไม่ใส่กลับ
   // หาฝ่ายงาน + ชื่อในตารางของคนหนึ่งคน (x = {empId, nick, full, job}): ชื่อเล่น / ชื่อจริง → ฝ่ายที่ HR เคยเลือกให้ → แถว job
+  // เทียบชื่อแบบไม่สนช่องว่าง / วรรณยุกต์ / ตัวการันต์ (ผู้ใช้เจอ 4/12/69: "พี่นะ" ในทะเบียน = "พี่นะห์" ในตาราง, "เมย์ G3" = "เมย์G3", "โน้ต" = "โน๊ต")
+  function nm(s) { return String(s || '').toLowerCase().replace(/[\s.]/g, '').replace(/[\u0e01-\u0e2e]\u0e4c/g, '').replace(/[\u0e47-\u0e4e]/g, ''); }
   function matchRole(day, x) {
-    var keys = [x.nick, bare(x.full), x.full].filter(String), hit = null;
+    var keys = [x.nick, bare(x.full), x.full].filter(String).map(nm), hit = null;
     day.roles.some(function (r) {
-      var n = r.names.filter(function (n) { return keys.indexOf(n) >= 0 || keys.indexOf(first(n)) >= 0 || (x.nick && first(n) === x.nick); })[0];
+      var n = r.names.filter(function (n) { return keys.indexOf(nm(n)) >= 0 || keys.indexOf(nm(first(n))) >= 0; })[0];
       if (n) hit = { r: r, n: n };
       return !!n;
     });
