@@ -6,7 +6,7 @@
 // ส่วนที่ 2 / ส่วนที่ 4 และชื่อผู้ประเมิน = หัวหน้างานเขียนในกระดาษ (พิมพ์เว้นว่าง) · พิมพ์ได้รายคน และทุกคน (1 คน / A4 แนวตั้ง)
 // สแกนรวมหลายคน (4/12/69): QR มุมล่างขวาของแบบที่พิมพ์ → อ่านแล้วแยกหน้าให้แต่ละคน (แบบเก่าไม่มี QR → OCR ชื่อ)
 (function () {
-  var E = window.HREVAL = { data: null, year: '', q: { f: 'all', s: '' } };
+  var E = window.HREVAL = { data: null, year: '', q: { f: 'all', s: '' }, sel: {} };
   var DAY_H = 8;
   var TM = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   var ITEMS = [
@@ -96,13 +96,16 @@
       + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="evCrit">' + icon('book', 16) + ' เกณฑ์การให้คะแนน</button>'
       + '<button class="btn btn-sm btn-line" id="evScan">📑 อัปโหลดสแกนรวมหลายคน</button>'
       + '<button class="btn btn-sm btn-primary" id="evAll">' + icon('print', 16) + ' พิมพ์ทุกคน (' + list.length + ' คน)</button></div>'
+      + '<div class="evselbar noprint" id="evSelBar"></div>'
       + '<div class="evlist" id="evList">' + (list.length ? list.map(rowHtml).join('') : '<div class="panel muted">' + (all.length ? 'ไม่พบพนักงานตามที่ค้นหา / กรอง — ลองล้างคำค้นหรือกด "ทั้งหมด"' : 'ไม่มีพนักงานที่ทำงานอยู่ ณ วันที่ประเมิน') + '</div>') + '</div>';
     on('[data-evf]', 'click', function (el) { q.f = el.getAttribute('data-evf'); draw(); });
-    $('evYear').addEventListener('change', function () { E.year = this.value; $('evList').innerHTML = '<div class="panel"><span class="spinner dark"></span> กำลังโหลดปี ' + (+E.year + 543) + '…</div>'; load(); });
+    $('evYear').addEventListener('change', function () { E.year = this.value; E.sel = {}; $('evList').innerHTML = '<div class="panel"><span class="spinner dark"></span> กำลังโหลดปี ' + (+E.year + 543) + '…</div>'; load(); });
     var tq; $('evQ').addEventListener('input', function () { var t = this; clearTimeout(tq); tq = setTimeout(function () { q.s = t.value; var pos = t.selectionStart; draw(); var n = $('evQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }, 250); });
     $('evAppr').addEventListener('click', approverDlg);
     $('evCrit').addEventListener('click', criteriaDlg);
     $('evScan').addEventListener('click', function () { scanPick(); });
+    on('[data-evsel]', 'change', function (el) { var id = el.getAttribute('data-evsel'); if (el.checked) E.sel[id] = 1; else delete E.sel[id]; el.closest('.evrow').classList.toggle('sel', el.checked); selBar(list); });
+    selBar(list);
     $('evAll').addEventListener('click', function () {
       if (!list.length) return toast('ไม่มีพนักงานในรายการ');
       var miss = list.filter(function (p) { return !p.startDate; }).length;
@@ -113,6 +116,28 @@
     on('[data-evpr]', 'click', function (el) { previewDlg(byId(el.getAttribute('data-evpr'))); });
     on('[data-evres]', 'click', function (el) { resultDlg(byId(el.getAttribute('data-evres'))); });
   }
+  function selBar(list) {
+    var b = $('evSelBar'); if (!b) return;
+    var ids = {}; E.data.people.forEach(function (p) { ids[p.id] = 1; });
+    Object.keys(E.sel).forEach(function (k) { if (!ids[k]) delete E.sel[k]; });
+    var pick = E.data.people.filter(function (p) { return E.sel[p.id]; }), n = pick.length;
+    var shown = list.filter(function (p) { return !E.sel[p.id]; }).length;
+    b.className = 'evselbar noprint' + (n ? ' on' : '');
+    var ea = $('evAll'); if (ea) { ea.classList.toggle('btn-primary', !n); ea.classList.toggle('btn-line', !!n); }   // เลือกแล้ว → ปุ่มหลักคือ พิมพ์ที่เลือก
+    b.innerHTML = n
+      ? '<span class="evselt">☑ เลือกไว้ <b>' + n + '</b> คน</span><span class="evselb">'
+        + (shown ? '<button type="button" class="btn btn-sm btn-line" id="evSelAll">เลือกทั้งหมดที่แสดง (+' + shown + ')</button>' : '')
+        + '<button type="button" class="btn btn-sm btn-line" id="evSelClr">✕ ล้างที่เลือก</button>'
+        + '<button type="button" class="btn btn-sm btn-primary" id="evSelPr">' + icon('print', 16) + ' พิมพ์ที่เลือก (' + n + ' คน)</button></span>'
+      : '<span class="evselh">☐ ติ๊กช่องหน้าชื่อเพื่อเลือกพิมพ์บางคน (ค้นหา / กรองแล้วติ๊กต่อได้ ที่เลือกไว้ไม่หาย)</span>' + (list.length ? '<button type="button" class="btn btn-sm btn-line" id="evSelAll">เลือกทั้งหมดที่แสดง (' + list.length + ' คน)</button>' : '');
+    var all = $('evSelAll'); if (all) all.addEventListener('click', function () { list.forEach(function (p) { E.sel[p.id] = 1; }); draw(); });
+    var clr = $('evSelClr'); if (clr) clr.addEventListener('click', function () { E.sel = {}; draw(); });
+    var pr = $('evSelPr'); if (pr) pr.addEventListener('click', function () {
+      var miss = pick.filter(function (p) { return !p.startDate; }).length;
+      ask({ title: 'พิมพ์แบบประเมิน ' + n + ' คนที่เลือก?', text: pick.slice(0, 6).map(function (p) { return p.nickname || cleanName(p.fullName); }).join(', ') + (n > 6 ? ' และอีก ' + (n - 6) + ' คน' : '') + ' · 1 คน / 1 หน้า A4' + (miss ? ' · มี ' + miss + ' คนไม่มีวันเริ่มงาน ส่วนที่ 3 จะเว้นว่าง' : ''), ok: 'พิมพ์ / บันทึก PDF', cancel: 'ยกเลิก', tone: 'info' })
+        .then(function (ok) { if (ok) printForms(pick, 'แบบประเมินผลงาน ปี ' + (+E.data.year + 543) + ' ' + n + ' คน'); });
+    });
+  }
   function yearOpts() { var ty = +(E.data ? E.data.today : String(new Date().getFullYear())).slice(0, 4); return [ty + 1, ty, ty - 1, ty - 2].map(function (y) { return '<option value="' + y + '"' + (E.year === String(y) ? ' selected' : '') + '>ปี ' + (y + 543) + '</option>'; }).join(''); }
   function photoOf(p) { try { return window.HRM && HRM.photoHtml && HRM.photos ? HRM.photoHtml(p, 'hph') : ''; } catch (e) { return ''; } }
   function byId(id) { return E.data.people.filter(function (p) { return p.id === id; })[0]; }
@@ -120,7 +145,8 @@
     var sc = score(p, p.ev), t = sc.ten, ph = photoOf(p), ev = p.ev || {}, nf = filesOf(p).length;
     var st = isDone(p) ? '<span class="evst ok"' + (ev.grade ? ' style="--g:' + GCOL[ev.grade] + '"' : '') + '>✓ ประเมินเสร็จ' + (ev.total !== '' && ev.total != null ? ' · ' + ev.total + ' คะแนน เกรด ' + ev.grade : '') + '</span>'
       : '<span class="evst wait">⏳ รอผลจากหัวหน้างาน</span>';
-    return '<div class="evrow' + (isDone(p) ? ' done' : '') + '">' + ph + '<div class="evm"><b>' + esc(p.fullName) + (p.nickname ? ' <small>(' + esc(p.nickname) + ')</small>' : '') + '</b>'
+    var on1 = !!E.sel[p.id];
+    return '<div class="evrow' + (isDone(p) ? ' done' : '') + (on1 ? ' sel' : '') + '"><label class="evpick" title="เลือกเพื่อพิมพ์"><input type="checkbox" data-evsel="' + esc(p.id) + '"' + (on1 ? ' checked' : '') + ' aria-label="เลือก ' + esc(p.fullName) + ' เพื่อพิมพ์"></label>' + ph + '<div class="evm"><b>' + esc(p.fullName) + (p.nickname ? ' <small>(' + esc(p.nickname) + ')</small>' : '') + '</b>'
       + '<small>' + esc([p.position, p.group].filter(Boolean).join(' · ') || '-') + '</small>'
       + '<small>ส่วนที่ 1: <b>' + sc.p1 + '/20</b> (ป่วย+กิจ ' + n2(sc.sp) + ' วัน · ขาด ' + n2(sc.ab) + ' วัน · สาย ' + sc.lt + ' ครั้ง)' + (p.ev && HREV_OV(p.ev) ? ' <span class="evedt">✎ แก้ตัวเลข</span>' : '') + '</small>'
       + '<small>ส่วนที่ 3: <b>' + (sc.p3 === '' ? '–' : sc.p3 + '/20') + '</b> (อายุงาน ' + (t ? t.y + ' ปี ' + t.m + ' เดือน' : '<span class="everr">ไม่มีวันเริ่มงาน</span>') + ')</small>'
@@ -721,7 +747,7 @@
     return { sheets: [{ name: 'ประเมินผลงาน ' + (+E.data.year + 543), rows: rows }] };
   };
   E.redraw = function () { if (E.data && $('evList') && state.page === 'h_eval') draw(); };
-  E.reset = function () { E.data = null; E.year = ''; E.q = { f: 'all', s: '' }; };
+  E.reset = function () { E.data = null; E.year = ''; E.q = { f: 'all', s: '' }; E.sel = {}; };
 
   var css = document.createElement('style');
   css.textContent = [
@@ -732,6 +758,9 @@
     '.evrow .hph{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:none;display:flex;align-items:center;justify-content:center;background:#eef2ff;color:#3730a3;font-weight:700}',
     '.evm{flex:1;min-width:0;display:grid;gap:2px}.evm b{font-size:15px}.evm small{color:#475569;font-size:13px}.evr{display:grid;gap:6px;justify-items:end;flex:none}.evbtns{display:flex;gap:6px}',
     '.evst{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}.evst.ok{--g:#15803d;background:color-mix(in srgb,var(--g) 14%,#fff);color:var(--g)}.evst.wait{background:#fff7ed;color:#c2410c}.evst.bad{background:#fef2f2;color:#b91c1c}',
+    '.evpick{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:44px;margin:-6px -4px -6px -6px;cursor:pointer}.evpick input{width:22px;height:22px;cursor:pointer}.evrow.sel{border-color:var(--c,#2563eb);box-shadow:0 0 0 2px color-mix(in srgb,var(--c,#2563eb) 30%,transparent)}',
+    '.evselbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:14px;color:#475569}.evselbar.on{position:sticky;top:76px;z-index:5;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:8px 12px;color:#1e3a8a}.evselbar .btn{min-height:40px}.evselb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}',
+    '@media (max-width:640px){.evselb{width:100%;margin:0}.evselb .btn{flex:1 1 auto}}',
     '.evrow.done{border-color:#bbf7d0;background:#f7fef9}.evfl{color:#1d4ed8!important}.evresb{min-height:40px}',
     '.evfile{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed #e2e8f0;flex-wrap:wrap}.evfile a,.evfile .evfn{flex:1 1 160px;min-width:0;word-break:break-all;font-weight:600}.evfile small{color:#64748b;font-size:12.5px}.evfile.new{background:#eff6ff;border-radius:8px;padding:8px}',
     '.evfi{flex:none;font-size:11px;font-weight:700;background:#1e3a5f;color:#fff;border-radius:6px;padding:2px 6px}.evdel{min-height:40px}.evnofile{color:#64748b;font-size:14px;padding:8px 0}',
