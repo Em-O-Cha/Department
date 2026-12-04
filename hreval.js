@@ -82,11 +82,7 @@
     var done = all.filter(isDone).length, gc = {}; all.forEach(function (p) { var g = isDone(p) && p.ev.grade; if (g) gc[g] = (gc[g] || 0) + 1; });
     if ((q.f === 'nostart' && !nost) || (q.f === 'edit' && !ed)) q.f = 'all';
     var chip = function (k, t, n) { return '<button class="chip' + (q.f === k ? ' on' : '') + '" data-evf="' + k + '">' + t + ' <b>' + n + '</b></button>'; };
-    $('evOut').innerHTML = '<div class="panel pbox evinfo"><div><b>รอบประเมิน</b> ' + esc(thLong(d.from)) + ' – ' + esc(thLong(d.evalDate)) + ' · <b>วันที่ประเมิน / ลงชื่อ</b> ' + esc(thLong(d.evalDate)) + '</div>'
-      + '<div><b>ผู้อนุมัติ / HR</b> ' + (d.approver ? esc(d.approver) : '<span class="everr">ยังไม่ได้ตั้งชื่อ</span>') + ' <button class="link-btn" id="evAppr">แก้ชื่อ</button></div>'
-      + '<div class="evparts"><span class="evpt hr">HR · คิดให้อัตโนมัติ</span> ส่วนที่ 1 วันลา / ขาด / สาย (20) + ส่วนที่ 3 อายุงาน (20)'
-      + '<br><span class="evpt sup">หัวหน้างาน · เขียนในกระดาษ</span> ชื่อผู้ประเมิน · ส่วนที่ 2 ผลการปฏิบัติงาน (60) · ส่วนที่ 4 สรุป / เกรด / ข้อเสนอแนะ</div>'
-      + '<div class="muted">ส่วนที่ 1 คิดจากใบลาที่อนุมัติแล้วในระบบ (8 ชม. = 1 วัน) และจำนวนครั้งที่มาสาย · แก้ตัวเลขได้ที่ปุ่ม "แก้ตัวเลขวันลา" · ได้แบบประเมินคืนแล้ว กด "บันทึกผล / แนบไฟล์สแกน"</div></div>'
+    $('evOut').innerHTML = ''
       + '<div class="kpis"><div class="kpi" style="--k:#2563eb"><b>' + all.length + '</b><span>พนักงานที่ต้องประเมิน</span></div>'
       + '<div class="kpi" style="--k:#16a34a"><b>' + done + '</b><span>ประเมินเสร็จแล้ว</span>' + (Object.keys(gc).length ? '<small>' + Object.keys(GRADES).filter(function (g) { return gc[g]; }).map(function (g) { return g + ' ' + gc[g]; }).join(' · ') + '</small>' : '') + '</div>'
       + '<div class="kpi" style="--k:#ea580c"><b>' + (all.length - done) + '</b><span>รอผลจากหัวหน้างาน</span></div>'
@@ -94,6 +90,7 @@
       + '<div class="pbar evtools noprint"><select id="evYear" class="hsel" aria-label="ปีที่ประเมิน">' + yearOpts() + '</select><input type="search" id="evQ" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / รหัส / แผนก" value="' + esc(q.s) + '" aria-label="ค้นหาพนักงาน">'
       + '<span class="evchips">' + chip('all', 'ทั้งหมด', all.length) + chip('wait', '⏳ รอผล', all.length - done) + chip('done', '✓ เสร็จแล้ว', done) + (nost ? chip('nostart', '⚠ ไม่มีวันเริ่มงาน', nost) : '') + (ed ? chip('edit', '✎ แก้ตัวเลขแล้ว', ed) : '') + '</span>'
       + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="evCrit">' + icon('book', 16) + ' เกณฑ์การให้คะแนน</button>'
+      + '<button class="btn btn-sm ' + (d.approver ? 'btn-line' : 'btn-line evapwarn') + '" id="evAppr" title="ชื่อในช่องลงชื่อ ผู้อนุมัติ / HR">' + (d.approver ? '✎ ผู้อนุมัติ: ' + esc(d.approver) : '⚠ ตั้งชื่อผู้อนุมัติ / HR') + '</button>'
       + '<button class="btn btn-sm btn-line" id="evScan">📑 อัปโหลดสแกนรวมหลายคน</button>'
       + '<button class="btn btn-sm btn-primary" id="evAll">' + icon('print', 16) + ' พิมพ์ทุกคน (' + list.length + ' คน)</button></div>'
       + '<div class="evselbar noprint" id="evSelBar"></div>'
@@ -750,7 +747,7 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '.evinfo{display:grid;gap:4px;font-size:14px}.evinfo .muted{font-size:13px}.everr{color:#b45309;font-weight:600}',
+    '.evinfo{display:grid;gap:4px;font-size:14px}.evinfo .muted{font-size:13px}.everr{color:#b45309;font-weight:600}.evapwarn{border-color:#ea580c!important;color:#b45309!important;background:#fff7ed!important}',
     '.evtools{flex-wrap:wrap;gap:8px;align-items:center}.evtools input[type=search]{flex:1 1 220px;min-width:0;min-height:42px;border:1px solid #cbd5e1;border-radius:10px;padding:6px 12px;font-size:14px}.evtools select{min-height:42px}.evchips{display:flex;gap:6px;flex-wrap:wrap}',
     '.evlist{display:grid;gap:8px}@media (min-width:1000px){.evlist{grid-template-columns:1fr 1fr}}',
     '.evrow{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:14px;padding:10px 12px}',
