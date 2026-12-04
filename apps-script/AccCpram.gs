@@ -98,6 +98,12 @@ function cpMatchShip_(map, shipTo) {
   hits.sort(function (a, b) { var ka = accNorm_(a.key), kb = accNorm_(b.key); return (ka === t ? 0 : 1) - (kb === t ? 0 : 1) || kb.length - ka.length; });
   return hits[0] || null;
 }
+// ใส่คลัง / สถานที่ส่งตามการตั้งค่าปัจจุบัน (ตอนสร้างไฟล์ / แท็บเดือน / LINE) — แถวที่นำเข้าก่อนตั้งค่าก็ได้ค่าล่าสุด (ผู้ใช้เจอ 4/12/69: ไฟล์ Excel ยังเป็น "-")
+function cpShipNow_(rows) {
+  var m = CP_MAP_; if (!m || !m.ships) return rows;
+  (rows || []).forEach(function (r) { var sp = cpMatchShip_(m, String(r.shipTo || '').replace(/^'/, '')); if (sp) { r.wh = sp.wh; r.place = sp.place; } });
+  return rows;
+}
 // ใส่คลัง / สถานที่ส่งตามการตั้งค่าปัจจุบันให้แถวเดิมทุกแถว (ผู้ใช้ขอ 4/12/69: แก้ตั้งค่าแล้วแถวที่นำเข้าก่อนหน้าไม่เปลี่ยน) — คืนเดือนที่เปลี่ยน
 function cpReapplyShips_(ss, map) {
   var sh = purSheet_(ss, 'cp_lines'), n = sh.getLastRow() - 1; if (n < 1) return [];
@@ -373,7 +379,7 @@ function cpBuildMonth_(ss, ym, rows) {
 function cpDraw_(sh, rows, title, withRounds, redDate) {
   sh.clear(); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
   try { sh.setHiddenGridlines(true); } catch (e) {}
-  rows = cpCase_(rows);
+  rows = cpCase_(cpShipNow_(rows));
   rows.forEach(function (r) { r.dueDate = cpDue_(r.deliveryDate) || r.dueDate; });
   rows.sort(function (a, b) { return String(a.deliveryDate).localeCompare(String(b.deliveryDate)) || String(a.poNo).localeCompare(String(b.poNo)) || a.lineNo - b.lineNo; });
   var head = ['วัน', 'วันที่', 'สินค้า', 'PO', 'คลัง', 'จำนวนสินค้า', 'หน่วย', 'Total', 'สถานที่ส่ง', 'หมายเหตุ'];
@@ -458,7 +464,7 @@ function cpTabYm_(name) { var m = name.match(/(\d{2})\.(\d{2})$/); return m ? (2
 function cpFlex_(lines, hasImg, files) {
   var T = function (text, o) { var x = { type: 'text', text: String(text), wrap: true }; Object.keys(o || {}).forEach(function (k) { x[k] = o[k]; }); return x; };
   var row = function (label, value, o) { return { type: 'box', layout: 'horizontal', margin: 'md', contents: [T(label, { size: 'sm', color: '#64748B', flex: 5 }), T(value, Object.assign({ size: 'sm', weight: 'bold', color: '#0F172A', flex: 6, align: 'end' }, o || {}))] }; };
-  lines = cpCase_(lines);
+  lines = cpCase_(cpShipNow_(lines));
   var live = lines.filter(function (x) { return x.status !== 'cancel'; });
   var pos = {}, dates = {}, poDates = {}, total = 0;
   live.forEach(function (x) { pos[x.poNo] = 1; dates[x.deliveryDate] = 1; if (x.poDate) poDates[x.poDate] = 1; total += Number(x.qty) || 0; });
@@ -580,6 +586,7 @@ function cpMakeImportFiles(token, importId) {
     if (!ss) return { ok: false, error: 'ยังไม่ได้เชื่อมชีต CP Ram' };
     var imp = purRead_(ss, 'cp_imports').filter(function (x) { return x.id === importId; })[0];
     if (!imp) return { ok: false, error: 'ไม่พบการนำเข้านี้' };
+    try { var fx = cpReapplyShips_(ss, CP_MAP_ || cpMap_(main)); if (fx.length) cpRebuildMonths_(ss, fx); } catch (e) {}   // แถวเดิมที่ยังไม่ได้คลัง / สถานที่ส่งตามตั้งค่าล่าสุด → แก้ในชีตก่อนสร้างไฟล์
     var lines = cpImportLines_(ss, imp);
     if (!lines.length) return { ok: false, error: 'การนำเข้านี้ไม่มีรายการ' };
     var f = cpImportFiles_(dept, ss, imp, lines);
@@ -593,6 +600,7 @@ function cpMonthFiles(token, ym) {
   return purLocked_(function () {
     var main = purBook_(dept), ss = cpBook_(main); cpHolInit_(main);
     if (!ss) return { ok: false, error: 'ยังไม่ได้เชื่อมชีต CP Ram' };
+    try { var fx = cpReapplyShips_(ss, CP_MAP_ || cpMap_(main)); if (fx.length) cpRebuildMonths_(ss, fx); } catch (e) {}   // แถวเดิมที่ยังไม่ได้คลัง / สถานที่ส่งตามตั้งค่าล่าสุด → แก้ในชีตก่อนสร้างไฟล์
     var rows = purRead_(ss, 'cp_lines').filter(function (x) { return String(x.deliveryDate).slice(0, 7) === ym; });
     rows.forEach(function (x) { Object.keys(x).forEach(function (k) { if (typeof x[k] === 'string') x[k] = x[k].replace(/^'/, ''); }); });
     if (!rows.length) return { ok: false, error: 'เดือนนี้ไม่มีรายการ' };
@@ -612,6 +620,7 @@ function cpAllFiles(token) {
   return purLocked_(function () {
     var main = purBook_(dept), ss = cpBook_(main); cpHolInit_(main);
     if (!ss) return { ok: false, error: 'ยังไม่ได้เชื่อมชีต CP Ram' };
+    try { var fx = cpReapplyShips_(ss, CP_MAP_ || cpMap_(main)); if (fx.length) cpRebuildMonths_(ss, fx); } catch (e) {}   // แถวเดิมที่ยังไม่ได้คลัง / สถานที่ส่งตามตั้งค่าล่าสุด → แก้ในชีตก่อนสร้างไฟล์
     var rows = purRead_(ss, 'cp_lines').filter(function (x) { return /^\d{4}-\d{2}/.test(String(x.deliveryDate)); });
     rows.forEach(function (x) { Object.keys(x).forEach(function (k) { if (typeof x[k] === 'string') x[k] = x[k].replace(/^'/, ''); }); });
     if (!rows.length) return { ok: false, error: 'ยังไม่มีรายการ' };
@@ -639,6 +648,7 @@ function cpSendLine(token, importId, png, ratio) {
     if (!ss) return { ok: false, error: 'ยังไม่ได้เชื่อมชีต CP Ram' };
     var imp = purRead_(ss, 'cp_imports').filter(function (x) { return x.id === importId; })[0];
     if (!imp) return { ok: false, error: 'ไม่พบการนำเข้านี้' };
+    try { var fx = cpReapplyShips_(ss, CP_MAP_ || cpMap_(main)); if (fx.length) cpRebuildMonths_(ss, fx); } catch (e) {}   // แถวเดิมที่ยังไม่ได้คลัง / สถานที่ส่งตามตั้งค่าล่าสุด → แก้ในชีตก่อนสร้างไฟล์
     var lines = cpImportLines_(ss, imp);
     if (!lines.length) return { ok: false, error: 'การนำเข้านี้ไม่มีรายการ (อาจถูกนำเข้าซ้ำภายหลังแล้ว — ส่งจากการนำเข้าครั้งล่าสุดแทน)' };
     var list = Array.isArray(png) ? png.slice(0, 12) : png ? [{ png: png, ratio: ratio }] : [];
