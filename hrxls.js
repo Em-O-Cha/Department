@@ -174,15 +174,16 @@
     var weekend = function (d) { return !(Number(dh[new Date(y, m - 1, d).getDay()]) > 0); };
     var days = []; for (var d = 1; d <= nd; d++) days.push({ d: d, wd: WD[new Date(y, m - 1, d).getDay()], we: weekend(d) });
     var perDay = []; for (var q = 0; q <= nd; q++) perDay.push(0);
-    var tot = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 };
+    var tot = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 }, sc = X.scan[ym] || {};
     people.forEach(function (o) {
       var p = o.p, sum = { sick: 0, personal: 0, vacation: 0, otherH: 0, absent: 0, late: 0, total: 0 }, seen = {}, cells = [], any = false;
       var resignFrom = p.endDate && String(p.endDate).slice(0, 7) === ym ? +String(p.endDate).slice(8, 10) : 0;
       for (var d = 1; d <= nd; d++) {
-        var day = ym + '-' + pad(d), texts = [], tone = null;
+        var day = ym + '-' + pad(d), texts = [], tone = null, cov = false;
         if (resignFrom && d >= resignFrom) { cells.push({ resign: true }); any = true; continue; }
         (byEmp[p.id] || []).forEach(function (l) {
           var part = partOf(l, day); if (!part) return;
+          cov = true;
           texts.push(cellText(l, part)); tone = tone || (AB[l.type] || AB.other)[1]; any = true;
           if (l.type === 'late') { if (!seen[l.id]) { sum.late++; seen[l.id] = 1; } return; }
           if (l.type === 'absent') { if (!seen[l.id]) { sum.absent++; seen[l.id] = 1; } }
@@ -191,6 +192,9 @@
           if (l.type !== 'absent') sum.total = r2(sum.total + part.h);
           perDay[d]++;
         });
+        // มาสายจากเวลาสแกน (หน้าลงเวลา) — ขึ้นในตารางแม้รายการมาสายในระบบการลาถูกลบไป (ผู้ใช้ขอ 4/12/69) · วันที่มีการลา / มาสายในระบบแล้วไม่ใส่ซ้ำ
+        var sm = !cov && sc[p.id] && sc[p.id][day];
+        if (sm) { texts.push(cellText({ type: 'late' }, { m: sm })); tone = tone || AB.late[1]; any = true; sum.late++; }
         cells.push({ text: texts.join('\n'), tone: tone, we: weekend(d) });
       }
       SUM.forEach(function (s) { tot[s[0]] = r2(tot[s[0]] + (sum[s[0]] || 0)); });
@@ -198,6 +202,36 @@
     });
     return { y: y, m: m, nd: nd, days: days, people: people, perDay: perDay, tot: tot, title: 'ตารางพนักงานลาหยุด เดือน' + MONTHS[m - 1] + ' ' + (y + 543) };
   }
+  // มาสายจากเวลาสแกนของเดือน: { empId: { 'yyyy-mm-dd': นาที } } — กฎเดียวกับ hrtMergeDay_ (HrTime.gs): สแกนเข้าเร็วสุด,
+  // HR เลือกสถานะเอง = ใช้ของ HR (ขาด / ลา = ไม่นับสาย), วันหยุด = ไม่นับ
+  X.scan = {}; var scanAt = {}, scanBusy = {};
+  function scanLateOf(r) {
+    var map = r.map || {}, g = {}, out = {};
+    (r.rows || []).forEach(function (x) { var id = x.empId || map[x.machineId], dt = String(x.date || '').slice(0, 10); if (!id || !dt) return; (g[id + '|' + dt] = g[id + '|' + dt] || []).push(x); });
+    Object.keys(g).forEach(function (k) {
+      var L = g[k], ed = L.filter(function (x) { return x.kind; }).sort(function (a, b) { return String(b.editedAt).localeCompare(String(a.editedAt)); })[0];
+      if (ed && ed.kind !== 'ok') return;
+      if (!L.some(function (x) { return x.dayStatus !== 'วันหยุด'; })) return;
+      var fi = L.filter(function (x) { return x.timeIn; }).sort(function (a, b) { return String(a.timeIn).localeCompare(String(b.timeIn)); })[0];
+      var m = Math.round(Number(ed ? ed.lateMin : fi ? fi.lateMin : 0) || 0);
+      if (m > 0) { var kk = k.split('|'); (out[kk[0]] = out[kk[0]] || {})[kk[1]] = m; }
+    });
+    return out;
+  }
+  // โหลดเงียบ ๆ (ไม่เกินทุก 20 วินาที) · done() เมื่อข้อมูลเปลี่ยนจากที่วาดไว้
+  X.loadScan = function (ym, done) {
+    if (!ym || scanBusy[ym] || (scanAt[ym] && Date.now() - scanAt[ym] < 20000) || typeof call !== 'function' || !state.token) return;
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7), nd = new Date(y, m, 0).getDate();
+    scanBusy[ym] = true; call.quiet = true;
+    var pr = call('hrTimeList', state.token, ym + '-01', ym + '-' + pad(nd)); call.quiet = false;
+    pr.then(function (r) {
+      scanBusy[ym] = false; scanAt[ym] = Date.now();
+      if (!r || !r.ok) return;
+      var o = scanLateOf(r), ch = JSON.stringify(o) !== JSON.stringify(X.scan[ym] || {});
+      X.scan[ym] = o;
+      if (ch && done) done();
+    }).catch(function () { scanBusy[ym] = false; scanAt[ym] = Date.now(); });
+  };
   X.leaveMonth = function (ym) {
     var M0 = monthModel(ym), y = M0.y, m = M0.m, nd = M0.nd, people = M0.people;
     return Promise.all([lib(), photos()]).then(function (x) {

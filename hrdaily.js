@@ -190,15 +190,18 @@
       var working = r.names.filter(function (n) { return off.indexOf(n) < 0; });
       total += net(r); lv += lvCount(r);
       return '<tr><td class="hdr">' + esc(r.role) + '</td><td class="hdn">' + esc(working.join(', ')) + '</td><td class="hdc">' + n0(net(r)) + '</td>'
-        + '<td class="hdn">' + (r.note ? '<div>' + esc(r.note) + '</div>' : '') + (r.resigns || []).map(function (x, k) { return '<div class="hdrn">' + (k + 1) + '.' + esc(resignText(x)) + '</div>'; }).join('') + '</td><td class="hdl">' + r.leaves.filter(function (l) { return !isLate(l); }).map(function (l, i) { return '<div>' + (i + 1) + '.' + esc(leaveText(l)) + '</div>'; }).join('') + '</td>'
-        + '<td class="hdlt">' + list(sc.late[ri]) + '</td><td class="hdnc">' + list(sc.nc[ri]) + '</td></tr>';
+        + '<td class="hdl">' + r.leaves.filter(function (l) { return !isLate(l); }).map(function (l, i) { return '<div>' + (i + 1) + '.' + esc(leaveText(l)) + '</div>'; }).join('') + '</td>'
+        + '<td class="hdlt">' + list(sc.late[ri]) + '</td><td class="hdnc">' + list(sc.nc[ri]) + '</td>'
+        // ช่องหมายเหตุอยู่หลังสุด (ผู้ใช้ขอ 4/12/69)
+        + '<td class="hdn hdnt">' + (r.note ? '<div>' + esc(r.note) + '</div>' : '') + (r.resigns || []).map(function (x, k) { return '<div class="hdrn">' + (k + 1) + '.' + esc(resignText(x)) + '</div>'; }).join('') + '</td></tr>';
     }).join('');
     var ncNote = !nc0.on ? 'ยังไม่ได้ตั้งคนลงเวลาด้วยใบหน้า' : nc0.future ? 'ยังไม่ถึงวัน' : nc0.holiday ? 'วันหยุด' : nc0.today ? 'ถึง ' + hhmm(D.at) + ' น.' : '';
     var extra = (sc.lateX.length ? '<div class="hdx"><b>มาสาย (ไม่พบชื่อในตาราง):</b> ' + esc(sc.lateX.join(', ')) + '</div>' : '')
       + (sc.ncX.length ? '<div class="hdx"><b>ไม่ลงเวลา (ไม่พบชื่อในตาราง):</b> ' + esc(sc.ncX.join(', ')) + '</div>' : '');
-    return '<div class="hdimg">' + brandHtml() + '<div class="hdt">จำนวนพนักงาน วันที่ ' + th(date) + '</div><table class="hdtab"><thead><tr><th>ฝ่ายงาน</th><th>ชื่อ</th><th>จำนวนพนักงาน</th><th>หมายเหตุ</th><th>การลา</th><th class="hdlth">มาสาย</th><th class="hdnch">ไม่ลงเวลา' + (ncNote ? '<small' + (nc0.today ? ' class="hdncat"' : '') + '>(' + ncNote + ')</small>' : '') + '</th></tr></thead><tbody>' + rows + '</tbody>'
-      + '<tfoot><tr><td class="hdr hdf1" colspan="2">รวมพนักงานทั้งหมด</td><td class="hdf hdc"><b>' + n0(total) + '</b></td><td class="hdf">ลาออกทั้งหมด <b>' + n0(resignCount(day)) + '</b> คน' + (day.resignNames || []).map(function (n, i) { return '<div class="hdrn">' + (i + 1) + '.' + esc(n) + '</div>'; }).join('') + '</td><td class="hdf">ลางานทั้งหมด <b>' + n0(lv) + '</b> คน</td>'
-      + '<td class="hdf">มาสายทั้งหมด <b>' + n0(sc.nLate) + '</b> คน</td><td class="hdf">ไม่ลงเวลาทั้งหมด <b>' + n0(sc.nNc) + '</b> คน</td></tr></tfoot></table>' + extra + groupHtml(day) + '</div>';
+    return '<div class="hdimg">' + brandHtml() + '<div class="hdt">จำนวนพนักงาน วันที่ ' + th(date) + '</div><table class="hdtab"><thead><tr><th>ฝ่ายงาน</th><th>ชื่อ</th><th>จำนวนพนักงาน</th><th>การลา</th><th class="hdlth">มาสาย</th><th class="hdnch">ไม่ลงเวลา' + (ncNote ? '<small' + (nc0.today ? ' class="hdncat"' : '') + '>(' + ncNote + ')</small>' : '') + '</th><th>หมายเหตุ</th></tr></thead><tbody>' + rows + '</tbody>'
+      + '<tfoot><tr><td class="hdr hdf1" colspan="2">รวมพนักงานทั้งหมด</td><td class="hdf hdc"><b>' + n0(total) + '</b></td><td class="hdf">ลางานทั้งหมด <b>' + n0(lv) + '</b> คน</td>'
+      + '<td class="hdf">มาสายทั้งหมด <b>' + n0(sc.nLate) + '</b> คน</td><td class="hdf">ไม่ลงเวลาทั้งหมด <b>' + n0(sc.nNc) + '</b> คน</td>'
+      + '<td class="hdf">ลาออกทั้งหมด <b>' + n0(resignCount(day)) + '</b> คน' + (day.resignNames || []).map(function (n, i) { return '<div class="hdrn">' + (i + 1) + '.' + esc(n) + '</div>'; }).join('') + '</td></tr></tfoot></table>' + extra + groupHtml(day) + '</div>';
   }
 
   // ---------- หน้า ----------
@@ -413,7 +416,7 @@
     '.hdbrand{display:flex;align-items:center;gap:12px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid #e2e8f0}.hdlogo{height:56px;width:auto}.hdbrand b{display:block;font-size:20px}.hdbrand span{display:block;font-size:14px;color:#475569}',
     '.hdgsum{margin-top:10px;font-size:15px;line-height:1.7}.hdgsum>b{display:block}.hdgsum .hdghi{display:inline-block;background:#fee2e2;color:#b91c1c;font-weight:700;border-radius:6px;padding:0 8px;margin:2px 0}',
     '.hdtab{border-collapse:collapse;width:100%;font-size:15px}.hdtab th{background:' + C_HEAD + ';border:1px solid #000;padding:8px;font-size:16px;white-space:nowrap}.hdtab td{border:1px solid #000;padding:6px 8px;vertical-align:top}',
-    '.hdtab .hdr{background:' + C_ROLE + ';font-weight:700;white-space:nowrap}.hdtab .hdc{text-align:center;font-weight:700}.hdtab .hdn{min-width:190px;max-width:300px}.hdtab .hdl{color:#b91c1c;min-width:170px}.hdtab .hdl div{white-space:nowrap}.hdtab .hdrn{color:#b91c1c;white-space:nowrap}',
+    '.hdtab .hdr{background:' + C_ROLE + ';font-weight:700;white-space:nowrap}.hdtab .hdc{text-align:center;font-weight:700}.hdtab .hdn{min-width:190px;max-width:300px}.hdtab .hdnt{min-width:150px}.hdtab .hdl{color:#b91c1c;min-width:170px}.hdtab .hdl div{white-space:nowrap}.hdtab .hdrn{color:#b91c1c;white-space:nowrap}',
     '.hdtab tfoot td{background:' + C_FOOT + ';font-size:15px}.hdtab tfoot .hdf1{background:' + C_ROLE + ';font-size:17px}',
     '.hdtab th.hdlth{background:#FFE0B2}.hdtab th.hdnch{background:#E5E7EB}.hdtab th small{display:block;font-size:12px;font-weight:400}',
     '.hdtab .hdlt{color:#C2410C;min-width:120px}.hdtab .hdlt div,.hdtab .hdnc div{white-space:nowrap}.hdtab .hdnc{color:#374151;min-width:110px}',

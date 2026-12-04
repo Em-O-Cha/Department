@@ -817,7 +817,7 @@
       + (sections || '<div class="panel muted">ไม่มีรายการในเดือนนี้</div>')
       + '<div class="panel hmpanel"><div class="hmhead"><h4>📊 ' + esc(mt ? mt.title : 'ตารางสรุปเดือนนี้') + ' <small class="muted">(นับเฉพาะที่อนุมัติแล้ว)</small></h4>'
       + '<label class="pchk"><input type="checkbox" id="lAll"' + (q.lall ? ' checked' : '') + '> แสดงทุกคน</label><button class="btn btn-sm btn-line" id="lXls">' + icon('dl', 16) + ' ดาวน์โหลด Excel</button></div>'
-      + (mt && mt.html ? mt.html + '<p class="hmlegs">' + (mt.legend || '') + '</p><p class="muted hmleg">ตัวเลข = ชั่วโมงที่ลาในวันนั้น (มาสาย = นาที) · <span class="hmr">ลาออก</span> = ออกตั้งแต่วันนั้น · ช่องสีชมพู = วันหยุด' + (q.lall ? '' : ' · แสดง ' + mt.shown + ' คนที่มีรายการ จาก ' + mt.total + ' คน') + '</p>' : '<div class="muted">ยังไม่มีการลา / ขาด / มาสายที่อนุมัติแล้วในเดือนนี้</div>') + '</div>';
+      + (mt && mt.html ? mt.html + '<p class="hmlegs">' + (mt.legend || '') + '</p><p class="muted hmleg">ตัวเลข = ชั่วโมงที่ลาในวันนั้น (มาสาย = นาที ตามเวลาสแกน) · <span class="hmr">ลาออก</span> = ออกตั้งแต่วันนั้น · ช่องสีชมพู = วันหยุด' + (q.lall ? '' : ' · แสดง ' + mt.shown + ' คนที่มีรายการ จาก ' + mt.total + ' คน') + '</p>' : '<div class="muted">ยังไม่มีการลา / ขาด / มาสายที่อนุมัติแล้วในเดือนนี้</div>') + '</div>';
     $('lM').addEventListener('change', function () { q.lm = v('lM'); if (q.lm && q.lm.slice(0, 4) < String(+H.data.today.slice(0, 4) - 1)) loadOld(q.lm); else leaves(); });
     if ($('lT')) $('lT').addEventListener('change', function () { q.lt = v('lT'); leaves(); });
     $('lS').addEventListener('change', function () { q.ls = v('lS'); leaves(); });
@@ -832,6 +832,8 @@
     });
     on('[data-lv]', 'click', function (el) { var l = H.data.leaves.filter(function (x) { return x.id === el.getAttribute('data-lv'); })[0], nf = l ? newFiles(l) : []; ackAttach(l, el); H.newAtt = nf; leaveModal(l); H.newAtt = null; }, $('main'));
     bindLeaveTabs(); bindPending($('main'));
+    // ตารางสรุปเดือน: ดึงมาสายจากเวลาสแกนมาใส่ด้วย แล้ววาดใหม่เมื่อมีข้อมูลเปลี่ยน (ผู้ใช้ขอ 4/12/69)
+    if (window.HRXLS && HRXLS.loadScan) { var ym0 = q.lm; HRXLS.loadScan(ym0, function () { if (state.page === 'h_leave' && H.q.lm === ym0 && (H.q.lview || 'list') === 'list') keepScroll(leaves); }); }
   }
   function leaveTabs() { return '<div class="pchips">' + [['list', 'รายการลา'], ['bal', 'สิทธิ์คงเหลือรายคน']].map(function (c) { return '<button class="chip' + (H.q.lview === c[0] ? ' on' : '') + '" data-lview="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'; }
   function bindLeaveTabs() { on('[data-lview]', 'click', function (el) { H.q.lview = el.getAttribute('data-lview'); leaves(); }, $('main')); }
