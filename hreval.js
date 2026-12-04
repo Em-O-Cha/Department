@@ -3,8 +3,9 @@
 // ข้อมูล: API hrEvalLoad / hrEvalSave / hrEvalSetApprover (HrEval.gs)
 // รอบประเมิน 1 ม.ค. – 15 ธ.ค. · วันที่ประเมิน / วันที่ลงชื่อ = 15 ธ.ค. ของปีนั้น
 // ผู้ใช้แก้ 4/12/69: HR ให้คะแนนเฉพาะส่วนที่ 1 (ตามเกณฑ์วันลา / ขาด / สาย) + ส่วนที่ 3 (คะแนนเต็มของช่วงอายุงาน) อัตโนมัติ
-// ส่วนที่ 2 / ส่วนที่ 4 และชื่อผู้ประเมิน = หัวหน้างานเขียนในกระดาษ (พิมพ์เว้นว่าง) · พิมพ์ได้รายคน และทุกคน (1 คน / A4 แนวตั้ง)
-// สแกนรวมหลายคน (4/12/69): อ่านชื่อ / รหัสพนักงานด้วย OCR แล้วแยกหน้าให้แต่ละคน (ไม่พิมพ์ QR บนเอกสาร — ผู้ใช้ขอ; ถ้ามี QR เก่าก็ยังอ่านได้)
+// ส่วนที่ 2 / ส่วนที่ 4 และชื่อผู้ประเมิน = หัวหน้างานกรอกเอง
+// ผู้ใช้แก้ 4/12/69 (v8): ไม่เก็บไฟล์สแกน / คะแนนรวม / เกรด อีกต่อไป — ดาวน์โหลดแบบประเมินเป็น Excel ตามไฟล์ต้นฉบับ (สูตรครบ)
+// รายคน หรือหลายคน (รวมไฟล์เดียว 1 คน = 1 แท็บ / แยกไฟล์ละคน) · เก็บแค่ตัวเลขวันลาที่แก้ + วันที่ได้รับแบบประเมินคืน
 (function () {
   var E = window.HREVAL = { data: null, year: '', q: { f: 'all', s: '' }, sel: {} };
   var DAY_H = 8;
@@ -16,11 +17,7 @@
     ['ความรับผิดชอบและวินัย (Responsibility)', 'ความเอาใจใส่ในหน้าที่ การปฏิบัติตามกฎระเบียบ และการตรงต่อเวลา'],
     ['การทำงานร่วมกับผู้อื่น (Teamwork)', 'การประสานงาน การสื่อสาร และการให้ความร่วมมือภายในทีม'],
     ['ความคิดริเริ่มและพัฒนาตนเอง (Initiative)', 'การเสนอแนวทางปรับปรุงงานและการเรียนรู้ทักษะใหม่ๆ']];
-  var GRADES = { A: 'เกรด A (ดีเยี่ยม)', B: 'เกรด B (ดีมาก)', C: 'เกรด C (ดี)', D: 'เกรด D (ควรปรับปรุง)', E: 'เกรด E (ไม่ผ่านเกณฑ์)' };
-  var GCOL = { A: '#15803d', B: '#2563eb', C: '#0891b2', D: '#d97706', E: '#dc2626' };
-  function gradeOf(t) { return t === '' || t == null || !isFinite(Number(t)) ? '' : t >= 90 ? 'A' : t >= 80 ? 'B' : t >= 70 ? 'C' : t >= 60 ? 'D' : 'E'; }
   function isDone(p) { return !!(p.ev && p.ev.done); }
-  function filesOf(p) { return (p.ev && p.ev.files) || []; }
   var TENS = [['น้อยกว่า 1 ปี', 'การปรับตัว การเรียนรู้งาน และการผ่านเกณฑ์มาตรฐานเบื้องต้น', 15, 'กรอกคะแนนตามช่วงอายุงานจริง'],
     ['1 – 3 ปี', 'ความชำนาญงาน การทำงานได้ด้วยตนเอง และการลดข้อผิดพลาด', 18, 'คะแนนสูงสุดไม่เกิน 18 คะแนน'],
     ['มากกว่า 3 ปีขึ้นไป', 'ความเชี่ยวชาญเชิงลึก การสอนงานรุ่นน้อง และความผูกพันองค์กร', 20, 'คะแนนสูงสุดไม่เกิน 20 คะแนน']];
@@ -79,20 +76,19 @@
   function draw() {
     var d = E.data, q = E.q, all = d.people, list = people();
     var nost = all.filter(function (p) { return !p.startDate; }).length, ed = all.filter(function (p) { return p.ev && HREV_OV(p.ev); }).length;
-    var done = all.filter(isDone).length, gc = {}; all.forEach(function (p) { var g = isDone(p) && p.ev.grade; if (g) gc[g] = (gc[g] || 0) + 1; });
+    var done = all.filter(isDone).length;
     if ((q.f === 'nostart' && !nost) || (q.f === 'edit' && !ed)) q.f = 'all';
     var chip = function (k, t, n) { return '<button class="chip' + (q.f === k ? ' on' : '') + '" data-evf="' + k + '">' + t + ' <b>' + n + '</b></button>'; };
     $('evOut').innerHTML = ''
       + '<div class="kpis"><div class="kpi" style="--k:#2563eb"><b>' + all.length + '</b><span>พนักงานที่ต้องประเมิน</span></div>'
-      + '<div class="kpi" style="--k:#16a34a"><b>' + done + '</b><span>ประเมินเสร็จแล้ว</span>' + (Object.keys(gc).length ? '<small>' + Object.keys(GRADES).filter(function (g) { return gc[g]; }).map(function (g) { return g + ' ' + gc[g]; }).join(' · ') + '</small>' : '') + '</div>'
-      + '<div class="kpi" style="--k:#ea580c"><b>' + (all.length - done) + '</b><span>รอผลจากหัวหน้างาน</span></div>'
+      + '<div class="kpi" style="--k:#16a34a"><b>' + done + '</b><span>ได้เอกสารคืนแล้ว</span></div>'
+      + '<div class="kpi" style="--k:#ea580c"><b>' + (all.length - done) + '</b><span>ยังไม่ได้เอกสารคืน</span></div>'
       + '<div class="kpi" style="--k:' + (nost ? '#dc2626' : '#64748b') + '"><b>' + nost + '</b><span>ไม่มีวันเริ่มงาน</span><small>' + (nost ? 'ส่วนที่ 3 คิดไม่ได้ — ใส่ในทะเบียนพนักงาน' : 'ครบทุกคน') + '</small></div></div>'
       + '<div class="pbar evtools noprint"><select id="evYear" class="hsel" aria-label="ปีที่ประเมิน">' + yearOpts() + '</select><input type="search" id="evQ" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / รหัส / แผนก" value="' + esc(q.s) + '" aria-label="ค้นหาพนักงาน">'
-      + '<span class="evchips">' + chip('all', 'ทั้งหมด', all.length) + chip('wait', '⏳ รอผล', all.length - done) + chip('done', '✓ เสร็จแล้ว', done) + (nost ? chip('nostart', '⚠ ไม่มีวันเริ่มงาน', nost) : '') + (ed ? chip('edit', '✎ แก้ตัวเลขแล้ว', ed) : '') + '</span>'
+      + '<span class="evchips">' + chip('all', 'ทั้งหมด', all.length) + chip('wait', '⏳ ยังไม่ได้คืน', all.length - done) + chip('done', '✓ ได้คืนแล้ว', done) + (nost ? chip('nostart', '⚠ ไม่มีวันเริ่มงาน', nost) : '') + (ed ? chip('edit', '✎ แก้ตัวเลขแล้ว', ed) : '') + '</span>'
       + '<span style="flex:1"></span><button class="btn btn-sm btn-line" id="evCrit">' + icon('book', 16) + ' เกณฑ์การให้คะแนน</button>'
       + '<button class="btn btn-sm ' + (d.approver ? 'btn-line' : 'btn-line evapwarn') + '" id="evAppr" title="ชื่อในช่องลงชื่อ ผู้อนุมัติ / HR">' + (d.approver ? '✎ ผู้อนุมัติ: ' + esc(d.approver) : '⚠ ตั้งชื่อผู้อนุมัติ / HR') + '</button>'
-      + '<button class="btn btn-sm btn-line" id="evScan">📑 อัปโหลดสแกนรวมหลายคน</button>'
-      + '<button class="btn btn-sm btn-primary" id="evAll">' + icon('print', 16) + ' พิมพ์ทุกคน (' + list.length + ' คน)</button></div>'
+      + '<button class="btn btn-sm btn-primary" id="evAll">⬇ ดาวน์โหลด Excel ทุกคน (' + list.length + ' คน)</button></div>'
       + '<div class="evselbar noprint" id="evSelBar"></div>'
       + '<div class="evlist" id="evList">' + (list.length ? list.map(rowHtml).join('') : '<div class="panel muted">' + (all.length ? 'ไม่พบพนักงานตามที่ค้นหา / กรอง — ลองล้างคำค้นหรือกด "ทั้งหมด"' : 'ไม่มีพนักงานที่ทำงานอยู่ ณ วันที่ประเมิน') + '</div>') + '</div>';
     on('[data-evf]', 'click', function (el) { q.f = el.getAttribute('data-evf'); draw(); });
@@ -100,18 +96,12 @@
     var tq; $('evQ').addEventListener('input', function () { var t = this; clearTimeout(tq); tq = setTimeout(function () { q.s = t.value; var pos = t.selectionStart; draw(); var n = $('evQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }, 250); });
     $('evAppr').addEventListener('click', approverDlg);
     $('evCrit').addEventListener('click', criteriaDlg);
-    $('evScan').addEventListener('click', function () { scanPick(); });
     on('[data-evsel]', 'change', function (el) { var id = el.getAttribute('data-evsel'); if (el.checked) E.sel[id] = 1; else delete E.sel[id]; el.closest('.evrow').classList.toggle('sel', el.checked); selBar(list); });
     selBar(list);
-    $('evAll').addEventListener('click', function () {
-      if (!list.length) return toast('ไม่มีพนักงานในรายการ');
-      var miss = list.filter(function (p) { return !p.startDate; }).length;
-      ask({ title: 'พิมพ์แบบประเมิน ' + list.length + ' คน?', text: '1 คน / 1 หน้า A4 · ส่วนที่ 1 และ 3 ใส่คะแนนให้แล้ว · ส่วนที่ 2, 4 และชื่อผู้ประเมินเว้นว่างให้หัวหน้างานเขียน' + (miss ? ' · มี ' + miss + ' คนไม่มีวันเริ่มงาน ส่วนที่ 3 จะเว้นว่าง' : ''), ok: 'พิมพ์ / บันทึก PDF', cancel: 'ยกเลิก', tone: 'info' })
-        .then(function (ok) { if (ok) printForms(list, 'แบบประเมินผลงาน ปี ' + (+d.year + 543) + ' ทุกคน'); });
-    });
+    $('evAll').addEventListener('click', function () { xlsDlg(list, q.f === 'all' && !q.s ? 'ทุกคน' : 'ตามที่กรอง'); });
     on('[data-eved]', 'click', function (el) { editDlg(byId(el.getAttribute('data-eved'))); });
-    on('[data-evpr]', 'click', function (el) { previewDlg(byId(el.getAttribute('data-evpr'))); });
-    on('[data-evres]', 'click', function (el) { resultDlg(byId(el.getAttribute('data-evres'))); });
+    on('[data-evx]', 'click', function (el) { xlsOne(byId(el.getAttribute('data-evx'))); });
+    on('[data-evres]', 'click', function (el) { recvDlg(byId(el.getAttribute('data-evres'))); });
   }
   function selBar(list) {
     var b = $('evSelBar'); if (!b) return;
@@ -120,37 +110,33 @@
     var pick = E.data.people.filter(function (p) { return E.sel[p.id]; }), n = pick.length;
     var shown = list.filter(function (p) { return !E.sel[p.id]; }).length;
     b.className = 'evselbar noprint' + (n ? ' on' : '');
-    var ea = $('evAll'); if (ea) { ea.classList.toggle('btn-primary', !n); ea.classList.toggle('btn-line', !!n); }   // เลือกแล้ว → ปุ่มหลักคือ พิมพ์ที่เลือก
+    var ea = $('evAll'); if (ea) { ea.classList.toggle('btn-primary', !n); ea.classList.toggle('btn-line', !!n); }   // เลือกแล้ว → ปุ่มหลักคือ ดาวน์โหลดที่เลือก
     b.innerHTML = n
       ? '<span class="evselt">☑ เลือกไว้ <b>' + n + '</b> คน</span><span class="evselb">'
         + (shown ? '<button type="button" class="btn btn-sm btn-line" id="evSelAll">เลือกทั้งหมดที่แสดง (+' + shown + ')</button>' : '')
         + '<button type="button" class="btn btn-sm btn-line" id="evSelClr">✕ ล้างที่เลือก</button>'
-        + '<button type="button" class="btn btn-sm btn-primary" id="evSelPr">' + icon('print', 16) + ' พิมพ์ที่เลือก (' + n + ' คน)</button></span>'
-      : '<span class="evselh">☐ ติ๊กช่องหน้าชื่อเพื่อเลือกพิมพ์บางคน (ค้นหา / กรองแล้วติ๊กต่อได้ ที่เลือกไว้ไม่หาย)</span>' + (list.length ? '<button type="button" class="btn btn-sm btn-line" id="evSelAll">เลือกทั้งหมดที่แสดง (' + list.length + ' คน)</button>' : '');
+        + '<button type="button" class="btn btn-sm btn-primary" id="evSelPr">⬇ ดาวน์โหลด Excel ที่เลือก (' + n + ' คน)</button></span>'
+      : '<span class="evselh">☐ ติ๊กช่องหน้าชื่อเพื่อเลือกดาวน์โหลดบางคน (ค้นหา / กรองแล้วติ๊กต่อได้ ที่เลือกไว้ไม่หาย)</span>' + (list.length ? '<button type="button" class="btn btn-sm btn-line" id="evSelAll">เลือกทั้งหมดที่แสดง (' + list.length + ' คน)</button>' : '');
     var all = $('evSelAll'); if (all) all.addEventListener('click', function () { list.forEach(function (p) { E.sel[p.id] = 1; }); draw(); });
     var clr = $('evSelClr'); if (clr) clr.addEventListener('click', function () { E.sel = {}; draw(); });
-    var pr = $('evSelPr'); if (pr) pr.addEventListener('click', function () {
-      var miss = pick.filter(function (p) { return !p.startDate; }).length;
-      ask({ title: 'พิมพ์แบบประเมิน ' + n + ' คนที่เลือก?', text: pick.slice(0, 6).map(function (p) { return p.nickname || cleanName(p.fullName); }).join(', ') + (n > 6 ? ' และอีก ' + (n - 6) + ' คน' : '') + ' · 1 คน / 1 หน้า A4' + (miss ? ' · มี ' + miss + ' คนไม่มีวันเริ่มงาน ส่วนที่ 3 จะเว้นว่าง' : ''), ok: 'พิมพ์ / บันทึก PDF', cancel: 'ยกเลิก', tone: 'info' })
-        .then(function (ok) { if (ok) printForms(pick, 'แบบประเมินผลงาน ปี ' + (+E.data.year + 543) + ' ' + n + ' คน'); });
-    });
+    var pr = $('evSelPr'); if (pr) pr.addEventListener('click', function () { xlsDlg(pick, 'ที่เลือก'); });
   }
   function yearOpts() { var ty = +(E.data ? E.data.today : String(new Date().getFullYear())).slice(0, 4); return [ty + 1, ty, ty - 1, ty - 2].map(function (y) { return '<option value="' + y + '"' + (E.year === String(y) ? ' selected' : '') + '>ปี ' + (y + 543) + '</option>'; }).join(''); }
   function photoOf(p) { try { return window.HRM && HRM.photoHtml && HRM.photos ? HRM.photoHtml(p, 'hph') : ''; } catch (e) { return ''; } }
   function byId(id) { return E.data.people.filter(function (p) { return p.id === id; })[0]; }
   function rowHtml(p) {
-    var sc = score(p, p.ev), t = sc.ten, ph = photoOf(p), ev = p.ev || {}, nf = filesOf(p).length;
-    var st = isDone(p) ? '<span class="evst ok"' + (ev.grade ? ' style="--g:' + GCOL[ev.grade] + '"' : '') + '>✓ ประเมินเสร็จ' + (ev.total !== '' && ev.total != null ? ' · ' + ev.total + ' คะแนน เกรด ' + ev.grade : '') + '</span>'
-      : '<span class="evst wait">⏳ รอผลจากหัวหน้างาน</span>';
+    var sc = score(p, p.ev), t = sc.ten, ph = photoOf(p), ev = p.ev || {};
+    var st = isDone(p) ? '<span class="evst ok">✓ ได้เอกสารคืนแล้ว' + (ev.doneDate ? ' · ' + esc(thLong(ev.doneDate)) : '') + '</span>'
+      : '<span class="evst wait">⏳ ยังไม่ได้เอกสารคืน</span>';
     var on1 = !!E.sel[p.id];
-    return '<div class="evrow' + (isDone(p) ? ' done' : '') + (on1 ? ' sel' : '') + '"><label class="evpick" title="เลือกเพื่อพิมพ์"><input type="checkbox" data-evsel="' + esc(p.id) + '"' + (on1 ? ' checked' : '') + ' aria-label="เลือก ' + esc(p.fullName) + ' เพื่อพิมพ์"></label>' + ph + '<div class="evm"><b>' + esc(p.fullName) + (p.nickname ? ' <small>(' + esc(p.nickname) + ')</small>' : '') + '</b>'
+    return '<div class="evrow' + (isDone(p) ? ' done' : '') + (on1 ? ' sel' : '') + '"><label class="evpick" title="เลือกเพื่อดาวน์โหลด"><input type="checkbox" data-evsel="' + esc(p.id) + '"' + (on1 ? ' checked' : '') + ' aria-label="เลือก ' + esc(p.fullName) + ' เพื่อดาวน์โหลด"></label>' + ph + '<div class="evm"><b>' + esc(p.fullName) + (p.nickname ? ' <small>(' + esc(p.nickname) + ')</small>' : '') + '</b>'
       + '<small>' + esc([p.position, p.group].filter(Boolean).join(' · ') || '-') + '</small>'
       + '<small>ส่วนที่ 1: <b>' + sc.p1 + '/20</b> (ป่วย+กิจ ' + n2(sc.sp) + ' วัน · ขาด ' + n2(sc.ab) + ' วัน · สาย ' + sc.lt + ' ครั้ง)' + (p.ev && HREV_OV(p.ev) ? ' <span class="evedt">✎ แก้ตัวเลข</span>' : '') + '</small>'
       + '<small>ส่วนที่ 3: <b>' + (sc.p3 === '' ? '–' : sc.p3 + '/20') + '</b> (อายุงาน ' + (t ? t.y + ' ปี ' + t.m + ' เดือน' : '<span class="everr">ไม่มีวันเริ่มงาน</span>') + ')</small>'
-      + (nf || (isDone(p) && ev.doneDate) ? '<small class="evfl">' + (nf ? '📎 ไฟล์สแกน ' + nf + ' ไฟล์' : '📎 ยังไม่มีไฟล์สแกน') + (isDone(p) && ev.doneDate ? ' · ได้รับคืน ' + esc(thLong(ev.doneDate)) : '') + '</small>' : '') + '</div>'
+      + '</div>'
       + '<div class="evr">' + st + '<span class="evbtns"><button class="btn btn-sm btn-line" data-eved="' + esc(p.id) + '">แก้ตัวเลขวันลา</button>'
-      + '<button class="btn btn-sm btn-line" data-evpr="' + esc(p.id) + '">' + icon('print', 15) + ' พิมพ์</button></span>'
-      + '<button class="btn btn-sm btn-primary evresb" data-evres="' + esc(p.id) + '">' + (isDone(p) ? '✓ ดู / แก้ผลประเมิน' : '📎 บันทึกผล / แนบไฟล์สแกน') + '</button></div></div>';
+      + '<button class="btn btn-sm btn-line" data-evx="' + esc(p.id) + '">⬇ Excel</button></span>'
+      + '<button class="btn btn-sm ' + (isDone(p) ? 'btn-line' : 'btn-primary') + ' evresb" data-evres="' + esc(p.id) + '">' + (isDone(p) ? '✎ แก้วันที่ได้คืน' : '📅 บันทึกวันที่ได้เอกสารคืน') + '</button></div></div>';
   }
   function HREV_OV(ev) { return ['sick', 'personal', 'vacation', 'absent', 'late'].some(function (k) { return ev[k] !== '' && ev[k] != null; }); }
 
@@ -173,11 +159,11 @@
       + '<div class="evsec"><h4>ส่วนที่ 3: อายุงานและความต่อเนื่อง <small>(20 คะแนน · ให้ตามเกณฑ์อัตโนมัติ)</small></h4>'
       + (sc0.row < 0 ? '<p class="everr">ไม่มีวันเริ่มงานในทะเบียนพนักงาน — ใส่วันเริ่มงานก่อน ส่วนนี้จึงจะได้คะแนน (ตอนนี้พิมพ์เว้นว่าง)</p>'
         : '<p class="evsum">อายุงาน ณ ' + esc(thLong(d.evalDate)) + ' <b>' + t.y + ' ปี ' + t.m + ' เดือน</b> (เริ่มงาน ' + esc(thLong(p.startDate)) + ') → ช่วง ' + TENS[sc0.row][0] + ' → <b class="evbig">' + sc0.p3 + ' / 20</b> คะแนน</p>')
-      + '</div><p class="evhint">ส่วนที่ 2 และส่วนที่ 4 หัวหน้างานเป็นผู้กรอกในแบบฟอร์มที่พิมพ์ออกไป</p></div>';
+      + '</div><p class="evhint">ส่วนที่ 2 และส่วนที่ 4 หัวหน้างานเป็นผู้กรอกในไฟล์ Excel / แบบฟอร์ม</p></div>';
     openModal({
       wide: true, color: color(), icon: 'check', title: 'แก้ตัวเลขวันลา / ขาด / สาย · ปี ' + (+d.year + 543), sub: p.fullName + (p.nickname ? ' (' + p.nickname + ')' : '') + ' · ' + [p.position, p.group].filter(Boolean).join(' · '),
       body: body, ok: 'บันทึกตัวเลข', sticky: true,
-      foot: '<div class="pfoot"><button type="button" class="btn btn-sm btn-line" id="evSavePr">' + icon('print', 15) + ' บันทึกแล้วพิมพ์</button></div>',
+      foot: '<div class="pfoot"><button type="button" class="btn btn-sm btn-line" id="evSavePr">⬇ บันทึกแล้วดาวน์โหลด Excel</button></div>',
       onCancel: function () {   // แก้แล้วยังไม่บันทึก → ถามก่อนทิ้ง (กลับไปแก้ต่อได้ ค่าเดิมยังอยู่)
         if (!dirty) return;
         var keep = Object.assign({}, ev);
@@ -208,110 +194,37 @@
           p.ev = Object.assign({}, p.ev || {}, x); dirty = false;
           closeModal(); draw();
           toast('บันทึกแล้ว · ส่วนที่ 1 = ' + r.p1 + ' คะแนน' + (r.hr !== '' ? ' · ส่วน HR ' + r.hr + ' / 40' : ''));
-          if (E.afterPrint === p.id) { E.afterPrint = ''; previewDlg(p); }
+          if (E.afterPrint === p.id) { E.afterPrint = ''; xlsOne(p); }
         });
       }
     });
   }
-  // ==================== บันทึกผลเมื่อประเมินเสร็จ + แนบไฟล์สแกน (หลายไฟล์) ====================
-  function resultDlg(p, draft) {
+  // ==================== ได้รับแบบประเมินคืนแล้ว (เก็บแค่วันที่ · ผู้ใช้ขอ 4/12/69: ไม่เก็บไฟล์สแกน / คะแนน) ====================
+  function recvDlg(p) {
     if (!p) return;
-    var ev = p.ev || {}, d = E.data, MAXF = 20, MAXB = 15 * 1024 * 1024;
-    // ยังไม่เคยบันทึกผล + ยังไม่มีไฟล์ = เปิดมาเพื่อบันทึกว่าเสร็จ → ติ๊ก "เสร็จแล้ว" ไว้ให้
-    var f = draft || { done: !!ev.done || (!filesOf(p).length && (ev.total === '' || ev.total == null) && !ev.note), doneDate: ev.doneDate || d.today, total: ev.total == null ? '' : ev.total, note: ev.note || '', pend: [] };
-    var dirty = !!draft;
-    var fileRow = function (x) { return '<div class="evfile"><span class="evfi">' + (/pdf/.test(x.mime) ? 'PDF' : 'รูป') + '</span><a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.name) + '</a><small>' + esc(window.thDay ? thDay(x.at, true) : x.at) + '</small><button type="button" class="btn btn-sm btn-line evdel" data-evdel="' + esc(x.id) + '" aria-label="ลบไฟล์ ' + esc(x.name) + '">🗑 ลบ</button></div>'; };
-    var body = '<div class="evdlg">'
-      + '<div class="evsec"><h4>1. ไฟล์แบบประเมินที่สแกน <small>(PDF / รูป · ได้หลายไฟล์ · สูงสุด ' + MAXF + ' ไฟล์)</small></h4>'
-      + '<div id="evFiles"></div>'
-      + '<div class="evup"><label class="btn btn-line evupb">📄 เลือกไฟล์ (PDF / รูป)<input type="file" id="evPick" accept="application/pdf,image/*" multiple hidden></label>'
-      + '<label class="btn btn-line evupb">📷 ถ่ายรูป<input type="file" id="evCam" accept="image/*" capture="environment" hidden></label></div>'
-      + '<p class="evhint">ไฟล์จะถูกอัปโหลดเมื่อกด "บันทึกผล" · เก็บในโฟลเดอร์ฝ่ายบุคคล (ไม่เปิดสาธารณะ)</p></div>'
-      + '<div class="evsec"><h4>2. ผลการประเมิน <small>(ตามแบบที่หัวหน้างานกรอก)</small></h4>'
-      + '<label class="evck"><input type="checkbox" id="evDone"' + (f.done ? ' checked' : '') + '> <b>ประเมินเสร็จเรียบร้อยแล้ว</b> (ได้รับแบบประเมินคืนครบ)</label>'
-      + '<div class="pgrid evrg"><div class="pf"><label for="evDD">วันที่ได้รับแบบประเมินคืน</label><input type="date" id="evDD" value="' + esc(f.doneDate || '') + '"></div>'
-      + '<div class="pf"><label for="evTot">คะแนนรวม (เต็ม 100) <small>ไม่บังคับ</small></label><input type="number" id="evTot" inputmode="decimal" min="0" max="100" step="any" value="' + esc(f.total === '' ? '' : f.total) + '" placeholder="เช่น 85"></div></div>'
-      + '<div id="evGr" class="evgr"></div>'
-      + '<p class="evhint">ส่วน HR ในระบบ = ' + (function () { var sc = score(p, ev); return 'ส่วนที่ 1: ' + sc.p1 + ' + ส่วนที่ 3: ' + (sc.p3 === '' ? '–' : sc.p3) + (sc.hr === '' ? '' : ' = ' + sc.hr + ' / 40'); })() + ' · คะแนนรวมใส่ตามที่เขียนในกระดาษ (รวมส่วนที่ 2 ของหัวหน้างานแล้ว)</p>'
-      + '<div class="pf full"><label for="evNote">หมายเหตุ <small>ไม่บังคับ</small></label><textarea id="evNote" rows="2" maxlength="600">' + esc(f.note) + '</textarea></div></div></div>';
+    var d = E.data, ev = p.ev || {}, done = isDone(p);
     openModal({
-      wide: true, color: color(), icon: 'check', title: 'บันทึกผลประเมิน ปี ' + (+d.year + 543), sub: p.fullName + (p.nickname ? ' (' + p.nickname + ')' : '') + ' · ' + [p.position, p.group].filter(Boolean).join(' · '),
-      body: body, ok: 'บันทึกผล', sticky: true,
-      onCancel: function () {
-        if (!dirty) return;
-        var keep = f;
-        ask({ title: 'ปิดโดยไม่บันทึก?', text: (f.pend.length ? 'ไฟล์ที่เลือกไว้ ' + f.pend.length + ' ไฟล์จะยังไม่ถูกอัปโหลด · ' : '') + 'สิ่งที่แก้ไว้จะไม่ถูกเก็บ', ok: 'ปิด ไม่บันทึก', cancel: 'กลับไปแก้ต่อ', tone: 'danger' }).then(function (ok) { if (!ok) resultDlg(p, keep); });
-      },
+      color: color(), icon: 'check', title: 'ได้รับแบบประเมินคืน', sub: p.fullName + (p.nickname ? ' (' + p.nickname + ')' : '') + ' · ปี ' + (+d.year + 543),
+      body: '<label class="evck"><input type="checkbox" id="evDone"' + (done || !ev.id ? ' checked' : '') + '> ได้รับแบบประเมินที่หัวหน้างานกรอกแล้วคืนมาแล้ว</label>'
+        + '<div class="pf full"><label for="evDD">วันที่ได้รับเอกสารคืน *</label><input type="date" id="evDD" value="' + esc(ev.doneDate || d.today) + '" max="' + esc(d.today) + '"></div>'
+        + '<p class="evhint">ระบบเก็บแค่วันที่ได้รับคืน · คะแนนส่วนที่ 2 / รวม / เกรด อยู่ในเอกสารกระดาษหรือไฟล์ Excel</p>',
+      ok: 'บันทึกวันที่',
       onOpen: function () {
-        var box = $('mBody');
-        var paintFiles = function () {
-          var cur = filesOf(p), html = cur.map(fileRow).join('')
-            + f.pend.map(function (x, i) { return '<div class="evfile new"><span class="evfi">' + (/pdf/i.test(x.type || x.name) ? 'PDF' : 'รูป') + '</span><span class="evfn">' + esc(x.name || 'รูปถ่าย') + '</span><small>ใหม่ · ' + (x.size / 1048576).toFixed(1) + ' MB · รออัปโหลด</small><button type="button" class="btn btn-sm btn-line evdel" data-evpx="' + i + '" aria-label="เอาออก">✕ เอาออก</button></div>'; }).join('');
-          $('evFiles').innerHTML = html || '<div class="evnofile">ยังไม่มีไฟล์ — กด "เลือกไฟล์" หรือ "ถ่ายรูป" (เลือกหลายไฟล์พร้อมกันได้)</div>';
-          on('[data-evpx]', 'click', function (el) { f.pend.splice(+el.getAttribute('data-evpx'), 1); paintFiles(); }, box);
-          on('[data-evdel]', 'click', function (el) {
-            var id = el.getAttribute('data-evdel'), x = cur.filter(function (y) { return y.id === id; })[0];
-            ask({ title: 'ลบไฟล์นี้?', text: (x ? x.name : '') + ' จะถูกลบออกจากระบบ', ok: 'ลบไฟล์', cancel: 'ยกเลิก', tone: 'danger' }).then(function (ok) {
-              if (!ok) return;
-              el.disabled = true; el.textContent = 'กำลังลบ…';
-              call('hrEvalRemoveFile', state.token, d.year, p.id, id).then(function (r) {
-                if (!r.ok) { el.disabled = false; el.textContent = '🗑 ลบ'; return toast(r.error || 'ลบไม่ได้'); }
-                p.ev = Object.assign({}, p.ev || {}, { files: r.ev.files }); paintFiles(); draw(); toast('ลบไฟล์แล้ว');
-              }).catch(onServerError);
-            });
-          }, box);
-        };
-        var add = function (list) {
-          var bad = [];
-          Array.prototype.forEach.call(list || [], function (x) {
-            var ok = /pdf$/i.test(x.type) || /\.pdf$/i.test(x.name) || /^image\//.test(x.type);
-            if (!ok) bad.push(x.name + ' (ไม่ใช่ PDF / รูป)');
-            else if (/pdf/i.test(x.type || x.name) && x.size > MAXB) bad.push(x.name + ' (ใหญ่เกิน 15 MB)');
-            else if (filesOf(p).length + f.pend.length >= MAXF) bad.push(x.name + ' (เกิน ' + MAXF + ' ไฟล์)');
-            else f.pend.push(x);
-          });
-          dirty = true; paintFiles();
-          if (bad.length) ask({ title: 'เพิ่มไม่ได้ ' + bad.length + ' ไฟล์', text: bad.join(' · '), ok: 'ตกลง', cancel: false, tone: 'info' });
-        };
-        $('evPick').addEventListener('change', function () { add(this.files); this.value = ''; });
-        $('evCam').addEventListener('change', function () { add(this.files); this.value = ''; });
-        var gr = function () {
-          var t = num($('evTot').value), g = gradeOf(t), bad = t !== '' && (t < 0 || t > 100);
-          $('evTot').classList.toggle('bad', bad);
-          $('evGr').innerHTML = bad ? '<span class="everr">คะแนนรวมต้องอยู่ระหว่าง 0 – 100</span>' : g ? '<span class="evgrade" style="--g:' + GCOL[g] + '">' + t + ' คะแนน → ' + GRADES[g] + '</span>' : '';
-        };
-        $('evTot').addEventListener('input', function () { f.total = num(this.value); dirty = true; gr(); });
-        $('evDD').addEventListener('change', function () { f.doneDate = this.value; dirty = true; });
-        $('evDone').addEventListener('change', function () { f.done = this.checked; dirty = true; if (f.done && !$('evDD').value) { $('evDD').value = d.today; f.doneDate = d.today; } });
-        $('evNote').addEventListener('input', function () { f.note = this.value; dirty = true; });
-        paintFiles(); gr();
-        setTimeout(function () { var a = document.activeElement; if (a && box.contains(a)) a.blur(); }, 60);
+        var sync = function () { $('evDD').disabled = !$('evDone').checked; };
+        $('evDone').addEventListener('change', sync); sync();
       },
       check: function () {
-        var t = num($('evTot').value);
-        if (t !== '' && (t < 0 || t > 100)) return 'คะแนนรวมต้องอยู่ระหว่าง 0 – 100';
-        if (f.done && !$('evDD').value) return 'ใส่วันที่ได้รับแบบประเมินคืน';
+        if (!$('evDone').checked) return '';
+        var v = $('evDD').value; if (!v) { $('evDD').classList.add('bad'); return 'ใส่วันที่ได้รับเอกสารคืน'; }
+        if (v > d.today) return 'วันที่ได้รับคืนต้องไม่เกินวันนี้';
         return '';
       },
       submit: function () {
-        var ok = $('mOk'), list = f.pend.slice(), i = 0, fails = [];
-        var label = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + t; };
-        var up = function () {
-          if (i >= list.length) return Promise.resolve();
-          var x = list[i++]; label('กำลังอัปโหลดไฟล์ ' + i + ' / ' + list.length + '…');
-          return HRM.prepFile(x).then(function (pp) { return call('hrEvalUpload', state.token, d.year, p.id, pp.name, pp.mime, pp.b64, p.stat); })
-            .then(function (r) { if (!r.ok) throw new Error(r.error); p.ev = Object.assign({}, p.ev || {}, r.ev); f.pend.splice(f.pend.indexOf(x), 1); })
-            .catch(function (e) { fails.push((x.name || 'รูปถ่าย') + ': ' + (e && e.message || 'อัปโหลดไม่ได้')); }).then(up);
-        };
-        return up().then(function () {
-          label('กำลังบันทึกผล…');
-          return call('hrEvalSaveResult', state.token, d.year, p.id, { done: f.done, doneDate: $('evDD').value, total: num($('evTot').value), note: f.note, stat: p.stat });
-        }).then(function (r) {
+        var on1 = $('evDone').checked, dd = on1 ? $('evDD').value : '';
+        return call('hrEvalSaveResult', state.token, d.year, p.id, { done: on1, doneDate: dd, total: '', note: '', stat: p.stat }).then(function (r) {
           if (!r.ok) return r.error;
-          p.ev = Object.assign({}, p.ev || {}, r.ev); dirty = false;
-          if (fails.length) { draw(); dirty = true; resultDlg(p, f); return 'อัปโหลดไม่สำเร็จ ' + fails.length + ' ไฟล์ — ' + fails.join(' · ') + ' (กดบันทึกผลอีกครั้งเพื่อลองใหม่)'; }
-          closeModal(); draw();
-          toast(r.ev.done ? 'บันทึกผลประเมินเสร็จแล้ว' + (list.length ? ' · แนบไฟล์ ' + list.length + ' ไฟล์' : '') : 'บันทึกแล้ว (ยังไม่เสร็จ)');
+          p.ev = Object.assign({}, p.ev || {}, r.ev); closeModal(); draw();
+          toast(on1 ? 'บันทึกแล้ว · ได้รับคืน ' + thLong(dd) : 'ยกเลิกวันที่ได้รับคืนแล้ว');
         });
       }
     });
@@ -325,348 +238,147 @@
     });
   }
 
-  // ==================== สแกนรวมหลายคน → แยกหน้าให้แต่ละคน (ผู้ใช้ขอ 4/12/69) ====================
-  // แบบที่พิมพ์จากระบบมี QR (HREV|ปี|รหัสพนักงานในระบบ) มุมล่างขวา → อ่าน QR ได้แม่นยำ
-  // แบบที่ไม่มี QR (พิมพ์ก่อนหน้านี้) → OCR ไทย + อังกฤษ ส่วนบนของหน้า แล้วเทียบรหัส / ชื่อพนักงาน (ต้องตรวจในหน้าตัวอย่าง)
-  // หน้าที่หาไม่พบ = ต่อจากหน้าก่อนในไฟล์เดียวกัน · หน้าว่าง (สแกน 2 หน้า) = ไม่ใช้ · ผู้ใช้เปลี่ยนคน / ไม่ใช้หน้าได้ทุกหน้า
-  // บันทึก: รวมหน้าของแต่ละคนเป็น PDF 1 ไฟล์ (pdf-lib) → hrEvalUpload → (ถ้าติ๊ก) hrEvalSaveResult = ประเมินเสร็จแล้ว
-  var QR_TAG = 'HREV';
-  var LIB = {
-    qr: 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
-    jsqr: 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',
-    pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-    pdfw: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-    pdflib: 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
-    ocr: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'
-  };
-  var libP = {}, ocrW = null;
-  function lib(u, ready) {
-    if (ready()) return Promise.resolve();
-    if (!libP[u]) libP[u] = new Promise(function (ok, no) {
-      var sc = document.createElement('script'); sc.src = u;
+  // ==================== ดาวน์โหลดแบบประเมินเป็นไฟล์ Excel (ผู้ใช้ขอ 4/12/69 แทนการพิมพ์ / PDF) ====================
+  // ใช้ไฟล์ต้นฉบับของผู้ใช้ (hreval-form.xlsx) เป็นแม่แบบ: หน้าตา สี ขนาด สูตร และช่องเลือกคะแนน 1–5 เหมือนเดิม
+  // 1 คน = 1 แท็บ (รวมไฟล์เดียว หรือแยกไฟล์ละคน) + แท็บ "เกณฑ์การให้คะแนน" · Excel คำนวณใหม่ทุกครั้งที่เปิด
+  var XJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', TPL_URL = 'hreval-form.xlsx?v=1';
+  var xjsP = null, tplP = null;
+  function needXjs() {
+    if (window.ExcelJS) return Promise.resolve();
+    if (!xjsP) xjsP = new Promise(function (ok, no) {
+      var sc = document.createElement('script'); sc.src = XJS_URL;
       sc.onload = function () { ok(); };
-      sc.onerror = function () { delete libP[u]; sc.remove(); no(new Error('โหลดตัวอ่านไฟล์ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); };
+      sc.onerror = function () { xjsP = null; sc.remove(); no(new Error('โหลดตัวสร้างไฟล์ Excel ไม่ได้ — ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่')); };
       document.head.appendChild(sc);
     });
-    return libP[u];
+    return xjsP;
   }
-  function needPdf() { return lib(LIB.pdf, function () { return !!window.pdfjsLib; }).then(function () { if (!window.pdfjsLib.GlobalWorkerOptions.workerSrc) window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfw; }); }
-  // ใส่รูป QR ลงใน [data-qr] (สร้างครั้งเดียวต่อช่อง) · โหลดไลบรารีไม่ได้ = พิมพ์ได้ตามปกติแต่ไม่มี QR
-  function qrFill(root) {
-    var els = Array.prototype.filter.call(root.querySelectorAll('[data-qr]'), function (el) { return !el.firstChild; });
-    if (!els.length) return Promise.resolve();
-    return lib(LIB.qr, function () { return !!window.QRCode; }).then(function () {
-      els.forEach(function (el) {
-        try {
-          var tmp = document.createElement('div');
-          new window.QRCode(tmp, { text: el.getAttribute('data-qr'), width: 160, height: 160, correctLevel: window.QRCode.CorrectLevel.M });
-          var cv = tmp.querySelector('canvas'), src = cv ? cv.toDataURL('image/png') : (tmp.querySelector('img') || {}).src;
-          if (src) el.innerHTML = '<img src="' + src + '" alt="QR">';
-        } catch (e) {}
-      });
-    }).catch(function () {});
+  function needTpl() {
+    if (!tplP) tplP = needXjs().then(function () { return fetch(TPL_URL); }).then(function (r) {
+      if (!r.ok) throw new Error('โหลดแม่แบบแบบประเมินไม่ได้'); return r.arrayBuffer();
+    }).catch(function (e) { tplP = null; throw e; });
+    return tplP.then(function (buf) { var wb = new window.ExcelJS.Workbook(); return wb.xlsx.load(buf.slice(0)).then(function () { return wb; }); });
   }
-  function skel(s) {   // เทียบชื่อจาก OCR: เหลือแต่พยัญชนะไทย + A-Z 0-9 (OCR มักอ่านสระ / วรรณยุกต์ผิด)
-    return String(s || '').toUpperCase().replace(/^\s*(นางสาว|น\.ส\.|นาง|นาย|ด\.ช\.|ด\.ญ\.|MRS\.?|MR\.?|MISS\.?|MS\.?)\s*/, '').replace(/[^ก-ฮA-Z0-9]/g, '');
+  function xDate(iso) { if (!iso) return null; var a = String(iso).slice(0, 10).split('-').map(Number); return a.length === 3 && a[0] ? new Date(Date.UTC(a[0], a[1] - 1, a[2])) : null; }
+  function cloneSheet(wb, src, name) {
+    var ws = wb.addWorksheet(name);
+    ws.model = Object.assign({}, src.model, { id: ws.id, name: name, mergeCells: src.model.merges });
+    ws.name = name;
+    return ws;
   }
-  function bigr(s) { var o = []; for (var i = 0; i < s.length - 1; i++) o.push(s.substr(i, 2)); return o; }
-  function matchText(text) {   // → { id, how: 'code' | 'name', sc } หรือ null
-    var ppl = E.data.people, up = String(text || '').toUpperCase().replace(/\s+/g, '');
-    var byCode = ppl.filter(function (p) { var c = String(p.code || '').toUpperCase().replace(/\s+/g, ''); return c.length >= 4 && up.indexOf(c) >= 0; });
-    if (byCode.length === 1) return { id: byCode[0].id, how: 'code', sc: 100 };
-    var t = skel(text), set = {}; bigr(t).forEach(function (b) { set[b] = 1; });
-    var best = null, second = 0;
-    ppl.forEach(function (p) {
-      var bg = bigr(skel(p.fullName)); if (bg.length < 3) return;
-      var hit = bg.filter(function (b) { return set[b]; }).length / bg.length;
-      if (!best || hit > best.sc) { if (best) second = Math.max(second, best.sc); best = { id: p.id, how: 'name', sc: hit }; } else second = Math.max(second, hit);
+  function sheetName(p, used) {
+    var b = String(p.nickname || cleanName(p.fullName).split(/\s+/)[0] || 'พนักงาน') + (p.code ? ' ' + p.code : '');
+    b = b.replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) || 'พนักงาน';
+    var n = b, i = 2; while (used[n.toLowerCase()]) n = b.slice(0, 26) + ' ' + (i++);
+    used[n.toLowerCase()] = 1; return n;
+  }
+  function fillSheet(ws, p) {
+    var d = E.data, ev = p.ev || {}, by = +d.year + 543, V = function (a, v) { ws.getCell(a).value = v; };
+    var lv = function (k) { return r2(val(p, ev, k)); };
+    V('A1', 'แบบฟอร์มประเมินผลการปฏิบัติงานประจำปี ' + by + ' (รอบ ' + thLong(d.from) + ' – ' + thLong(d.evalDate) + ')');
+    V('C5', cleanName(p.fullName) + (p.nickname ? ' (' + p.nickname + ')' : '')); V('F5', p.code || '');
+    V('C6', p.position || ''); V('F6', p.group || '');
+    V('C7', xDate(p.startDate)); V('F7', xDate(d.evalDate));   // วันที่ประเมิน = 15 ธ.ค. (แทน TODAY() ในไฟล์เดิม)
+    V('C9', ''); V('F9', '');
+    // ส่วนที่ 1: สิทธิ์ (วัน) + ใช้ไปจริง (วัน / ครั้ง) จากระบบ (หรือที่ HR แก้) — สูตรคงเหลือ / คะแนนตามไฟล์เดิม
+    [['13', 'sick'], ['14', 'personal'], ['15', 'vacation']].forEach(function (x) {
+      var q = p.quota[x[1]];
+      if (q === '' || q == null || !isFinite(Number(q))) { V('C' + x[0], '-'); V('E' + x[0], '-'); }
+      else { V('C' + x[0], r2(q)); V('E' + x[0], { formula: 'C' + x[0] + '-D' + x[0] }); }
+      V('D' + x[0], lv(x[1]));
     });
-    return best && best.sc >= 0.6 && best.sc - second >= 0.15 ? { id: best.id, how: 'name', sc: Math.round(best.sc * 100) } : null;
+    V('D16', lv('absent')); V('D17', lv('late'));
+    // ส่วนที่ 2: หัวหน้างานกรอก 1–5 · คะแนนสุทธิ = คะแนน × 2 (เต็ม 60 ตามหมายเหตุ "(คะแนนรวม ÷ 30) × 60")
+    for (var r = 22; r <= 27; r++) { V('E' + r, null); V('F' + r, { formula: 'IF(ISNUMBER(E' + r + '),E' + r + '/5*10,"")' }); V('G' + r, null); }
+    // ส่วนที่ 3: คะแนนเต็มของช่วงอายุงานจริงอัตโนมัติ (ไม่มีวันเริ่มงาน = ว่าง)
+    V('E32', { formula: 'IF(ISNUMBER(C7),IF(C8<1,D32,0),"")' });
+    V('E33', { formula: 'IF(ISNUMBER(C7),IF(AND(C8>=1,C8<=3),D33,0),"")' });
+    V('E34', { formula: 'IF(ISNUMBER(C7),IF(C8>3,D34,0),"")' });
+    V('G32', 'ให้คะแนนเต็มตามช่วงอายุงานจริงอัตโนมัติ');
+    V('G35', 'คำนวณจากวันที่เริ่มงาน ณ วันที่ประเมิน');
+    // ลงชื่อ
+    V('A43', '( ' + cleanName(p.fullName) + ' )'); V('C43', '( .................................................. )'); V('F43', '( ' + (d.approver ? cleanName(d.approver) : '..................................................') + ' )');
+    V('A44', 'วันที่ 15 / 12 / ' + by); V('C44', 'วันที่ ........ / ........ / ............'); V('F44', 'วันที่ 15 / 12 / ' + by);
+    // วันที่ได้รับแบบประเมินคืน (HR)
+    var lab = ws.getCell('A46'), box = ws.getCell('C46');
+    ws.mergeCells('A46:B46'); ws.mergeCells('C46:D46');
+    lab.value = 'วันที่ HR ได้รับแบบประเมินคืน:'; lab.style = JSON.parse(JSON.stringify(ws.getCell('A9').style));
+    box.value = isDone(p) ? xDate(ev.doneDate) : null; box.style = JSON.parse(JSON.stringify(ws.getCell('C7').style));
+    ws.getRow(46).height = ws.getRow(9).height || 20;
+    ws.views = [{ state: 'normal', zoomScale: 85, activeCell: 'E22', showGridLines: true }];
+    // ค่าที่คำนวณไว้ในไฟล์ (cached) ต้องตรงกับคนนี้ — โปรแกรมดูไฟล์บางตัว (มือถือ / พรีวิว) ไม่คำนวณสูตรใหม่ จะโชว์ค่านี้
+    ws.eachRow({ includeEmpty: false }, function (row) { row.eachCell({ includeEmpty: false }, function (c) {
+      if (c.isMerged && c.master.address !== c.address) return;   // ช่องลูกของช่องผสาน = ค่าเดียวกับช่องหลัก
+      var v = c.value; if (v && typeof v === 'object' && (v.formula != null || v.sharedFormula != null)) c.value = { formula: c.formula };
+    }); });
+    var sc = score(p, ev), t = sc.ten, y = t ? t.y : 0, R = function (a, res) { var v = ws.getCell(a).value; if (v && v.formula != null) ws.getCell(a).value = { formula: v.formula, result: res }; };
+    R('C8', y); R('F8', t ? t.m : 0);
+    ['13', '14', '15'].forEach(function (r) { var c = ws.getCell('C' + r).value, d = ws.getCell('D' + r).value; if (typeof c === 'number') R('E' + r, r2(c - d)); });
+    for (var k = 13; k <= 17; k++) R('F' + k, sc.p1);
+    R('F18', sc.p1); R('D28', 60); R('E28', 0); R('F28', 0);
+    var ok = '✔ ตรงเกณฑ์อายุงาน', has = !!t;
+    R('F32', y < 1 ? ok : '-'); R('F33', y >= 1 && y <= 3 ? ok : '-'); R('F34', y > 3 ? ok : '-');
+    R('E32', has ? (y < 1 ? 15 : 0) : ''); R('E33', has ? (y >= 1 && y <= 3 ? 18 : 0) : ''); R('E34', has ? (y > 3 ? 20 : 0) : '');
+    var p3 = has ? Math.min(20, y < 1 ? 15 : y <= 3 ? 18 : 20) : 0, tot = sc.p1 + p3;
+    R('F35', p3); R('D38', tot);
+    R('F38', tot >= 90 ? 'เกรด A (ดีเยี่ยม)' : tot >= 80 ? 'เกรด B (ดีมาก)' : tot >= 70 ? 'เกรด C (ดี)' : tot >= 60 ? 'เกรด D (ควรปรับปรุง)' : 'เกรด E (ไม่ผ่านเกณฑ์)');
   }
-  function cvCrop(src, x, y, w, h, maxW) {
-    var s = Math.min(1, maxW / w), c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
-    var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(src, x, y, w, h, 0, 0, c.width, c.height); return c;
+  function bookOf(tpl, list) {
+    var wb = new window.ExcelJS.Workbook(), used = {};
+    wb.creator = 'ระบบงานองค์กร · ฝ่ายบุคคล'; wb.calcProperties = { fullCalcOnLoad: true };
+    list.forEach(function (p) { fillSheet(cloneSheet(wb, tpl.worksheets[0], sheetName(p, used)), p); });
+    cloneSheet(wb, tpl.worksheets[1], 'เกณฑ์การให้คะแนน');
+    return wb;
   }
-  function qrRead(c) {
-    try { var im = c.getContext('2d').getImageData(0, 0, c.width, c.height), r = window.jsQR(im.data, c.width, c.height, { inversionAttempts: 'attemptBoth' }); return r && r.data || ''; } catch (e) { return ''; }
+  function saveBook(wb, name) {
+    return wb.xlsx.writeBuffer().then(function (buf) {
+      var a = document.createElement('a'), u = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.href = u; a.download = name.replace(/[\\\/:*?"<>|]/g, ' ') + '.xlsx'; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+    });
   }
-  function qrPage(cv) {   // มุมล่างขวา → มุมบนซ้าย (สแกนกลับหัว) → ทั้งหน้า (หมุน 90°)
-    var W = cv.width, H = cv.height, tries = [[W * 0.45, H * 0.6, W * 0.55, H * 0.4, 1100], [0, 0, W * 0.55, H * 0.4, 1100], [0, 0, W, H, 1300]];
-    for (var i = 0; i < tries.length; i++) {
-      var t = tries[i], v = qrRead(cvCrop(cv, t[0], t[1], t[2], t[3], t[4])), m = /^HREV\|(\d{4})\|(.+)$/.exec(v);
-      if (m) return { year: m[1], id: m[2] };
-    }
-    return null;
-  }
-  function inkRatio(c) {   // หน้าว่าง = แทบไม่มีหมึก
-    var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = 0;
-    for (var i = 0; i < d.length; i += 16) if ((d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000 < 150) n++;
-    return n / (d.length / 16);
-  }
-  function imgEl(file) { return new Promise(function (ok, no) { var u = URL.createObjectURL(file), im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { no(new Error('เปิดรูป ' + file.name + ' ไม่ได้')); }; im.src = u; }); }
-  function isPdf(f) { return /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || ''); }
-  // อ่านทุกหน้าของทุกไฟล์ → units [{fi, pi, kind, thumb, jpg?, qr?, hit?, blank, ocr?}]
-  function scanRead(files, prog) {
-    var units = [], srcs = [];
-    var unitOf = function (cv, fi, pi, kind) {
-      var th = cvCrop(cv, 0, 0, cv.width, cv.height, 520), u = { fi: fi, pi: pi, kind: kind, thumb: th.toDataURL('image/jpeg', 0.72), blank: inkRatio(th) < 0.004 };
-      if (kind === 'img') u.jpg = cvCrop(cv, 0, 0, cv.width, cv.height, 1800).toDataURL('image/jpeg', 0.85);
-      if (!u.blank) { u.qr = qrPage(cv); if (!u.qr) u.ocr = cvCrop(cv, 0, 0, cv.width, cv.height * 0.42, 1800).toDataURL('image/jpeg', 0.9); }
-      units.push(u);
-    };
-    var total = 0, done = 0, tick = function () { done++; prog('กำลังอ่านหน้า ' + done + (total ? ' / ' + total : '') + '…'); };
-    return Promise.all([lib(LIB.jsqr, function () { return !!window.jsQR; }), files.some(isPdf) ? needPdf() : null]).then(function () {
-      var fi = 0;
+  function fileTitle(p) { return 'แบบประเมินผลงาน ' + (+E.data.year + 543) + ' - ' + (p.nickname ? p.nickname + ' ' : '') + cleanName(p.fullName); }
+  // mode: 'one' = ไฟล์เดียว คนละแท็บ · 'each' = แยกไฟล์ละคน · prog(i, n) = ข้อความความคืบหน้า
+  function makeXlsx(list, mode, label, prog) {
+    return needTpl().then(function (tpl) {
+      if (list.length === 1 || mode === 'one') {
+        prog && prog(0, 1);
+        return saveBook(bookOf(tpl, list), list.length === 1 ? fileTitle(list[0]) : 'แบบประเมินผลงาน ' + (+E.data.year + 543) + ' - ' + label + ' (' + list.length + ' คน)');
+      }
+      var i = 0;
       var next = function () {
-        if (fi >= files.length) return Promise.resolve();
-        var f = files[fi], my = fi++;
-        if (!isPdf(f)) { total++; return imgEl(f).then(function (im) { var c = cvCrop(im, 0, 0, im.naturalWidth, im.naturalHeight, 1800); unitOf(c, my, 0, 'img'); srcs[my] = { name: f.name || 'รูปถ่าย' }; tick(); }).then(next); }
-        return f.arrayBuffer().then(function (buf) {
-          var bytes = new Uint8Array(buf); srcs[my] = { name: f.name, bytes: bytes };
-          return window.pdfjsLib.getDocument({ data: bytes.slice(0) }).promise.then(function (pdf) {
-            total += pdf.numPages; var pi = 1;
-            var pg = function () {
-              if (pi > pdf.numPages) return Promise.resolve();
-              var at = pi++;
-              return pdf.getPage(at).then(function (page) {
-                var v1 = page.getViewport({ scale: 1 }), sc = Math.min(3, 1700 / v1.width), vp = page.getViewport({ scale: sc });
-                var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-                var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-                return page.render({ canvasContext: g, viewport: vp }).promise.then(function () { unitOf(c, my, at - 1, 'pdf'); c.width = c.height = 1; tick(); });
-              }).then(pg);
-            };
-            return pg();
-          });
-        }).catch(function (e) { throw new Error('เปิดไฟล์ ' + f.name + ' ไม่ได้ (' + (e && e.message || e) + ')'); }).then(next);
+        if (i >= list.length) return Promise.resolve();
+        var p = list[i]; prog && prog(i, list.length);
+        return (i ? needTpl() : Promise.resolve(tpl)).then(function (t) { return saveBook(bookOf(t, [p]), fileTitle(p)); })
+          .then(function () { i++; return new Promise(function (ok) { setTimeout(ok, 700); }); }).then(next);   // เว้นจังหวะให้เบราว์เซอร์ดาวน์โหลดทีละไฟล์
       };
       return next();
-    }).then(function () {
-      var need = units.filter(function (u) { return u.ocr; });
-      if (!need.length) return;
-      var i = 0;
-      return lib(LIB.ocr, function () { return !!window.Tesseract; }).then(function () {
-        return ocrW || window.Tesseract.createWorker(['tha', 'eng'], 1).then(function (w) { ocrW = w; return w; });
-      }).then(function (w) {
-        var one = function () {
-          if (i >= need.length) return Promise.resolve();
-          var u = need[i++]; prog('กำลังอ่านชื่อพนักงาน หน้า ' + i + ' / ' + need.length + '…');
-          return w.recognize(u.ocr).then(function (r) { u.hit = matchText(r.data && r.data.text); }).catch(function () {}).then(function () { delete u.ocr; }).then(one);
-        };
-        return one();
-      }).catch(function () { need.forEach(function (u) { delete u.ocr; u.ocrFail = true; }); });   // อ่านชื่อไม่ได้ → ให้ผู้ใช้เลือกเอง
-    }).then(function () {
-      // กำหนดคน: QR → OCR → ต่อจากหน้าก่อน (ไฟล์เดียวกัน) · หน้าว่าง = ไม่ใช้
-      var ids = {}; E.data.people.forEach(function (p) { ids[p.id] = 1; });
-      var prev = null;
-      units.forEach(function (u) {
-        if (prev && prev.fi !== u.fi) prev = null;
-        if (u.blank) { u.emp = '-'; u.src = 'blank'; return; }
-        if (u.qr && u.qr.year !== String(E.data.year)) { u.emp = '-'; u.src = 'year'; prev = null; return; }
-        if (u.qr && ids[u.qr.id]) { u.emp = u.qr.id; u.src = 'qr'; }
-        else if (u.qr) { u.emp = ''; u.src = 'gone'; }
-        else if (u.hit) { u.emp = u.hit.id; u.src = u.hit.how; }
-        else if (prev && prev.emp && prev.emp !== '-') { u.emp = prev.emp; u.src = 'cont'; }
-        else { u.emp = ''; u.src = 'none'; }
-        prev = u;
-      });
-      return { units: units, srcs: srcs };
     });
   }
-  function scanPick(keep) {
-    var files = keep || [];
-    var draw2 = function () {
-      var b = $('evScF'); if (!b) return;
-      b.innerHTML = files.length ? files.map(function (f, i) { return '<div class="evfile new"><span class="evfi">' + (isPdf(f) ? 'PDF' : 'รูป') + '</span><span class="evfn">' + esc(f.name || 'รูปถ่าย') + '</span><small>' + (f.size / 1048576).toFixed(1) + ' MB</small><button type="button" class="btn btn-sm btn-line evdel" data-evsx="' + i + '" aria-label="เอาออก">✕ เอาออก</button></div>'; }).join('')
-        : '<div class="evnofile">ยังไม่ได้เลือกไฟล์</div>';
-      on('[data-evsx]', 'click', function (el) { files.splice(+el.getAttribute('data-evsx'), 1); draw2(); }, b);
-    };
+  function xlsOne(p) {
+    if (!p) return;
+    toast('กำลังสร้างไฟล์ Excel…');
+    makeXlsx([p], 'one').then(function () { toast('ดาวน์โหลด Excel แล้ว · ' + (p.nickname || cleanName(p.fullName))); })
+      .catch(function (e) { ask({ title: 'สร้างไฟล์ Excel ไม่ได้', text: (e && e.message) || 'ลองใหม่อีกครั้ง', ok: 'ตกลง', cancel: false, tone: 'danger' }); });
+  }
+  function xlsDlg(list, label) {
+    if (!list.length) return toast('ไม่มีพนักงานในรายการ');
+    if (list.length === 1) return xlsOne(list[0]);
+    var miss = list.filter(function (p) { return !p.startDate; }).length;
     openModal({
-      color: color(), icon: 'doc', title: 'อัปโหลดสแกนรวมหลายคน', sub: 'ปี ' + (+E.data.year + 543) + ' · ระบบแยกหน้าให้แต่ละคนเอง',
-      body: '<div class="evscinfo"><b>วิธีใช้</b><ol><li>สแกนแบบประเมินที่หัวหน้างานเขียนแล้ว รวมหลายคนเป็นไฟล์ PDF เดียวได้ (หรือถ่ายรูปทีละหน้า)</li>'
-        + '<li>ระบบอ่าน <b>ชื่อ-นามสกุล / รหัสพนักงาน</b> ที่หัวกระดาษของแต่ละหน้า แล้วแนบเฉพาะหน้าของคนนั้นให้คนนั้น</li>'
-        + '<li>ใช้เวลาอ่านประมาณ 3–5 วินาทีต่อหน้า — ตรวจรายชื่อในหน้าถัดไปก่อนบันทึก</li></ol></div>'
-        + '<div id="evScF"></div><div class="evup"><label class="btn btn-line evupb">📄 เลือกไฟล์ PDF / รูป (หลายไฟล์ได้)<input type="file" id="evScPick" accept="application/pdf,.pdf,image/*" multiple hidden></label>'
-        + '<label class="btn btn-line evupb">📷 ถ่ายรูป<input type="file" id="evScCam" accept="image/*" capture="environment" hidden></label></div>',
-      ok: 'อ่านไฟล์ & แยกหน้า', cancel: 'ยกเลิก', sticky: true,
-      onOpen: function () {
-        var add = function (l) { Array.prototype.forEach.call(l || [], function (x) { if (isPdf(x) || /^image\//.test(x.type || '')) files.push(x); else toast('ข้ามไฟล์ ' + x.name + ' — รับเฉพาะ PDF / รูป'); }); draw2(); };
-        $('evScPick').addEventListener('change', function () { add(this.files); this.value = ''; });
-        $('evScCam').addEventListener('change', function () { add(this.files); this.value = ''; });
-        draw2();
-      },
-      check: function () { return files.length ? '' : 'เลือกไฟล์สแกนก่อน (กด "เลือกไฟล์ PDF / รูป")'; },
+      color: color(), icon: 'sheet', title: 'ดาวน์โหลดแบบประเมิน Excel · ' + list.length + ' คน', sub: label + ' · ปี ' + (+E.data.year + 543),
+      body: '<div class="evopt"><label><input type="radio" name="evXm" value="one" checked><span><b>รวมเป็นไฟล์เดียว</b><small>1 คน = 1 แท็บ · ได้ 1 ไฟล์</small></span></label>'
+        + '<label><input type="radio" name="evXm" value="each"><span><b>แยกไฟล์ละคน</b><small>ได้ ' + list.length + ' ไฟล์ · เบราว์เซอร์อาจถามว่า "อนุญาตให้ดาวน์โหลดหลายไฟล์" ให้กดอนุญาต</small></span></label></div>'
+        + '<p class="evhint">ส่วนที่ 1 (วันลา / ขาด / สาย) และส่วนที่ 3 (อายุงาน) ใส่ให้แล้ว · หัวหน้างานกรอกคะแนน 1–5 ในส่วนที่ 2 แล้ว Excel รวมคะแนนและตัดเกรดให้เอง</p>'
+        + (miss ? '<div class="evwarn">⚠ มี ' + miss + ' คนไม่มีวันเริ่มงาน — ส่วนที่ 3 จะเป็นช่องว่าง (ใส่วันเริ่มงานในไฟล์ได้ แล้ว Excel คิดให้)</div>' : ''),
+      ok: 'ดาวน์โหลด Excel',
       submit: function () {
-        var ok = $('mOk'), prog = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + esc(t); };
-        prog('กำลังเปิดไฟล์…');   // หน้าที่ไม่มี QR → OCR ชื่อ
-        return scanRead(files, prog).then(function (r) {
-          if (!r.units.length) return 'ไม่พบหน้าในไฟล์ที่เลือก';
-          closeModal(); scanSplit(r, files);
-        }).catch(function (e) { return (e && e.message) || 'อ่านไฟล์ไม่ได้ ลองใหม่อีกครั้ง'; });
+        var m = (document.querySelector('input[name="evXm"]:checked') || {}).value || 'one', ok = $('mOk');
+        return makeXlsx(list, m, label, function (i, n) { if (ok) ok.innerHTML = '<span class="spinner"></span> กำลังสร้างไฟล์' + (n > 1 ? ' ' + (i + 1) + ' / ' + n : '') + '…'; })
+          .then(function () { closeModal(); toast(m === 'each' ? 'ดาวน์โหลดครบ ' + list.length + ' ไฟล์แล้ว' : 'ดาวน์โหลด Excel แล้ว (' + list.length + ' แท็บ)'); })
+          .catch(function (e) { return (e && e.message) || 'สร้างไฟล์ Excel ไม่ได้'; });
       }
     });
-  }
-  var SRC = {
-    qr: ['ok', '✓ อ่าน QR'], code: ['ok', '✓ อ่านรหัสพนักงานได้'], name: ['info', 'อ่านจากชื่อ · ตรวจด้วย'], cont: ['warn', '⚠ ต่อจากหน้าก่อน · ตรวจด้วย'],
-    none: ['bad', '⚠ หาชื่อไม่พบ · เลือกพนักงาน'], gone: ['bad', '⚠ QR ของคนที่ไม่อยู่ในรายชื่อปีนี้'], blank: ['gray', 'หน้าว่าง · ไม่ใช้'], year: ['bad', '⚠ QR เป็นแบบประเมินปีอื่น · ไม่ใช้']
-  };
-  function scanSplit(r, files) {
-    var d = E.data, U = r.units, opt = { done: true, date: d.today }, ppl = d.people.slice().sort(function (a, b) { return String(a.fullName).localeCompare(String(b.fullName), 'th'); });
-    var dup = {}; ppl.forEach(function (p) { var k = cleanName(p.fullName); dup[k] = (dup[k] || 0) + 1; });
-    var pname = function (id) { var p = byId(id); return p ? (p.nickname ? p.nickname + ' · ' : '') + cleanName(p.fullName) : ''; };
-    var sel = function (u, i) {
-      return '<select class="evscsel' + (u.emp === '' ? ' bad' : '') + '" data-evsu="' + i + '" aria-label="พนักงานของหน้า ' + (i + 1) + '"><option value=""' + (u.emp === '' ? ' selected' : '') + '>— เลือกพนักงาน —</option><option value="-"' + (u.emp === '-' ? ' selected' : '') + '>✕ ไม่ใช้หน้านี้</option>'
-        + ppl.map(function (p) { return '<option value="' + esc(p.id) + '"' + (u.emp === p.id ? ' selected' : '') + '>' + esc(cleanName(p.fullName) + (p.nickname ? ' (' + p.nickname + ')' : '') + (dup[cleanName(p.fullName)] > 1 && p.code ? ' · ' + p.code : '')) + '</option>'; }).join('') + '</select>';
-    };
-    var groups = function () { var g = [], at = {}; U.forEach(function (u) { if (!u.emp || u.emp === '-') return; if (!(u.emp in at)) { at[u.emp] = g.length; g.push({ id: u.emp, units: [] }); } g[at[u.emp]].units.push(u); }); return g; };
-    var summary = function () {
-      var g = groups(), miss = U.filter(function (u) { return u.emp === ''; }).length, chk = U.filter(function (u) { return u.emp && u.emp !== '-' && u.src !== 'qr' && u.src !== 'code' && !u.seen; }).length;
-      var el = $('evScSum'); if (!el) return;
-      el.innerHTML = '<div class="evscst"><span><b>' + U.length + '</b> หน้า</span><span class="ok"><b>' + g.length + '</b> คน จะได้ไฟล์</span>' + (miss ? '<span class="bad">⚠ <b>' + miss + '</b> หน้ายังไม่ได้เลือกพนักงาน</span>' : '') + (chk ? '<span class="warn"><b>' + chk + '</b> หน้าควรตรวจชื่อ</span>' : '') + '</div>'
-        + (g.length ? '<details class="evscwho"' + (g.length <= 8 ? ' open' : '') + '><summary>รายชื่อที่จะได้ไฟล์ (' + g.length + ' คน)</summary><div>' + g.map(function (x) { var p = byId(x.id); return '<span>' + esc(pname(x.id)) + ' · ' + x.units.length + ' หน้า' + (p && isDone(p) ? ' <i>(เสร็จแล้ว · เพิ่มไฟล์)</i>' : '') + '</span>'; }).join('') + '</div></details>' : '')
-        + (U.length > 6 && (miss || chk) ? '<label class="evck evonly"><input type="checkbox" id="evScOnly"' + (opt.only ? ' checked' : '') + '> แสดงเฉพาะหน้าที่ต้องตรวจ / ต้องเลือก</label>' : '');
-      var oc = $('evScOnly'); if (oc) oc.addEventListener('change', function () { opt.only = this.checked; paintOnly(); });
-      paintOnly();
-      var b = $('mOk'); if (b && !b.disabled) b.textContent = g.length ? 'บันทึกเข้าระบบ (' + g.length + ' คน)' : 'บันทึกเข้าระบบ';
-    };
-    var paintOnly = function () {
-      Array.prototype.forEach.call(document.querySelectorAll('.evsc'), function (c) { var u = U[+c.getAttribute('data-evsc')]; c.classList.toggle('hide', !!opt.only && !!u && !(u.emp === '' || (u.emp !== '-' && u.src !== 'qr' && u.src !== 'code' && !u.seen))); });
-    };
-    var card = function (u, i) {
-      var s = SRC[u.src] || SRC.none, src = r.srcs[u.fi] || {};
-      return '<div class="evsc ' + s[0] + (u.emp === '-' ? ' off' : '') + '" data-evsc="' + i + '"><button type="button" class="evscimg" data-evzoom="' + i + '" aria-label="ดูหน้า ' + (i + 1) + ' ขนาดใหญ่"><img src="' + u.thumb + '" alt=""></button>'
-        + '<div class="evscm"><b>หน้า ' + (i + 1) + '</b><small>' + esc(src.name || '') + (u.kind === 'pdf' ? ' · หน้า ' + (u.pi + 1) : '') + '</small><span class="evsctag">' + s[1] + (u.src === 'name' && u.hit ? ' ' + u.hit.sc + '%' : '') + '</span>' + sel(u, i) + '</div></div>';
-    };
-    openModal({
-      wide: true, color: color(), icon: 'doc', title: 'แยกหน้าตามพนักงาน', sub: 'ตรวจว่าแต่ละหน้าเป็นของใคร แล้วกดบันทึก · ปี ' + (+d.year + 543), sticky: true,
-      body: '<div id="evScSum"></div>'
-        + '<div class="evscopt"><label class="evck"><input type="checkbox" id="evScDone"' + (opt.done ? ' checked' : '') + '> ติ๊กว่า "ประเมินเสร็จแล้ว" ให้ทุกคนที่ได้ไฟล์</label><div class="pf"><label for="evScDate">วันที่ได้รับแบบประเมินคืน</label><input type="date" id="evScDate" value="' + esc(opt.date) + '"></div></div>'
-        + '<div class="evscgrid">' + U.map(card).join('') + '</div>',
-      ok: 'บันทึกเข้าระบบ', cancel: 'ยกเลิก',
-      onCancel: function () { ask({ title: 'ยกเลิกการแยกหน้า?', text: 'ยังไม่มีไฟล์ถูกบันทึก · ต้องอ่านไฟล์ใหม่อีกครั้งถ้าจะทำต่อ', ok: 'ยกเลิก ไม่บันทึก', cancel: 'กลับไปตรวจต่อ', tone: 'danger' }).then(function (y) { if (!y) scanSplit(r, files); }); },
-      onOpen: function () {
-        var box = $('mBody');
-        on('[data-evsu]', 'change', function (el) {
-          var u = U[+el.getAttribute('data-evsu')]; u.emp = el.value; u.seen = true; if (u.src === 'none' || u.src === 'gone') u.src = u.emp === '-' ? 'blank' : 'cont';
-          el.classList.toggle('bad', !u.emp); var c = el.closest('.evsc'); c.classList.toggle('off', u.emp === '-'); summary();
-        }, box);
-        on('[data-evzoom]', 'click', function (el) { el.closest('.evsc').classList.toggle('big'); }, box);
-        $('evScDone').addEventListener('change', function () { opt.done = this.checked; $('evScDate').disabled = !opt.done; });
-        $('evScDate').addEventListener('change', function () { opt.date = this.value; });
-        summary();
-        setTimeout(function () { var a = document.activeElement; if (a && box.contains(a)) a.blur(); }, 60);
-      },
-      check: function () {
-        var miss = []; U.forEach(function (u, i) { if (u.emp === '') miss.push(i + 1); });
-        if (miss.length) { var f = box1('[data-evsu="' + (miss[0] - 1) + '"]'); if (f) f.scrollIntoView({ block: 'center', behavior: 'smooth' }); return 'หน้า ' + miss.join(', ') + ' ยังไม่ได้เลือกพนักงาน (ถ้าไม่ใช่แบบประเมิน เลือก "ไม่ใช้หน้านี้")'; }
-        if (!groups().length) return 'ยังไม่มีหน้าที่จะบันทึก';
-        if (opt.done && !$('evScDate').value) return 'ใส่วันที่ได้รับแบบประเมินคืน';
-        return '';
-      },
-      submit: function () {
-        var ok = $('mOk'), g = groups(), i = 0, fails = [], okN = 0, cache = {};
-        var label = function (t) { if (ok) ok.innerHTML = '<span class="spinner"></span> ' + esc(t); };
-        var srcDoc = function (fi) { return cache[fi] || (cache[fi] = window.PDFLib.PDFDocument.load(r.srcs[fi].bytes, { ignoreEncryption: true })); };
-        var build = function (grp) {
-          var PL = window.PDFLib;
-          return PL.PDFDocument.create().then(function (out) {
-            var k = 0;
-            var add = function () {
-              if (k >= grp.units.length) return out.save();
-              var u = grp.units[k++];
-              if (u.kind === 'pdf') return srcDoc(u.fi).then(function (src) { return out.copyPages(src, [u.pi]); }).then(function (pp) { out.addPage(pp[0]); }).then(add);
-              return out.embedJpg(u.jpg).then(function (im) {
-                var W = 595.28, H = 841.89, s = Math.min(W / im.width, H / im.height), w = im.width * s, h = im.height * s;
-                out.addPage([W, H]).drawImage(im, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
-              }).then(add);
-            };
-            return add();
-          });
-        };
-        var b64 = function (bytes) { var s = '', n = 0x8000; for (var j = 0; j < bytes.length; j += n) s += String.fromCharCode.apply(null, bytes.subarray(j, j + n)); return btoa(s); };
-        var one = function () {
-          if (i >= g.length) return Promise.resolve();
-          var grp = g[i++], p = byId(grp.id); label('กำลังบันทึก ' + i + ' / ' + g.length + ' · ' + (p ? p.nickname || cleanName(p.fullName) : '') + '…');
-          return build(grp).then(function (bytes) {
-            if (bytes.length > 15 * 1048576) throw new Error('ไฟล์ใหญ่เกิน 15 MB (' + grp.units.length + ' หน้า)');
-            return call('hrEvalUpload', state.token, d.year, p.id, 'สแกน ' + grp.units.length + ' หน้า.pdf', 'application/pdf', b64(bytes), p.stat);
-          }).then(function (x) {
-            if (!x.ok) throw new Error(x.error);
-            p.ev = Object.assign({}, p.ev || {}, x.ev);
-            if (!opt.done || isDone(p)) return;
-            var ev = p.ev || {};
-            return call('hrEvalSaveResult', state.token, d.year, p.id, { done: true, doneDate: opt.date, total: ev.total == null ? '' : ev.total, note: ev.note || '', stat: p.stat }).then(function (y) { if (y.ok) p.ev = Object.assign({}, p.ev, y.ev); });
-          }).then(function () { okN++; grp.units.forEach(function (u) { u.saved = true; }); })
-            .catch(function (e) { fails.push(cleanName(p ? p.fullName : grp.id) + ': ' + (e && e.message || 'บันทึกไม่ได้')); }).then(one);
-        };
-        label('กำลังเตรียมไฟล์…');
-        return lib(LIB.pdflib, function () { return !!window.PDFLib; }).then(one).then(function () {
-          draw();
-          if (fails.length) {
-            r.units = U = U.filter(function (u) { return !u.saved; });
-            scanSplit(r, files);
-            $('mErr').textContent = (okN ? 'บันทึกแล้ว ' + okN + ' คน · ' : '') + 'ไม่สำเร็จ ' + fails.length + ' คน — ' + fails.join(' · ') + ' (กดบันทึกอีกครั้งเพื่อลองใหม่)';
-            return;
-          }
-          closeModal(); toast('แนบไฟล์สแกนให้ ' + okN + ' คนแล้ว' + (opt.done ? ' · ติ๊กประเมินเสร็จแล้ว' : ''));
-        });
-      }
-    });
-  }
-  function box1(sel) { return $('mBody') && $('mBody').querySelector(sel); }
-
-  // ==================== แบบฟอร์ม (หน้าตาตามไฟล์ Excel) ====================
-  function formHtml(p) {
-    var d = E.data, ev = p.ev || {}, sc = score(p, ev), t = sc.ten, at = d.evalDate, by = +d.year + 543;
-    var c = function (v, cls, extra) { return '<td class="' + (cls || '') + '"' + (extra || '') + '>' + (v == null ? '' : v) + '</td>'; };
-    var sect = function (t2, dark) { return '<tr class="evsh"><td colspan="7" class="' + (dark ? 'dk' : '') + '">' + t2 + '</td></tr>'; };
-    var gap = '<tr class="evgap"><td colspan="7"></td></tr>';
-    var lv = function (k) { return val(p, ev, k); };
-    var leave = function (i, lab, quota, k, note) {
-      var used = lv(k), qn = quota === '' || quota == null ? '' : Number(quota);
-      return '<tr>' + c(i, 'c') + c(lab) + c(qn === '' ? '-' : n2(qn), 'c in') + c(n2(used), 'c in') + c(qn === '' ? '-' : n2(r2(qn - used)), 'c au')
-        + (i === 1 ? '<td rowspan="5" class="c tot evp1">' + sc.p1 + '</td>' : '') + c(note, 'sm') + '</tr>';
-    };
-    var sigDate = '15 / 12 / ' + by;
-    return '<div class="evpg">'
-      + '<table class="evf"><colgroup><col style="width:5%"><col style="width:20.5%"><col style="width:21%"><col style="width:11%"><col style="width:11%"><col style="width:13.5%"><col style="width:18%"></colgroup><tbody>'
-      + '<tr class="evtitle"><td colspan="7">แบบฟอร์มประเมินผลการปฏิบัติงานประจำปี ' + by + '</td></tr>' + gap
-      + sect('ข้อมูลทั่วไปของผู้รับการประเมิน')
-      + '<tr>' + c('ชื่อ-นามสกุล:', 'lb', ' colspan="2"') + c(esc(p.fullName) + (p.nickname ? ' (' + esc(p.nickname) + ')' : ''), 'in', ' colspan="2"') + c('รหัสพนักงาน:', 'lb') + c(esc(p.code || ''), 'in', ' colspan="2"') + '</tr>'
-      + '<tr>' + c('ตำแหน่ง:', 'lb', ' colspan="2"') + c(esc(p.position || ''), 'in', ' colspan="2"') + c('แผนก / ฝ่าย:', 'lb') + c(esc(p.group || ''), 'in', ' colspan="2"') + '</tr>'
-      + '<tr>' + c('วันที่เริ่มงาน:', 'lb', ' colspan="2"') + c(esc(thLong(p.startDate)), 'in', ' colspan="2"') + c('วันที่ประเมิน:', 'lb') + c(esc(thLong(at)), 'in c', ' colspan="2"') + '</tr>'
-      + '<tr>' + c('อายุงานรวม (ปี):', 'lb', ' colspan="2"') + c(t ? t.y : 0, 'au c b', ' colspan="2"') + c('อายุงานเศษ (เดือน):', 'lb') + c(t ? t.m : 0, 'au c b', ' colspan="2"') + '</tr>'
-      + '<tr>' + c('ผู้ประเมิน:', 'lb', ' colspan="2"') + c('', 'in', ' colspan="2"') + c('ตำแหน่งผู้ประเมิน:', 'lb') + c('', 'in', ' colspan="2"') + '</tr>' + gap
-      + sect('ส่วนที่ 1: สถิติวันลาและการมาปฏิบัติงาน (น้ำหนัก 20 คะแนน)')
-      + '<tr class="evth">' + ['ลำดับ', 'ประเภทการลา / สถิติการมาทำงาน', 'สิทธิ์ที่ได้รับ (วัน)', 'ใช้ไปจริง (วัน/ครั้ง)', 'คงเหลือ (วัน)', 'คะแนนประเมินส่วนที่ 1', 'หมายเหตุ / หลักเกณฑ์'].map(function (h) { return '<td>' + h + '</td>'; }).join('') + '</tr>'
-      + leave(1, 'ลาป่วย (Sick Leave)', p.quota.sick, 'sick', 'ตามกฎหมายแรงงานไม่เกิน 30 วัน/ปี')
-      + leave(2, 'ลากิจ (Personal Leave)', p.quota.personal, 'personal', 'ตามระเบียบบริษัท')
-      + leave(3, 'ลาพักร้อน (Annual Leave)', p.quota.vacation, 'vacation', 'ไม่นำมาหักคะแนนประเมิน')
-      + '<tr>' + c(4, 'c') + c('ขาดงาน (Absence) - หน่วย: วัน') + c('-', 'c au') + c(n2(lv('absent')), 'c in') + c('-', 'c au') + c('ขาดงานส่งผลต่อคะแนนวินัยโดยตรง', 'sm') + '</tr>'
-      + '<tr>' + c(5, 'c') + c('มาสาย (Late) - หน่วย: ครั้ง') + c('-', 'c au') + c(n2(lv('late')), 'c in') + c('-', 'c au') + c('นับจำนวนครั้งที่มาสายในรอบประเมิน', 'sm') + '</tr>'
-      + '<tr class="evsum2">' + c('คะแนนรวมส่วนที่ 1: สถิติวันลาและการมาปฏิบัติงาน (เต็ม 20 คะแนน)', 'r b', ' colspan="5"') + c(sc.p1, 'c b big') + c('คำนวณอัตโนมัติจากสถิติวันลา/ขาด/สาย', 'xs') + '</tr>' + gap
-      + sect('ส่วนที่ 2: การประเมินผลการปฏิบัติงาน (น้ำหนัก 60 คะแนน) — เลือกระดับคะแนน 1 ถึง 5')
-      + '<tr class="evth">' + ['ข้อ', 'หัวข้อการประเมินผลการปฏิบัติงาน', 'รายละเอียดตัวชี้วัด', 'คะแนนเต็ม', 'คะแนนที่ได้ (1-5)', 'คะแนนสุทธิ (ถ่วงน้ำหนัก)', 'ความคิดเห็นผู้ประเมิน'].map(function (h) { return '<td>' + h + '</td>'; }).join('') + '</tr>'
-      + ITEMS.map(function (it, i) {
-        return '<tr class="' + (i % 2 ? 'alt' : '') + '">' + c(i + 1, 'c') + c(esc(it[0]), 'b') + c(esc(it[1]), 'sm') + c(10, 'c') + c('', 'c in b') + c('', 'c in') + c('', 'sm in') + '</tr>';
-      }).join('')
-      + '<tr class="evsum2">' + c('คะแนนรวมส่วนที่ 2: การประเมินผลการปฏิบัติงาน (เต็ม 60 คะแนน)', 'r b', ' colspan="3"') + c(60, 'c b') + c('', 'c b in') + c('', 'c b big in') + c('สูตรคำนวณ: (คะแนนรวม ÷ 30) × 60', 'xs') + '</tr>' + gap
-      + sect('ส่วนที่ 3: เกณฑ์พิจารณาด้านอายุงานและความต่อเนื่อง (น้ำหนัก 20 คะแนน)')
-      + '<tr class="evth">' + ['ระดับ', 'ช่วงอายุงาน', 'เกณฑ์การพิจารณาความเชี่ยวชาญและการมีส่วนร่วม', 'คะแนนเต็มตามเกณฑ์', 'คะแนนประเมินที่ได้', 'สถานะสิทธิ์ตามอายุงาน', 'หมายเหตุ'].map(function (h) { return '<td>' + h + '</td>'; }).join('') + '</tr>'
-      + TENS.map(function (r, i) {
-        var me = i === sc.row;
-        return '<tr class="' + (i % 2 ? 'alt' : '') + '">' + c(i + 1, 'c') + c(r[0], 'c b') + c(r[1], 'sm') + c(r[2], 'c') + c(me ? sc.p3 : '', 'c au b') + c(me ? '✔ ตรงเกณฑ์อายุงาน' : '-', 'c b' + (me ? ' ok' : '')) + c(r[3], 'sm') + '</tr>';
-      }).join('')
-      + '<tr class="evsum2">' + c('คะแนนรวมส่วนที่ 3: ด้านอายุงานและความต่อเนื่อง (เต็ม 20 คะแนน)', 'r b', ' colspan="5"') + c(sc.p3, 'c b big') + c('ให้คะแนนเต็มตามช่วงอายุงานจริงอัตโนมัติ', 'xs') + '</tr>' + gap
-      + sect('ส่วนที่ 4: สรุปผลการประเมินและข้อเสนอแนะ', true)
-      + '<tr class="evfin">' + c('คะแนนรวมทั้งหมด (ส่วนที่ 1 + ส่วนที่ 2 + ส่วนที่ 3)', 'r b', ' colspan="3"') + c('', 'c b huge in') + c('เกรดที่ได้:', 'r b') + c('', 'c b gr in', ' colspan="2"') + '</tr>'
-      + '<tr>' + c('จุดเด่นของผู้รับการประเมิน:', 'lb', ' colspan="2"') + c('', 'in tall', ' colspan="5"') + '</tr>'
-      + '<tr>' + c('สิ่งที่ควรพัฒนา / แผนการอบรม:', 'lb', ' colspan="2"') + c('', 'in tall', ' colspan="5"') + '</tr>'
-      + '</tbody></table>'
-      + '<div class="evsig">' + [['ผู้รับการประเมิน', p.fullName, sigDate], ['ผู้ประเมิน', '', '...... / ...... / ..........'], ['ผู้อนุมัติ / HR', d.approver, sigDate]].map(function (s) {
-        return '<div><span>ลงชื่อ ....................................... ' + s[0] + '</span><span>( ' + (s[1] ? esc(cleanName(s[1])) : '..................................................') + ' )</span><small>วันที่ ' + s[2] + '</small></div>';
-      }).join('') + '</div></div>';   // ไม่พิมพ์ QR บนเอกสาร (ผู้ใช้ขอ 4/12/69) — แยกไฟล์สแกนด้วยการอ่านชื่อ / รหัสพนักงาน
   }
   function criteriaHtml() {
     var tr = function (cells, cls) { return '<tr' + (cls ? ' class="' + cls + '"' : '') + '>' + cells.map(function (x) { return '<td>' + x + '</td>'; }).join('') + '</tr>'; };
@@ -692,26 +404,13 @@
       + tr(['<b>เกรด E</b>', 'ต่ำกว่า 60 คะแนน', 'ไม่ผ่านเกณฑ์ (Unsatisfactory)', 'เข้าสู่กระบวนการปรับปรุงประสิทธิภาพ (PIP) ตามระเบียบบริษัท'])
       + '</tbody></table></div>';
   }
-  function previewDlg(p) {
-    if (!p) return;
-    var sc = score(p, p.ev);
-    openModal({
-      wide: true, color: color(), icon: 'print', title: 'ตัวอย่างแบบประเมิน', sub: p.fullName + ' · ปี ' + (+E.data.year + 543),
-      body: '<div class="evwarn">ส่วนที่ 1 และ 3 ใส่คะแนนให้แล้ว · ชื่อผู้ประเมิน ส่วนที่ 2 และส่วนที่ 4 เว้นว่างให้หัวหน้างานเขียน' + (sc.p3 === '' ? ' · ⚠ ไม่มีวันเริ่มงาน ส่วนที่ 3 จะเว้นว่าง' : '') + '</div>' + '<div class="evprev">' + formHtml(p) + '</div>',
-      ok: 'พิมพ์ / บันทึก PDF', cancel: 'ปิด',
-      onOpen: function () { qrFill($('mBody')); },
-      submit: function () { closeModal(); printForms([p], 'แบบประเมินผลงาน ' + (+E.data.year + 543) + ' ' + p.fullName); }
-    });
-  }
   function criteriaDlg() {
     openModal({ wide: true, color: color(), icon: 'book', title: 'เกณฑ์การให้คะแนน', sub: 'ตามไฟล์แบบฟอร์มประเมิน (HR Reference)', body: '<div class="evprev">' + criteriaHtml() + '</div>', ok: 'พิมพ์ / บันทึก PDF', cancel: 'ปิด',
       submit: function () { closeModal(); printHtml(criteriaHtml(), 'เกณฑ์การให้คะแนน แบบประเมินผลงาน'); } });
   }
-  function printForms(list, title) { printHtml(list.map(formHtml).join(''), title); }
   function printHtml(html, title) {
     var box = $('evPrt'); if (!box) { box = document.createElement('div'); box.id = 'evPrt'; document.body.appendChild(box); }
     box.innerHTML = html;
-    if (box.querySelector('[data-qr]')) return qrFill(box).then(function () { printNow(box, title); });
     printNow(box, title);
   }
   function printNow(box, title) {
@@ -734,11 +433,11 @@
   E.exportData = function () {
     if (!E.data) return null;
     var rows = [['ลำดับ', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'รหัส', 'ตำแหน่ง', 'แผนก / ฝ่าย', 'วันที่เริ่มงาน', 'อายุงาน', 'ลาป่วย (วัน)', 'ลากิจ (วัน)', 'ลาพักร้อน (วัน)', 'ขาดงาน (วัน)', 'มาสาย (ครั้ง)',
-      'ส่วนที่ 1 (20)', 'ส่วนที่ 3 (20)', 'รวมส่วน HR (40)', 'ประเมินเสร็จแล้ว', 'วันที่ได้รับคืน', 'คะแนนรวม (100)', 'เกรด', 'ไฟล์สแกน (ไฟล์)', 'หมายเหตุ']];
+      'ส่วนที่ 1 (20)', 'ส่วนที่ 3 (20)', 'รวมส่วน HR (40)', 'ได้เอกสารคืนแล้ว', 'วันที่ได้รับคืน']];
     E.data.people.forEach(function (p, i) {
       var ev = p.ev || {}, sc = score(p, ev), t = sc.ten;
       rows.push([i + 1, p.fullName, p.nickname || '', p.code || '', p.position || '', p.group || '', thLong(p.startDate), t ? t.y + ' ปี ' + t.m + ' เดือน' : '',
-        val(p, ev, 'sick'), val(p, ev, 'personal'), val(p, ev, 'vacation'), val(p, ev, 'absent'), val(p, ev, 'late'), sc.p1, sc.p3, sc.hr, ev.done ? 'เสร็จแล้ว' : 'รอผล', ev.done ? thLong(ev.doneDate) : '', ev.total == null ? '' : ev.total, ev.grade ? GRADES[ev.grade] : '', filesOf(p).length, ev.note || '']);
+        val(p, ev, 'sick'), val(p, ev, 'personal'), val(p, ev, 'vacation'), val(p, ev, 'absent'), val(p, ev, 'late'), sc.p1, sc.p3, sc.hr, ev.done ? 'ได้คืนแล้ว' : 'ยังไม่ได้คืน', ev.done ? thLong(ev.doneDate) : '']);
     });
     return { sheets: [{ name: 'ประเมินผลงาน ' + (+E.data.year + 543), rows: rows }] };
   };
@@ -755,6 +454,7 @@
     '.evm{flex:1;min-width:0;display:grid;gap:2px}.evm b{font-size:15px}.evm small{color:#475569;font-size:13px}.evr{display:grid;gap:6px;justify-items:end;flex:none}.evbtns{display:flex;gap:6px}',
     '.evst{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;white-space:nowrap}.evst.ok{--g:#15803d;background:color-mix(in srgb,var(--g) 14%,#fff);color:var(--g)}.evst.wait{background:#fff7ed;color:#c2410c}.evst.bad{background:#fef2f2;color:#b91c1c}',
     '.evpick{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:44px;margin:-6px -4px -6px -6px;cursor:pointer}.evpick input{width:22px;height:22px;cursor:pointer}.evrow.sel{border-color:var(--c,#2563eb);box-shadow:0 0 0 2px color-mix(in srgb,var(--c,#2563eb) 30%,transparent)}',
+    '.evopt{display:grid;gap:8px;margin-bottom:10px}.evopt label{display:flex;gap:10px;align-items:flex-start;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;cursor:pointer;min-height:44px}.evopt label:has(input:checked){border-color:var(--c,#2563eb);background:#eff6ff}.evopt input{width:20px;height:20px;margin-top:2px;flex:none}.evopt span{display:grid;gap:2px}.evopt b{font-size:15px}.evopt small{color:#475569;font-size:13px}',
     '.evselbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:14px;color:#475569}.evselbar.on{position:sticky;top:76px;z-index:5;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:8px 12px;color:#1e3a8a}.evselbar .btn{min-height:40px}.evselb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}',
     '@media (max-width:640px){.evselb{width:100%;margin:0}.evselb .btn{flex:1 1 auto}}',
     '.evrow.done{border-color:#bbf7d0;background:#f7fef9}.evfl{color:#1d4ed8!important}.evresb{min-height:40px}',
