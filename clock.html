@@ -556,7 +556,7 @@
     var d = S.d, e = d.emp, r = d.rec || {}, st = stageOf(), rs = ringSub();
     S.view = 'home';
     var tile = function (k, c, t) { return '<button type="button" class="tile ' + c + '" data-nav="' + k + '"><span class="ti ' + c + '">' + svg(IC[k]) + '</span><b>' + t + '</b><span>' + esc(tileSub(k)) + '</span></button>'; };
-    show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>สวัสดี, ' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
+    show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
       + '<div class="ring"><div class="arc"></div><div class="rin"><div class="rd">' + thDate(d.today) + '</div><div class="rt" id="clk" aria-label="เวลาตอนนี้">' + esc(d.now) + '</div><div class="rs' + (rs[1] ? ' ' + rs[1] : '') + '" id="rs">' + esc(rs[0]) + '</div></div></div>'
       + '<button class="cta' + (st === 'done' ? ' ghost' : '') + '" id="go" disabled>' + svg(IC.face) + (st === 'in' ? 'เช็คอิน' : st === 'out' ? 'เช็คเอาท์' : 'เช็คเอาท์ใหม่') + '</button>'
       + '<div class="hint" id="goHint"></div>'
@@ -705,7 +705,7 @@
       var row = function (k) { if (k[1] === undefined || (k[2] && !k[1])) return ''; return '<div class="mr"><dt>' + k[0] + '</dt><dd>' + (k[1] ? esc(k[1]) : '<i class="na">ยังไม่มีข้อมูล</i>') + '</dd></div>'; };
       // หมวดแบบตัวอย่าง (ผู้ใช้ขอ 5/12/69): ข้อมูลพื้นฐาน / การทำงาน / ช่องทางติดต่อ / ใบหน้า · แตะหัวข้อ = เปิด-ปิด
       var SEC = [
-        ['basic', '🪪', 'ข้อมูลพื้นฐาน', [['ชื่อ - สกุล', e.name], ['ชื่ออีกภาษา', p.nameAlt, 1], ['ชื่อเล่น', e.nick], ['เพศ', p.gender], ['วันเกิด', p.birthDate === undefined ? undefined : p.birthDate ? thd(p.birthDate) + (age(p.birthDate) ? ' (อายุ ' + age(p.birthDate).replace(/ \d+ เดือน$/, '') + ')' : '') : ''], ['สัญชาติ', p.nationality], ['ศาสนา', p.religion], ['เลขบัตร / พาสปอร์ต', p.idMask], ['วุฒิการศึกษา', p.education]]],
+        ['basic', '🪪', 'ข้อมูลพื้นฐาน', [['ชื่อ - สกุล', e.name], ['Name', p.nameAlt, 1], ['ชื่อเล่น', e.nick], ['เพศ', p.gender], ['วันเกิด', p.birthDate === undefined ? undefined : p.birthDate ? thd(p.birthDate) + (age(p.birthDate) ? ' (อายุ ' + age(p.birthDate).replace(/ \d+ เดือน$/, '') + ')' : '') : ''], ['สัญชาติ', p.nationality], ['ศาสนา', p.religion], ['เลขบัตร / พาสปอร์ต', p.idMask], ['วุฒิการศึกษา', p.education]]],
         ['work', '💼', 'ข้อมูลการทำงาน', [['รหัสพนักงาน', p.code], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['อาคาร', p.building], ['ประเภทการจ้าง', p.empType], ['วันเริ่มงาน', thd(p.startDate)], ['อายุงาน', age(p.startDate)]]],
         ['contact', '📞', 'ช่องทางติดต่อ', [['เบอร์โทร', p.phone], ['ที่อยู่ปัจจุบัน', p.addrNow], ['ผู้ติดต่อฉุกเฉิน', p.emergencyName], ['เบอร์ผู้ติดต่อฉุกเฉิน', p.emergencyPhone]]],
         ['face', '📷', 'ข้อมูลใบหน้า', [['ลงทะเบียนเมื่อ', at], ['บัญชี LINE', f.lineName]]]
