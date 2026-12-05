@@ -769,8 +769,7 @@
         + (p.empType ? '<span class="etag">' + esc(p.empType) + '</span>' : '') + '</div>'
         + '<div class="mer"><b>' + esc(e.name || '') + '</b>' + (e.nick ? '<div class="mn">(' + esc(e.nick) + ')</div>' : '')
         + line('แผนก', e.group) + line('ตำแหน่ง', e.pos) + line('รหัส', p.code) + '</div></div>'
-        + secs
-        + '<div class="hint mehint">ข้อมูลไม่ถูกต้อง แจ้งฝ่ายบุคคลเพื่อแก้ไข</div>';
+        + secs;
       Array.prototype.forEach.call(document.querySelectorAll('#meOut details.acc'), function (d) {
         d.addEventListener('toggle', function () { var o = lsGet('clk_me_open') || { basic: 1 }; o[d.getAttribute('data-sec')] = d.open ? 1 : 0; lsSet('clk_me_open', o); });
       });
