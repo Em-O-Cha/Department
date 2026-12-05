@@ -280,15 +280,15 @@
   @keyframes ckDraw { to { stroke-dashoffset: 0; } }
   .rvbtn .rvok:not(:disabled) .fi { animation: nudge 1.4s ease-in-out .8s infinite; }
   @keyframes nudge { 0%, 60%, 100% { transform: translateX(0); } 30% { transform: translateX(5px); } }
-  .snav .nx:not(.dis) .fi { animation: nudge 1.4s ease-in-out .8s infinite; }   /* ปุ่ม ต่อไป › ลูกศรขยับ (ผู้ใช้ขอ 5/12/69) · ปุ่มสีเทา (ยังไม่ครบ) ไม่ขยับ */
-  .snav .nx:active:not(.dis) { transform: scale(.97); }
+  .snav #send:not(:disabled) .fi, .snav .nx:not(.dis) .fi { animation: nudge 1.4s ease-in-out .8s infinite; }   /* ปุ่ม ต่อไป › ลูกศรขยับ (ผู้ใช้ขอ 5/12/69) · ปุ่มสีเทา (ยังไม่ครบ) ไม่ขยับ */
+  .snav .nx:active:not(.dis), .snav #send:active:not(:disabled) { transform: scale(.97); }
   .rvbtn .rvok .spin { width: 18px; height: 18px; border-color: rgba(255,255,255,.35); border-top-color: #fff; }
   .rvbtn button:disabled { cursor: default; } .rvbtn .rvfix:disabled { opacity: .5; } .rvbtn .rvok:disabled { opacity: 1; }
   .done .big.an { animation: bigIn .45s cubic-bezier(.3,1.5,.5,1) both; }
   .done .big.an .fi path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: ckDraw .45s ease-out .3s forwards; }
   @keyframes bigIn { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
-    .rvbox, .rvbtn .rvok .fi, .snav .nx .fi, .done .big.an { animation: none !important; }
+    .rvbox, .rvbtn .rvok .fi, .snav .nx .fi, .snav #send .fi, .done .big.an { animation: none !important; }
     .rvh .fi path, .done .big.an .fi path { animation: none; stroke-dashoffset: 0; }
   }
 </style>
