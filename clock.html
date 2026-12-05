@@ -656,9 +656,8 @@
         if (r.early > 0) tag.push('<span class="pill r">↩ ออกก่อน ' + r.early + ' นาที</span>');
         if (r.leave) tag.push('<span class="pill o">🗓 ' + esc(r.leave) + '</span>');
         if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
-        if (r.in && !r.out && r.date !== S.d.today) tag.push('<span class="pill n">⚠ ไม่ได้สแกนออก</span>');
         if (r.holiday && !r.in) tag.push('<span class="pill n">🌴 วันหยุด</span>');
-        if (r.noScan) tag.push('<span class="pill r">⚠ ไม่ลงเวลา</span>');
+        if (r.noScan) tag.push('<span class="pill r">⚠ ' + (r.in ? 'ไม่ลงเวลาออก' : r.out ? 'ไม่ลงเวลาเข้า' : 'ไม่ลงเวลาเข้า-ออก') + '</span>');
         var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
         return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
       }).join('');

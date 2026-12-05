@@ -42,7 +42,7 @@ function hrClockMyTime(idToken, ym) {
         if (m.kind === 'absent') o.absent = true; else if (m.kind && m.kind !== 'ok') o.leave = HRT_KINDS_[m.kind] || '';
       }
       (lv[d] || []).forEach(function (t) { if (t === 'absent') o.absent = true; else if (!o.leave) o.leave = HR_LEAVE_TYPES_[t] || 'ลา'; });
-      if (!o.in && !o.out && !o.holiday && !o.absent && !o.leave && d < today) o.noScan = true;
+      if ((!o.in || !o.out) && !o.holiday && !o.absent && !o.leave && d < today) o.noScan = true;   // ขาดเข้า หรือ ขาดออก ก็นับ (ผู้ใช้ขอ 5/12/69)
       return o;
     });
     // ไม่ลงเวลา (ผู้ใช้ขอ 5/12/69): วันทำงาน (ชั่วโมงของวันนั้น > 0 และมีคนในบริษัทลงเวลา) ก่อนวันนี้ ที่ไม่มีเวลาเข้า-ออก / ใบลา / ขาดงาน
