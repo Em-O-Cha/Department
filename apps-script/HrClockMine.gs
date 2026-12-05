@@ -67,7 +67,17 @@ function hrClockMe(idToken) {
     var f = purRead_(rb, 'hr_faces').filter(function (x) { return x.lineUserId === u.id; })[0] || {};
     var at = f.enrolledAt || me.enrolledAt || ''; if (at instanceof Date) at = Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm'); at = String(at);
     return { ok: true, photo: hrcMyThumb_(b, me.empId),
-      emp: { code: e.code || '', startDate: purDate_(e.startDate) || '', empType: e.empType || '', nationality: e.nationality || '' },
+      emp: { code: e.code || '', startDate: purDate_(e.startDate) || '', empType: e.empType || '', nationality: e.nationality || '',
+        // หน้า "ข้อมูลของฉัน" แบบแยกหมวด (ผู้ใช้ขอ 5/12/69) · เลขบัตรส่งแบบปิดบัง (เห็นแค่ 4 ตัวท้าย)
+        gender: e.gender || '', religion: e.religion || '', birthDate: purDate_(e.birthDate) || '', education: e.education || '',
+        idMask: hrcMaskId_(e.idNo), building: e.building || '', nameAlt: e.nameAlt || '',
+        phone: String(e.phone || ''), addrNow: e.addrNow || '', emergencyName: e.emergencyName || '', emergencyPhone: String(e.emergencyPhone || '') },
       face: { at: at, lineName: f.lineName || '' } };
   } catch (e2) { var msg = String(e2.message || e2); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดข้อมูลไม่ได้ — ลองใหม่อีกครั้ง' }; }
+}
+
+function hrcMaskId_(v) {
+  var d = String(v || '').replace(/[^0-9A-Za-z]/g, '');
+  if (d.length < 5) return d ? '••••' : '';
+  return new Array(d.length - 3).join('•') + d.slice(-4);
 }

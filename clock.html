@@ -208,6 +208,28 @@
   .lvc .big { color: var(--ld); font-weight: 400; } .lvc .lh b { color: #1e293b; }
   .lvrec { border-top: 5px solid #6366f1; box-shadow: 0 4px 14px rgba(15,23,42,.10); }
   .lvrec .dbx:not(.off) { background: linear-gradient(160deg, #dbeafe, #bfdbfe); color: #1d4ed8; } .lvrec .dbx:not(.off) small { color: #1e40af; }
+  /* ข้อมูลของฉัน แบบหัวการ์ด + หมวดเปิด-ปิด (ผู้ใช้ขอ 5/12/69 ตามรูปตัวอย่าง) */
+  #meOut .mecard { display: flex; gap: 14px; align-items: flex-start; background: linear-gradient(150deg, #1d2a8a, #4f46e5); color: #fff; border: 0; padding: 16px; }
+  #meOut .mel { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #meOut .mecard .av { width: 84px; height: 84px; font-size: 32px; background: #fff; color: #1d2a8a; border: 3px solid rgba(255,255,255,.85); }
+  #meOut .mecard .av.ph { overflow: hidden; padding: 0; } #meOut .mecard .av.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #meOut .etag { background: #fff; color: #1d2a8a; font-size: 13px; font-weight: 700; padding: 3px 12px; border-radius: 999px; max-width: 110px; text-align: center; line-height: 1.3; }
+  #meOut .mer { flex: 1; min-width: 0; } #meOut .mer b { display: block; font-size: 18px; line-height: 1.35; word-break: break-word; }
+  #meOut .mn { font-size: 15px; color: #e0e7ff; margin-bottom: 6px; } #meOut .ml { font-size: 14.5px; line-height: 1.5; color: #fff; word-break: break-word; } #meOut .ml span { color: #c7d2fe; }
+  #meOut .acc { padding: 0; border-top: 5px solid #6366f1; box-shadow: 0 4px 14px rgba(15,23,42,.10); overflow: hidden; }
+  #meOut .acc[data-sec="work"] { border-top-color: #10b981; } #meOut .acc[data-sec="contact"] { border-top-color: #f97316; } #meOut .acc[data-sec="face"] { border-top-color: #a855f7; }
+  #meOut .acc summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  #meOut .acc summary::-webkit-details-marker { display: none; }
+  #meOut .acc summary b { flex: 1; font-size: 16.5px; color: #1e293b; }
+  #meOut .ai { flex: none; width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 17px; background: #eef2ff; }
+  #meOut .acc[data-sec="work"] .ai { background: #d1fae5; } #meOut .acc[data-sec="contact"] .ai { background: #ffedd5; } #meOut .acc[data-sec="face"] .ai { background: #f3e8ff; }
+  #meOut .chev { width: 10px; height: 10px; border-right: 2.5px solid #64748b; border-bottom: 2.5px solid #64748b; transform: rotate(45deg); margin: -4px 4px 0; transition: transform .2s; }
+  #meOut .acc[open] .chev { transform: rotate(-135deg); margin-top: 4px; }
+  #meOut .acc summary:focus-visible { outline: 3px solid #6366f1; outline-offset: -3px; }
+  #meOut .accb { padding: 0 16px 14px; border-top: 1px solid #eef2f7; }
+  #meOut .mrs { margin: 0; } #meOut .mr { display: flex; gap: 12px; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #f1f5f9; font-size: 15px; } #meOut .mr:last-child { border-bottom: 0; }
+  #meOut .mr dt { color: #64748b; flex: none; max-width: 45%; } #meOut .mr dd { margin: 0; font-weight: 600; color: #1e293b; text-align: right; word-break: break-word; } #meOut .mr .na { color: #94a3b8; font-weight: 400; font-style: normal; }
+  #meOut .mehint { color: #e0e7ff; text-align: center; }
   #meOut .mehd { background: linear-gradient(150deg, #1d2a8a, #4f46e5); border-radius: 16px; padding: 16px 10px; margin: -2px; } #meOut .mehd b { color: #fff; } #meOut .mehd span { color: #c7d2fe; } #meOut .mehd .av:not(.ph) { background: #fff; }
   #meOut .card h3 { color: #1d2a8a; }
   #meOut .kv { grid-template-columns: auto 1fr; gap: 6px 0; } #meOut .kv dt, #meOut .kv dd { padding: 7px 8px; background: #f5f7ff; display: flex; align-items: center; } #meOut .kv dt { gap: 8px; border-radius: 12px 0 0 12px; padding-right: 12px; color: #475569; } #meOut .kv dd { border-radius: 0 12px 12px 0; }
@@ -678,14 +700,34 @@
     var draw = function (x) {
       if (S.view !== 'me' || !$('meOut')) return;
       var p = (x && x.emp) || {}, f = (x && x.face) || {};
-      var KI = function (t) { return '<em class="ki" aria-hidden="true">' + ({ 'ชื่อ - สกุล': '👤', 'ชื่อเล่น': '💬', 'ตำแหน่ง': '💼', 'แผนก': '🏢', 'รหัสพนักงาน': '🪪', 'ประเภท': '📋', 'วันเริ่มงาน': '📅', 'อายุงาน': '⏳', 'สัญชาติ': '🌏', 'ลงทะเบียนเมื่อ': '📷', 'บัญชี LINE': '💚' }[t] || '•') + '</em>' + t; };
-      var kv = [['ชื่อ - สกุล', e.name], ['ชื่อเล่น', e.nick], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['รหัสพนักงาน', p.code], ['ประเภท', p.empType], ['วันเริ่มงาน', p.startDate ? thDay(p.startDate) : ''], ['อายุงาน', age(p.startDate)], ['สัญชาติ', p.nationality]]
-        .filter(function (k) { return k[1]; }).map(function (k) { return '<dt>' + KI(k[0]) + '</dt><dd>' + esc(k[1]) + '</dd>'; }).join('');
-      $('meOut').innerHTML = '<div class="card"><div class="mehd"><div class="av' + (x && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.photo || '') ? ' ph"><img src="' + x.photo + '" alt="รูปของ ' + esc(e.nick || e.name || '') + '">' : '">' + esc((e.nick || e.name || '?').charAt(0))) + '</div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span></div></div>'
-        + '<div class="card"><h3>ข้อมูลพนักงาน</h3><dl class="kv">' + kv + '</dl>' + (x ? '' : '<div class="hint" style="margin-top:8px">กำลังโหลดข้อมูลเพิ่ม…</div>') + '</div>'
-        + '<div class="card"><h3>ใบหน้าที่ใช้ลงเวลา</h3><dl class="kv"><dt>' + KI('ลงทะเบียนเมื่อ') + '</dt><dd>' + esc(f.at ? thDay(f.at.slice(0, 10)) + (f.at.length > 10 ? ' ' + f.at.slice(11, 16) + ' น.' : '') : '—') + '</dd>' + (f.lineName ? '<dt>' + KI('บัญชี LINE') + '</dt><dd>' + esc(f.lineName) + '</dd>' : '') + '</dl>'
-        + '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button></div>'
-        + '<div class="hint">ข้อมูลไม่ถูกต้อง แจ้งฝ่ายบุคคลเพื่อแก้ไข</div>';
+      var thd = function (v) { return v ? thDay(v) : ''; };
+      var at = f.at ? thDay(f.at.slice(0, 10)) + (f.at.length > 10 ? ' ' + f.at.slice(11, 16) + ' น.' : '') : '';
+      var row = function (k) { if (k[1] === undefined || (k[2] && !k[1])) return ''; return '<div class="mr"><dt>' + k[0] + '</dt><dd>' + (k[1] ? esc(k[1]) : '<i class="na">ยังไม่มีข้อมูล</i>') + '</dd></div>'; };
+      // หมวดแบบตัวอย่าง (ผู้ใช้ขอ 5/12/69): ข้อมูลพื้นฐาน / การทำงาน / ช่องทางติดต่อ / ใบหน้า · แตะหัวข้อ = เปิด-ปิด
+      var SEC = [
+        ['basic', '🪪', 'ข้อมูลพื้นฐาน', [['ชื่อ - สกุล', e.name], ['ชื่ออีกภาษา', p.nameAlt, 1], ['ชื่อเล่น', e.nick], ['เพศ', p.gender], ['วันเกิด', p.birthDate === undefined ? undefined : p.birthDate ? thd(p.birthDate) + (age(p.birthDate) ? ' (อายุ ' + age(p.birthDate).replace(/ \d+ เดือน$/, '') + ')' : '') : ''], ['สัญชาติ', p.nationality], ['ศาสนา', p.religion], ['เลขบัตร / พาสปอร์ต', p.idMask], ['วุฒิการศึกษา', p.education]]],
+        ['work', '💼', 'ข้อมูลการทำงาน', [['รหัสพนักงาน', p.code], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['อาคาร', p.building], ['ประเภทการจ้าง', p.empType], ['วันเริ่มงาน', thd(p.startDate)], ['อายุงาน', age(p.startDate)]]],
+        ['contact', '📞', 'ช่องทางติดต่อ', [['เบอร์โทร', p.phone], ['ที่อยู่ปัจจุบัน', p.addrNow], ['ผู้ติดต่อฉุกเฉิน', p.emergencyName], ['เบอร์ผู้ติดต่อฉุกเฉิน', p.emergencyPhone]]],
+        ['face', '📷', 'ข้อมูลใบหน้า', [['ลงทะเบียนเมื่อ', at], ['บัญชี LINE', f.lineName]]]
+      ];
+      var open = lsGet('clk_me_open') || { basic: 1 };
+      var secs = SEC.map(function (sc) {
+        var body = !x ? '<div class="hint">กำลังโหลดข้อมูล…</div>' : (function (h) { return h ? '<dl class="mrs">' + h + '</dl>' : '<div class="mr"><i class="na">ยังไม่มีข้อมูล</i></div>'; })(sc[3].map(row).join(''))
+          + (sc[0] === 'face' ? '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>' : '');
+        return '<details class="card acc" data-sec="' + sc[0] + '"' + (open[sc[0]] ? ' open' : '') + '><summary><em class="ai" aria-hidden="true">' + sc[1] + '</em><b>' + sc[2] + '</b><i class="chev" aria-hidden="true"></i></summary><div class="accb">' + body + '</div></details>';
+      }).join('');
+      var ph = x && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.photo || '');
+      var line = function (l, v) { return v ? '<div class="ml"><span>' + l + ':</span> ' + esc(v) + '</div>' : ''; };
+      $('meOut').innerHTML = '<div class="card mecard"><div class="mel"><div class="av' + (ph ? ' ph"><img src="' + x.photo + '" alt="รูปของ ' + esc(e.nick || e.name || '') + '">' : '">' + esc((e.nick || e.name || '?').charAt(0))) + '</div>'
+        + (p.empType ? '<span class="etag">' + esc(p.empType) + '</span>' : '') + '</div>'
+        + '<div class="mer"><b>' + esc(e.name || '') + '</b>' + (e.nick ? '<div class="mn">(' + esc(e.nick) + ')</div>' : '')
+        + line('แผนก', e.group) + line('ตำแหน่ง', e.pos) + line('รหัส', p.code) + '</div></div>'
+        + secs
+        + '<div class="hint mehint">ข้อมูลไม่ถูกต้อง แจ้งฝ่ายบุคคลเพื่อแก้ไข</div>';
+      Array.prototype.forEach.call(document.querySelectorAll('#meOut details.acc'), function (d) {
+        d.addEventListener('toggle', function () { var o = lsGet('clk_me_open') || { basic: 1 }; o[d.getAttribute('data-sec')] = d.open ? 1 : 0; lsSet('clk_me_open', o); });
+      });
+      if (!$('tTest')) return;
       $('tTest').onclick = function () { testIntro(false); };
     };
     draw(c && c.id === e.id ? c.d : null);
