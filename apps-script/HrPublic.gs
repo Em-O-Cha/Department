@@ -241,6 +241,27 @@ function hrFormBalance_(dept, empId) {
     .map(function (l) { var nf = purParseFiles_(l.files).length; return { id: l.id, sig: l.type !== 'late' && l.status !== 'ไม่อนุมัติ' && nf < HR_FORM_MAX_FILES_ ? hrSign_('up|' + l.id) : '', files: nf, type: l.type, dateFrom: l.dateFrom, dateTo: l.dateTo, days: l.days, hours: hrLeaveHours_(l, st), minutes: l.type === 'late' ? '' : l.minutes, status: l.status, reason: l.reason, supervisor: l.supervisor || '', filledBy: l.filledBy || '' }; });
   return { ok: true, year: year, balance: hrBalance_(ss, e, year), recent: mine, emp: hrFormEmp_(e) };
 }
+// ไม่มีสิทธิ์ / เกินสิทธิ์ที่เหลือ → ไม่ให้ส่งใบลา (ผู้ใช้ขอ 5/12/69) · '' = ผ่าน
+// สิทธิ์ที่เหลือ = โควตาปีของวันเริ่มลา − อนุมัติแล้ว − รออนุมัติ · ไม่ได้ตั้งโควตา = ไม่จำกัด · ลาป่วยยังส่งได้เสมอ (ป่วยจริงลาได้ตามกฎหมาย จ่ายค่าจ้างตามสิทธิ์)
+var HR_QUOTA_FREE_ = { sick: 1 };
+function hrFormQuotaErr_(st, e, k, f, hours, all, today) {
+  if (HR_QUOTA_FREE_[k]) return '';
+  var yr = String(f).slice(0, 4), q = hrQuota_(st, e, k, yr, today);
+  if (q == null) return '';
+  var name = HR_LEAVE_TYPES_[k] || k;
+  if (!(q > 0)) {
+    if (k === 'vacation' || k === 'birthday') { var y1 = hrYear1_(e); return 'ยังไม่มีสิทธิ์' + name + ': ' + (y1 ? 'ต้องทำงานครบ 1 ปีก่อน (ครบ 1 ปีวันที่ ' + hrThDate_(y1) + ')' : 'ไม่มีวันเริ่มงานในทะเบียน (ติดต่อฝ่ายบุคคล)'); }
+    return 'ไม่มีสิทธิ์' + name + ' (ติดต่อฝ่ายบุคคล)';
+  }
+  var used = 0;
+  (all || []).forEach(function (l) {
+    if (l.empId !== e.id || l.type !== k || String(l.dateFrom).slice(0, 4) !== yr) return;
+    if (l.status === 'อนุมัติ' || l.status === 'รออนุมัติ') used += hrLeaveHours_(l, st);
+  });
+  var left = Math.round((q - used) * 100) / 100;
+  if (hours > left + 0.001) return left > 0 ? name + 'เกินสิทธิ์: เหลือ ' + hrFmtH_(left, st) + ' (หักใบที่รออนุมัติแล้ว) แต่ขอลา ' + hrFmtH_(hours, st) : 'ใช้สิทธิ์' + name + 'ครบแล้วในปี ' + (+yr + 543) + ' (นับรวมใบที่รออนุมัติ)';
+  return '';
+}
 // r = { empId, type, dateFrom, dateTo, half (true = ครึ่งวัน), reason }
 var HR_HOURS_PER_DAY_ = 10;   // (เดิม) ใช้ชั่วโมงทำงานของวันนั้นจากตั้งค่าแทนแล้ว — hrDayHours_
 function hrHoursTxt_(mins) { var h = Math.floor(mins / 60), m = mins % 60; return (h ? h + ' ชม.' : '') + (m ? (h ? ' ' : '') + m + ' นาที' : ''); }
@@ -288,8 +309,10 @@ function hrFormSubmit(key, r) {
     var now = purNow_(), rec = { id: purId_('LV'), empId: e.id, type: r.type, dateFrom: f, dateTo: t, days: days, minutes: mins, reason: hrText_((hrsTxt ? hrsTxt + (r.reason ? ' · ' : '') : '') + (r.reason || ''), 300),
       status: 'รออนุมัติ', approver: '', files: '[]', createdAt: now, updatedAt: now, source: 'แบบฟอร์มพนักงาน', decidedAt: '',
       supervisor: supTxt, filledBy: byTxt };
-    purWrite_(ss, 'hr_leaves', rec);
     rec.hours = hrLeaveHours_(rec, st); rec.std = st.stdHours;
+    var qe = hrFormQuotaErr_(st, e, r.type, f, rec.hours, all, today);
+    if (qe) return { ok: false, error: qe };
+    purWrite_(ss, 'hr_leaves', rec);
     purLogWrite_(ss, 'คำขอลาจากแบบฟอร์ม', 'hr_leaves', rec.id, e.fullName + ' · ' + HR_LEAVE_TYPES_[r.type] + ' ' + f + (t !== f ? '–' + t : '') + ' (' + days + ' วัน)');
     return { ok: true, id: rec.id, rec: rec, emp: e, bal: hrBalance_(ss, e, f.slice(0, 4))[r.type] };
   });
