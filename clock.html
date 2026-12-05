@@ -196,11 +196,14 @@
   #hOut .sumg .s2 { border-top-color: #f97316; } #hOut .sumg .s3 { border-top-color: #a855f7; }
   #hOut .sumg b { font-size: 26px; font-weight: 600; color: #1d4ed8; } #hOut .sumg .s2 b { color: #c2410c; } #hOut .sumg .s3 b { color: #7c3aed; }
   #hOut .sumg span { color: #334155; font-weight: 600; }
-  #hOut .sumg button.s3 { font: inherit; width: 100%; min-height: 44px; cursor: pointer; background: #fff; border: 0; border-top: 5px solid #a855f7; border-radius: 16px; padding: 10px 4px; box-shadow: 0 4px 14px rgba(15,23,42,.10); color: inherit; position: relative; }
-  #hOut .sumg button.s3 .si { display: inline-flex; }
-  #hOut .sumg button.s3 small { display: block; font-size: 11.5px; color: #7c3aed; font-weight: 600; margin-top: 2px; }
+  #hOut .sumg button { font: inherit; width: 100%; min-height: 44px; cursor: pointer; background: #fff; border: 0; border-top: 5px solid #a855f7; border-radius: 16px; padding: 10px 4px; box-shadow: 0 4px 14px rgba(15,23,42,.10); color: inherit; position: relative; }
+  #hOut .sumg button .si { display: inline-flex; }
+  #hOut .sumg button small { display: block; font-size: 11.5px; color: #7c3aed; font-weight: 600; margin-top: 2px; }
   #hOut .sumg button.s3.on { background: #f3e8ff; box-shadow: 0 0 0 2px #a855f7, 0 4px 14px rgba(124,58,237,.25); }
-  #hOut .sumg button.s3:focus-visible { outline: 2px solid #1c40a3; outline-offset: 2px; }
+  #hOut .sumg button.s2 { border-top-color: #f97316; } #hOut .sumg button.s2 small { color: #c2410c; }
+  #hOut .sumg button.s2.on { background: #ffedd5; box-shadow: 0 0 0 2px #f97316, 0 4px 14px rgba(194,65,12,.25); }
+  #hOut .hfil.late { background: #ffedd5; color: #9a3412; } #hOut .hfil.late button { border-color: #fdba74; color: #9a3412; }
+  #hOut .sumg button:focus-visible { outline: 2px solid #1c40a3; outline-offset: 2px; }
   #hOut .hfil { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #f3e8ff; color: #5b21b6; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
   #hOut .hfil button { font: inherit; font-size: 13.5px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #c4b5fd; background: #fff; color: #5b21b6; cursor: pointer; }
   .si { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; align-items: center; justify-content: center; font-style: normal; font-size: 15px; background: #f1f5f9; margin-bottom: 2px; }
@@ -654,9 +657,9 @@
     var draw = function (x) {
       if (S.view !== 'hist' || !$('hOut') || S.hYm !== ym) return;
       var days = (x.days || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
-      var work = 0, late = 0, lateM = 0, miss = 0, only = !!S.hMiss;
+      var work = 0, late = 0, lateM = 0, miss = 0, f = S.hF || '';
       days.forEach(function (r) { if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.noScan) miss++; });
-      var rows = days.filter(function (r) { return !only || r.noScan; }).map(function (r) {
+      var rows = days.filter(function (r) { return f === 'miss' ? r.noScan : f === 'late' ? r.late > 0 : true; }).map(function (r) {
         var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
         var tag = [];
         if (r.late > 0) tag.push('<span class="pill r">⏰ สาย ' + r.late + ' นาที</span>');
@@ -668,12 +671,13 @@
         var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
         return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
       }).join('');
-      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div class="s2"><em class="si" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><button type="button" class="s3' + (only ? ' on' : '') + '" id="hMiss" aria-pressed="' + only + '"><em class="si" aria-hidden="true">⚠️</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span><small>' + (only ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button></div></div>'
-        + '<div class="card">' + (only ? '<div class="hfil"><span>⚠️ แสดงเฉพาะวันที่ไม่ลงเวลา (' + miss + ' วัน)</span><button type="button" id="hAll">แสดงทุกวัน</button></div>' : '')
-        + (rows || '<div class="empty">' + (only ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา 🎉' : 'ยังไม่มีการลงเวลาในเดือนนี้') + '</div>') + '</div>';
-      var tog = function (v) { S.hMiss = v; draw(x); var c2 = $('hOut') && $('hOut').querySelector('.card + .card'); if (c2 && v) c2.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-      $('hMiss').onclick = function () { tog(!S.hMiss); };
-      if ($('hAll')) $('hAll').onclick = function () { tog(false); };
+      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><button type="button" class="s2' + (f === 'late' ? ' on' : '') + '" id="hLate" aria-pressed="' + (f === 'late') + '"><em class="si" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span><small>' + (f === 'late' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button><button type="button" class="s3' + (f === 'miss' ? ' on' : '') + '" id="hMiss" aria-pressed="' + (f === 'miss') + '"><em class="si" aria-hidden="true">⚠️</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span><small>' + (f === 'miss' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button></div></div>'
+        + '<div class="card">' + (f ? '<div class="hfil' + (f === 'late' ? ' late' : '') + '"><span>' + (f === 'late' ? '⏰ แสดงเฉพาะวันที่มาสาย (' + late + ' วัน)' : '⚠️ แสดงเฉพาะวันที่ไม่ลงเวลา (' + miss + ' วัน)') + '</span><button type="button" id="hAll">แสดงทุกวัน</button></div>' : '')
+        + (rows || '<div class="empty">' + (f === 'miss' ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา 🎉' : f === 'late' ? 'เดือนนี้ไม่มีวันที่มาสาย 🎉' : 'ยังไม่มีการลงเวลาในเดือนนี้') + '</div>') + '</div>';
+      var tog = function (v) { S.hF = v; draw(x); var c2 = $('hOut') && $('hOut').querySelector('.card + .card'); if (c2 && v) c2.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      $('hMiss').onclick = function () { tog(f === 'miss' ? '' : 'miss'); };
+      $('hLate').onclick = function () { tog(f === 'late' ? '' : 'late'); };
+      if ($('hAll')) $('hAll').onclick = function () { tog(''); };
     };
     if (c) draw(c);
     var load = function () {
