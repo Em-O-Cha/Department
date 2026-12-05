@@ -264,6 +264,14 @@
   .rvbtn .rvok { background: linear-gradient(135deg, #15803d, #16a34a) !important; color: #fff; box-shadow: 0 6px 16px rgba(22,163,74,.35); } .rvbox h2.rvh { margin: -18px -16px 12px; padding: 16px; border-radius: 20px 20px 0 0; background: linear-gradient(135deg, #15803d, #16a34a); color: #fff; font-size: 22px; line-height: 30px; box-shadow: inset 0 -4px 0 #fde047; } .rvbox h2.rvh::before { display: none; } .rvbox h2.rvh .fi { color: #fff; width: 28px; height: 28px; background: rgba(255,255,255,.22); border-radius: 50%; padding: 4px; box-sizing: content-box; }   /* หัวข้อ "ตรวจสอบก่อนส่ง" แถบสีเขียวเด่น (ผู้ใช้ขอ 5/12/69) */
   @media (min-width: 600px) { .rvbox h2.rvh { border-radius: 20px 20px 0 0; } }
   .rvbtn .rvok:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }   /* ปุ่มยืนยันส่ง = สีเขียว (ผู้ใช้ขอ 5/12/69) */
+  /* ภาพเคลื่อนไหว (ผู้ใช้ขอ 5/12/69): แถบขั้นตอนเลื่อนเต็ม · ไอคอนประเภทการลาเด้งตอนเลือก */
+  .sbar i.an { transform-origin: left center; animation: sbFill .5s cubic-bezier(.3,.9,.4,1) both; }
+  @keyframes sbFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .types button.pop i { animation: icPop .45s cubic-bezier(.3,1.6,.5,1); }
+  .types button.pop::before { animation: ckIn .35s .1s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes icPop { 0% { transform: scale(1); } 35% { transform: scale(1.28) rotate(-8deg); } 65% { transform: scale(.92) rotate(4deg); } 100% { transform: scale(1); } }
+  @keyframes ckIn { from { transform: scale(0); } to { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .sbar i.an, .types button.pop i, .types button.pop::before { animation: none; } }
 </style>
 </head>
 <body>
@@ -473,7 +481,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     // หน้าละขั้น (ผู้ใช้ขอ 5/12/69): แสดงการ์ดเดียวต่อหน้า · ปุ่ม กลับ / ต่อไป · ขั้นสุดท้ายสรุปทั้งหมด (แก้ไข = เปิดขั้นนั้น)
     var open = F.type ? Math.min(4, Math.max(1, F.cur || 1)) : 1;
     var sh = function (n) { return '<h2 class="sh" id="st' + n + '"><span class="sn" aria-hidden="true">' + n + '</span><span><span class="sstep">' + t('stepOf') + ' ' + n + ' / 4</span>' + t('s' + n) + '</span></h2>'; };
-    var bar = '<div class="sbar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + open + '" aria-label="' + esc(t('stepOf') + ' ' + open + ' / 4') + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n < open ? 'ok' : n === open ? 'cur' : '') + '"></i>'; }).join('') + '</div>';
+    var bar = '<div class="sbar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + open + '" aria-label="' + esc(t('stepOf') + ' ' + open + ' / 4') + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n < open ? 'ok' : n === open ? 'cur' + (fresh ? ' an' : '') : '') + '"></i>'; }).join('') + '</div>';
     var card = function (n, body) { return '<div class="card' + (fresh === n ? ' stin' : '') + '">' + bar + sh(n) + body + '</div>'; };
     var nav = function (n, main) { return '<div class="snav">' + (n > 1 ? '<button type="button" class="sback" id="bk' + n + '">' + ic('back') + t('back') + '</button>' : '') + main + '</div>'; };
     var nxt = function (n, dis) { return '<button type="button" class="send nx' + (dis ? ' dis' : '') + '" id="nx' + n + '"' + (dis ? ' aria-disabled="true"' : '') + '>' + t('next') + ic('next') + '</button>'; };
@@ -515,7 +523,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       F.type = b.getAttribute('data-type');
       // เลือกลาวันเกิด → ถ้าวันที่ยังไม่อยู่ในเดือนเกิด ย้ายไปวันนี้ (ถ้าเป็นเดือนเกิด) หรือวันที่ 1 ของเดือนเกิดปีนี้
       if (F.type === 'birthday' && e.bm) { var mm = ('0' + e.bm).slice(-2), td = S.data.today; if ((F.from || '').slice(5, 7) !== mm) { F.from = F.to = td.slice(5, 7) === mm ? td : td.slice(0, 5) + mm + '-01'; } }
-      formView(); }); });
+      formView(); var nb = document.querySelector('[data-type="' + F.type + '"]'); if (nb) nb.classList.add('pop'); }); });
     // แถวที่ย่อไว้ / ปุ่มแก้ไขในสรุป → เปิดขั้นนั้น
     Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (b) { b.addEventListener('click', function () { go(+b.getAttribute('data-open')); }); });
     for (var bn = 2; bn <= 4; bn++) on('bk' + bn, 'click', (function (n) { return function () { go(n - 1); }; })(bn));
