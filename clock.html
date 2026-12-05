@@ -458,7 +458,7 @@
   function ringSub() {
     var d = S.d, day = d.day || {}, st = stageOf(), now = ($('clk') && $('clk').textContent) || d.now;
     if (day.unknown) return ['', ''];
-    if (!day.work) return ['🌴 วันหยุด · ลงเวลาได้ ไม่นับสาย', 'off'];
+    if (!day.work) return ['🌴 วันหยุด', 'off'];
     if (st === 'done') return ['✓ ลงเวลาครบแล้ววันนี้', ''];
     if (st === 'in') return [(now > day.inT ? 'เลยเวลาเข้างาน ' : 'เวลาเข้างาน ') + day.inT + ' น.', ''];
     return [(now >= day.outT ? 'ถึงเวลาเลิกงาน ' : 'เวลาเลิกงาน ') + day.outT + ' น.', ''];
