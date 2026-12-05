@@ -228,7 +228,7 @@
   .msg { padding: 40px 16px; font-size: 16px; } .hint { font-size: 14px; line-height: 22px; }
   @media (prefers-reduced-motion: reduce) { .card.stin, .need { animation: none; } }
   /* แบบกะทัดรัด (ผู้ใช้ขอ 5/12/69): ขั้นที่ทำแล้ว = แถวเดียวแตะแก้ได้ · แถบความคืบหน้า 4 ช่อง · ขั้นสุดท้ายสรุปทั้งหมด */
-  .sbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px; } .sbar i { height: 6px; border-radius: var(--r-full); background: #e2e8f0; } .sbar i.ok { background: #16a34a; } .sbar i.cur { background: linear-gradient(90deg, #1f2c8f, #2f42c4); }
+  .sbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 16px; } .sbar i { height: 6px; border-radius: var(--r-full); background: #e2e8f0; } .sbar i.ok { background: #16a34a; } .sbar i.cur { background: linear-gradient(90deg, #1f2c8f, #2f42c4); }
   .card.mecm { padding: 12px 16px; } .mecm .me .ph { width: 44px; height: 54px; font-size: 18px; border-radius: var(--r-md); } .mecm .me { gap: 12px; } .mecm .me > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; flex: 1; min-width: 0; } .mecm .me > div > b { grid-column: 1; } .mecm .me > div > small { grid-column: 1; } .mecm .me > div > .link { grid-column: 2; grid-row: 1 / span 2; }
   .mecm .me b { font-size: 16px; line-height: 24px; } .mecm .me small { font-size: 12px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mecm .link { margin-top: 0; min-height: 36px; padding: 0 12px; font-size: 12px; }
   .srow { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 0 0 8px; padding: 8px 12px; background: #fff; border: 0; border-radius: var(--r-lg); box-shadow: var(--sh-sm); text-align: left; color: var(--ink); cursor: pointer; }
@@ -452,16 +452,16 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     // หน้าละขั้น (ผู้ใช้ขอ 5/12/69): แสดงการ์ดเดียวต่อหน้า · ปุ่ม กลับ / ต่อไป · ขั้นสุดท้ายสรุปทั้งหมด (แก้ไข = เปิดขั้นนั้น)
     var open = F.type ? Math.min(4, Math.max(1, F.cur || 1)) : 1;
     var sh = function (n) { return '<h2 class="sh" id="st' + n + '"><span class="sn" aria-hidden="true">' + n + '</span><span><span class="sstep">' + t('stepOf') + ' ' + n + ' / 4</span>' + t('s' + n) + '</span></h2>'; };
-    var card = function (n, body) { return '<div class="card' + (fresh === n ? ' stin' : '') + '">' + sh(n) + body + '</div>'; };
+    var bar = '<div class="sbar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + open + '" aria-label="' + esc(t('stepOf') + ' ' + open + ' / 4') + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n < open ? 'ok' : n === open ? 'cur' : '') + '"></i>'; }).join('') + '</div>';
+    var card = function (n, body) { return '<div class="card' + (fresh === n ? ' stin' : '') + '">' + bar + sh(n) + body + '</div>'; };
     var nav = function (n, main) { return '<div class="snav">' + (n > 1 ? '<button type="button" class="sback" id="bk' + n + '">' + ic('back') + t('back') + '</button>' : '') + main + '</div>'; };
     var nxt = function (n, dis) { return '<button type="button" class="send nx' + (dis ? ' dis' : '') + '" id="nx' + n + '"' + (dis ? ' aria-disabled="true"' : '') + '>' + t('next') + ic('next') + '</button>'; };
-    var bar = '<div class="sbar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + open + '" aria-label="' + esc(t('stepOf') + ' ' + open + ' / 4') + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n < open ? 'ok' : n === open ? 'cur' : '') + '"></i>'; }).join('') + '</div>';
     var dtxt = F.from ? dmy(F.from) + (F.to && F.to !== F.from ? ' – ' + dmy(F.to) : '') + (F.mode === 'hours' ? (hm ? ' · ' + r2(hm / 60) + ' ' + t('hrs') : '') : F.mode === 'half' ? ' · ' + t('mHalf') : ri.n ? ' · ' + ri.n + ' ' + t('days') : '') : '';
     var supX = sups.filter(function (x) { return x.id === F.sup; })[0];
     var byTxt = F.by === 'self' ? t('bySelf') + ' · ' + (e.nick || e.name) : F.by === 'sup' && supX ? t('bySup') + ' · ' + (supX.nick || supX.name) : '';
     var mini = open > 1;
     var html = '<div class="card' + (mini ? ' mecm' : '') + '"><div class="me">' + ph(e) + '<div><b>' + esc(e.name) + '</b><small>' + esc([e.nick, e.position].filter(String).join(' · ')) + '</small><button class="link" id="notMe">' + t('notMe') + '</button></div></div>'
-      + (mini ? '' : balHtml()) + bar + '</div>';
+      + (mini ? '' : balHtml()) + '</div>';
     if (open === 1) html += card(1, '<div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { var qn = qErr(k, '', 0), b = qn && S.bal.balance[k]; return '<button data-type="' + k + '" class="' + (F.type === k ? 'on' : '') + (qn ? ' no' : '') + '" aria-pressed="' + (F.type === k) + '"' + (qn ? ' title="' + esc(qn) + '"' : '') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + (qn ? '<small class="qn">' + ic('ban', 's16') + ' ' + (b && b.quota > 0 ? t('usedUp') : t('noQ')) + '</small>' : '') + '</button>'; }).join('') + '</div>' + nav(1, nxt(1, !F.type)));
     if (open === 2) html += card(2,
       // ลาแบบ (ผู้ใช้ขอ 4/12/69): ตัวเลือกแบบเรดิโอ อยู่บนวันที่ · ครึ่งวัน / เป็นชั่วโมง = วันเดียว (ซ่อนช่อง "ถึงวันที่")
