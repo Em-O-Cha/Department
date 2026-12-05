@@ -1,7 +1,7 @@
 // หน้าลงเวลา (clock.html) เมนูของพนักงานเอง (ผู้ใช้ขอ 3/12/69): ประวัติการลงเวลารายเดือน + ประวัติของฉัน
 // ยืนยันตัวตนด้วย LINE ID token เหมือน hrClockMyPhoto · เห็นเฉพาะข้อมูลของตัวเอง · อ่านจากฐานข้อมูลสำเนาของฝ่ายบุคคล
 
-// ym = 'yyyy-MM' (ย้อนหลังได้ไม่เกิน 12 เดือน) → days: [{ date, in, out, late, early, holiday, absent, leave }]
+// ym = 'yyyy-MM' (ย้อนหลังได้ไม่เกิน 12 เดือน) → days: [{ date, in, out, late, early, holiday, absent, leave, noScan }]
 function hrClockMyTime(idToken, ym) {
   try {
     ym = String(ym || '');
@@ -10,11 +10,14 @@ function hrClockMyTime(idToken, ym) {
     if (ym > today.slice(0, 7) || ym < lim) return { ok: false, error: 'ดูย้อนหลังได้ไม่เกิน 12 เดือน' };
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
-    var rb = b.rb(), fingers = {}, byDate = {};
+    var rb = b.rb(), fingers = {}, byDate = {}, worked = {}, first = purDate_(String(me.enrolledAt || '').slice(0, 10));
     (me.fingers || []).forEach(function (m) { fingers[m] = 1; });
     purRead_(rb, 'hr_time').forEach(function (r) {
-      if (String(r.date).slice(0, 7) !== ym) return;
-      if (r.empId !== me.empId && !fingers[r.machineId]) return;
+      var d = String(r.date).slice(0, 10), mine = r.empId === me.empId || !!fingers[r.machineId];
+      if (mine && d && (!first || d < first)) first = d;   // เริ่มนับ "ไม่ลงเวลา" ตั้งแต่วันแรกที่มีข้อมูลลงเวลาของคนนี้
+      if (d.slice(0, 7) !== ym) return;
+      if (r.dayStatus !== 'วันหยุด' && (hrtTime_(r.timeIn) || hrtTime_(r.timeOut))) worked[d] = 1;   // วันที่บริษัทมีคนลงเวลา = วันทำงาน
+      if (!mine) return;
       (byDate[r.date] = byDate[r.date] || []).push(hrtOut_(r));
     });
     // ใบลา / ขาดงานที่อนุมัติแล้ว (ไม่นับมาสาย — มาสายดูจากเวลาเข้า)
@@ -39,8 +42,16 @@ function hrClockMyTime(idToken, ym) {
         if (m.kind === 'absent') o.absent = true; else if (m.kind && m.kind !== 'ok') o.leave = HRT_KINDS_[m.kind] || '';
       }
       (lv[d] || []).forEach(function (t) { if (t === 'absent') o.absent = true; else if (!o.leave) o.leave = HR_LEAVE_TYPES_[t] || 'ลา'; });
+      if (!o.in && !o.out && !o.holiday && !o.absent && !o.leave && d < today) o.noScan = true;
       return o;
     });
+    // ไม่ลงเวลา (ผู้ใช้ขอ 5/12/69): วันทำงาน (ชั่วโมงของวันนั้น > 0 และมีคนในบริษัทลงเวลา) ก่อนวันนี้ ที่ไม่มีเวลาเข้า-ออก / ใบลา / ขาดงาน
+    var hrs = hrDayHours_(hrSettings_(rb));
+    if (first) for (var d = ym + '-01', n = 0; d.slice(0, 7) === ym && d < today && n < 31; d = hrAddDays_(d, 1), n++) {
+      if (dates[d] || d < first || !worked[d] || !(hrs[new Date(d + 'T12:00:00Z').getUTCDay()] > 0)) continue;
+      days.push({ date: d, in: '', out: '', late: 0, early: 0, noScan: true });
+    }
+    days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     return { ok: true, ym: ym, days: days };
   } catch (e) { var msg = String(e.message || e); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดประวัติไม่ได้ — ลองใหม่อีกครั้ง' }; }
 }

@@ -619,8 +619,7 @@
         return '<div class="row">' + dBox(l.dateFrom) + '<div class="rm"><b>' + esc(LTN[l.type] || l.type) + '</b> · ' + esc(len) + (l.dateTo && l.dateTo !== l.dateFrom ? '<div class="ls" style="font-size:13px;color:#64748b">ถึง ' + esc(thDay(l.dateTo)) + '</div>' : '') + '<div class="st">' + stPill(l.status) + '</div></div></div>';
       }).join('');
       $('svb').innerHTML = btn + '<div class="lvg">' + cards + '</div>'
-        + '<div class="card lvrec"><h3>คำขอลาล่าสุดของฉัน</h3>' + (rec || '<div class="empty">ยังไม่มีคำขอลา</div>') + '</div>'
-        + '<div class="hint">ข้อมูลไม่ตรง แจ้งฝ่ายบุคคล</div>';
+        + '<div class="card lvrec"><h3>คำขอลาล่าสุดของฉัน</h3>' + (rec || '<div class="empty">ยังไม่มีคำขอลา</div>') + '</div>';
     };
     if (c && c.emp === S.d.emp.id && c.d) draw(c.d);
     var load = function () {
@@ -648,9 +647,9 @@
     var draw = function (x) {
       if (S.view !== 'hist' || !$('hOut') || S.hYm !== ym) return;
       var days = (x.days || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
-      var work = 0, late = 0, lateM = 0, early = 0;
+      var work = 0, late = 0, lateM = 0, miss = 0;
       var rows = days.map(function (r) {
-        if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.early > 0) early++;
+        if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.noScan) miss++;
         var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
         var tag = [];
         if (r.late > 0) tag.push('<span class="pill r">⏰ สาย ' + r.late + ' นาที</span>');
@@ -659,10 +658,11 @@
         if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
         if (r.in && !r.out && r.date !== S.d.today) tag.push('<span class="pill n">⚠ ไม่ได้สแกนออก</span>');
         if (r.holiday && !r.in) tag.push('<span class="pill n">🌴 วันหยุด</span>');
+        if (r.noScan) tag.push('<span class="pill r">⚠ ไม่ลงเวลา</span>');
         var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
         return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
       }).join('');
-      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div class="s2"><em class="si" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><div class="s3"><em class="si" aria-hidden="true">↩️</em><b>' + early + '</b><span>ออกก่อน (ครั้ง)</span></div></div></div>'
+      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><div class="s2"><em class="si" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span></div><div class="s3"><em class="si" aria-hidden="true">⚠️</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span></div></div></div>'
         + '<div class="card">' + (rows || '<div class="empty">ยังไม่มีการลงเวลาในเดือนนี้</div>') + '</div>';
     };
     if (c) draw(c);
