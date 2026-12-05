@@ -135,8 +135,25 @@
   }
   // ลาพักร้อนรายคน (ผู้ใช้ขอ 20/11/69): วันในทะเบียน × ชม. จ.–พฤ. · ไม่ได้ใส่ = ค่าเริ่มต้นในหน้าตั้งค่า (วัน)
   function vacDaysOf(e) { return e && e.vacDays !== '' && e.vacDays != null && isFinite(Number(e.vacDays)) ? Number(e.vacDays) : null; }
-  function quotaOf(e, k, year) {   // null = ไม่จำกัด/ไม่ได้ตั้ง · พักร้อน: ต้องทำงานครบ 1 ปี (ถ้ารู้วันเริ่มงาน)
-    var q = k === 'vacation' && vacDaysOf(e) != null ? r2(vacDaysOf(e) * stdH()) : (H.data.settings.quotaMap || {})[k];
+  // สิทธิ์พักร้อนของปี (ผู้ใช้ขอ 4/12/69): ครบ 1 ปีได้สิทธิ์ตั้งต้น · ปีถัดไป + vacStep วัน/ปี · ไม่เกิน vacMaxDays · ใช้ไม่หมดตัดทิ้งทุกปี (เหมือน hrVacDays_ ใน HrPublic.gs)
+  function vacYearDays(e, year) {
+    var s = H.data.settings, qd = s.quotaDays || {}, d = vacDaysOf(e);
+    if (d == null) d = qd.vacation === '' || qd.vacation == null ? null : Number(qd.vacation) || 0;
+    if (d == null) return null;
+    var sy = e && /^\d{4}-/.test(String(e.startDate || '')) ? +String(e.startDate).slice(0, 4) : 0, y = +year || 0;
+    var step = s.vacStep === '' || s.vacStep == null ? 1 : Number(s.vacStep) || 0, add = sy && y ? Math.max(0, y - sy - 1) * step : 0;
+    var mx = s.vacMaxDays === '' || s.vacMaxDays == null ? 0 : Number(s.vacMaxDays) || 0, tot = d + add;
+    return mx && tot > mx ? Math.max(d, mx) : tot;
+  }
+  function vacNote(e, year) {   // "6 วัน + อายุงาน 3 วัน = 9 วัน"
+    var b = vacDaysOf(e); if (b == null) { var qd = H.data.settings.quotaDays || {}; b = qd.vacation === '' || qd.vacation == null ? null : Number(qd.vacation) || 0; }
+    var t = vacYearDays(e, year); if (t == null) return 'ไม่จำกัด';
+    if (quotaOf(e, 'vacation', year) === 0 && e.startDate) return 'ยังทำงานไม่ครบ 1 ปี';
+    return t > b ? b + ' + อายุงาน ' + r2(t - b) + ' = ' + r2(t) + ' วัน' : r2(t) + ' วัน';
+  }
+  function quotaOf(e, k, year) {   // null = ไม่จำกัด/ไม่ได้ตั้ง · พักร้อน: ต้องทำงานครบ 1 ปี (ถ้ารู้วันเริ่มงาน) + เพิ่มตามอายุงาน
+    var vy = k === 'vacation' ? vacYearDays(e, year) : null;
+    var q = k === 'vacation' ? (vy == null ? null : r2(vy * stdH())) : (H.data.settings.quotaMap || {})[k];
     if (q == null || q === '' || QK.indexOf(k) < 0) return null;
     q = Number(q) || 0;
     if (k === 'vacation' && e && e.startDate) { var ref = year + '-12-31' < H.data.today ? year + '-12-31' : H.data.today; if (days(e.startDate, ref) < 365) return 0; }
@@ -701,7 +718,7 @@
         + ['sick', 'personal', 'vacation'].concat(['maternity', 'paternity'].filter(function (k) { return used[k] || (k === 'maternity' ? e.gender !== 'ชาย' : e.gender !== 'หญิง') && e.gender; })).concat(['absent', 'late']).map(function (k) {
           var u = used[k] || 0, qq = quotaOf(e, k, y);
           return '<div><span>' + LT[k] + '</span><b class="' + (qq != null && u > qq ? 'neg' : '') + '">' + r2(u) + (qq != null ? '/' + r2(qq) : '') + '</b><small>' + (k === 'late' ? 'ครั้ง' : 'ชม.') + '</small>'
-            + (qq != null ? '<em class="' + (qq - u < 0 ? 'neg' : '') + '">' + (qq - u < 0 ? 'เกิน ' + fh(u - qq) : 'เหลือ ' + fh(qq - u)) + '</em>' : '') + (k === 'vacation' && qq === 0 && e.startDate ? '<em>ยังไม่ครบ 1 ปี</em>' : '') + '</div>';
+            + (qq != null ? '<em class="' + (qq - u < 0 ? 'neg' : '') + '">' + (qq - u < 0 ? 'เกิน ' + fh(u - qq) : 'เหลือ ' + fh(qq - u)) + '</em>' : '') + (k === 'vacation' && qq === 0 && e.startDate ? '<em>ยังไม่ครบ 1 ปี</em>' : '') + (k === 'vacation' && qq ? '<small class="hvacn" title="ใช้ไม่หมดตัดทิ้งสิ้นปี">' + vacNote(e, y) + '</small>' : '') + '</div>';
         }).join('') + '</div>'
         + lv.slice(0, 12).map(function (l) { return '<div class="li click" data-lv="' + l.id + '"><span>' + LT[l.type] + (l.reason ? ' · ' + esc(l.reason) : '') + '</span><b>' + lvLen(l) + '</b><small>' + dd(l.dateFrom) + (l.dateTo && l.dateTo !== l.dateFrom ? ' – ' + dd(l.dateTo) : '') + '</small>' + stTag(l) + '</div>'; }).join('') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('idcard', 18) + ' เอกสาร <button class="btn btn-sm btn-line" style="margin-left:auto" data-new="doc">' + icon('plus', 14) + ' เพิ่มเอกสาร</button></h4>'
@@ -749,7 +766,7 @@
         + S('mGroup', 'แผนก', opts(uniq(list(s.groups).concat([e.group])), '— ไม่ระบุ —'), e.group) + S('mBld', 'อาคาร', opts(uniq(list(s.buildings).concat([e.building])), '— ไม่ระบุ —'), e.building)
         + S('mType', 'ประเภทการจ้าง', opts(uniq(['รายเดือน', 'รายวัน', 'สัญญาจ้าง', 'พาร์ทไทม์', e.empType]), '— ไม่ระบุ —'), e.empType)
         + F('mStart', 'วันเริ่มงาน', e.startDate, 'date') + F('mEnd', 'วันที่ออก (ถ้าลาออก)', e.endDate, 'date')
-        + F('mVac', 'วันลาพักร้อน (วัน/ปี) · คิดเป็น ' + stdH() + ' ชม./วัน · ว่าง = ค่าเริ่มต้น' + (s.quotaDays && s.quotaDays.vacation != null ? ' ' + s.quotaDays.vacation + ' วัน' : ''), vacDaysOf(e) == null ? '' : vacDaysOf(e), 'number', ' min="0" max="60" step="0.5"')
+        + F('mVac', 'วันลาพักร้อนตั้งต้น (วัน/ปี · ปีที่ครบ 1 ปี) · คิดเป็น ' + stdH() + ' ชม./วัน · ว่าง = ค่าเริ่มต้น' + (s.quotaDays && s.quotaDays.vacation != null ? ' ' + s.quotaDays.vacation + ' วัน' : ''), vacDaysOf(e) == null ? '' : vacDaysOf(e), 'number', ' min="0" max="60" step="0.5"')
         + S('mGender', 'เพศ', opts(['หญิง', 'ชาย'], '— ไม่ระบุ —'), e.gender) + F('mNat', 'สัญชาติ', e.nationality, 'text', ' list="hNat"') + '<datalist id="hNat"><option value="ไทย"><option value="เมียนมา"><option value="กัมพูชา"><option value="ลาว"></datalist>'
         + F('mRel', 'ศาสนา', e.religion) + F('mBirth', 'วันเกิด', e.birthDate, 'date') + F('mIdNo', 'เลขบัตรประชาชน / พาสปอร์ต', e.idNo) + F('mPhone', 'เบอร์โทร', e.phone, 'tel')
         + F('mEdu', 'วุฒิการศึกษา', e.education) + F('mEmName', 'ผู้ติดต่อฉุกเฉิน', e.emergencyName) + F('mEmPhone', 'เบอร์ผู้ติดต่อฉุกเฉิน', e.emergencyPhone, 'tel')
@@ -1205,7 +1222,7 @@
     var tr = H.data.trainings.filter(function (t) { return t.attendees.indexOf(e.id) >= 0; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
     var ds = H.data.disc.filter(function (x) { return x.empId === e.id; });
     var body = '<div class="hpr"><div>' + photo(e, 'hprimg') + '</div><table class="hkt">' + r('ชื่อ-นามสกุล', e.fullName) + r('ชื่อเล่น', e.nickname) + r('รหัสพนักงาน', e.code) + r('ตำแหน่ง', e.position) + r('แผนก / อาคาร', [e.group, e.building].filter(String).join(' / '))
-      + r('ประเภทการจ้าง', e.empType) + r('วันเริ่มงาน', e.startDate ? thDate(e.startDate) : '') + r('อายุงาน', tenure(e)) + r('สิทธิ์ลาพักร้อน', vacDaysOf(e) != null ? vacDaysOf(e) + ' วัน/ปี = ' + fh(vacDaysOf(e) * stdH()) : 'ค่าเริ่มต้น' + (H.data.settings.quotaDays && H.data.settings.quotaDays.vacation != null ? ' ' + H.data.settings.quotaDays.vacation + ' วัน/ปี' : '')) + r('สถานะ', e.status + (e.endDate ? ' ' + thDate(e.endDate) : '')) + '</table></div>'
+      + r('ประเภทการจ้าง', e.empType) + r('วันเริ่มงาน', e.startDate ? thDate(e.startDate) : '') + r('อายุงาน', tenure(e)) + r('สิทธิ์ลาพักร้อนปี ' + (+H.data.today.slice(0, 4) + 543), vacNote(e, H.data.today.slice(0, 4))) + r('สถานะ', e.status + (e.endDate ? ' ' + thDate(e.endDate) : '')) + '</table></div>'
       + '<h5 class="hh">ข้อมูลส่วนตัว</h5><table class="hkt full">' + r('เพศ', e.gender) + r('สัญชาติ / ศาสนา', [e.nationality, e.religion].filter(String).join(' / ')) + r('วันเกิด', e.birthDate ? thDate(e.birthDate) : '') + r('อายุ', ageOf(e.birthDate))
       + r('เลขบัตรประชาชน / พาสปอร์ต', e.idNo) + r('เบอร์โทร', e.phone) + r('วุฒิการศึกษา', e.education) + r('ที่อยู่ตามทะเบียนบ้าน', e.addrReg) + r('ที่อยู่ปัจจุบัน', e.addrNow)
       + r('ผู้ติดต่อฉุกเฉิน', [e.emergencyName, e.emergencyPhone].filter(String).join(' · ')) + '</table>'
@@ -1402,8 +1419,10 @@
       + '<h4>สิทธิ์ลาต่อปี (ชั่วโมง)</h4>'
       + ((s.quotaFromDays || []).length ? '<p class="hqinfo warn" style="margin:0 0 8px">' + s.quotaFromDays.map(function (k) { return LT[k]; }).join(', ') + ' ยังเป็นค่าที่แปลงจากวันเดิม × ' + stdH() + ' ชม. — ตรวจตัวเลขแล้วกด "บันทึกการตั้งค่า" เพื่อยืนยัน</p>' : '')
       + '<div class="pform">' + ['sick', 'personal', 'birthday', 'ordain'].map(function (k) { return F('q_' + k, LT[k] + ' (ชม.)' + (s.quotaDays && s.quotaDays[k] != null ? ' · เดิม ' + s.quotaDays[k] + ' วัน' : ''), qm[k] == null ? '' : r2(qm[k]), 'number', ' min="0" step="0.5"'); }).join('') + '</div>'
-      + '<h4>ลาพักร้อน (แต่ละคนไม่เท่ากัน)</h4><p class="hqinfo" style="margin:0 0 8px">ใส่จำนวนวันพักร้อนของแต่ละคนในทะเบียนพนักงาน (แก้ไขข้อมูล → "วันลาพักร้อน (วัน/ปี)") ระบบคิดเป็นชั่วโมง = วัน × ' + stdH() + ' ชม. · ช่องนี้ใช้กับคนที่ยังไม่ได้ใส่ (เว้นว่าง = ไม่จำกัด)</p><div class="pform">'
-      + F('qVacDef', 'ค่าเริ่มต้น (วัน/ปี)', s.quotaDays && s.quotaDays.vacation != null && s.quotaDays.vacation !== '' ? s.quotaDays.vacation : '', 'number', ' min="0" max="60" step="0.5"') + '</div>'
+      + '<h4>ลาพักร้อน</h4><p class="hqinfo" style="margin:0 0 8px">กติกา: ทำงานครบ 1 ปีจึงได้สิทธิ์ตั้งต้น · ปีถัดไปเพิ่มปีละตามช่อง "เพิ่มทุกปี" · ใช้ไม่หมดตัดทิ้งทุกสิ้นปี (ไม่ยกไปปีหน้า) · คิดเป็นชั่วโมง = วัน × ' + stdH() + ' ชม.<br>ตัวอย่าง: เริ่มงาน มี.ค. 67 → ปี 68 ได้ 6 วัน (นับตั้งแต่ครบ 1 ปี) · ปี 69 ได้ 7 วัน · ปี 70 ได้ 8 วัน<br>สิทธิ์ตั้งต้นรายคนใส่ในทะเบียนพนักงานได้ (ว่าง = ใช้ค่าเริ่มต้นด้านล่าง)</p><div class="pform">'
+      + F('qVacDef', 'สิทธิ์ตั้งต้น เมื่อครบ 1 ปี (วัน/ปี · ว่าง = ไม่จำกัด)', s.quotaDays && s.quotaDays.vacation != null && s.quotaDays.vacation !== '' ? s.quotaDays.vacation : '', 'number', ' min="0" max="60" step="0.5"')
+      + F('sVacStep', 'เพิ่มทุกปี (วัน)', s.vacStep == null || s.vacStep === '' ? 1 : s.vacStep, 'number', ' min="0" max="10" step="0.5"')
+      + F('sVacMax', 'สูงสุดไม่เกิน (วัน/ปี · ว่าง = ไม่จำกัด)', s.vacMaxDays || '', 'number', ' min="1" max="365" step="0.5"') + '</div>'
       + '<h4>ลาคลอด / ลาดูแลบุตร (ชั่วโมง · นับทุกวันรวมวันหยุด 1 วัน = ' + stdH() + ' ชม.)</h4><div class="pform">'
       + F('q_maternity', 'ลาคลอด (ชม.) · ' + r2((qm.maternity || 0) / stdH()) + ' วัน', qm.maternity == null ? '' : r2(qm.maternity), 'number', ' min="0" step="0.5"')
       + F('sMatPaidH', 'ลาคลอด จ่ายค่าจ้าง (ชม.) · ' + r2((s.maternityPaidH || 0) / stdH()) + ' วัน', s.maternityPaidH == null ? '' : r2(s.maternityPaidH), 'number', ' min="0" step="0.5"')
@@ -1420,7 +1439,7 @@
       var qq = {}; ['sick', 'personal', 'birthday', 'ordain', 'maternity', 'paternity'].forEach(function (k) { if (v('q_' + k) !== '') qq[k] = Number(v('q_' + k)); });
       var qd = Object.assign({}, s.quotaDays || {}); if (v('qVacDef') === '') delete qd.vacation; else qd.vacation = Number(v('qVacDef'));
       var b = $('sSave'); b.disabled = true;
-      call('hrSaveSettings', state.token, { quotaHours: JSON.stringify(qq), quotas: JSON.stringify(qd), maternityPaidHours: v('sMatPaidH'), hoursMonThu: v('sHMT'), hoursFri: v('sHF'), hoursSat: v('sHS'), workDays: Number(v('sHS')) > 0 ? 'จ-ส' : 'จ-ศ', groups: v('sGroups'), buildings: v('sBld'), alertDays: v('sAlert'), fmRegister: v('sFmR'), fmProfile: v('sFmP'), fmLeave: v('sFmL'), fmCard: v('sFmC') })
+      call('hrSaveSettings', state.token, { quotaHours: JSON.stringify(qq), quotas: JSON.stringify(qd), maternityPaidHours: v('sMatPaidH'), hoursMonThu: v('sHMT'), hoursFri: v('sHF'), hoursSat: v('sHS'), vacStep: v('sVacStep'), vacMaxDays: v('sVacMax'), workDays: Number(v('sHS')) > 0 ? 'จ-ส' : 'จ-ศ', groups: v('sGroups'), buildings: v('sBld'), alertDays: v('sAlert'), fmRegister: v('sFmR'), fmProfile: v('sFmP'), fmLeave: v('sFmL'), fmCard: v('sFmC') })
         .then(function (r) { b.disabled = false; if (!r.ok) return toast(r.error); H.data.settings = r.settings; toast('บันทึกการตั้งค่าแล้ว'); }).catch(onServerError);
     });
   }
@@ -1746,7 +1765,7 @@
     '.hinfo{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px}.hinfo b{font-size:14.5px}.hinfo span{color:#334155}.hinfo small{font-size:12px}.hinfo small.htenure{color:#15803d;font-weight:600}',
     '.hprof{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px}.hprof-ph{display:flex;flex-direction:column;gap:6px;align-items:center}.hbig{width:150px;height:188px;object-fit:cover;border-radius:14px;background:#e2e8f0;display:inline-grid;place-items:center;font-size:48px;font-weight:700;color:#64748b}',
     '.hkvs{flex:1;min-width:260px;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}.hkv{display:flex;flex-direction:column;font-size:14px;border-bottom:1px dashed var(--line);padding-bottom:4px}.hkv span{font-size:12px;color:var(--muted)}',
-    '.hquota{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}.hquota div{background:#f8fafc;border-radius:10px;padding:6px;text-align:center}.hquota span{display:block;font-size:11.5px;color:var(--muted)}.hquota b{font-size:18px}.hquota small{font-size:11px;color:var(--muted);margin-left:2px}.hquota em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:#15803d}.hquota em.neg{color:#dc2626}.hqinfo{margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border-left:4px solid #94a3b8;font-size:13.5px}.hqinfo:empty{display:none}.hqinfo.ok{background:#f0fdf4;border-color:#16a34a}.hqinfo.warn{background:#fffbeb;border-color:#d97706}.hqinfo.bad{background:#fef2f2;border-color:#dc2626}.hqrow{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}.hqrow b{font-size:16px}.hbal td small{display:block;font-size:11px;color:var(--muted)}.hbal tr{cursor:pointer}.hbal tr:hover td{background:#f8fafc}',
+    '.hquota{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}.hquota div{background:#f8fafc;border-radius:10px;padding:6px;text-align:center}.hquota span{display:block;font-size:11.5px;color:var(--muted)}.hquota b{font-size:18px}.hquota small{font-size:11px;color:var(--muted);margin-left:2px}.hquota em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:#15803d}.hquota em.neg{color:#dc2626}.hquota small.hvacn{display:block;margin:3px 0 0;line-height:1.35;font-size:11.5px;color:#334155}.hqinfo{margin:4px 0 10px;padding:10px 12px;border-radius:10px;background:#f8fafc;border-left:4px solid #94a3b8;font-size:13.5px}.hqinfo:empty{display:none}.hqinfo.ok{background:#f0fdf4;border-color:#16a34a}.hqinfo.warn{background:#fffbeb;border-color:#d97706}.hqinfo.bad{background:#fef2f2;border-color:#dc2626}.hqrow{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}.hqrow b{font-size:16px}.hbal td small{display:block;font-size:11px;color:var(--muted)}.hbal tr{cursor:pointer}.hbal tr:hover td{background:#f8fafc}',
     '.hfiles{display:flex;flex-direction:column;gap:4px}.hfile{display:flex;align-items:center;gap:8px;font-size:13.5px}.hfile a{display:inline-flex;gap:4px;align-items:center;color:var(--c);word-break:break-all}.hfile svg{width:14px;height:14px}',
     '.hst{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px}.hst.ok{background:#dcfce7;color:#15803d}.hst.wait{background:#ffedd5;color:#c2410c}.hst.no{background:#fee2e2;color:#b91c1c}.pprice .hst{display:block;width:max-content;margin-left:auto}',
     '.htype{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:#fef3c7;color:#b45309}.htype.sick{background:#dbeafe;color:#1d4ed8}.htype.birthday{background:#fce7f3;color:#be185d}.htype.absent{background:#fee2e2;color:#b91c1c}.htype.late{background:#f1f5f9;color:#475569}.htype.vacation{background:#dcfce7;color:#15803d}',

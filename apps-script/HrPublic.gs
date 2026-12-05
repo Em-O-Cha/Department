@@ -174,7 +174,7 @@ function hrFormPhotos_(dept) {
   return { ok: true, photos: out };
 }
 function hrQuota_(st, e, k, year, today) {
-  var q = k === 'vacation' ? hrVacQuota_(st, e) : (st.quotaMap || {})[k];
+  var q = k === 'vacation' ? hrVacQuota_(st, e, year) : (st.quotaMap || {})[k];
   if (q == null || q === '') return null;
   q = Number(q) || 0;
   var ref = year + '-12-31' < today ? year + '-12-31' : today;
@@ -202,9 +202,19 @@ function hrBdayErr_(e, f, t) {
   return '';
 }
 // ลาพักร้อนรายคน: วัน (ทะเบียน) × ชม. มาตรฐาน · ไม่ได้ใส่ = ค่าเริ่มต้น
-function hrVacQuota_(st, e) {
-  var d = e && e.vacDays !== '' && e.vacDays != null && isFinite(Number(e.vacDays)) ? Number(e.vacDays) : null;
-  return d == null ? (st.quotaMap || {}).vacation : Math.round(d * (st.stdHours || 10) * 100) / 100;
+// + อายุงาน (ผู้ใช้ขอ 4/12/69): ปีที่ครบ 1 ปี = สิทธิ์ตั้งต้น · แต่ละปีปฏิทินถัดไป + vacStep วัน (ค่าเริ่มต้น 1) · ไม่เกิน vacMaxDays (ถ้าตั้ง)
+function hrVacDays_(st, e, year) {
+  var qd = st.quotaDays || {}, d = e && e.vacDays !== '' && e.vacDays != null && isFinite(Number(e.vacDays)) ? Number(e.vacDays) : (qd.vacation === '' || qd.vacation == null ? null : Number(qd.vacation) || 0);
+  if (d == null) return null;
+  var sy = e && /^\d{4}-/.test(String(e.startDate || '')) ? Number(String(e.startDate).slice(0, 4)) : 0, y = Number(year) || 0;
+  var step = st.vacStep === '' || st.vacStep == null ? 1 : Number(st.vacStep) || 0, add = sy && y ? Math.max(0, y - sy - 1) * step : 0;
+  var mx = st.vacMaxDays === '' || st.vacMaxDays == null ? 0 : Number(st.vacMaxDays) || 0;
+  var tot = d + add; if (mx && tot > mx) tot = Math.max(d, mx);
+  return tot;
+}
+function hrVacQuota_(st, e, year) {
+  var d = hrVacDays_(st, e, year);
+  return d == null ? null : Math.round(d * (st.stdHours || 10) * 100) / 100;
 }
 function hrBalance_(ss, e, year) {
   var st = hrSettings_(ss), today = purToday_(), used = {}, pend = {};

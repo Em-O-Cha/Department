@@ -45,6 +45,8 @@ var HR_SETTINGS_DEFAULT_ = {
   hoursMonThu: '10', hoursFri: '8', hoursSat: '0',
   // สิทธิ์ลาเป็นชั่วโมง (HR ตั้งเองในหน้าตั้งค่า) — ประเภทที่ยังไม่ได้ตั้ง ใช้ quotas (วัน) × ชม. จ.–พฤ. ไปก่อน
   quotaHours: '',
+  // พักร้อนเพิ่มตามอายุงาน (ผู้ใช้ขอ 4/12/69): ครบ 1 ปีได้สิทธิ์ตั้งต้น · ปีปฏิทินถัดไปบวก vacStep วัน/ปี · vacMaxDays = เพดาน (ว่าง = ไม่จำกัด) · ใช้ไม่หมดตัดทิ้งทุกปี
+  vacStep: '1', vacMaxDays: '',
   fmRegister: '', fmProfile: '', fmLeave: '', fmCard: 'FM-HR-01-12 Rev.00 เริ่มใช้วันที่ 1/11/2025'
 };
 var HR_STATUS_ = { 'ทำงาน': 1, 'ทดลองงาน': 1, 'พักงาน': 1, 'ลาออก': 1 };
@@ -458,6 +460,8 @@ function hrSaveSettings(token, s) {
   s = s || {};
   if (s.quotaHours !== undefined && s.quotaHours !== '') { try { var qh = JSON.parse(s.quotaHours); Object.keys(qh).forEach(function (k) { if (!HR_LEAVE_TYPES_[k] || k === 'vacation' || qh[k] === '' || qh[k] === null) delete qh[k]; else qh[k] = Math.max(0, Math.round((Number(qh[k]) || 0) * 100) / 100); }); s.quotaHours = JSON.stringify(qh); } catch (e) { return { ok: false, error: 'สิทธิ์ลา (ชั่วโมง) ไม่ถูกต้อง' }; } }
   if (s.maternityPaidHours !== undefined && s.maternityPaidHours !== '') { var mp = Number(s.maternityPaidHours); s.maternityPaidHours = isFinite(mp) && mp >= 0 ? String(mp) : ''; }
+  if (s.vacStep !== undefined) { var vs = Number(s.vacStep); s.vacStep = String(isFinite(vs) && vs >= 0 && vs <= 10 ? vs : 1); }
+  if (s.vacMaxDays !== undefined && s.vacMaxDays !== '') { var vm = Number(s.vacMaxDays); s.vacMaxDays = isFinite(vm) && vm > 0 ? String(Math.min(365, vm)) : ''; }
   ['hoursMonThu', 'hoursFri', 'hoursSat'].forEach(function (k) { if (s[k] !== undefined) { var n = Number(s[k]); s[k] = String(isFinite(n) && n >= 0 && n <= 24 ? n : HR_SETTINGS_DEFAULT_[k]); } });
   if (s.quotas !== undefined) { try { var q = JSON.parse(s.quotas); Object.keys(q).forEach(function (k) { if (!HR_LEAVE_TYPES_[k]) delete q[k]; else q[k] = Math.max(0, Number(q[k]) || 0); }); s.quotas = JSON.stringify(q); } catch (e) { return { ok: false, error: 'โควตาวันลาไม่ถูกต้อง' }; } }
   return purLocked_(function () {

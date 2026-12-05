@@ -48,7 +48,7 @@ function hrLeaveYear(token, year) {
   });
   var defVac = st.quotaDays && st.quotaDays.vacation !== '' && st.quotaDays.vacation != null ? Number(st.quotaDays.vacation) || 0 : null;
   var out = people.map(function (e) {
-    var d = data[e.id], vd = e.vacDays !== '' && e.vacDays != null && isFinite(Number(e.vacDays)) ? Number(e.vacDays) : defVac;
+    var d = data[e.id], qv = hrQuota_(st, e, 'vacation', String(year), purToday_()), vd = qv == null ? null : qv / (st.stdHours || 10);   // พักร้อนตามอายุงาน (4/12/69)
     var note = Object.keys(d.other).map(function (k) { return (HR_LEAVE_TYPES_[k] || k) + ' ' + d.other[k] + ' ชม.'; }).join(', ');
     return { id: e.id, seq: e.seq, fullName: e.fullName, nickname: e.nickname, position: e.position, group: e.group, startDate: e.startDate, endDate: e.endDate, status: e.status,
       m: d.m, vacEnt: d.vacEnt != null ? d.vacEnt : (vd != null ? r2(vd * HRLS_DAY_H_) : ''), note: note };
