@@ -239,6 +239,10 @@
   .srow + .card { margin-top: 8px; }
   .recap { padding: 4px 12px; margin-bottom: 4px; } .recap .rrow { display: flex; align-items: flex-start; gap: 8px; padding: 10px 0; } .recap .rrow + .rrow { border-top: 1px solid #dbe2fb; margin-top: 0; }
   .recap .rv { flex: 1; min-width: 0; } .recap .redit { flex: 0 0 auto; min-height: 36px; padding: 0 12px; margin: -6px 0; border: 1px solid #c7d2fe; background: #fff; color: #1f2c8f; border-radius: var(--r-full); font-size: 12px; font-weight: 600; cursor: pointer; }
+  /* หน้าละขั้น (ผู้ใช้ขอ 5/12/69): ปุ่ม กลับ (ขอบ) + ต่อไป / ส่ง (หลัก) อยู่ท้ายการ์ด */
+  .snav { display: flex; gap: 8px; margin-top: 16px; } .snav .send { flex: 1; margin-top: 0; }
+  .sback { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 0 16px 0 12px; border: 1px solid #cbd5e1; background: #fff; color: #1f2c8f; border-radius: var(--r-md); font-family: var(--fd); font-size: 16px; font-weight: 500; cursor: pointer; }
+  .sback:active { background: #f1f5f9; }
 </style>
 </head>
 <body>
@@ -255,7 +259,7 @@
       bal: 'สิทธิ์ลาคงเหลือปีนี้', left: 'เหลือ', days: 'วัน', pending: 'รออนุมัติ', type: 'ประเภทการลา', from: 'ตั้งแต่วันที่', to: 'ถึงวันที่', half: 'ลาครึ่งวัน', mHow: 'ลาแบบ', oneDate: 'วันที่ลา', mFull: 'เต็มวัน', mHalf: 'ครึ่งวัน', mHours: 'เป็นชั่วโมง', tFrom: 'เวลาเริ่ม', tTo: 'ถึงเวลา', hrs: 'ชม.', mins: 'นาที', needTime: 'ระบุเวลาเริ่ม–สิ้นสุดให้ถูกต้อง',
       reason: 'เหตุผล', reasonPh: 'เช่น ไม่สบาย มีไข้ / ธุระที่บ้าน', file: 'รูปใบรับรองแพทย์ / เอกสาร (ถ้ามี)', cam: 'ถ่ายรูป', lib: 'เลือกรูป', send: 'ส่งคำขอลา',
       total: 'รวม', overQ: 'เกินสิทธิ์', willLeft: 'หลังอนุมัติจะเหลือ', sent: 'ส่งคำขอลาแล้ว', sentSub: 'รอฝ่ายบุคคลอนุมัติ — ดูสถานะได้ที่หน้านี้', again: 'ขอลาอีกครั้ง',
-      recent: 'คำขอล่าสุดของฉัน', att: 'แนบเอกสาร', attN: 'แนบแล้ว', attUp: 'กำลังอัปโหลด…', attOk: 'แนบเอกสารแล้ว HR จะเห็นในใบลานี้', attFail: 'แนบไม่สำเร็จ ลองใหม่อีกครั้ง', none: 'ยังไม่มี', hint: 'พิมพ์ชื่อหรือชื่อเล่นของคุณ แล้วแตะชื่อตัวเอง', notFound: 'ไม่พบชื่อ — ลองพิมพ์ใหม่ หรือเลือก "ทั้งหมด"', myReq: 'คำขอที่เพิ่งส่ง', badLink: 'ลิงก์ไม่ถูกต้อง — สแกน QR ที่ฝ่ายบุคคลติดไว้อีกครั้ง', needType: 'เลือกประเภทการลา', needDate: 'เลือกวันที่', sup: 'หัวหน้างาน', supPh: '— เลือกหัวหน้าที่กรอกให้ —', needSup: 'เลือกหัวหน้าที่กรอกใบลาให้', needReason: 'ลาอื่น ๆ ต้องใส่เหตุผลก่อนส่ง', reasonReq: 'เหตุผล (จำเป็นสำหรับลาอื่น ๆ)', by: 'ใครกรอกใบลานี้', bySelf: 'กรอกเอง', bySup: 'หัวหน้ากรอกให้', needBy: 'เลือกว่าใครกรอกใบลานี้', byName: 'ผู้กรอก', s1: 'เลือกประเภทการลา', s2: 'เลือกวันที่ลา', s3: 'ใครกรอกใบลานี้', s4: 'สรุปและส่งใบลา', edit: 'แก้ไข', okBack: 'ตกลง', s4top: 'สรุปใบลา', next: 'ถัดไป', stepOf: 'ขั้นที่', recap: 'ตรวจก่อนส่ง', noQ: 'ไม่มีสิทธิ์', usedUp: 'ใช้ครบแล้ว', need1y: 'ต้องทำงานครบ 1 ปีก่อน', y1On: 'ครบ 1 ปีวันที่', noRight: 'ไม่มีสิทธิ์ลาประเภทนี้ (ติดต่อฝ่ายบุคคล)', usedAll: 'ใช้สิทธิ์ประเภทนี้ครบแล้วในปีนี้ (นับรวมใบที่รออนุมัติ)', overNo: 'ลาเกินสิทธิ์ที่เหลือไม่ได้ — ลดจำนวนวัน / ชั่วโมง', canLeft: 'ลาได้อีก',
+      recent: 'คำขอล่าสุดของฉัน', att: 'แนบเอกสาร', attN: 'แนบแล้ว', attUp: 'กำลังอัปโหลด…', attOk: 'แนบเอกสารแล้ว HR จะเห็นในใบลานี้', attFail: 'แนบไม่สำเร็จ ลองใหม่อีกครั้ง', none: 'ยังไม่มี', hint: 'พิมพ์ชื่อหรือชื่อเล่นของคุณ แล้วแตะชื่อตัวเอง', notFound: 'ไม่พบชื่อ — ลองพิมพ์ใหม่ หรือเลือก "ทั้งหมด"', myReq: 'คำขอที่เพิ่งส่ง', badLink: 'ลิงก์ไม่ถูกต้อง — สแกน QR ที่ฝ่ายบุคคลติดไว้อีกครั้ง', needType: 'เลือกประเภทการลา', needDate: 'เลือกวันที่', sup: 'หัวหน้างาน', supPh: '— เลือกหัวหน้าที่กรอกให้ —', needSup: 'เลือกหัวหน้าที่กรอกใบลาให้', needReason: 'ลาอื่น ๆ ต้องใส่เหตุผลก่อนส่ง', reasonReq: 'เหตุผล (จำเป็นสำหรับลาอื่น ๆ)', by: 'ใครกรอกใบลานี้', bySelf: 'กรอกเอง', bySup: 'หัวหน้ากรอกให้', needBy: 'เลือกว่าใครกรอกใบลานี้', byName: 'ผู้กรอก', s1: 'เลือกประเภทการลา', s2: 'เลือกวันที่ลา', s3: 'ใครกรอกใบลานี้', s4: 'สรุปและส่งใบลา', edit: 'แก้ไข', okBack: 'ตกลง', s4top: 'สรุปใบลา', next: 'ต่อไป', back: 'กลับ', stepOf: 'ขั้นที่', recap: 'ตรวจก่อนส่ง', noQ: 'ไม่มีสิทธิ์', usedUp: 'ใช้ครบแล้ว', need1y: 'ต้องทำงานครบ 1 ปีก่อน', y1On: 'ครบ 1 ปีวันที่', noRight: 'ไม่มีสิทธิ์ลาประเภทนี้ (ติดต่อฝ่ายบุคคล)', usedAll: 'ใช้สิทธิ์ประเภทนี้ครบแล้วในปีนี้ (นับรวมใบที่รออนุมัติ)', overNo: 'ลาเกินสิทธิ์ที่เหลือไม่ได้ — ลดจำนวนวัน / ชั่วโมง', canLeft: 'ลาได้อีก',
       st: { 'รออนุมัติ': 'รออนุมัติ', 'อนุมัติ': 'อนุมัติแล้ว', 'ไม่อนุมัติ': 'ไม่อนุมัติ' },
 bdRule: 'ลาวันเกิด: ต้องทำงานครบ 1 ปีขึ้นไป และลาได้เฉพาะในเดือนเกิด', bdMonth: 'เดือนเกิดของคุณ', bdNoBd: 'ยังไม่มีวันเกิดในทะเบียน — ติดต่อฝ่ายบุคคล', bdNoStart: 'ยังไม่มีวันเริ่มงานในทะเบียน — ติดต่อฝ่ายบุคคล', bdYear: 'ยังทำงานไม่ครบ 1 ปี — ลาวันเกิดได้ตั้งแต่', bdOut: 'วันที่เลือกไม่อยู่ในเดือนเกิด — เลือกวันในเดือน', bdOk: 'ลาวันเกิดได้', mon: ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'],
       types: { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่นๆ' }, calNote: 'นับทุกวันรวมวันหยุด', paid: 'จ่ายค่าจ้าง', unpaid: 'ไม่รับค่าจ้าง' },
@@ -263,7 +267,7 @@ bdRule: 'ลาวันเกิด: ต้องทำงานครบ 1 ป
       bal: 'ယခုနှစ် ကျန်ရှိသော ခွင့်ရက်', left: 'ကျန်', days: 'ရက်', pending: 'အတည်ပြုရန် စောင့်ဆဲ', type: 'ခွင့်အမျိုးအစား', from: 'စတင်သည့်ရက်', to: 'ပြီးဆုံးသည့်ရက်', half: 'နေ့တစ်ဝက် ခွင့်', mHow: 'ခွင့်ယူပုံ', oneDate: 'ခွင့်ယူမည့်ရက်', mFull: 'တစ်နေ့လုံး', mHalf: 'နေ့တစ်ဝက်', mHours: 'နာရီဖြင့်', tFrom: 'စတင်ချိန်', tTo: 'ပြီးဆုံးချိန်', hrs: 'နာရီ', mins: 'မိနစ်', needTime: 'အချိန်ကို မှန်ကန်စွာ ရွေးပါ',
       reason: 'အကြောင်းပြချက်', reasonPh: 'ဥပမာ - နေမကောင်း၊ ဖျား', file: 'ဆရာဝန်လက်မှတ် / စာရွက်စာတမ်း ဓာတ်ပုံ (ရှိလျှင်)', cam: 'ဓာတ်ပုံရိုက်', lib: 'ဓာတ်ပုံရွေး', send: 'ခွင့်တောင်းခံချက် ပို့ရန်',
       total: 'စုစုပေါင်း', overQ: 'ခွင့်ရက်ထက် ကျော်နေသည်', willLeft: 'အတည်ပြုပြီးနောက် ကျန်မည်', sent: 'ခွင့်တောင်းခံချက် ပို့ပြီးပါပြီ', sentSub: 'HR အတည်ပြုရန် စောင့်ပါ — ဤစာမျက်နှာတွင် အခြေအနေ ကြည့်နိုင်သည်', again: 'ထပ်မံ ခွင့်တောင်းရန်',
-      recent: 'ကျွန်ုပ်၏ နောက်ဆုံး ခွင့်တောင်းခံချက်များ', att: 'စာရွက်စာတမ်း ပူးတွဲရန်', attN: 'ပူးတွဲပြီး', attUp: 'တင်နေသည်…', attOk: 'ပူးတွဲပြီးပါပြီ။ HR မှ ကြည့်နိုင်ပါသည်', attFail: 'မအောင်မြင်ပါ။ ထပ်ကြိုးစားပါ', none: 'မရှိသေးပါ', hint: 'သင့်နာမည် (သို့) အမည်ပြောင်ကို ရိုက်ပြီး သင့်နာမည်ကို နှိပ်ပါ', notFound: 'ဤနာမည် မတွေ့ပါ — ထပ်ရိုက်ကြည့်ပါ', myReq: 'ယခုပို့လိုက်သော ခွင့်တောင်းခံချက်', badLink: 'လင့်ခ် မမှန်ပါ — HR ကပ်ထားသော QR ကို ပြန်စကင်ဖတ်ပါ', needType: 'ခွင့်အမျိုးအစား ရွေးပါ', needDate: 'ရက်စွဲ ရွေးပါ', sup: 'အလုပ်ကြီးကြပ်သူ (ခေါင်းဆောင်)', supPh: '— ဖြည့်ပေးသော ခေါင်းဆောင် ရွေးပါ —', needSup: 'ဖြည့်ပေးသော ခေါင်းဆောင်ကို ရွေးပါ', needReason: 'အခြားခွင့်အတွက် အကြောင်းပြချက် ရေးပါ', reasonReq: 'အကြောင်းပြချက် (အခြားခွင့်အတွက် မဖြစ်မနေ)', by: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', bySelf: 'ကိုယ်တိုင် ဖြည့်သည်', bySup: 'ခေါင်းဆောင်က ဖြည့်ပေးသည်', needBy: 'ဘယ်သူ ဖြည့်သလဲ ရွေးပါ', byName: 'ဖြည့်သူ', s1: 'ခွင့်အမျိုးအစား ရွေးပါ', s2: 'ခွင့်ယူမည့်ရက် ရွေးပါ', s3: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', s4: 'အကျဉ်းချုပ်ပြီး ပို့ပါ', edit: 'ပြင်မည်', okBack: 'ပြီးပါပြီ', s4top: 'ခွင့်လွှာ အကျဉ်းချုပ်', next: 'ရှေ့ဆက်ရန်', stepOf: 'အဆင့်', recap: 'မပို့မီ စစ်ဆေးပါ', noQ: 'ခွင့်မရှိ', usedUp: 'ကုန်ပြီ', need1y: 'အလုပ် ၁ နှစ်ပြည့်ရန် လိုသည်', y1On: '၁ နှစ်ပြည့်မည့်ရက်', noRight: 'ဤခွင့်အမျိုးအစား မရှိပါ (HR ကို ဆက်သွယ်ပါ)', usedAll: 'ဤနှစ်အတွက် ဤခွင့် ကုန်သွားပါပြီ (အတည်ပြုရန်စောင့်ဆဲ ပါဝင်)', overNo: 'ကျန်ရှိသော ခွင့်ထက် ပိုယူ၍ မရပါ — ရက် / နာရီ လျှော့ပါ', canLeft: 'ထပ်ယူနိုင်သည်',
+      recent: 'ကျွန်ုပ်၏ နောက်ဆုံး ခွင့်တောင်းခံချက်များ', att: 'စာရွက်စာတမ်း ပူးတွဲရန်', attN: 'ပူးတွဲပြီး', attUp: 'တင်နေသည်…', attOk: 'ပူးတွဲပြီးပါပြီ။ HR မှ ကြည့်နိုင်ပါသည်', attFail: 'မအောင်မြင်ပါ။ ထပ်ကြိုးစားပါ', none: 'မရှိသေးပါ', hint: 'သင့်နာမည် (သို့) အမည်ပြောင်ကို ရိုက်ပြီး သင့်နာမည်ကို နှိပ်ပါ', notFound: 'ဤနာမည် မတွေ့ပါ — ထပ်ရိုက်ကြည့်ပါ', myReq: 'ယခုပို့လိုက်သော ခွင့်တောင်းခံချက်', badLink: 'လင့်ခ် မမှန်ပါ — HR ကပ်ထားသော QR ကို ပြန်စကင်ဖတ်ပါ', needType: 'ခွင့်အမျိုးအစား ရွေးပါ', needDate: 'ရက်စွဲ ရွေးပါ', sup: 'အလုပ်ကြီးကြပ်သူ (ခေါင်းဆောင်)', supPh: '— ဖြည့်ပေးသော ခေါင်းဆောင် ရွေးပါ —', needSup: 'ဖြည့်ပေးသော ခေါင်းဆောင်ကို ရွေးပါ', needReason: 'အခြားခွင့်အတွက် အကြောင်းပြချက် ရေးပါ', reasonReq: 'အကြောင်းပြချက် (အခြားခွင့်အတွက် မဖြစ်မနေ)', by: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', bySelf: 'ကိုယ်တိုင် ဖြည့်သည်', bySup: 'ခေါင်းဆောင်က ဖြည့်ပေးသည်', needBy: 'ဘယ်သူ ဖြည့်သလဲ ရွေးပါ', byName: 'ဖြည့်သူ', s1: 'ခွင့်အမျိုးအစား ရွေးပါ', s2: 'ခွင့်ယူမည့်ရက် ရွေးပါ', s3: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', s4: 'အကျဉ်းချုပ်ပြီး ပို့ပါ', edit: 'ပြင်မည်', okBack: 'ပြီးပါပြီ', s4top: 'ခွင့်လွှာ အကျဉ်းချုပ်', next: 'ရှေ့ဆက်ရန်', back: 'နောက်သို့', stepOf: 'အဆင့်', recap: 'မပို့မီ စစ်ဆေးပါ', noQ: 'ခွင့်မရှိ', usedUp: 'ကုန်ပြီ', need1y: 'အလုပ် ၁ နှစ်ပြည့်ရန် လိုသည်', y1On: '၁ နှစ်ပြည့်မည့်ရက်', noRight: 'ဤခွင့်အမျိုးအစား မရှိပါ (HR ကို ဆက်သွယ်ပါ)', usedAll: 'ဤနှစ်အတွက် ဤခွင့် ကုန်သွားပါပြီ (အတည်ပြုရန်စောင့်ဆဲ ပါဝင်)', overNo: 'ကျန်ရှိသော ခွင့်ထက် ပိုယူ၍ မရပါ — ရက် / နာရီ လျှော့ပါ', canLeft: 'ထပ်ယူနိုင်သည်',
       st: { 'รออนุมัติ': 'စောင့်ဆဲ', 'อนุมัติ': 'ခွင့်ပြုပြီး', 'ไม่อนุมัติ': 'ခွင့်မပြုပါ' },
 bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်ပြည့်ပြီးမှ ယူနိုင်ပြီး မွေးလအတွင်းသာ ယူနိုင်သည်', bdMonth: 'သင့်မွေးလ', bdNoBd: 'မှတ်တမ်းတွင် မွေးနေ့ မရှိသေးပါ — HR ကို ဆက်သွယ်ပါ', bdNoStart: 'မှတ်တမ်းတွင် အလုပ်စတင်သည့်ရက် မရှိသေးပါ — HR ကို ဆက်သွယ်ပါ', bdYear: 'အလုပ် ၁ နှစ် မပြည့်သေးပါ — မွေးနေ့ခွင့် ယူနိုင်မည့်ရက်', bdOut: 'ရွေးထားသောရက်သည် မွေးလ မဟုတ်ပါ — ဤလအတွင်း ရွေးပါ', bdOk: 'မွေးနေ့ခွင့် ယူနိုင်သည်', mon: ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ'],
       types: { sick: 'ဖျားနာခွင့်', personal: 'ကိစ္စခွင့်', vacation: 'နှစ်စဉ်ခွင့်', birthday: 'မွေးနေ့ခွင့်', maternity: 'မီးဖွားခွင့်', paternity: 'ကလေးပြုစုခွင့် (အမျိုးသား)', ordain: 'ရဟန်းခံခွင့်', other: 'အခြားခွင့်' }, calNote: 'အားလပ်ရက်များ အပါအဝင် ရက်တိုင်း ရေတွက်သည်', paid: 'လစာပေးသည်', unpaid: 'လစာမပေးပါ' }
@@ -388,7 +392,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     clip: '<path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4L15 7"/>',
     cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
-    send: '<path d="M5 12h14M13 6l6 6-6 6"/>', next: '<path d="M9 6l6 6-6 6"/>',
+    send: '<path d="M5 12h14M13 6l6 6-6 6"/>', back: '<path d="M15 18l-6-6 6-6"/>', next: '<path d="M9 6l6 6-6 6"/>',
     sick: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>',
     personal: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2M3 12.5h18"/>',
     vacation: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
@@ -445,22 +449,20 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     var qe = F.type ? qErr(F.type, F.from, H) : ''; S.qe = qe;
     // ทีละขั้น (ผู้ใช้ขอ 5/12/69): ขั้นถัดไปขึ้นหลังทำขั้นก่อนเสร็จ · ขั้นที่ทำแล้วยังแก้ได้ · ขั้นที่ยังไม่ถึงแสดงเป็นกล่องจาง ๆ
     var st = F.type ? Math.max(2, F.step || 2) : 1, fresh = S.stIn; S.stIn = 0;
-    // แบบกะทัดรัด (ผู้ใช้ขอ 5/12/69): เปิดทีละขั้น · ขั้นที่ทำแล้วย่อเป็นแถวเดียว (แตะเพื่อแก้) · ขั้นสุดท้ายสรุปทั้งหมดก่อนส่ง
-    var open = F.open && F.open < st ? F.open : st;
-    var sh = function (n) { return '<h2 class="sh" id="st' + n + '"><span class="sn' + (n < st ? ' ok' : '') + '" aria-hidden="true">' + (n < st ? ic('check') : n) + '</span><span><span class="sstep">' + t('stepOf') + ' ' + n + ' / 4</span>' + t('s' + n) + '</span></h2>'; };
+    // หน้าละขั้น (ผู้ใช้ขอ 5/12/69): แสดงการ์ดเดียวต่อหน้า · ปุ่ม กลับ / ต่อไป · ขั้นสุดท้ายสรุปทั้งหมด (แก้ไข = เปิดขั้นนั้น)
+    var open = F.type ? Math.min(4, Math.max(1, F.cur || 1)) : 1;
+    var sh = function (n) { return '<h2 class="sh" id="st' + n + '"><span class="sn" aria-hidden="true">' + n + '</span><span><span class="sstep">' + t('stepOf') + ' ' + n + ' / 4</span>' + t('s' + n) + '</span></h2>'; };
     var card = function (n, body) { return '<div class="card' + (fresh === n ? ' stin' : '') + '">' + sh(n) + body + '</div>'; };
-    var row = function (n, icon, val) { return '<button type="button" class="srow' + (fresh === n ? ' stin' : '') + '" data-open="' + n + '" aria-label="' + esc(t('edit') + ' ' + t('s' + n)) + '"><span class="sn ok" aria-hidden="true">' + ic('check') + '</span><span class="srt"><small>' + t('stepOf') + ' ' + n + ' · ' + t('s' + n) + '</small><b>' + icon + '<span>' + val + '</span></b></span><span class="sedit">' + ic('pen', 's16') + t('edit') + '</span></button>'; };
-    var bar = '<div class="sbar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + open + '" aria-label="' + esc(t('stepOf') + ' ' + open + ' / 4') + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n < st && n !== open ? 'ok' : n === open ? 'cur' : '') + '"></i>'; }).join('') + '</div>';
+    var nav = function (n, main) { return '<div class="snav">' + (n > 1 ? '<button type="button" class="sback" id="bk' + n + '">' + ic('back') + t('back') + '</button>' : '') + main + '</div>'; };
+    var nxt = function (n, dis) { return '<button type="button" class="send nx' + (dis ? ' dis' : '') + '" id="nx' + n + '"' + (dis ? ' aria-disabled="true"' : '') + '>' + t('next') + ic('next') + '</button>'; };
+    var bar = '<div class="sbar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="' + open + '" aria-label="' + esc(t('stepOf') + ' ' + open + ' / 4') + '">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n < open ? 'ok' : n === open ? 'cur' : '') + '"></i>'; }).join('') + '</div>';
     var dtxt = F.from ? dmy(F.from) + (F.to && F.to !== F.from ? ' – ' + dmy(F.to) : '') + (F.mode === 'hours' ? (hm ? ' · ' + r2(hm / 60) + ' ' + t('hrs') : '') : F.mode === 'half' ? ' · ' + t('mHalf') : ri.n ? ' · ' + ri.n + ' ' + t('days') : '') : '';
     var supX = sups.filter(function (x) { return x.id === F.sup; })[0];
     var byTxt = F.by === 'self' ? t('bySelf') + ' · ' + (e.nick || e.name) : F.by === 'sup' && supX ? t('bySup') + ' · ' + (supX.nick || supX.name) : '';
     var mini = open > 1;
     var html = '<div class="card' + (mini ? ' mecm' : '') + '"><div class="me">' + ph(e) + '<div><b>' + esc(e.name) + '</b><small>' + esc([e.nick, e.position].filter(String).join(' · ')) + '</small><button class="link" id="notMe">' + t('notMe') + '</button></div></div>'
       + (mini ? '' : balHtml()) + bar + '</div>';
-    var v2 = dtxt + (H ? ' · ' + t('total') + ' ' + fh(H) : '');
-    if (open !== 1 && st > 1 && !(open === 4)) html += row(1, TICON[F.type], esc(t('types')[F.type]));
-    if (open === 1) html += card(1, '<div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { var qn = qErr(k, '', 0), b = qn && S.bal.balance[k]; return '<button data-type="' + k + '" class="' + (F.type === k ? 'on' : '') + (qn ? ' no' : '') + '" aria-pressed="' + (F.type === k) + '"' + (qn ? ' title="' + esc(qn) + '"' : '') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + (qn ? '<small class="qn">' + ic('ban', 's16') + ' ' + (b && b.quota > 0 ? t('usedUp') : t('noQ')) + '</small>' : '') + '</button>'; }).join('') + '</div>');
-    if (open !== 2 && st > 2 && open !== 4) html += row(2, ic('cal'), v2);
+    if (open === 1) html += card(1, '<div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { var qn = qErr(k, '', 0), b = qn && S.bal.balance[k]; return '<button data-type="' + k + '" class="' + (F.type === k ? 'on' : '') + (qn ? ' no' : '') + '" aria-pressed="' + (F.type === k) + '"' + (qn ? ' title="' + esc(qn) + '"' : '') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + (qn ? '<small class="qn">' + ic('ban', 's16') + ' ' + (b && b.quota > 0 ? t('usedUp') : t('noQ')) + '</small>' : '') + '</button>'; }).join('') + '</div>' + nav(1, nxt(1, !F.type)));
     if (open === 2) html += card(2,
       // ลาแบบ (ผู้ใช้ขอ 4/12/69): ตัวเลือกแบบเรดิโอ อยู่บนวันที่ · ครึ่งวัน / เป็นชั่วโมง = วันเดียว (ซ่อนช่อง "ถึงวันที่")
       (!CAL[F.type] ? '<label class="rlab">' + t('mHow') + '</label><div class="rmodes" role="radiogroup" aria-label="' + esc(t('mHow')) + '">' + [['full', t('mFull')], ['half', t('mHalf')], ['hours', t('mHours')]].map(function (m) { return '<label class="rm' + (F.mode === m[0] ? ' on' : '') + '"><input type="radio" name="fMode" value="' + m[0] + '"' + (F.mode === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>' : '')
@@ -469,32 +471,33 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       + (F.mode === 'hours' ? '<div class="row2"><div><label>' + t('tFrom') + '</label><input type="time" id="fTF" value="' + esc(F.tf) + '"></div><div><label>' + t('tTo') + '</label><input type="time" id="fTT" value="' + esc(F.tt) + '"></div></div>' : '')
       + (dtxt ? '<div class="dconf">' + ic('cal') + '<span>' + dtxt + '</span></div>' : '')
       + (F.type === 'birthday' ? bdHtml(e, F) : '')
-      + (qe ? '<div class="sum bad qerr" role="alert">' + ic('ban') + '<span>' + esc(qe) + '</span></div>' : sum) + '<button class="send nx' + (qe ? ' dis' : '') + '" id="nx2"' + (qe ? ' aria-disabled="true"' : '') + '>' + (st > 2 ? t('okBack') + ic('check') : t('next') + ic('next')) + '</button>');
-    if (open !== 3 && st > 3 && open !== 4) html += row(3, ic('pen'), esc(byTxt));
+      + (qe ? '<div class="sum bad qerr" role="alert">' + ic('ban') + '<span>' + esc(qe) + '</span></div>' : sum) + nav(2, nxt(2, qe)));
     // ใครกรอกใบลานี้ (ผู้ใช้ขอ 20/11/69): กรอกเอง = ชื่อคนนั้น · หัวหน้ากรอกให้ = เลือกชื่อหัวหน้า (จำไว้ในเครื่อง)
     if (open === 3) html += card(3, '<div class="rmodes by" role="radiogroup" aria-label="' + esc(t('by')) + '">' + [['self', t('bySelf')], ['sup', t('bySup')]].map(function (m) { return '<label class="rm' + (F.by === m[0] ? ' on' : '') + '"><input type="radio" name="fBy" value="' + m[0] + '"' + (F.by === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>'
       + (F.by === 'self' ? '<div class="byme">' + t('byName') + ': <b>' + esc(e.nick ? e.nick + ' (' + e.name + ')' : e.name) + '</b></div>' : '')
       + (F.by === 'sup' ? '<select id="fSup" class="sup" aria-label="' + esc(t('supPh')) + '"><option value="">' + esc(t('supPh')) + '</option>' + sups.map(function (x) { return '<option value="' + esc(x.id) + '"' + (F.sup === x.id ? ' selected' : '') + '>' + esc((x.nick ? x.nick + ' · ' : '') + x.name + (x.position ? ' (' + x.position + ')' : '')) + '</option>'; }).join('') + '</select>' : '')
-      + '<button class="send nx" id="nx3">' + (st > 3 ? t('okBack') + ic('check') : t('next') + ic('next')) + '</button>');
+      + nav(3, nxt(3, !(F.by === 'self' || (F.by === 'sup' && F.sup)))));
     var sumRow = function (n, icon, val) { return '<div class="rrow">' + icon + '<span class="rv">' + val + '</span><button type="button" class="redit" data-open="' + n + '" aria-label="' + esc(t('edit') + ' ' + t('s' + n)) + '">' + t('edit') + '</button></div>'; };
     var bT = F.type && B && B[F.type], aft = bT && bT.quota != null ? r2(bT.left - bT.pending - H) : null;
     var afterTxt = aft != null && aft >= 0 ? ' · ' + t('willLeft') + ' ' + fh(aft) : '';
     if (open === 4) html += card(4, '<div class="recap" aria-label="' + esc(t('s4top')) + '">' + sumRow(1, TICON[F.type], '<b>' + esc(t('types')[F.type]) + '</b>') + sumRow(2, ic('cal'), esc(dtxt) + (H ? '<br>' + t('total') + ' <b>' + fh(H) + '</b>' + afterTxt : '')) + sumRow(3, ic('pen'), esc(byTxt)) + '</div>'
       + '<label for="fReason"' + (F.type === 'other' ? ' style="color:#b91c1c"' : '') + '>' + (F.type === 'other' ? t('reasonReq') + ' *' : t('reason')) + '</label><textarea id="fReason" rows="2"' + (F.type === 'other' ? ' required aria-required="true" style="border-color:#dc2626"' : '') + ' placeholder="' + esc(t('reasonPh')) + '">' + esc(F.reason) + '</textarea>'
       + '<label>' + t('file') + '</label><div class="files">' + F.files.map(function (x, i) { return '<img src="' + x.url + '" data-rm="' + i + '" alt="">'; }).join('') + (F.files.length < 3 ? '<button class="fbtn" data-pick="lib">' + ic('cam') + '<span>' + t('lib') + '</span>' + '<small class="fcnt">' + F.files.length + ' / 3</small></button>' : '') + '</div>'
-      + '<div class="err" id="err"></div><button class="send" id="send">' + t('send') + ic('send') + '</button>');
-    $('app').innerHTML = html + recentHtml();
+      + '<div class="err" id="err"></div>' + nav(4, '<button type="button" class="send" id="send">' + t('send') + ic('send') + '</button>'));
+    $('app').innerHTML = html + (open === 1 ? recentHtml() : '');
     var on = function (id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); };
-    var go = function (n) { F.step = Math.max(n, F.step || 0); F.open = 0; S.stIn = n; formView(); setTimeout(function () { var h = $('st' + n); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40); };
+    var go = function (n) { F.cur = n; F.step = Math.max(n, F.step || 0); S.stIn = n; formView(); setTimeout(function () { var h = $('st' + n); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40); };
     $('notMe').addEventListener('click', function () { S.me = ''; S.emp = null; set('me', ''); S.bal = null; S.q = ''; S.found = null; render(); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-type]'), function (b) { b.addEventListener('click', function () {
       var first = !F.type;
       F.type = b.getAttribute('data-type');
       // เลือกลาวันเกิด → ถ้าวันที่ยังไม่อยู่ในเดือนเกิด ย้ายไปวันนี้ (ถ้าเป็นเดือนเกิด) หรือวันที่ 1 ของเดือนเกิดปีนี้
       if (F.type === 'birthday' && e.bm) { var mm = ('0' + e.bm).slice(-2), td = S.data.today; if ((F.from || '').slice(5, 7) !== mm) { F.from = F.to = td.slice(5, 7) === mm ? td : td.slice(0, 5) + mm + '-01'; } }
-      if (first) go(2); else { F.open = st > 2 ? 2 : 0; S.stIn = 2; formView(); setTimeout(function () { var h = $('st2'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40); } }); });
+      formView(); }); });
     // แถวที่ย่อไว้ / ปุ่มแก้ไขในสรุป → เปิดขั้นนั้น
-    Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (b) { b.addEventListener('click', function () { var n = +b.getAttribute('data-open'); F.open = n; S.stIn = n; formView(); setTimeout(function () { var h = $('st' + n); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 40); }); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (b) { b.addEventListener('click', function () { go(+b.getAttribute('data-open')); }); });
+    for (var bn = 2; bn <= 4; bn++) on('bk' + bn, 'click', (function (n) { return function () { go(n - 1); }; })(bn));
+    on('nx1', 'click', function () { if (!F.type) return stepFail(t('needType'), '.types'); go(2); });
     on('fFrom', 'change', function () { F.from = $('fFrom').value; if (!F.to || F.to < F.from) F.to = F.from; formView(); });
     on('fTo', 'change', function () { F.to = $('fTo').value; formView(); });
     Array.prototype.forEach.call(document.querySelectorAll('input[name=fMode]'), function (b) { b.addEventListener('change', function () { F.mode = b.value; if (F.mode !== 'full') F.to = F.from; formView(); }); });
@@ -505,7 +508,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       if (qe) return stepFail(qe, '.qerr');
       if (F.mode === 'hours' && !hourMins(F)) return stepFail(t('needTime'), '#fTF');
       if (F.type === 'birthday') { var bc = bdCheck(e, F); if (bc && bc.err) return stepFail(bc.err, '.bdbox'); }
-      go(st > 2 ? st : 3);
+      go(3);
     });
     var ok3 = function () { return F.by === 'self' || (F.by === 'sup' && F.sup); };
     on('nx3', 'click', function () {
@@ -514,9 +517,9 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       go(4);
     });
     on('fReason', 'input', function () { F.reason = $('fReason').value; });
-    // กรอกเอง / เลือกหัวหน้าแล้ว → ไปขั้นที่ 4 เลย (ไม่ต้องกดถัดไป)
-    on('fSup', 'change', function () { F.sup = $('fSup').value; set('sup', F.sup); if (ok3() && (st === 3 || open === 3)) go(4); else formView(); });
-    Array.prototype.forEach.call(document.querySelectorAll('input[name=fBy]'), function (b) { b.addEventListener('change', function () { F.by = b.value; set('by', F.by); if (ok3() && (st === 3 || open === 3)) go(4); else formView(); }); });
+    // เลือกแล้วยังอยู่หน้าเดิม · กด "ต่อไป" เพื่อไปหน้าสรุป (ผู้ใช้ขอ 5/12/69)
+    on('fSup', 'change', function () { F.sup = $('fSup').value; set('sup', F.sup); formView(); });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=fBy]'), function (b) { b.addEventListener('change', function () { F.by = b.value; set('by', F.by); formView(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-pick]'), function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-pick') === 'cam'); }); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-rm]'), function (im) { im.addEventListener('click', function () { F.files.splice(+im.getAttribute('data-rm'), 1); formView(); }); });
     on('send', 'click', submit);
@@ -605,7 +608,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       function next() { if (i >= F.files.length) return Promise.resolve(); var x = F.files[i++]; return call('hrFormUpload', KEY, r.id, r.sig, x.name, x.mime, x.b64).catch(function () {}).then(next); }
       return next().then(function () {
         S.done = { days: r.days, hours: r.hours, mins: hours ? hourMins(F) : 0, type: F.type, from: F.from, to: F.to || F.from, reason: F.reason };
-        S.f = { type: '', from: '', to: '', half: false, mode: 'full', tf: '', tt: '', reason: '', files: [], sup: F.sup, by: F.by }; S.bal = 'loading'; render(); window.scrollTo(0, 0);
+        S.f = { type: '', from: '', to: '', half: false, mode: 'full', tf: '', tt: '', reason: '', files: [], sup: F.sup, by: F.by, cur: 1 }; S.bal = 'loading'; render(); window.scrollTo(0, 0);
         // ดึงสิทธิ์คงเหลือ + คำขอล่าสุดทันที (ไม่ต้องรีเฟรชหน้า)
         call('hrFormBalance', KEY, S.me).then(function (b) { if (b.ok) cPut('bal_' + S.me, b); S.bal = b.ok ? b : null; render(); }).catch(function () { S.bal = null; render(); });
       });
