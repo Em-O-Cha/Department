@@ -152,6 +152,7 @@
     box-shadow: inset 0 1px 1px rgba(255,255,255,.9), inset 0 -1px 1px rgba(255,255,255,.25), inset 0 0 12px rgba(255,255,255,.18), 0 10px 30px rgba(15,23,42,.28), 0 2px 6px rgba(15,23,42,.12); }
   .bnav::before { content: ""; position: absolute; inset: 1px 14px auto; height: 45%; border-radius: 30px 30px 18px 18px; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0)); pointer-events: none; z-index: -1; }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bnav { background: rgba(255,255,255,.94); } }
+  .bnav[hidden] { display: none; }
   .bnav { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .bnav button { position: relative; z-index: 1; border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #1e293b; text-shadow: 0 1px 0 rgba(255,255,255,.55); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 24px; cursor: pointer; padding: 2px; transition: color .2s, transform .2s; -webkit-tap-highlight-color: transparent; }
   .bnav button svg { width: 24px; height: 24px; transition: transform .25s cubic-bezier(.3,1.5,.5,1); } .bnav button.on { color: #1d2a8a; }
@@ -261,7 +262,7 @@
   }
   function busy(t) { $('busyT').textContent = t; $('busy').classList.remove('hidden'); }
   function unbusy() { $('busy').classList.add('hidden'); }
-  function show(html) { $('vLoad').classList.add('hidden'); var m = $('vMain'); m.innerHTML = html; m.classList.remove('hidden'); window.scrollTo(0, 0); }
+  function show(html, nav) { $('vLoad').classList.add('hidden'); var m = $('vMain'); m.innerHTML = html; m.classList.remove('hidden'); setNav(nav); window.scrollTo(0, 0); }
   // UX 28/11/69: ไม่โชว์ข้อความภาษาอังกฤษจากระบบ (เช่น "Failed to fetch" / "Unexpected token") ให้พนักงาน
   function nice(e) {
     var m = String((e && e.message) || e || '');
@@ -462,58 +463,67 @@
     if (st === 'in') return [(now > day.inT ? 'เลยเวลาเข้างาน ' : 'เวลาเข้างาน ') + day.inT + ' น.', ''];
     return [(now >= day.outT ? 'ถึงเวลาเลิกงาน ' : 'เวลาเลิกงาน ') + day.outT + ' น.', ''];
   }
-  function navHtml(cur) {
-    var it = [['home', 'หน้าหลัก'], ['leave', 'วันลา'], ['hist', 'ลงเวลา'], ['hol', 'วันหยุด'], ['me', 'ฉัน']];
-    return '<nav class="bnav" aria-label="เมนู">' + it.map(function (x) { return '<button type="button" data-nav="' + x[0] + '"' + (x[0] === cur ? ' class="on" aria-current="page"' : '') + '>' + svg(IC[x[0]]) + x[1] + '</button>'; }).join('') + '</nav>';
-  }
   function bindNav() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (b) {
-      if (b.parentNode && b.parentNode.classList && b.parentNode.classList.contains('bnav')) return;
-      b.onclick = function () { goView(b.getAttribute('data-nav')); };
-    });
-    bindBnav();
+    Array.prototype.forEach.call($('vMain').querySelectorAll('[data-nav]'), function (b) { b.onclick = function () { goView(b.getAttribute('data-nav')); }; });
   }
-  // แถบเมนูล่าง: แตะ = ไปหน้านั้น · กดค้างแล้วลากนิ้วไปเมนูอื่น = เลนส์กระจกเลื่อนตาม ปล่อยนิ้วที่ไหนไปหน้านั้น
-  function bindBnav() {
-    var nav = document.querySelector('.bnav'); if (!nav) return;
-    var btns = Array.prototype.slice.call(nav.querySelectorAll('button')), n = btns.length, cur = 0, i;
-    for (i = 0; i < n; i++) if (btns[i].classList.contains('on')) cur = i;
-    var lens = document.createElement('i'); lens.className = 'lens'; lens.setAttribute('aria-hidden', 'true'); nav.insertBefore(lens, nav.firstChild);
+  // แถบเมนูล่าง (5/12/69 ผู้ใช้แจ้งว่าค้าง / เลื่อนไม่ได้): สร้างครั้งเดียว ไม่วาดใหม่ตอนเปลี่ยนหน้า / ข้อมูลใหม่มาถึง
+  // (เดิมวาดใหม่ทั้งแถบ → นิ้วที่กดค้างอยู่หลุด) และใช้ touch events บนมือถือ (pointer events บน iPhone ถูกยกเลิกกลางทางได้)
+  var NAV = null;
+  function setNav(cur) {
+    if (!cur) { if (NAV) { NAV.end(); NAV.el.hidden = true; } return; }
+    if (!NAV) NAV = buildNav();
+    var first = NAV.el.hidden; NAV.el.hidden = false; NAV.set(cur, first);
+  }
+  function buildNav() {
+    var it = [['home', 'หน้าหลัก'], ['leave', 'วันลา'], ['hist', 'ลงเวลา'], ['hol', 'วันหยุด'], ['me', 'ฉัน']];
+    var nav = document.createElement('nav'); nav.className = 'bnav'; nav.setAttribute('aria-label', 'เมนู'); nav.hidden = true;
+    nav.innerHTML = '<i class="lens" aria-hidden="true"></i>' + it.map(function (x) { return '<button type="button" data-nav="' + x[0] + '">' + svg(IC[x[0]]) + x[1] + '</button>'; }).join('');
+    document.body.appendChild(nav);
+    var lens = nav.querySelector('.lens'), btns = Array.prototype.slice.call(nav.querySelectorAll('button')), n = btns.length, cur = 0, st = null, safety = 0;
     function place(k, x) { var b = btns[k]; lens.style.width = b.offsetWidth + 'px'; lens.style.setProperty('--x', (x != null ? x : b.offsetLeft) + 'px'); }
+    function jump(k) { lens.classList.add('nt'); place(k); void lens.offsetWidth; lens.classList.remove('nt'); }
     function idxAt(cx) { var rel = cx - nav.getBoundingClientRect().left, k; for (k = 0; k < n; k++) if (rel < btns[k].offsetLeft + btns[k].offsetWidth) return k; return n - 1; }
-    function lensX() { try { var t = getComputedStyle(lens).transform, M = window.DOMMatrix || window.WebKitCSSMatrix; return t && t !== 'none' && M ? new M(t).m41 : null; } catch (_) { return null; } }
     function hov(k) { btns.forEach(function (b, j) { b.classList.toggle('hov', j === k); }); }
-    // เริ่มเลนส์จากตำแหน่งที่เห็นอยู่ก่อนเปลี่ยนหน้า แล้วค่อยไหลไปเมนูใหม่
-    var from = S.navX; S.navX = null;
-    lens.classList.add('nt'); place(cur, from); void lens.offsetWidth; lens.classList.remove('nt');
-    place(cur);
-    var st = null;
-    function end() { nav.classList.remove('press', 'drag'); hov(-1); st = null; }
-    nav.addEventListener('pointerdown', function (e) {
-      if (e.button > 0) return;
-      st = { id: e.pointerId, x0: e.clientX, drag: false, k: idxAt(e.clientX) };
-      try { nav.setPointerCapture(e.pointerId); } catch (_) {}
+    function end() { clearTimeout(safety); nav.classList.remove('press', 'drag'); hov(-1); st = null; }
+    function start(id, x) {
+      st = { id: id, x0: x, drag: false, k: idxAt(x) };
       nav.classList.add('press'); hov(st.k); place(st.k);
-    });
-    nav.addEventListener('pointermove', function (e) {
-      if (!st || e.pointerId !== st.id) return;
-      if (!st.drag && Math.abs(e.clientX - st.x0) < 5) return;
+      clearTimeout(safety); safety = setTimeout(function () { if (st) { end(); place(cur); } }, 8000);   // กันแถบค้างถ้านิ้วหลุดโดยไม่มีสัญญาณ
+    }
+    function move(id, x) {
+      if (!st || id !== st.id) return;
+      if (!st.drag && Math.abs(x - st.x0) < 6) return;
       st.drag = true; nav.classList.add('drag');
-      var w = btns[0].offsetWidth, x = e.clientX - nav.getBoundingClientRect().left - w / 2;
-      x = Math.max(btns[0].offsetLeft, Math.min(btns[n - 1].offsetLeft, x));
-      place(st.k, x);
-      var k = idxAt(e.clientX);
+      var w = btns[0].offsetWidth, px = x - nav.getBoundingClientRect().left - w / 2;
+      place(st.k, Math.max(btns[0].offsetLeft, Math.min(btns[n - 1].offsetLeft, px)));
+      var k = idxAt(x);
       if (k !== st.k) { st.k = k; hov(k); try { if (navigator.vibrate) navigator.vibrate(6); } catch (_) {} }
-    });
-    nav.addEventListener('pointerup', function (e) {
-      if (!st || e.pointerId !== st.id) return;
-      var k = st.k, dragged = st.drag; end();
-      if (dragged && k === cur) { place(cur); return; }
-      S.navX = lensX();
-      goView(btns[k].getAttribute('data-nav'));
-    });
-    nav.addEventListener('pointercancel', function () { end(); place(cur); });
-    btns.forEach(function (b) { b.onclick = function (e) { if (e.detail === 0) { S.navX = lensX(); goView(b.getAttribute('data-nav')); } }; });  // คีย์บอร์ด
+    }
+    function finish(id, x) {
+      if (!st || id !== st.id) return;
+      var k = st.drag ? idxAt(x) : st.k; end();
+      if (k === cur) { place(cur); return; }
+      go(k);
+    }
+    function go(k) { var v = btns[k].getAttribute('data-nav'); set(v); goView(v); }
+    function set(v, instant) {
+      btns.forEach(function (b, j) { var on = b.getAttribute('data-nav') === v; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'page'); cur = j; } else b.removeAttribute('aria-current'); });
+      if (instant) jump(cur); else if (!st) place(cur);
+    }
+    function tp(e) { return e.changedTouches && e.changedTouches[0]; }
+    nav.addEventListener('touchstart', function (e) { var t = tp(e); if (!t || st) return; e.preventDefault(); start(t.identifier, t.clientX); }, { passive: false });
+    nav.addEventListener('touchmove', function (e) { var t = tp(e); if (!t) return; e.preventDefault(); for (var i = 0; i < e.changedTouches.length; i++) move(e.changedTouches[i].identifier, e.changedTouches[i].clientX); }, { passive: false });
+    nav.addEventListener('touchend', function (e) { for (var i = 0; i < e.changedTouches.length; i++) finish(e.changedTouches[i].identifier, e.changedTouches[i].clientX); e.preventDefault(); }, { passive: false });
+    nav.addEventListener('touchcancel', function () { if (!st) return; var k = st.k, dr = st.drag; end(); if (dr && k !== cur) go(k); else place(cur); });
+    // เมาส์ (คอมพิวเตอร์)
+    nav.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' || e.button > 0) return; start('m', e.clientX); try { nav.setPointerCapture(e.pointerId); } catch (_) {} });
+    nav.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') move('m', e.clientX); });
+    nav.addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse') finish('m', e.clientX); });
+    nav.addEventListener('lostpointercapture', function (e) { if (e.pointerType === 'mouse' && st && st.id === 'm') { end(); place(cur); } });
+    btns.forEach(function (b, j) { b.onclick = function (e) { if (e.detail === 0) go(j); }; });   // คีย์บอร์ด
+    window.addEventListener('resize', function () { if (!nav.hidden) jump(cur); });
+    document.addEventListener('visibilitychange', function () { if (st) { end(); place(cur); } });
+    return { el: nav, set: set, end: end };
   }
   function goView(v) { if (v === 'leave') return vLeave(); if (v === 'hist') return vHist(); if (v === 'hol') return vHol(); if (v === 'me') return vMe(); home(); }
   function tileSub(k) {
@@ -532,7 +542,7 @@
       + (note || '')
       + '<div class="sheet">' + '<div class="tdh"><b>ลงเวลาวันนี้</b></div>' + phStrip(r)
       + '<div class="tdh"><b>เมนู</b></div><div class="tiles">' + tile('leave', 'c1', 'สิทธิ์การลา') + tile('hist', 'c2', 'ประวัติการลงเวลา') + tile('hol', 'c3', 'ปฏิทินวันหยุด') + tile('me', 'c4', 'ข้อมูลของฉัน') + '</div>'
-      + '</div></div>' + navHtml('home'));
+      + '</div></div>', 'home');
     bindNav();
     Array.prototype.forEach.call(document.querySelectorAll('button[data-ph]'), function (b) { b.onclick = function () { showPhoto(b.getAttribute('data-ph')); }; });
     phLoad(r);
@@ -545,7 +555,7 @@
   // หน้าเมนูย่อย: หัวน้ำเงิน + ปุ่มกลับ + แถบเมนูล่างเดียวกัน
   function subShell(cur, title, sub, body) {
     S.view = cur;
-    show('<div class="sv"><div class="svh"><button type="button" data-nav="home" aria-label="กลับหน้าหลัก">‹</button><div><b>' + title + '</b><span>' + esc(sub) + '</span></div></div><div class="svb" id="svb">' + body + '</div></div>' + navHtml(cur));
+    show('<div class="sv"><div class="svh"><button type="button" data-nav="home" aria-label="กลับหน้าหลัก">‹</button><div><b>' + title + '</b><span>' + esc(sub) + '</span></div></div><div class="svb" id="svb">' + body + '</div></div>', cur);
     bindNav();
   }
   var LOADING = function (t) { return '<div class="card empty"><div class="spin"></div>' + t + '</div>'; };
