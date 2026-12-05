@@ -272,6 +272,23 @@
   @keyframes icPop { 0% { transform: scale(1); } 35% { transform: scale(1.28) rotate(-8deg); } 65% { transform: scale(.92) rotate(4deg); } 100% { transform: scale(1); } }
   @keyframes ckIn { from { transform: scale(0); } to { transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .sbar i.an, .types button.pop i, .types button.pop::before { animation: none; } }
+  /* หน้าตรวจสอบก่อนส่ง + ส่งสำเร็จ (ผู้ใช้ขอ 5/12/69): กล่องเลื่อนขึ้นจากล่าง · ✓ วาดเส้น · ลูกศรปุ่มยืนยันขยับ · ✓ ใหญ่หลังส่งสำเร็จ */
+  .rvbox { animation: rvUp .38s cubic-bezier(.2,.9,.3,1) both; }
+  @keyframes rvUp { from { transform: translateY(100%); } to { transform: none; } }
+  @media (min-width: 600px) { .rvbox { animation: rvPop .3s cubic-bezier(.3,1.3,.5,1) both; } @keyframes rvPop { from { transform: translateY(20px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } } }
+  .rvh .fi path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: ckDraw .4s ease-out .35s forwards; }
+  @keyframes ckDraw { to { stroke-dashoffset: 0; } }
+  .rvbtn .rvok:not(:disabled) .fi { animation: nudge 1.4s ease-in-out .8s infinite; }
+  @keyframes nudge { 0%, 60%, 100% { transform: translateX(0); } 30% { transform: translateX(5px); } }
+  .rvbtn .rvok .spin { width: 18px; height: 18px; border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+  .rvbtn button:disabled { cursor: default; } .rvbtn .rvfix:disabled { opacity: .5; } .rvbtn .rvok:disabled { opacity: 1; }
+  .done .big.an { animation: bigIn .45s cubic-bezier(.3,1.5,.5,1) both; }
+  .done .big.an .fi path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: ckDraw .45s ease-out .3s forwards; }
+  @keyframes bigIn { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .rvbox, .rvbtn .rvok .fi, .done .big.an { animation: none !important; }
+    .rvh .fi path, .done .big.an .fi path { animation: none; stroke-dashoffset: 0; }
+  }
 </style>
 </head>
 <body>
@@ -286,7 +303,7 @@
   var TX = {
     th: { title: 'ใบลา', sub: 'บริษัท สปังกี้ ฟู้ด จำกัด\nฝ่ายบุคคล', pick: 'เลือกชื่อของคุณ', search: 'ค้นหาชื่อ / ชื่อเล่น', all: 'ทั้งหมด', notMe: 'ไม่ใช่ฉัน / เปลี่ยนชื่อ',
       bal: 'สิทธิ์ลาคงเหลือปีนี้', left: 'เหลือ', days: 'วัน', pending: 'รออนุมัติ', type: 'ประเภทการลา', from: 'ตั้งแต่วันที่', to: 'ถึงวันที่', half: 'ลาครึ่งวัน', mHow: 'ลาแบบ', oneDate: 'วันที่ลา', mFull: 'เต็มวัน', mHalf: 'ครึ่งวัน', mHours: 'เป็นชั่วโมง', tFrom: 'เวลาเริ่ม', tTo: 'ถึงเวลา', hrs: 'ชม.', mins: 'นาที', needTime: 'ระบุเวลาเริ่ม–สิ้นสุดให้ถูกต้อง',
-      reason: 'เหตุผล', reasonPh: 'เช่น ไม่สบาย มีไข้ / ธุระที่บ้าน', file: 'รูปใบรับรองแพทย์ / เอกสาร (ถ้ามี)', cam: 'ถ่ายรูป', lib: 'เลือกรูป', send: 'ส่งคำขอลา',
+      reason: 'เหตุผล', reasonPh: 'เช่น ไม่สบาย มีไข้ / ธุระที่บ้าน', file: 'รูปใบรับรองแพทย์ / เอกสาร (ถ้ามี)', cam: 'ถ่ายรูป', lib: 'เลือกรูป', send: 'ส่งคำขอลา', sending: 'กำลังส่ง…',
       total: 'รวม', overQ: 'เกินสิทธิ์', willLeft: 'หลังอนุมัติจะเหลือ', sent: 'ส่งคำขอลาแล้ว', sentSub: 'รอฝ่ายบุคคลอนุมัติ — ดูสถานะได้ที่หน้านี้', again: 'ขอลาอีกครั้ง',
       recent: 'คำขอล่าสุดของฉัน', att: 'แนบเอกสาร', attN: 'แนบแล้ว', attUp: 'กำลังอัปโหลด…', attOk: 'แนบเอกสารแล้ว HR จะเห็นในใบลานี้', attFail: 'แนบไม่สำเร็จ ลองใหม่อีกครั้ง', none: 'ยังไม่มี', hint: 'พิมพ์ชื่อหรือชื่อเล่นของคุณ แล้วแตะชื่อตัวเอง', notFound: 'ไม่พบชื่อ — ลองพิมพ์ใหม่ หรือเลือก "ทั้งหมด"', myReq: 'คำขอที่เพิ่งส่ง', badLink: 'ลิงก์ไม่ถูกต้อง — สแกน QR ที่ฝ่ายบุคคลติดไว้อีกครั้ง', needType: 'เลือกประเภทการลา', needDate: 'เลือกวันที่', sup: 'หัวหน้างาน', supPh: '— เลือกหัวหน้าที่กรอกให้ —', needSup: 'เลือกหัวหน้าที่กรอกใบลาให้', needReason: 'ลาอื่น ๆ ต้องใส่เหตุผลก่อนส่ง', reasonReq: 'เหตุผล (จำเป็นสำหรับลาอื่น ๆ)', by: 'ใครกรอกใบลานี้', bySelf: 'กรอกเอง', bySup: 'หัวหน้ากรอกให้', needBy: 'เลือกว่าใครกรอกใบลานี้', byName: 'ผู้กรอก', s1: 'เลือกประเภทการลา', s2: 'เลือกวันที่ลา', s3: 'ใครกรอกใบลานี้', s4: 'สรุปและส่งใบลา', edit: 'แก้ไข', okBack: 'ตกลง', s4top: 'สรุปใบลา', next: 'ต่อไป', back: 'กลับ', stepOf: 'ขั้นที่', recap: 'ตรวจก่อนส่ง', noQ: 'ไม่มีสิทธิ์', usedUp: 'ใช้ครบแล้ว', need1y: 'ต้องทำงานครบ 1 ปีก่อน', y1On: 'ครบ 1 ปีวันที่', noRight: 'ไม่มีสิทธิ์ลาประเภทนี้ (ติดต่อฝ่ายบุคคล)', usedAll: 'ใช้สิทธิ์ประเภทนี้ครบแล้วในปีนี้ (นับรวมใบที่รออนุมัติ)', overNo: 'ลาเกินสิทธิ์ที่เหลือไม่ได้ — ลดจำนวนวัน / ชั่วโมง', canLeft: 'ลาได้อีก', rvTitle: 'ตรวจสอบก่อนส่ง', rvSub: 'ตรวจข้อมูลให้ถูกต้อง แล้วกด "ยืนยันส่งคำขอลา"', rvEmp: 'ผู้ลา', rvType: 'ประเภทการลา', rvDate: 'วันที่ลา', rvBy: 'ผู้กรอกใบลา', rvReason: 'เหตุผล', rvFiles: 'เอกสารแนบ', rvNone: '— ไม่มี —', rvFix: 'กลับไปแก้ไข', rvOk: 'ยืนยันส่งคำขอลา',
       st: { 'รออนุมัติ': 'รออนุมัติ', 'อนุมัติ': 'อนุมัติแล้ว', 'ไม่อนุมัติ': 'ไม่อนุมัติ' },
@@ -294,7 +311,7 @@ bdRule: 'ลาวันเกิด: ต้องทำงานครบ 1 ป
       types: { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่นๆ' }, calNote: 'นับทุกวันรวมวันหยุด', paid: 'จ่ายค่าจ้าง', unpaid: 'ไม่รับค่าจ้าง' },
     my: { title: 'ခွင့်လွှာ', sub: 'Spunky Food Co., Ltd.\nHR', pick: 'သင့်နာမည်ကို ရွေးပါ', search: 'နာမည် ရှာရန်', all: 'အားလုံး', notMe: 'ကျွန်ုပ် မဟုတ်ပါ / နာမည်ပြောင်းရန်',
       bal: 'ယခုနှစ် ကျန်ရှိသော ခွင့်ရက်', left: 'ကျန်', days: 'ရက်', pending: 'အတည်ပြုရန် စောင့်ဆဲ', type: 'ခွင့်အမျိုးအစား', from: 'စတင်သည့်ရက်', to: 'ပြီးဆုံးသည့်ရက်', half: 'နေ့တစ်ဝက် ခွင့်', mHow: 'ခွင့်ယူပုံ', oneDate: 'ခွင့်ယူမည့်ရက်', mFull: 'တစ်နေ့လုံး', mHalf: 'နေ့တစ်ဝက်', mHours: 'နာရီဖြင့်', tFrom: 'စတင်ချိန်', tTo: 'ပြီးဆုံးချိန်', hrs: 'နာရီ', mins: 'မိနစ်', needTime: 'အချိန်ကို မှန်ကန်စွာ ရွေးပါ',
-      reason: 'အကြောင်းပြချက်', reasonPh: 'ဥပမာ - နေမကောင်း၊ ဖျား', file: 'ဆရာဝန်လက်မှတ် / စာရွက်စာတမ်း ဓာတ်ပုံ (ရှိလျှင်)', cam: 'ဓာတ်ပုံရိုက်', lib: 'ဓာတ်ပုံရွေး', send: 'ခွင့်တောင်းခံချက် ပို့ရန်',
+      reason: 'အကြောင်းပြချက်', reasonPh: 'ဥပမာ - နေမကောင်း၊ ဖျား', file: 'ဆရာဝန်လက်မှတ် / စာရွက်စာတမ်း ဓာတ်ပုံ (ရှိလျှင်)', cam: 'ဓာတ်ပုံရိုက်', lib: 'ဓာတ်ပုံရွေး', send: 'ခွင့်တောင်းခံချက် ပို့ရန်', sending: 'ပို့နေသည်…',
       total: 'စုစုပေါင်း', overQ: 'ခွင့်ရက်ထက် ကျော်နေသည်', willLeft: 'အတည်ပြုပြီးနောက် ကျန်မည်', sent: 'ခွင့်တောင်းခံချက် ပို့ပြီးပါပြီ', sentSub: 'HR အတည်ပြုရန် စောင့်ပါ — ဤစာမျက်နှာတွင် အခြေအနေ ကြည့်နိုင်သည်', again: 'ထပ်မံ ခွင့်တောင်းရန်',
       recent: 'ကျွန်ုပ်၏ နောက်ဆုံး ခွင့်တောင်းခံချက်များ', att: 'စာရွက်စာတမ်း ပူးတွဲရန်', attN: 'ပူးတွဲပြီး', attUp: 'တင်နေသည်…', attOk: 'ပူးတွဲပြီးပါပြီ။ HR မှ ကြည့်နိုင်ပါသည်', attFail: 'မအောင်မြင်ပါ။ ထပ်ကြိုးစားပါ', none: 'မရှိသေးပါ', hint: 'သင့်နာမည် (သို့) အမည်ပြောင်ကို ရိုက်ပြီး သင့်နာမည်ကို နှိပ်ပါ', notFound: 'ဤနာမည် မတွေ့ပါ — ထပ်ရိုက်ကြည့်ပါ', myReq: 'ယခုပို့လိုက်သော ခွင့်တောင်းခံချက်', badLink: 'လင့်ခ် မမှန်ပါ — HR ကပ်ထားသော QR ကို ပြန်စကင်ဖတ်ပါ', needType: 'ခွင့်အမျိုးအစား ရွေးပါ', needDate: 'ရက်စွဲ ရွေးပါ', sup: 'အလုပ်ကြီးကြပ်သူ (ခေါင်းဆောင်)', supPh: '— ဖြည့်ပေးသော ခေါင်းဆောင် ရွေးပါ —', needSup: 'ဖြည့်ပေးသော ခေါင်းဆောင်ကို ရွေးပါ', needReason: 'အခြားခွင့်အတွက် အကြောင်းပြချက် ရေးပါ', reasonReq: 'အကြောင်းပြချက် (အခြားခွင့်အတွက် မဖြစ်မနေ)', by: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', bySelf: 'ကိုယ်တိုင် ဖြည့်သည်', bySup: 'ခေါင်းဆောင်က ဖြည့်ပေးသည်', needBy: 'ဘယ်သူ ဖြည့်သလဲ ရွေးပါ', byName: 'ဖြည့်သူ', s1: 'ခွင့်အမျိုးအစား ရွေးပါ', s2: 'ခွင့်ယူမည့်ရက် ရွေးပါ', s3: 'ဤခွင့်လွှာကို ဘယ်သူ ဖြည့်သလဲ', s4: 'အကျဉ်းချုပ်ပြီး ပို့ပါ', edit: 'ပြင်မည်', okBack: 'ပြီးပါပြီ', s4top: 'ခွင့်လွှာ အကျဉ်းချုပ်', next: 'ရှေ့ဆက်ရန်', back: 'နောက်သို့', stepOf: 'အဆင့်', recap: 'မပို့မီ စစ်ဆေးပါ', noQ: 'ခွင့်မရှိ', usedUp: 'ကုန်ပြီ', need1y: 'အလုပ် ၁ နှစ်ပြည့်ရန် လိုသည်', y1On: '၁ နှစ်ပြည့်မည့်ရက်', noRight: 'ဤခွင့်အမျိုးအစား မရှိပါ (HR ကို ဆက်သွယ်ပါ)', usedAll: 'ဤနှစ်အတွက် ဤခွင့် ကုန်သွားပါပြီ (အတည်ပြုရန်စောင့်ဆဲ ပါဝင်)', overNo: 'ကျန်ရှိသော ခွင့်ထက် ပိုယူ၍ မရပါ — ရက် / နာရီ လျှော့ပါ', canLeft: 'ထပ်ယူနိုင်သည်', rvTitle: 'မပို့မီ စစ်ဆေးပါ', rvSub: 'အချက်အလက်များ မှန်ကန်ကြောင်း စစ်ပြီး "အတည်ပြု ပို့ရန်" ကို နှိပ်ပါ', rvEmp: 'ခွင့်ယူသူ', rvType: 'ခွင့်အမျိုးအစား', rvDate: 'ခွင့်ရက်', rvBy: 'ဖြည့်သူ', rvReason: 'အကြောင်းပြချက်', rvFiles: 'ပူးတွဲစာရွက်', rvNone: '— မရှိ —', rvFix: 'ပြန်ပြင်မည်', rvOk: 'အတည်ပြု ပို့ရန်',
       st: { 'รออนุมัติ': 'စောင့်ဆဲ', 'อนุมัติ': 'ခွင့်ပြုပြီး', 'ไม่อนุมัติ': 'ခွင့်မပြုပါ' },
@@ -633,7 +650,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     if (F.type === 'birthday') { var bc = bdCheck(me(), F); if (bc && bc.err) return fail(bc.err, '.bdbox'); }
     if (S.qe) return fail(S.qe, '.qerr');
     err.textContent = '';
-    review(function () { doSend(hours); });   // ตรวจทานข้อมูลก่อนส่ง (ผู้ใช้ขอ 5/12/69)
+    review(function () { return doSend(hours); });   // ตรวจทานข้อมูลก่อนส่ง (ผู้ใช้ขอ 5/12/69)
   }
   // หน้าตรวจทานก่อนส่ง: แสดงทุกช่องที่กรอก → กลับไปแก้ไข / ยืนยันส่ง (Esc / แตะพื้นหลัง = กลับไปแก้ไข)
   function review(go) {
@@ -650,17 +667,23 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
       + '<div class="rvbtn"><button type="button" class="rvfix">' + ic('back') + ' ' + esc(t('rvFix')) + '</button><button type="button" class="send rvok">' + esc(t('rvOk')) + ic('send') + '</button></div></div>';
     document.body.appendChild(ov); document.body.style.overflow = 'hidden';
     var close = function () { document.removeEventListener('keydown', key); ov.remove(); document.body.style.overflow = ''; if (old && old.focus) try { old.focus(); } catch (x) {} };
-    var key = function (ev) { if (ev.key === 'Escape') close(); };
+    var key = function (ev) { if (ev.key === 'Escape' && !ov.classList.contains('busy')) close(); };
     document.addEventListener('keydown', key);
-    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    ov.addEventListener('click', function (ev) { if (ev.target === ov && !ov.classList.contains('busy')) close(); });
     ov.querySelector('.rvfix').addEventListener('click', close);
-    var ok = ov.querySelector('.rvok'); ok.addEventListener('click', function () { ok.disabled = true; close(); go(); });
+    // กดยืนยัน → ปุ่มเป็น "กำลังส่ง…" ค้างไว้ในกล่องจนส่งเสร็จ แล้วค่อยปิด (ผู้ใช้ขอ 5/12/69)
+    var ok = ov.querySelector('.rvok'), fix = ov.querySelector('.rvfix');
+    ok.addEventListener('click', function () {
+      if (ok.disabled) return; ok.disabled = true; fix.disabled = true; ov.classList.add('busy'); ok.setAttribute('aria-busy', 'true');
+      ok.innerHTML = '<span class="spin"></span> ' + esc(t('sending'));
+      var p = go(); if (p && p.then) p.then(close, close); else close();
+    });
     ok.focus();
   }
   function doSend(hours) {
     var F = S.f, err = $('err'), btn = $('send');
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; err.textContent = '';
-    call('hrFormSubmit', KEY, { empId: S.me, type: F.type, dateFrom: F.from, dateTo: F.to || F.from, half: F.half && F.from === F.to, timeFrom: hours ? F.tf : '', timeTo: hours ? F.tt : '', filledBy: F.by, supervisorId: F.by === 'sup' ? F.sup : '', reason: F.reason }).then(function (r) {
+    return call('hrFormSubmit', KEY, { empId: S.me, type: F.type, dateFrom: F.from, dateTo: F.to || F.from, half: F.half && F.from === F.to, timeFrom: hours ? F.tf : '', timeTo: hours ? F.tt : '', filledBy: F.by, supervisorId: F.by === 'sup' ? F.sup : '', reason: F.reason }).then(function (r) {
       var i = 0;
       function next() { if (i >= F.files.length) return Promise.resolve(); var x = F.files[i++]; return call('hrFormUpload', KEY, r.id, r.sig, x.name, x.mime, x.b64).catch(function () {}).then(next); }
       return next().then(function () {
@@ -673,7 +696,8 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
   }
   function doneView() {
     var d = S.done, e = me();
-    $('app').innerHTML = '<div class="card done"><div class="big">' + ic('check') + '</div><b>' + t('sent') + '</b><p>' + t('sentSub') + '</p></div>'
+    setTimeout(function () { d.an = 1; }, 0);   // ✓ เคลื่อนไหวครั้งแรกครั้งเดียว (หน้าวาดซ้ำตอนสิทธิ์คงเหลือโหลดเสร็จ)
+    $('app').innerHTML = '<div class="card done"><div class="big' + (d.an ? '' : ' an') + '" role="img" aria-label="✓">' + ic('check') + '</div><b>' + t('sent') + '</b><p>' + t('sentSub') + '</p></div>'
       + '<div class="card"><h2>' + t('myReq') + '</h2>' + (e ? '<div class="me">' + ph(e) + '<div><b>' + esc(e.name) + '</b><small>' + esc([e.nick, e.position].filter(String).join(' · ')) + '</small></div></div>' : '')
       + '<div class="recent"><div><span>' + esc(t('types')[d.type] || d.type) + ' · ' + dmy(d.from) + (d.to && d.to !== d.from ? '–' + dmy(d.to) : '') + ' (' + (d.hours != null ? fh(d.hours) : d.mins ? hrsTxt(d.mins) : d.days + ' ' + t('days')) + ')' + (d.reason ? '<br><small>' + esc(d.reason) + '</small>' : '') + '</span><span class="st wait">' + esc(t('st')['รออนุมัติ']) + '</span></div></div>'
       + '<h2 style="margin-top:14px">' + t('bal') + '</h2>' + balHtml() + '</div>'
