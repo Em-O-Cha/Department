@@ -995,11 +995,11 @@
     var rec = Object.assign({}, S.d.rec || {}); rec[kind === 'in' ? 'timeIn' : 'timeOut'] = r.time;
     if (kind === 'in') rec.lateMin = r.work === false ? 0 : r.lateMin; else rec.earlyMin = r.work ? r.earlyMin : 0;
     show('<div class="done"><div class="ck">✓</div><h2>' + (kind === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว') + '</h2><div class="pcs" style="width:100%">' + phTile(kind, rec) + '</div>'
-      + '<div class="acl" id="acl" role="status" aria-live="polite">ปิดหน้านี้อัตโนมัติใน <b id="aclN">3</b> วินาที</div>'
+      + '<div class="acl" id="acl" role="status" aria-live="polite">ปิดหน้านี้อัตโนมัติใน <b id="aclN">8</b> วินาที</div>'
       + '<div class="det">📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)<br>📅 ' + thDate(r.date) + '</div>'
       + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ที่การ์ด "ลงเวลาวันนี้" หน้าลงเวลา</div>'
       + '<button class="btn out" id="close">ปิดเลย</button><button class="btn sec" id="back">อยู่หน้านี้ต่อ (ไม่ปิด)</button></div>');
-    var n = 3, done = false, t = setInterval(function () { n--; if (n > 0) { $('aclN').textContent = n; return; } finish(); }, 1000);
+    var n = 8, done = false, t = setInterval(function () { n--; if (n > 0) { $('aclN').textContent = n; return; } finish(); }, 1000);
     var stop = function () { clearInterval(t); };
     var finish = function () {
       if (done) return; done = true; stop();
