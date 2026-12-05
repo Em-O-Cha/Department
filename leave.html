@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>ใบลา · Spunky Food</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Sans+Myanmar:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { --c: #2563eb; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f1f5f9; --ok: #16a34a; --bad: #dc2626; --warn: #d97706; }
   * { box-sizing: border-box; }
@@ -147,6 +147,86 @@
   main > .msg, main > .hint { color: #dbe2ff; } main > .msg .spin { border-color: rgba(255,255,255,.3); border-top-color: #fff; }
   main > .send { box-shadow: 0 10px 24px rgba(8,12,60,.35); background: #fff; color: #1f2c8f; }
   .fcnt { display: block; font-size: 11.5px; color: #64748b; font-weight: 600; margin-top: 2px; }   /* เหลือปุ่มเลือกรูปปุ่มเดียว (มือถือถามเองว่าถ่ายรูป / เลือกจากคลัง) · แนบได้ 3 รูปต่อใบลา */
+  /* ระบบดีไซน์ Foundation (ผู้ใช้ขอ 5/12/69: ปรับตาม skill ใหม่ โดยไม่เปลี่ยนสี) — ฟอนต์ Kanit หัวข้อ/ตัวเลข + IBM Plex Sans Thai เนื้อหา · ขนาดตัวอักษรตามสเกล · ระยะ 4px · มุมโค้ง 8 / 16 / 24 / แคปซูล · ไอคอนเส้นแทนอีโมจิ · กรอบโฟกัส 2px · ปุ่มแตะ ≥ 44px */
+  :root { --fs: 'IBM Plex Sans Thai', 'Noto Sans Myanmar', system-ui, sans-serif; --fd: Kanit, 'IBM Plex Sans Thai', 'Noto Sans Myanmar', system-ui, sans-serif;
+    --r-sm: 4px; --r-md: 8px; --r-lg: 16px; --r-xl: 24px; --r-full: 9999px;
+    --sh-sm: 0 1px 2px rgba(21,25,32,.08); --sh-md: 0 4px 12px rgba(21,25,32,.10); --sh-lg: 0 12px 32px rgba(21,25,32,.14); --ring: #2f42c4; }
+  html, body { font-family: var(--fs); font-size: 16px; line-height: 26px; }
+  body.my { font-family: 'Noto Sans Myanmar', var(--fs); }
+  button, input, select, textarea { font-family: inherit; }
+  .fi { width: 20px; height: 20px; flex: 0 0 auto; display: inline-block; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .fi.s16 { width: 16px; height: 16px; vertical-align: -3px; }
+  :where(button, a, input, select, textarea):focus-visible, .rm:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .top button:focus-visible, main > .send:focus-visible { outline-color: #fff; }
+  .top { padding: calc(16px + env(safe-area-inset-top)) 16px 8px; gap: 12px; }
+  .top b { font-family: var(--fd); font-size: 21px; line-height: 32px; font-weight: 500; } .top span { font-size: 14px; line-height: 22px; }
+  .lang button { min-height: 44px; min-width: 52px; padding: 0 12px; font-size: 14px; line-height: 20px; font-weight: 500; }
+  main { padding: 16px 16px 40px; }
+  .card { border-radius: var(--r-lg); padding: 16px; margin-bottom: 16px; box-shadow: var(--sh-md); }
+  h2 { font-family: var(--fd); font-size: 21px; line-height: 32px; font-weight: 500; margin: 0 0 12px; }
+  h2::before { height: 20px; border-radius: var(--r-sm); }
+  label { font-size: 14px; line-height: 20px; font-weight: 500; color: #334155; margin: 16px 0 4px; }
+  .sstep { font-family: var(--fs); font-size: 12px; line-height: 18px; font-weight: 500; }
+  .sn { font-family: var(--fd); font-weight: 600; width: 32px; height: 32px; font-size: 16px; }
+  .sn .fi { width: 18px; height: 18px; stroke-width: 2.25; vertical-align: 0; }
+  /* ช่องกรอก: สูง 48 · ตัวอักษร 16 (iPhone ไม่ซูม) · มุม 8 */
+  .search, select.sup, input[type=date], input[type=time], textarea { border-radius: var(--r-md); border-width: 1px; border-color: #cbd5e1; font-size: 16px; line-height: 26px; min-height: 48px; padding: 10px 12px; }
+  input[type=date]:focus, input[type=time]:focus, textarea:focus, select.sup:focus, .search:focus { box-shadow: 0 0 0 1px var(--ring); border-color: var(--ring); outline: none; }
+  .row2 { gap: 12px; }
+  /* ชิป / ลิงก์: แคปซูล สูง 44 */
+  .chips { gap: 8px; margin-bottom: 12px; } .chips button { min-height: 44px; padding: 0 16px; border-radius: var(--r-full); border-width: 1px; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .link { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--r-full); padding: 0 16px; font-size: 14px; line-height: 20px; font-weight: 500; margin-top: 8px; }
+  .person { border-width: 1px; border-radius: var(--r-lg); padding: 8px; gap: 4px; box-shadow: var(--sh-sm); } .person .ph { border-radius: var(--r-md); }
+  .person b { font-size: 14px; line-height: 22px; font-weight: 500; } .person small { font-size: 12px; line-height: 18px; }
+  .ph { font-family: var(--fd); font-weight: 500; } .me .ph { border-radius: var(--r-lg); box-shadow: var(--sh-sm); }
+  .me b { font-family: var(--fd); font-size: 21px; line-height: 32px; font-weight: 500; } .me small { font-size: 14px; line-height: 22px; }
+  /* ยอดคงเหลือ: ตัวเลข Kanit กว้างเท่ากันทุกหลัก */
+  .bal { gap: 8px; margin-top: 12px; } .bal div { border-radius: var(--r-lg); padding: 12px 4px 8px; }
+  .bal span { font-size: 14px; line-height: 20px; font-weight: 500; }
+  .bal b { font-family: var(--fd); font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; margin-top: 4px; } .bal b small { font-family: var(--fs); font-size: 12px; font-weight: 500; }
+  .bal .bs { font-size: 12px; line-height: 18px; } .bal .bp { font-size: 12px; line-height: 18px; font-weight: 600; display: block; padding: 0 2px; } .bal .bp .fi { width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px; }
+  /* ประเภทการลา = การ์ดตัวเลือก (มุม 16 · ไอคอนเส้นในกล่อง 40) */
+  .types { gap: 8px; }
+  .types button { border-width: 1px; border-radius: var(--r-lg); min-height: 96px; padding: 12px 4px 8px; gap: 8px; font-size: 14px; line-height: 20px; font-weight: 500; box-shadow: var(--sh-sm); }
+  .types button i { width: 40px; height: 40px; border-radius: var(--r-md); color: #1f2c8f; }
+  .types button i .fi { width: 24px; height: 24px; vertical-align: 0; }
+  .types button.on i { color: #fff; }
+  .types button.on::before { content: ''; width: 20px; height: 20px; top: 8px; right: 8px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f2c8f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 14px no-repeat; }
+  .types button .qn { font-size: 12px; line-height: 16px; font-weight: 600; display: flex; align-items: center; gap: 2px; }
+  /* ลาแบบ / ใครกรอก: การ์ดเลือก มุม 8 สูง 48 */
+  .rmodes { gap: 8px; } .rm { border-width: 1px; border-radius: var(--r-md); min-height: 48px; font-weight: 500; }
+  .rm span { font-size: 14px; line-height: 20px; } .rm.on { border-width: 2px; }
+  .modes { border-radius: var(--r-md); } .modes button { border-radius: var(--r-md); min-height: 44px; font-weight: 500; font-size: 14px; }
+  .half { gap: 8px; font-size: 16px; } .half input { width: 24px; height: 24px; }
+  /* กล่องสถานะ: ไอคอน + คำเสมอ */
+  .dconf, .bdbox, .byme, .recap, .sum, .err:not(:empty) { border-radius: var(--r-md); }
+  .dconf { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 12px; font-size: 14px; line-height: 22px; font-weight: 500; }
+  .bdbox { font-size: 14px; line-height: 22px; padding: 8px 12px; } .bdbox > div:first-child, .bdbox .bdres { display: flex; align-items: flex-start; gap: 8px; } .bdbox .fi { margin-top: 1px; vertical-align: 0; }
+  .sum { padding: 12px; font-size: 14px; line-height: 22px; border-left-width: 4px; }
+  .sum.qerr { display: flex; align-items: flex-start; gap: 8px; font-weight: 500; } .sum.qerr .fi { margin-top: 1px; color: var(--bad); vertical-align: 0; }
+  .byme { padding: 8px 12px; font-size: 14px; line-height: 22px; }
+  .recap { padding: 12px; font-size: 14px; line-height: 22px; } .recap > div { display: flex; align-items: flex-start; gap: 8px; } .recap > div + div { margin-top: 4px; } .recap .fi { margin-top: 1px; color: #1f2c8f; vertical-align: 0; }
+  .err { font-size: 14px; line-height: 22px; font-weight: 500; } .err:not(:empty) { padding: 8px 12px; }
+  /* ปุ่มหลัก: สูง 52 · มุม 8 · Kanit */
+  .send { font-family: var(--fd); border-radius: var(--r-md); min-height: 52px; padding: 0 24px; font-size: 16px; line-height: 24px; font-weight: 500; box-shadow: var(--sh-sm); display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .send.nx { margin-top: 16px; font-size: 16px; }
+  main > .send { box-shadow: var(--sh-md); }
+  /* ไฟล์แนบ: มุม 16 */
+  .files { gap: 8px; margin-top: 4px; } .files img, .fbtn { border-radius: var(--r-lg); }
+  .fbtn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; line-height: 16px; font-weight: 500; } .fbtn .fi { width: 24px; height: 24px; }
+  .fcnt { font-size: 12px; line-height: 16px; font-weight: 500; }
+  /* คำขอล่าสุด */
+  .recent > div { padding: 12px 0; font-size: 14px; line-height: 22px; gap: 8px; }
+  .st { border-radius: var(--r-full); padding: 2px 10px; font-size: 12px; line-height: 18px; font-weight: 500; }
+  .attw { gap: 8px; margin-top: 8px; } .attb { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; border-width: 1px; border-radius: var(--r-full); padding: 0 16px; font-size: 14px; line-height: 20px; font-weight: 500; }
+  .attn { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; }
+  /* หน้าส่งแล้ว / แจ้งเตือน / รอ */
+  .done { padding: 32px 16px; } .done .big { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto; border-radius: var(--r-full); background: #dcfce7; color: #166534; } .done .big .fi { width: 40px; height: 40px; stroke-width: 2.25; vertical-align: 0; }
+  .done b { font-family: var(--fd); font-size: 21px; line-height: 32px; font-weight: 500; margin: 12px 0 4px; } .done p { margin: 0; font-size: 14px; line-height: 22px; color: var(--muted); }
+  .toastm { border-radius: var(--r-md); font-size: 14px; line-height: 22px; padding: 12px 16px; box-shadow: var(--sh-lg); }
+  .busybox { border-radius: var(--r-lg); padding: 16px 20px; gap: 12px; box-shadow: var(--sh-lg); } .busybox b { font-family: var(--fd); font-weight: 500; font-size: 16px; } .busybox small { font-size: 12px; line-height: 18px; }
+  .msg { padding: 40px 16px; font-size: 16px; } .hint { font-size: 14px; line-height: 22px; }
+  @media (prefers-reduced-motion: reduce) { .card.stin, .need { animation: none; } }
 </style>
 </head>
 <body>
@@ -287,7 +367,27 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
   function stdH() { return Number(S.data.stdHours) || 10; }
   function r2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
   function rangeInfo(f, to) { var dh = dayHrs(), n = 0, h = 0, d = new Date(f + 'T00:00:00'), e = new Date(to + 'T00:00:00'); while (d <= e) { var w = d.getDay(); if (dh[w] > 0) { n++; h += dh[w]; } d.setDate(d.getDate() + 1); } return { n: n, h: h }; }
-  var TICON = { sick: '🤒', personal: '📋', vacation: '🏖️', birthday: '🎂', maternity: '🤰', paternity: '👶', ordain: '🙏', other: '📝' };
+  // ไอคอนเส้น 24px ความหนา 1.75 ตามระบบดีไซน์ (ใช้แทนอีโมจิ · สีตามตัวอักษร)
+  var IC = {
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    alert: '<path d="M12 3.5l9 16H3zM12 10v4M12 17h.01"/>', ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    clip: '<path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.3 8.3a1.7 1.7 0 0 1-2.4-2.4L15 7"/>',
+    cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    send: '<path d="M5 12h14M13 6l6 6-6 6"/>', next: '<path d="M9 6l6 6-6 6"/>',
+    sick: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v7"/>',
+    personal: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8.5 7V5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2M3 12.5h18"/>',
+    vacation: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+    birthday: '<path d="M4 21h16v-7.5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 16.5c1.6 1 3.2 1 4.8 0s3.2-1 4.8 0 3.2 1 4.8 0M12 11.5V8M12 5.5c.9-.9.9-1.9 0-3-.9 1.1-.9 2.1 0 3z"/>',
+    maternity: '<path d="M12 20s-7.5-4.5-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.5 12 20 12 20z"/>',
+    paternity: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.6 6.5-5.6s5.7 2 6.5 5.6"/><circle cx="17.5" cy="10.5" r="2.5"/><path d="M16 15.4c2.6.2 4.6 1.9 5.3 4.6"/>',
+    ordain: '<path d="M12 20.5c-4.4 0-7.5-2.6-7.5-6.3 2.7 0 5.4 1.1 7.5 3.2 2.1-2.1 4.8-3.2 7.5-3.2 0 3.7-3.1 6.3-7.5 6.3z"/><path d="M12 17.4c-2.2-2.8-2.2-6.6 0-10 2.2 3.4 2.2 7.2 0 10z"/>',
+    other: '<path d="M6 3h9l4 4v14H6z"/><path d="M14.5 3v4.5H19M9 13h6M9 17h4"/>'
+  };
+  function ic(n, c) { return '<svg class="fi' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[n] || '') + '</svg>'; }
+  var TICON = {}; ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].forEach(function (k) { TICON[k] = ic(k); });
   var CAL = { maternity: 1, paternity: 1 };   // ลาคลอด / ลาดูแลบุตร (ชาย): นับทุกวัน (20/11/69)
   function calDays(f, to) { return Math.round((new Date(to + 'T00:00:00') - new Date(f + 'T00:00:00')) / 864e5) + 1; }
   function fh(h) { return r2(h) + ' ' + t('hrs') + ' (' + r2(h / stdH()) + ' ' + t('days') + ')'; }
@@ -304,9 +404,9 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
   }
   function bdHtml(e, F) {
     var c = bdCheck(e, F);
-    if (!c) return '<div class="bdbox">🎂 ' + t('bdRule') + '</div>';
-    return '<div class="bdbox' + (c.err ? ' bad' : '') + '" role="status"><div>🎂 ' + t('bdRule') + '</div>' + (c.mn ? '<div>' + t('bdMonth') + ': <b>' + esc(c.mn) + '</b></div>' : '')
-      + '<div class="bdres">' + (c.err ? '⚠ ' + esc(c.err) : '✓ ' + t('bdOk')) + '</div></div>';
+    if (!c) return '<div class="bdbox"><div>' + ic('birthday') + '<span>' + t('bdRule') + '</span></div></div>';
+    return '<div class="bdbox' + (c.err ? ' bad' : '') + '" role="status"><div>' + ic('birthday') + '<span>' + t('bdRule') + '</span></div>' + (c.mn ? '<div>' + t('bdMonth') + ': <b>' + esc(c.mn) + '</b></div>' : '')
+      + '<div class="bdres">' + (c.err ? ic('alert') + '<span>' + esc(c.err) + '</span>' : ic('check') + '<span>' + t('bdOk') + '</span>') + '</div></div>';
   }
   function formView() {
     var e = me(), F = S.f, today = S.data.today;
@@ -333,32 +433,32 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
     var qe = F.type ? qErr(F.type, F.from, H) : ''; S.qe = qe;
     // ทีละขั้น (ผู้ใช้ขอ 5/12/69): ขั้นถัดไปขึ้นหลังทำขั้นก่อนเสร็จ · ขั้นที่ทำแล้วยังแก้ได้ · ขั้นที่ยังไม่ถึงแสดงเป็นกล่องจาง ๆ
     var st = F.type ? Math.max(2, F.step || 2) : 1, fresh = S.stIn; S.stIn = 0;
-    var sh = function (n) { return '<h2 class="sh" id="st' + n + '"><span class="sn' + (n < st ? ' ok' : '') + '" aria-hidden="true">' + (n < st ? '✓' : n) + '</span><span><span class="sstep">' + t('stepOf') + ' ' + n + ' / 4</span>' + t('s' + n) + '</span></h2>'; };
+    var sh = function (n) { return '<h2 class="sh" id="st' + n + '"><span class="sn' + (n < st ? ' ok' : '') + '" aria-hidden="true">' + (n < st ? ic('check') : n) + '</span><span><span class="sstep">' + t('stepOf') + ' ' + n + ' / 4</span>' + t('s' + n) + '</span></h2>'; };
     var card = function (n, body) { return '<div class="card' + (fresh === n ? ' stin' : '') + '">' + sh(n) + body + '</div>'; };
     var dtxt = F.from ? dmy(F.from) + (F.to && F.to !== F.from ? ' – ' + dmy(F.to) : '') + (F.mode === 'hours' ? (hm ? ' · ' + r2(hm / 60) + ' ' + t('hrs') : '') : F.mode === 'half' ? ' · ' + t('mHalf') : ri.n ? ' · ' + ri.n + ' ' + t('days') : '') : '';
     var supX = sups.filter(function (x) { return x.id === F.sup; })[0];
     var byTxt = F.by === 'self' ? t('bySelf') + ' · ' + (e.nick || e.name) : F.by === 'sup' && supX ? t('bySup') + ' · ' + (supX.nick || supX.name) : '';
     var html = '<div class="card"><div class="me">' + ph(e) + '<div><b>' + esc(e.name) + '</b><small>' + esc([e.nick, e.position].filter(String).join(' · ')) + '</small><button class="link" id="notMe">' + t('notMe') + '</button></div></div>'
       + balHtml() + '</div>'
-      + card(1, '<div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { var qn = qErr(k, '', 0), b = qn && S.bal.balance[k]; return '<button data-type="' + k + '" class="' + (F.type === k ? 'on' : '') + (qn ? ' no' : '') + '" aria-pressed="' + (F.type === k) + '"' + (qn ? ' title="' + esc(qn) + '"' : '') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + (qn ? '<small class="qn">⛔ ' + (b && b.quota > 0 ? t('usedUp') : t('noQ')) + '</small>' : '') + '</button>'; }).join('') + '</div>');
+      + card(1, '<div class="types">' + ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].filter(function (k) { var g = (S.emp && S.emp.gender) || e.gender || ''; return !(k === 'maternity' && g === 'ชาย') && !(k === 'paternity' && g === 'หญิง'); }).map(function (k) { var qn = qErr(k, '', 0), b = qn && S.bal.balance[k]; return '<button data-type="' + k + '" class="' + (F.type === k ? 'on' : '') + (qn ? ' no' : '') + '" aria-pressed="' + (F.type === k) + '"' + (qn ? ' title="' + esc(qn) + '"' : '') + '><i aria-hidden="true">' + TICON[k] + '</i>' + t('types')[k] + (qn ? '<small class="qn">' + ic('ban', 's16') + ' ' + (b && b.quota > 0 ? t('usedUp') : t('noQ')) + '</small>' : '') + '</button>'; }).join('') + '</div>');
     if (st >= 2) html += card(2,
       // ลาแบบ (ผู้ใช้ขอ 4/12/69): ตัวเลือกแบบเรดิโอ อยู่บนวันที่ · ครึ่งวัน / เป็นชั่วโมง = วันเดียว (ซ่อนช่อง "ถึงวันที่")
       (!CAL[F.type] ? '<label class="rlab">' + t('mHow') + '</label><div class="rmodes" role="radiogroup" aria-label="' + esc(t('mHow')) + '">' + [['full', t('mFull')], ['half', t('mHalf')], ['hours', t('mHours')]].map(function (m) { return '<label class="rm' + (F.mode === m[0] ? ' on' : '') + '"><input type="radio" name="fMode" value="' + m[0] + '"' + (F.mode === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>' : '')
       + (F.mode === 'full' ? '<div class="row2"><div><label>' + t('from') + '</label><input type="date" id="fFrom" value="' + F.from + '"></div><div><label>' + t('to') + '</label><input type="date" id="fTo" value="' + F.to + '" min="' + F.from + '"></div></div>'
         : '<label>' + t('oneDate') + '</label><input type="date" id="fFrom" value="' + F.from + '">')
       + (F.mode === 'hours' ? '<div class="row2"><div><label>' + t('tFrom') + '</label><input type="time" id="fTF" value="' + esc(F.tf) + '"></div><div><label>' + t('tTo') + '</label><input type="time" id="fTT" value="' + esc(F.tt) + '"></div></div>' : '')
-      + (dtxt ? '<div class="dconf">📅 ' + dtxt + '</div>' : '')
+      + (dtxt ? '<div class="dconf">' + ic('cal') + '<span>' + dtxt + '</span></div>' : '')
       + (F.type === 'birthday' ? bdHtml(e, F) : '')
-      + (qe ? '<div class="sum bad qerr" role="alert">⛔ ' + esc(qe) + '</div>' : sum) + (st === 2 ? '<button class="send nx' + (qe ? ' dis' : '') + '" id="nx2"' + (qe ? ' aria-disabled="true"' : '') + '>' + t('next') + ' ›</button>' : ''));
+      + (qe ? '<div class="sum bad qerr" role="alert">' + ic('ban') + '<span>' + esc(qe) + '</span></div>' : sum) + (st === 2 ? '<button class="send nx' + (qe ? ' dis' : '') + '" id="nx2"' + (qe ? ' aria-disabled="true"' : '') + '>' + t('next') + ic('next') + '</button>' : ''));
     // ใครกรอกใบลานี้ (ผู้ใช้ขอ 20/11/69): กรอกเอง = ชื่อคนนั้น · หัวหน้ากรอกให้ = เลือกชื่อหัวหน้า (จำไว้ในเครื่อง)
     if (st >= 3) html += card(3, '<div class="rmodes by" role="radiogroup" aria-label="' + esc(t('by')) + '">' + [['self', t('bySelf')], ['sup', t('bySup')]].map(function (m) { return '<label class="rm' + (F.by === m[0] ? ' on' : '') + '"><input type="radio" name="fBy" value="' + m[0] + '"' + (F.by === m[0] ? ' checked' : '') + '><span>' + m[1] + '</span></label>'; }).join('') + '</div>'
       + (F.by === 'self' ? '<div class="byme">' + t('byName') + ': <b>' + esc(e.nick ? e.nick + ' (' + e.name + ')' : e.name) + '</b></div>' : '')
       + (F.by === 'sup' ? '<select id="fSup" class="sup" aria-label="' + esc(t('supPh')) + '"><option value="">' + esc(t('supPh')) + '</option>' + sups.map(function (x) { return '<option value="' + esc(x.id) + '"' + (F.sup === x.id ? ' selected' : '') + '>' + esc((x.nick ? x.nick + ' · ' : '') + x.name + (x.position ? ' (' + x.position + ')' : '')) + '</option>'; }).join('') + '</select>' : '')
-      + (st === 3 ? '<button class="send nx" id="nx3">' + t('next') + ' ›</button>' : ''));
+      + (st === 3 ? '<button class="send nx" id="nx3">' + t('next') + ic('next') + '</button>' : ''));
     if (st >= 4) html += card(4, '<label for="fReason"' + (F.type === 'other' ? ' style="color:#b91c1c"' : '') + '>' + (F.type === 'other' ? t('reasonReq') + ' *' : t('reason')) + '</label><textarea id="fReason" rows="2"' + (F.type === 'other' ? ' required aria-required="true" style="border-color:#dc2626"' : '') + ' placeholder="' + esc(t('reasonPh')) + '">' + esc(F.reason) + '</textarea>'
-      + '<label>' + t('file') + '</label><div class="files">' + F.files.map(function (x, i) { return '<img src="' + x.url + '" data-rm="' + i + '" alt="">'; }).join('') + (F.files.length < 3 ? '<button class="fbtn" data-pick="lib">🖼️<br>' + t('lib') + '<small class="fcnt">' + F.files.length + ' / 3</small></button>' : '') + '</div>'
-      + '<label>' + t('recap') + '</label><div class="recap">' + TICON[F.type] + ' <b>' + esc(t('types')[F.type]) + '</b><br>📅 ' + dtxt + (H ? ' · ' + t('total') + ' <b>' + fh(H) + '</b>' : '') + (byTxt ? '<br>✍️ ' + t('byName') + ': ' + esc(byTxt) : '') + '</div>'
-      + '<div class="err" id="err"></div><button class="send" id="send">' + t('send') + '</button>');
+      + '<label>' + t('file') + '</label><div class="files">' + F.files.map(function (x, i) { return '<img src="' + x.url + '" data-rm="' + i + '" alt="">'; }).join('') + (F.files.length < 3 ? '<button class="fbtn" data-pick="lib">' + ic('cam') + '<span>' + t('lib') + '</span>' + '<small class="fcnt">' + F.files.length + ' / 3</small></button>' : '') + '</div>'
+      + '<label>' + t('recap') + '</label><div class="recap"><div>' + TICON[F.type] + '<b>' + esc(t('types')[F.type]) + '</b></div><div>' + ic('cal') + '<span>' + dtxt + (H ? ' · ' + t('total') + ' <b>' + fh(H) + '</b>' : '') + '</span></div>' + (byTxt ? '<div>' + ic('pen') + '<span>' + t('byName') + ': ' + esc(byTxt) + '</span></div>' : '') + '</div>'
+      + '<div class="err" id="err"></div><button class="send" id="send">' + t('send') + ic('send') + '</button>');
     for (var n = st + 1; n <= 4; n++) html += '<div class="card snext" aria-hidden="true"><span class="sn">' + n + '</span>' + t('s' + n) + '</div>';
     $('app').innerHTML = html + recentHtml();
     var on = function (id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -409,14 +509,14 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
   function hourMins(F) { var a = tmin(F.tf), b = tmin(F.tt); return a >= 0 && b > a ? b - a : 0; }
   function balHtml() {
     var B = S.bal && S.bal.balance;
-    return '<div class="bal">' + ['sick', 'personal', 'vacation'].map(function (k) { var b = B && B[k], q = b && b.quota != null; return '<div class="k-' + k + '"><span>' + t('types')[k] + '</span><b>' + (q ? r2(b.left / stdH()) + ' <small>' + t('days') + '</small>' : (S.bal === 'loading' ? '…' : '–')) + '</b><small class="bs">' + t('left') + (q ? ' ' + r2(b.left) + ' ' + t('hrs') : '') + '</small>' + (b && b.pending ? '<small class="bp">⏳ ' + t('pending') + ' ' + r2(b.pending) + ' ' + t('hrs') + '</small>' : '') + '</div>'; }).join('') + '</div>';
+    return '<div class="bal">' + ['sick', 'personal', 'vacation'].map(function (k) { var b = B && B[k], q = b && b.quota != null; return '<div class="k-' + k + '"><span>' + t('types')[k] + '</span><b>' + (q ? r2(b.left / stdH()) + ' <small>' + t('days') + '</small>' : (S.bal === 'loading' ? '…' : '–')) + '</b><small class="bs">' + t('left') + (q ? ' ' + r2(b.left) + ' ' + t('hrs') : '') + '</small>' + (b && b.pending ? '<small class="bp">' + ic('clock', 's16') + ' ' + t('pending') + ' ' + r2(b.pending) + ' ' + t('hrs') + '</small>' : '') + '</div>'; }).join('') + '</div>';
   }
   function recentHtml() {
     var r = S.bal && S.bal.recent; if (!r) return '';
     return '<div class="card recent"><h2>' + t('recent') + '</h2>' + (r.map(function (l) {
       var c = l.status === 'อนุมัติ' ? 'ok' : l.status === 'ไม่อนุมัติ' ? 'no' : 'wait';
       // แนบใบรับรองแพทย์ / เอกสารภายหลังได้ (ผู้ใช้ขอ 23/11/69)
-      var att = (l.files ? '<small class="attn">📎 ' + t('attN') + ' ' + l.files + '</small>' : '') + (l.sig ? '<button type="button" class="attb" data-att="' + esc(l.id) + '" data-sig="' + esc(l.sig) + '">📎 ' + t('att') + '</button>' : '');
+      var att = (l.files ? '<small class="attn">' + ic('clip', 's16') + ' ' + t('attN') + ' ' + l.files + '</small>' : '') + (l.sig ? '<button type="button" class="attb" data-att="' + esc(l.id) + '" data-sig="' + esc(l.sig) + '">' + ic('clip', 's16') + ' ' + t('att') + '</button>' : '');
       return '<div><span>' + esc(t('types')[l.type] || l.type) + ' · ' + dmy(l.dateFrom) + (l.dateTo && l.dateTo !== l.dateFrom ? '–' + dmy(l.dateTo) : '') + ' (' + (l.hours != null ? fh(l.hours) : Number(l.minutes) ? hrsTxt(Number(l.minutes)) : l.days) + ')' + (att ? '<span class="attw">' + att + '</span>' : '') + '</span><span class="st ' + c + '">' + esc(t('st')[l.status] || l.status) + '</span></div>';
     }).join('') || '<div>' + t('none') + '</div>') + '</div>';
   }
@@ -435,7 +535,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
           alertBox(ok ? t('attOk') : t('attFail'), !ok);
           return call('hrFormBalance', KEY, S.me).then(function (r) { if (r.ok) S.bal = r; render(); });
         });
-      }).catch(function () { b.disabled = false; b.textContent = '📎 ' + t('att'); alertBox(t('attFail'), true); });
+      }).catch(function () { b.disabled = false; b.innerHTML = ic('clip', 's16') + ' ' + t('att'); alertBox(t('attFail'), true); });
     });
     inp.click();
   });
@@ -464,7 +564,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
   function submit() {
     var F = S.f, err = $('err'), btn = $('send');
     // UX 28/11/69: บอกข้อที่ขาด + เลื่อนไปที่ช่องนั้นและทำกรอบแดง (เดิมขึ้นแค่ตัวหนังสือแดงเล็ก ๆ ใกล้ปุ่ม)
-    var fail = function (msg, sel) { err.textContent = '⚠ ' + msg; stepFail(msg, sel); };
+    var fail = function (msg, sel) { err.innerHTML = ic('alert') + ' ' + esc(msg); stepFail(msg, sel); };
     if (!F.type) return fail(t('needType'), '.types');
     if (!F.from) return fail(t('needDate'), '#fFrom');
     var hours = F.mode === 'hours' && F.from === (F.to || F.from);
@@ -484,11 +584,11 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
         // ดึงสิทธิ์คงเหลือ + คำขอล่าสุดทันที (ไม่ต้องรีเฟรชหน้า)
         call('hrFormBalance', KEY, S.me).then(function (b) { if (b.ok) cPut('bal_' + S.me, b); S.bal = b.ok ? b : null; render(); }).catch(function () { S.bal = null; render(); });
       });
-    }).catch(function (e) { btn.disabled = false; btn.textContent = t('send'); err.textContent = '⚠ ' + nice(e); });
+    }).catch(function (e) { btn.disabled = false; btn.innerHTML = t('send') + ic('send'); err.innerHTML = ic('alert') + ' ' + esc(nice(e)); });
   }
   function doneView() {
     var d = S.done, e = me();
-    $('app').innerHTML = '<div class="card done"><div class="big">✅</div><b>' + t('sent') + '</b><p>' + t('sentSub') + '</p></div>'
+    $('app').innerHTML = '<div class="card done"><div class="big">' + ic('check') + '</div><b>' + t('sent') + '</b><p>' + t('sentSub') + '</p></div>'
       + '<div class="card"><h2>' + t('myReq') + '</h2>' + (e ? '<div class="me">' + ph(e) + '<div><b>' + esc(e.name) + '</b><small>' + esc([e.nick, e.position].filter(String).join(' · ')) + '</small></div></div>' : '')
       + '<div class="recent"><div><span>' + esc(t('types')[d.type] || d.type) + ' · ' + dmy(d.from) + (d.to && d.to !== d.from ? '–' + dmy(d.to) : '') + ' (' + (d.hours != null ? fh(d.hours) : d.mins ? hrsTxt(d.mins) : d.days + ' ' + t('days')) + ')' + (d.reason ? '<br><small>' + esc(d.reason) + '</small>' : '') + '</span><span class="st wait">' + esc(t('st')['รออนุมัติ']) + '</span></div></div>'
       + '<h2 style="margin-top:14px">' + t('bal') + '</h2>' + balHtml() + '</div>'
