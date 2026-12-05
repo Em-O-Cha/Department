@@ -252,7 +252,8 @@
   html, body { background: #1f4fcc; }
   .wrap, .hm, .sv { background: linear-gradient(180deg, #1c40a3 0%, #1f4fcc 45%, #2f66e8 100%) fixed; }
   .hm { background-attachment: scroll; }
-  .sheet { background: linear-gradient(180deg, #c9dafc 0%, #e4ecfe 100%); }   /* ส่วนล่างหน้าหลัก: ฟ้าอ่อนโทนเดียวกับพื้นน้ำเงินใหม่ */
+  .sheet { background: transparent; box-shadow: none; }   /* ส่วน "ลงเวลาวันนี้" ใช้พื้นน้ำเงินเดียวกับส่วนเช็คอิน (ผู้ใช้ขอ 5/12/69) */
+  .sheet > .tdh b { color: #fff; } .sheet > .tdh span { color: #dbeafe; } .sheet > .hint { color: #dbeafe; }
 </style>
 </head>
 <body>
