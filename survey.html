@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c40a3">
-<title>แบบสอบถามความพึงพอใจ</title>
+<title>แบบแสดงความคิดเห็นต่อระบบองค์กร Spunkyfood</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap" rel="stylesheet">
@@ -245,12 +245,12 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   <div class="logo" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path class="tk" d="m9 13 2 2 4-4"/></svg></div>
   <div>
     <div class="ov">SPUNKY FOOD · ระบบงานองค์กร</div>
-    <h1>แบบสอบถาม<span class="nb">ความพึงพอใจ</span></h1>
+    <h1>แบบแสดงความคิดเห็น<span class="nb">ต่อระบบองค์กร</span> <span class="nb">Spunkyfood</span></h1>
     <p id="hSub">ช่วยบอกเราว่าระบบใช้งานเป็นอย่างไร และอยากให้เพิ่มอะไร</p>
   </div>
 </div></header>
-<main class="wrap" id="app"><div class="card"><div class="load"><span class="spin dk"></span> กำลังเปิดแบบสอบถาม…</div></div></main>
-<div class="ov" id="busy" role="alertdialog" aria-live="assertive" aria-label="กำลังส่ง"><div class="box"><span class="spin dk"></span><b>กำลังส่งแบบสอบถาม…</b><span>กรุณารอสักครู่ ไม่ต้องกดซ้ำ</span></div></div>
+<main class="wrap" id="app"><div class="card"><div class="load"><span class="spin dk"></span> กำลังเปิดแบบแสดงความคิดเห็น…</div></div></main>
+<div class="ov" id="busy" role="alertdialog" aria-live="assertive" aria-label="กำลังส่ง"><div class="box"><span class="spin dk"></span><b>กำลังส่งความคิดเห็น…</b><span>กรุณารอสักครู่ ไม่ต้องกดซ้ำ</span></div></div>
 <script>
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbyWj0ra2zC_T-qOE6kAr0cHHzIV944lk_5n4Nk54md9WkHcslA_Pwx7UBNF5Uc0LXTc/exec';
@@ -308,7 +308,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
       .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.err || 'error'); return r.val; });
   }
-  function blank() { return { overall: 0, rates: {}, pnote: '', like: '', problem: '', want: '', dept: '', deptOther: '' }; }
+  function blank() { return { overall: 0, rates: {}, pnote: '', like: '', problem: '', more: '', want: '', dept: '', deptOther: '' }; }
 
   var S = { info: null, a: blank() };
   function loadDraft() { try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d === 'object') S.a = Object.assign(blank(), d); } catch (e) {} }
@@ -345,7 +345,8 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
       + '<div class="fld" style="margin-top:16px"><label class="fl" for="fPnote">' + ic('chat') + 'ข้อเสนอแนะถึงผู้ให้บริการ<span class="cnt" id="nPnote"></span></label><textarea id="fPnote" maxlength="2000" placeholder="เช่น อยากให้มีคู่มือสั้น ๆ ส่งใน LINE">' + esc(a.pnote) + '</textarea></div></div>';
     h += '<div class="card q rise" id="cCom">' + head('chat', 4, 'ความคิดเห็นต่อระบบ', 'เล่าสั้น ๆ ก็ได้', true)
       + '<div class="fld"><label class="fl" for="fLike">' + ic('thumb') + 'สิ่งที่ชอบในระบบ<span class="cnt" id="nLike"></span></label><textarea id="fLike" maxlength="2000" placeholder="เช่น ขอลาผ่านมือถือได้เลย สะดวกมาก">' + esc(a.like) + '</textarea></div>'
-      + '<div class="fld"><label class="fl" for="fProblem">' + ic('warn') + 'ปัญหาที่พบ / สิ่งที่ใช้ยาก<span class="cnt" id="nProblem"></span></label><textarea id="fProblem" maxlength="2000" placeholder="เช่น หน้ารายงานโหลดช้าตอนเช้า">' + esc(a.problem) + '</textarea></div></div>';
+      + '<div class="fld"><label class="fl" for="fProblem">' + ic('warn') + 'ปัญหาที่พบ / สิ่งที่ใช้ยาก<span class="cnt" id="nProblem"></span></label><textarea id="fProblem" maxlength="2000" placeholder="เช่น หน้ารายงานโหลดช้าตอนเช้า">' + esc(a.problem) + '</textarea></div>'
+      + '<div class="fld"><label class="fl" for="fMore">' + ic('chat') + 'ข้อเสนอแนะเพิ่มเติม<span class="cnt" id="nMore"></span></label><textarea id="fMore" maxlength="2000" placeholder="เรื่องอื่น ๆ ที่อยากบอกทีมงาน">' + esc(a.more || '') + '</textarea></div></div>';
     h += '<div class="card q rise" id="cWant">' + head('bulb', 5, 'อยากให้เพิ่ม<span class="nb">อะไรในระบบ</span>', 'ฟังก์ชัน รายงาน หรือเมนูที่อยากได้ · ถ้ากรอก ต้องเลือกแผนกด้วย เพื่อส่งเรื่องให้ถูกฝ่าย', true)
       + '<div class="fld"><label class="fl" for="fWant">สิ่งที่ต้องการให้เพิ่ม<span class="cnt" id="nWant"></span></label><textarea id="fWant" maxlength="2000" placeholder="เช่น อยากให้มีรายงานสรุปยอดรายสัปดาห์ส่งเข้า LINE">' + esc(a.want) + '</textarea></div>'
       + '<div class="dwrap" id="dWrap"><div><div class="deptbox"><div class="dt" id="dLabel">' + ic('building') + 'แผนกของคุณ <span class="req">*</span></div>'
@@ -368,7 +369,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     bind(); deptState(false); counts(); progress(); reveal();
     if (a.overall) $('fHint').innerHTML = ic('heart', 'sm') + FEEL[a.overall - 1];
   }
-  function sendLabel() { return '<svg class="ic sm plane" viewBox="0 0 24 24" aria-hidden="true">' + IC.plane + '</svg>ส่งแบบสอบถาม'; }
+  function sendLabel() { return '<svg class="ic sm plane" viewBox="0 0 24 24" aria-hidden="true">' + IC.plane + '</svg>ส่งความคิดเห็น'; }
   function reveal() {
     var els = document.querySelectorAll('.rise');
     if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
@@ -381,7 +382,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   function progress() {
     if (!$('ring')) return;
     var a = S.a, any = function (L) { return L.some(function (x) { return a.rates[x[0]]; }); };
-    var d = [!!a.overall, any(ASPECTS), any(PROV) || !!a.pnote.trim(), !!(a.like.trim() || a.problem.trim()), !!a.want.trim()];
+    var d = [!!a.overall, any(ASPECTS), any(PROV) || !!a.pnote.trim(), !!(a.like.trim() || a.problem.trim() || (a.more || '').trim()), !!a.want.trim()];
     var n = d.filter(Boolean).length;
     ['cOverall', 'cAsp', 'cProv', 'cCom', 'cWant'].forEach(function (id, k) { $(id).classList.toggle('done', d[k] && (k !== 4 || !!deptVal())); });
     $('ring').setAttribute('stroke-dashoffset', String(69.1 * (1 - n / 5)));
@@ -389,7 +390,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     $('stTxt').innerHTML = !a.overall ? 'ตอบ <b>ข้อ 1</b> ก็ส่งได้แล้ว ข้ออื่นไม่บังคับ' : 'ตอบแล้ว <b>' + n + ' จาก 5 ข้อ</b> · พร้อมส่ง';
   }
   function counts() {
-    [['fPnote', 'nPnote'], ['fLike', 'nLike'], ['fProblem', 'nProblem'], ['fWant', 'nWant']].forEach(function (p) {
+    [['fPnote', 'nPnote'], ['fLike', 'nLike'], ['fProblem', 'nProblem'], ['fMore', 'nMore'], ['fWant', 'nWant']].forEach(function (p) {
       var l = $(p[0]).value.length; $(p[1]).textContent = l ? l.toLocaleString() + ' / 2,000' : '';
     });
   }
@@ -428,7 +429,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
         saveDraft();
       });
     });
-    [['fPnote', 'pnote'], ['fLike', 'like'], ['fProblem', 'problem'], ['fDeptOther', 'deptOther']].forEach(function (p) {
+    [['fPnote', 'pnote'], ['fLike', 'like'], ['fProblem', 'problem'], ['fMore', 'more'], ['fDeptOther', 'deptOther']].forEach(function (p) {
       $(p[0]).addEventListener('input', function () {
         S.a[p[1]] = this.value;
         if (p[1] === 'deptOther') { this.classList.remove('need'); $('eDept').classList.remove('show'); }
@@ -463,7 +464,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
       return fail($('dChips'), 'eDept', 'มีสิ่งที่ต้องการให้เพิ่ม — เลือกแผนกในข้อ 5 ด้วย');
     }
     var a = S.a, b = $('send');
-    var payload = { overall: a.overall, rates: a.rates, pnote: a.pnote, like: a.like, problem: a.problem, want: a.want,
+    var payload = { overall: a.overall, rates: a.rates, pnote: a.pnote, like: a.like, problem: a.problem, more: a.more || '', want: a.want,
       dept: a.want.trim() ? deptVal() : '', website: $('fWeb').value };
     b.disabled = true; b.classList.add('fly');
     setTimeout(function () { if (b.disabled) { b.classList.remove('fly'); b.innerHTML = '<span class="spin"></span>กำลังส่ง…'; } }, 450);
@@ -491,14 +492,14 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     S.a = blank();
     $('app').innerHTML = '<div class="card state ok" role="status"><div class="big"><span class="rp"></span><div class="disc"><svg viewBox="0 0 88 88" aria-hidden="true">'
       + '<circle class="c" cx="44" cy="44" r="36"/><path class="t" d="m30 45 10 10 19-21"/></svg></div></div>'
-      + '<h2 class="fu d1">ส่งแบบสอบถามแล้ว</h2><p class="fu d2">ขอบคุณค่ะ ทีมงานจะนำความเห็นไปปรับปรุงระบบให้ใช้งานได้ดีขึ้น</p>'
-      + '<div class="fu d3"><button type="button" class="btn outline" id="again">' + ic('redo', 'sm') + 'ตอบแบบสอบถามอีกครั้ง</button></div></div>';
+      + '<h2 class="fu d1">ส่งความคิดเห็นแล้ว</h2><p class="fu d2">ขอบคุณค่ะ ทีมงานจะนำความเห็นไปปรับปรุงระบบให้ใช้งานได้ดีขึ้น</p>'
+      + '<div class="fu d3"><button type="button" class="btn outline" id="again">' + ic('redo', 'sm') + 'แสดงความคิดเห็นอีกครั้ง</button></div></div>';
     finish('ok');
     $('again').addEventListener('click', function () { $('prog').classList.remove('solid'); form(); window.scrollTo({ top: 0 }); });
   }
   function closed(msg) {
     $('app').innerHTML = '<div class="card state info"><div class="big"><div class="disc">' + ic('lock').replace('class="ic"', 'class="ic" style="width:40px;height:40px"') + '</div></div>'
-      + '<h2 class="fu d1">ปิดรับคำตอบแล้ว</h2><p class="fu d2">' + esc(msg || 'แบบสอบถามรอบนี้ปิดรับคำตอบแล้ว ขอบคุณค่ะ') + '</p></div>';
+      + '<h2 class="fu d1">ปิดรับคำตอบแล้ว</h2><p class="fu d2">' + esc(msg || 'รอบนี้ปิดรับความคิดเห็นแล้ว ขอบคุณค่ะ') + '</p></div>';
     finish('info');
   }
   function start(info) {

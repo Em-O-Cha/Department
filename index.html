@@ -1067,7 +1067,7 @@
   }
   function renderNav() {
     var items = state.admin
-      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }, { id: 'admsv', label: 'แบบสอบถามความพึงพอใจ', ic: 'form' }]
+      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }, { id: 'admsv', label: 'แบบแสดงความคิดเห็น', ic: 'form' }]
       : (deptModule() ? deptModule().menus() : [{ id: 'home', label: 'หน้าหลัก', ic: 'home' }].concat(state.dept.menus.map(function (m, i) {
           return { id: 'm' + i, label: m, ic: 'form' };
         }))).concat([{ id: 'pw', label: 'เปลี่ยนรหัสผ่าน', ic: 'key' }]);
@@ -1699,7 +1699,7 @@
       var SVA = [['easy', 'ใช้งานง่าย'], ['speed', 'ความเร็ว'], ['data', 'ข้อมูลถูกต้องครบถ้วน'], ['mobile', 'ใช้บนมือถือสะดวก'], ['save', 'ช่วยลดงาน / ประหยัดเวลา']];
       var SVP = [['pfast', 'ตอบกลับ / แก้ไขรวดเร็ว'], ['pfix', 'แก้ปัญหาได้ตรงจุด'], ['pteach', 'อธิบาย / สอนเข้าใจง่าย'], ['pkind', 'สุภาพ เป็นมิตร ติดต่อง่าย'], ['pnew', 'พัฒนาสิ่งที่ขอได้ตรงความต้องการ']];
       var SVS = ['ไม่พอใจมาก', 'ไม่พอใจ', 'เฉย ๆ', 'พอใจ', 'พอใจมาก'];
-      $('main').innerHTML = '<h3>แบบสอบถามความพึงพอใจ</h3>'
+      $('main').innerHTML = '<h3>แบบแสดงความคิดเห็นต่อระบบองค์กร Spunkyfood</h3>'
         + '<div class="panel svshare"><div class="svqr" id="svQr" aria-label="QR แบบสอบถาม"></div><div class="svsh">'
         + '<b>ลิงก์แบบสอบถาม (ส่งใน LINE หรือพิมพ์ QR ติดบอร์ด)</b><div class="svlink"><input type="text" id="svUrl" readonly value="' + esc(svUrl) + '" aria-label="ลิงก์แบบสอบถาม"></div>'
         + '<div class="svbtns"><button type="button" class="btn btn-sm btn-primary" id="svCopy">' + icon('copy', 16) + ' คัดลอกลิงก์</button>'
@@ -1722,9 +1722,9 @@
         cv.width = W; cv.height = W + 90; var g = cv.getContext('2d');
         g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
         g.drawImage(src, 40, 40, W - 80, W - 80);
-        g.fillStyle = '#151920'; g.font = '600 34px Kanit, sans-serif'; g.textAlign = 'center'; g.fillText('แบบสอบถามความพึงพอใจ ระบบงานองค์กร', W / 2, W + 30);
+        g.fillStyle = '#151920'; g.font = '600 28px Kanit, sans-serif'; g.textAlign = 'center'; g.fillText('แบบแสดงความคิดเห็นต่อระบบองค์กร Spunkyfood', W / 2, W + 30);
         g.fillStyle = '#535b69'; g.font = '24px sans-serif'; g.fillText('สแกนด้วยกล้องมือถือ · ไม่ระบุตัวตน', W / 2, W + 70);
-        var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'QR-แบบสอบถามความพึงพอใจ.png'; document.body.appendChild(a); a.click(); a.remove();
+        var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'QR-แบบแสดงความคิดเห็น.png'; document.body.appendChild(a); a.click(); a.remove();
       });
       var D = null, F = '';
       var avg = function (arr) { return arr.length ? arr.reduce(function (s, x) { return s + x; }, 0) / arr.length : 0; };
@@ -1796,7 +1796,8 @@
           return '<details class="svbox svdet"' + (list.length ? ' open' : '') + '><summary><h5>' + title + ' (' + list.length + ')</h5></summary>'
             + (list.map(function (r) { return '<div class="svitem"><p>' + esc(r[key]) + '</p><small>' + who(r) + (r.dept ? ' · ' + esc(r.dept) : '') + '</small></div>'; }).join('') || '<div class="muted">ยังไม่มี</div>') + '</details>';
         };
-        h += '<div class="svgrid two">' + txtBox('ปัญหาที่พบ / สิ่งที่ใช้ยาก', 'problem') + txtBox('สิ่งที่ชอบ', 'like') + '</div>';
+        h += '<div class="svgrid two">' + txtBox('ปัญหาที่พบ / สิ่งที่ใช้ยาก', 'problem') + txtBox('สิ่งที่ชอบ', 'like') + '</div>'
+          + '<div class="svgrid" style="grid-template-columns:1fr">' + txtBox('ข้อเสนอแนะเพิ่มเติม', 'more') + '</div>';
         h += '<details class="svbox svdet"><summary><h5>คำตอบทั้งหมด (' + rows.length + ')</h5></summary><div class="svall">' + rows.slice().reverse().map(function (r) {
           return '<div class="svrow"><div><b>' + r.overall + ' · ' + esc(SVS[r.overall - 1] || '') + '</b> <small>' + who(r) + (r.dept ? ' · ' + esc(r.dept) : '') + '</small>'
             + '</div>'
@@ -1822,13 +1823,13 @@
         $('svXls').addEventListener('click', function () {
           var rows = D.rows.filter(function (r) { return !F || r.round === F; });
           xpLoad(XP_LIB.xlsx, function () { return !!window.XLSX; }).then(function () {
-            var head = ['วันที่ตอบ', 'รอบ', 'แผนก (ของคนที่ขอให้เพิ่ม)', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']).concat(SVP.map(function (x) { return 'ผู้ให้บริการ: ' + x[1]; })).concat(['ข้อเสนอแนะถึงผู้ให้บริการ']);
+            var head = ['วันที่ตอบ', 'รอบ', 'แผนก (ของคนที่ขอให้เพิ่ม)', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']).concat(SVP.map(function (x) { return 'ผู้ให้บริการ: ' + x[1]; })).concat(['ข้อเสนอแนะถึงผู้ให้บริการ', 'ข้อเสนอแนะเพิ่มเติม']);
             var aoa = [head].concat(rows.map(function (r) {
-              return [thDay(r.date), r.round, r.dept, r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]).concat(SVP.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.pnote || '']);
+              return [thDay(r.date), r.round, r.dept, r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]).concat(SVP.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.pnote || '', r.more || '']);
             }));
             var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = head.map(function (x, i) { return { wch: i >= head.length - 3 ? 50 : i === 4 ? 36 : 16 }; });
             var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'คำตอบ');
-            XLSX.writeFile(wb, 'แบบสอบถามความพึงพอใจ' + (F ? ' - ' + F : '') + '.xlsx');
+            XLSX.writeFile(wb, 'แบบแสดงความคิดเห็นต่อระบบองค์กร' + (F ? ' - ' + F : '') + '.xlsx');
           }).catch(function (e) { toast(e.message); });
         });
       };
