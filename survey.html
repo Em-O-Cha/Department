@@ -56,10 +56,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .hero .ov { font: 600 12px/16px var(--font-sans); letter-spacing: .08em; opacity: .85; }
 .hero h1 { font: 600 26px/38px var(--font-display); margin: 2px 0 4px; }
 .hero p { margin: 0; font-size: 16px; line-height: 26px; opacity: .95; }
-.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.meta span { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/20px var(--font-sans); padding: 4px 12px 4px 8px;
-  border-radius: var(--radius-full); background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); }
-.meta .ic { width: 16px; height: 16px; }
 .wrap { max-width: 720px; margin: -48px auto 0; padding: 0 16px calc(132px + env(safe-area-inset-bottom)); position: relative; }
 
 /* การ์ด */
@@ -67,28 +63,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 20px 16px; margin-bottom: 16px; }
 .rise { opacity: 0; transform: translateY(18px); }
 .rise.in { opacity: 1; transform: none; transition: opacity .5s var(--ease), transform .5s var(--ease); }
-.qh { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.card.q { padding-top: 0; overflow: hidden; --qc: var(--primary); --qs: var(--primary-soft); --qt: var(--primary-text); }
+#cOverall { --qc: #1f4fcc; --qs: #eef4ff; --qt: #1c40a3; }
+#cAsp { --qc: #0f766e; --qs: #e6f6f3; --qt: #0b5d56; }
+#cProv { --qc: #6d28d9; --qs: #f3efff; --qt: #5b21b6; }
+#cCom { --qc: #c2410c; --qs: #fff4ec; --qt: #9a3412; }
+#cWant { --qc: #be185d; --qs: #fdeef5; --qt: #9d174d; }
+.qh { display: flex; gap: 12px; align-items: flex-start; margin: 0 -16px 16px; padding: 14px 16px; background: var(--qs);
+  border-top: 6px solid var(--qc); border-bottom: 1px solid color-mix(in srgb, var(--qc) 18%, transparent); }
 .qi { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-  background: var(--primary-soft); color: var(--primary-text); transition: background .3s, color .3s, transform .4s var(--spring); }
-.card.done .qi { background: var(--primary); color: var(--on-primary); }
+  background: var(--surface-raised); color: var(--qc); box-shadow: var(--shadow-sm); transition: background .3s, color .3s, transform .4s var(--spring); }
+.card.done .qi { background: var(--qc); color: #fff; }
 .qt { flex: 1; min-width: 0; }
-.qt .step { font: 600 12px/16px var(--font-sans); color: var(--primary-text); display: flex; align-items: center; gap: 6px; }
+.qt .step { font: 600 12px/16px var(--font-sans); color: var(--qt); display: flex; align-items: center; gap: 6px; }
 .qt .step .ok { display: none; align-items: center; gap: 4px; color: var(--success); }
 .qt .step .ok .ic { width: 14px; height: 14px; stroke-width: 3; }
 .card.done .qt .step .ok { display: inline-flex; animation: pop .35s var(--spring); }
-.qt h2 { font: 500 21px/32px var(--font-display); margin: 2px 0 0; }
-.qt .sub { color: var(--ink-muted); font-size: 14px; line-height: 22px; margin: 2px 0 0; }
+.qt h2 { font: 500 21px/32px var(--font-display); margin: 2px 0 0; color: var(--ink); }
+.qt .sub { color: #3f4654; font-size: 14px; line-height: 22px; margin: 2px 0 0; }
 .nb { white-space: nowrap; }
 .req { color: var(--danger); font-weight: 600; }
-.opt { font: 500 12px/18px var(--font-sans); color: var(--ink-muted); background: var(--surface-sunken); border-radius: var(--radius-full); padding: 2px 10px; margin-left: 6px; white-space: nowrap; vertical-align: 2px; }
+.opt { font: 500 12px/18px var(--font-sans); color: var(--ink-muted); background: rgba(255,255,255,.85); border-radius: var(--radius-full); padding: 0 8px; white-space: nowrap; }
+.opt.rq { color: var(--danger); background: var(--danger-soft); }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
-.privacy { display: flex; gap: 12px; align-items: flex-start; background: var(--success-soft); border-color: #bfe3cb; box-shadow: var(--shadow-sm); }
-.privacy .sh { width: 40px; height: 40px; flex: none; border-radius: 12px; background: #fff; color: var(--success); display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-sm); }
-.privacy .sh .tk { stroke-dasharray: 12; stroke-dashoffset: 12; }
-.privacy.in .sh .tk { animation: draw .5s .45s var(--ease) forwards; }
-.privacy b { color: var(--success); font: 500 16px/24px var(--font-display); }
-.privacy p { margin: 2px 0 0; font-size: 14px; line-height: 22px; }
 
 /* ข้อ 1: หน้ายิ้ม */
 .faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
@@ -223,6 +221,8 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
 
 @media (min-width: 768px) {
   .card { padding: 24px; }
+  .card.q { padding-top: 0; }
+  .qh { margin: 0 -24px 20px; padding: 16px 24px; }
   .hero { padding-top: calc(44px + env(safe-area-inset-top)); }
   .hero h1 { font-size: 34px; line-height: 48px; }
   .bar .in { flex-direction: row; align-items: center; }
@@ -234,7 +234,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .rise { opacity: 1; transform: none; }
-  .hero .logo .tk, .privacy .sh .tk, .state .big .c, .state .big .t, .chip[aria-checked="true"] .ic path { stroke-dashoffset: 0; }
+  .hero .logo .tk, .state .big .c, .state .big .t, .chip[aria-checked="true"] .ic path { stroke-dashoffset: 0; }
   .state .fu { opacity: 1; }
 }
 </style>
@@ -247,11 +247,6 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     <div class="ov">SPUNKY FOOD · ระบบงานองค์กร</div>
     <h1>แบบสอบถาม<span class="nb">ความพึงพอใจ</span></h1>
     <p id="hSub">ช่วยบอกเราว่าระบบใช้งานเป็นอย่างไร และอยากให้เพิ่มอะไร</p>
-    <div class="meta">
-      <span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>ประมาณ 2 นาที</span>
-      <span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/></svg>ไม่ระบุตัวตน</span>
-      <span id="hRound" hidden></span>
-    </div>
   </div>
 </div></header>
 <main class="wrap" id="app"><div class="card"><div class="load"><span class="spin dk"></span> กำลังเปิดแบบสอบถาม…</div></div></main>
@@ -261,9 +256,11 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   var API = 'https://script.google.com/macros/s/AKfycbyWj0ra2zC_T-qOE6kAr0cHHzIV944lk_5n4Nk54md9WkHcslA_Pwx7UBNF5Uc0LXTc/exec';
   var DRAFT = 'sv_draft_v2';
   var SCALE = ['ไม่พอใจมาก', 'ไม่พอใจ', 'เฉย ๆ', 'พอใจ', 'พอใจมาก'];
-  var FEEL = ['เสียใจที่ระบบยังไม่ดีพอ — บอกปัญหาในข้อ 3 ได้เลย', 'ขอบคุณที่บอก — เล่าปัญหาในข้อ 3 ได้', 'ขอบคุณ — มีอะไรที่ทำให้ดีขึ้นได้บอกเราได้', 'ดีใจที่ระบบช่วยได้', 'ดีใจมาก ขอบคุณค่ะ'];
+  var FEEL = ['เสียใจที่ระบบยังไม่ดีพอ — บอกปัญหาในข้อ 4 ได้เลย', 'ขอบคุณที่บอก — เล่าปัญหาในข้อ 4 ได้', 'ขอบคุณ — มีอะไรที่ทำให้ดีขึ้นได้บอกเราได้', 'ดีใจที่ระบบช่วยได้', 'ดีใจมาก ขอบคุณค่ะ'];
   var ASPECTS = [['easy', 'ใช้งานง่าย เข้าใจได้เอง', 'pointer'], ['speed', 'ความเร็วในการเปิด / บันทึก', 'zap'], ['data', 'ข้อมูลถูกต้อง ครบถ้วน', 'db'],
     ['mobile', 'ใช้บนมือถือสะดวก', 'phone'], ['save', 'ช่วยลดงาน / ประหยัดเวลา', 'timer']];
+  var PROV = [['pfast', 'ตอบกลับ / แก้ไขรวดเร็วเมื่อแจ้งปัญหา', 'timer'], ['pfix', 'แก้ปัญหาได้ตรงจุด', 'target'],
+    ['pteach', 'อธิบาย / สอนการใช้งานเข้าใจง่าย', 'book'], ['pkind', 'สุภาพ เป็นมิตร ติดต่อง่าย', 'smile'], ['pnew', 'พัฒนาสิ่งที่ขอได้ตรงความต้องการ', 'sparkle']];
   var FALLBACK = { open: true, round: '', depts: ['ฝ่ายจัดซื้อ', 'ฝ่ายบุคคล', 'ฝ่ายบัญชี', 'ฝ่ายผลิต', 'ฝ่ายประกันคุณภาพ', 'ฝ่ายความปลอดภัย', 'ผู้บริหาร'] };
   var IC = {
     shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path class="tk" d="m9 12 2 2 4-4"/>',
@@ -284,7 +281,12 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     warn: '<path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
     bulb: '<path class="glow" d="M9 18h6v-1.5c0-1 .5-1.8 1.2-2.6A6 6 0 1 0 7.8 14c.7.8 1.2 1.6 1.2 2.6V18Z"/><path d="M9 21h6M10 18v-1.5M14 18v-1.5"/>',
     building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10M3 21h18M8 7h4M8 11h4M8 15h4"/>',
-    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    headset: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/><path d="M19 20a3 3 0 0 1-3 2h-2"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M20 18v3H6.5"/>',
+    smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+    sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 16v4M17 18h4"/>'
   };
   // หน้า 5 ระดับ: ปาก + คิ้ว
   var MOUTH = ['M8 17c2-2.6 6-2.6 8 0', 'M9 16.2c1.8-1.2 4.2-1.2 6 0', 'M9 16h6', 'M9 15c1.8 1.4 4.2 1.4 6 0', 'M7.8 14c2 3.3 6.4 3.3 8.4 0'];
@@ -306,7 +308,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
       .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.err || 'error'); return r.val; });
   }
-  function blank() { return { overall: 0, rates: {}, like: '', problem: '', want: '', dept: '', deptOther: '' }; }
+  function blank() { return { overall: 0, rates: {}, pnote: '', like: '', problem: '', want: '', dept: '', deptOther: '' }; }
 
   var S = { info: null, a: blank() };
   function loadDraft() { try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d === 'object') S.a = Object.assign(blank(), d); } catch (e) {} }
@@ -314,32 +316,37 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   function clearDraft() { try { localStorage.removeItem(DRAFT); localStorage.removeItem('sv_draft_v1'); } catch (e) {} }
 
   function head(icon, n, title, sub, opt) {
-    return '<div class="qh"><div class="qi">' + ic(icon) + '</div><div class="qt"><div class="step">ข้อ ' + n + ' จาก 4'
-      + '<span class="ok">' + ic('check') + 'ตอบแล้ว</span></div><h2>' + title + (opt ? '<span class="opt">ไม่บังคับ</span>' : ' <span class="req" aria-hidden="true">*</span>') + '</h2>'
+    return '<div class="qh"><div class="qi">' + ic(icon) + '</div><div class="qt"><div class="step">ข้อ ' + n + ' จาก 5'
+      + (opt ? '<span class="opt">ไม่บังคับ</span>' : '<span class="opt rq">ต้องตอบ</span>') + '<span class="ok">' + ic('check') + 'ตอบแล้ว</span></div><h2>' + title + (opt ? '' : ' <span class="req" aria-hidden="true">*</span>') + '</h2>'
       + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div></div>';
+  }
+  function rateRows(list) {
+    var a = S.a;
+    return list.map(function (x) {
+      var v = a.rates[x[0]] || 0;
+      return '<div class="asp' + (v ? ' on' : '') + '" id="as_' + x[0] + '"><div class="ai">' + ic(x[2]) + '</div><div class="ab"><div class="al"><span id="al_' + x[0] + '">' + x[1] + '</span><em id="av_' + x[0] + '">' + (v ? v + ' · ' + SCALE[v - 1] : '') + '</em></div>'
+        + '<div class="seg" role="radiogroup" aria-labelledby="al_' + x[0] + '">' + [1, 2, 3, 4, 5].map(function (n) {
+          return '<button type="button" role="radio" aria-checked="' + (v === n) + '" class="' + (v && n < v ? 'fill' : '') + '" aria-label="' + n + ' ' + SCALE[n - 1] + '" data-rk="' + x[0] + '" data-rv="' + n + '">' + n + '</button>';
+        }).join('') + '</div></div></div>';
+    }).join('') + '<div class="legend"><span>ควรปรับปรุงมาก</span><span>ดีมาก</span></div>';
   }
   function form() {
     var i = S.info, a = S.a;
     var depts = i.depts.slice();
     if (a.dept && a.dept !== '__other' && depts.indexOf(a.dept) < 0) { a.deptOther = a.dept; a.dept = '__other'; }
-    var h = '<div class="card privacy rise"><div class="sh">' + ic('shield') + '</div><div><b>ไม่ต้องใส่ชื่อ — ระบบไม่รู้ว่าใครตอบ</b>'
-      + '<p>ไม่เก็บชื่อ ชื่อ LINE เบอร์โทร เครื่องที่ใช้ หรือเวลาที่ตอบ (เก็บแค่วันที่) ตอบได้ตามจริงเลย</p></div></div>';
-    h += '<div class="card rise" id="cOverall">' + head('heart', 1, 'พอใจกับระบบงานองค์กร <span class="nb">โดยรวมแค่ไหน</span>', 'แตะเลือกหน้าที่ตรงกับความรู้สึก')
+    var h = '<div class="card q rise" id="cOverall">' + head('heart', 1, 'พอใจกับระบบงานองค์กร <span class="nb">โดยรวมแค่ไหน</span>', 'แตะเลือกหน้าที่ตรงกับความรู้สึก')
       + '<div class="faces" role="radiogroup" aria-label="ความพึงพอใจโดยรวม" id="faces">'
       + SCALE.map(function (t, k) { return '<button type="button" role="radio" aria-checked="' + (a.overall === k + 1) + '" data-ov="' + (k + 1) + '">' + face(k) + '<span>' + t + '</span></button>'; }).join('')
       + '</div><div class="fhint" id="fHint" aria-live="polite"></div><div class="ferr" id="eOverall">' + ic('alert', 'sm') + 'กรุณาเลือกความพึงพอใจโดยรวม</div></div>';
-    h += '<div class="card rise" id="cAsp">' + head('sliders', 2, 'ให้คะแนนแต่ละด้าน', '1 = ควรปรับปรุงมาก · 5 = ดีมาก · ข้ามด้านที่ไม่แน่ใจได้ · แตะซ้ำเพื่อล้าง', true)
-      + ASPECTS.map(function (x) {
-        var v = a.rates[x[0]] || 0;
-        return '<div class="asp' + (v ? ' on' : '') + '" id="as_' + x[0] + '"><div class="ai">' + ic(x[2]) + '</div><div class="ab"><div class="al"><span id="al_' + x[0] + '">' + x[1] + '</span><em id="av_' + x[0] + '">' + (v ? v + ' · ' + SCALE[v - 1] : '') + '</em></div>'
-          + '<div class="seg" role="radiogroup" aria-labelledby="al_' + x[0] + '">' + [1, 2, 3, 4, 5].map(function (n) {
-            return '<button type="button" role="radio" aria-checked="' + (v === n) + '" class="' + (v && n < v ? 'fill' : '') + '" aria-label="' + n + ' ' + SCALE[n - 1] + '" data-rk="' + x[0] + '" data-rv="' + n + '">' + n + '</button>';
-          }).join('') + '</div></div></div>';
-      }).join('') + '<div class="legend"><span>ควรปรับปรุงมาก</span><span>ดีมาก</span></div></div>';
-    h += '<div class="card rise" id="cCom">' + head('chat', 3, 'ความคิดเห็น', 'เล่าสั้น ๆ ก็ได้', true)
+    h += '<div class="card q rise" id="cAsp">' + head('sliders', 2, 'ให้คะแนนระบบ<span class="nb">แต่ละด้าน</span>', '1 = ควรปรับปรุงมาก · 5 = ดีมาก · ข้ามด้านที่ไม่แน่ใจได้ · แตะซ้ำเพื่อล้าง', true)
+      + rateRows(ASPECTS) + '</div>';
+    h += '<div class="card q rise" id="cProv">' + head('headset', 3, 'ความพึงพอใจต่อ<span class="nb">ผู้ให้บริการ</span>', 'ทีมที่พัฒนาและดูแลระบบ · 1 = ควรปรับปรุงมาก · 5 = ดีมาก · ข้ามข้อที่ไม่เคยติดต่อได้', true)
+      + rateRows(PROV)
+      + '<div class="fld" style="margin-top:16px"><label class="fl" for="fPnote">' + ic('chat') + 'ข้อเสนอแนะถึงผู้ให้บริการ<span class="cnt" id="nPnote"></span></label><textarea id="fPnote" maxlength="2000" placeholder="เช่น อยากให้มีคู่มือสั้น ๆ ส่งใน LINE">' + esc(a.pnote) + '</textarea></div></div>';
+    h += '<div class="card q rise" id="cCom">' + head('chat', 4, 'ความคิดเห็นต่อระบบ', 'เล่าสั้น ๆ ก็ได้', true)
       + '<div class="fld"><label class="fl" for="fLike">' + ic('thumb') + 'สิ่งที่ชอบในระบบ<span class="cnt" id="nLike"></span></label><textarea id="fLike" maxlength="2000" placeholder="เช่น ขอลาผ่านมือถือได้เลย สะดวกมาก">' + esc(a.like) + '</textarea></div>'
       + '<div class="fld"><label class="fl" for="fProblem">' + ic('warn') + 'ปัญหาที่พบ / สิ่งที่ใช้ยาก<span class="cnt" id="nProblem"></span></label><textarea id="fProblem" maxlength="2000" placeholder="เช่น หน้ารายงานโหลดช้าตอนเช้า">' + esc(a.problem) + '</textarea></div></div>';
-    h += '<div class="card rise" id="cWant">' + head('bulb', 4, 'อยากให้เพิ่ม<span class="nb">อะไรในระบบ</span>', 'ฟังก์ชัน รายงาน หรือเมนูที่อยากได้ · ถ้ากรอก ต้องเลือกแผนกด้วย เพื่อส่งเรื่องให้ถูกฝ่าย', true)
+    h += '<div class="card q rise" id="cWant">' + head('bulb', 5, 'อยากให้เพิ่ม<span class="nb">อะไรในระบบ</span>', 'ฟังก์ชัน รายงาน หรือเมนูที่อยากได้ · ถ้ากรอก ต้องเลือกแผนกด้วย เพื่อส่งเรื่องให้ถูกฝ่าย', true)
       + '<div class="fld"><label class="fl" for="fWant">สิ่งที่ต้องการให้เพิ่ม<span class="cnt" id="nWant"></span></label><textarea id="fWant" maxlength="2000" placeholder="เช่น อยากให้มีรายงานสรุปยอดรายสัปดาห์ส่งเข้า LINE">' + esc(a.want) + '</textarea></div>'
       + '<div class="dwrap" id="dWrap"><div><div class="deptbox"><div class="dt" id="dLabel">' + ic('building') + 'แผนกของคุณ <span class="req">*</span></div>'
       + '<div class="ds">เลือก 1 แผนก เพื่อส่งเรื่องให้ฝ่ายที่เกี่ยวข้อง</div>'
@@ -370,19 +377,19 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     }, { threshold: .08 });
     els.forEach(function (e, k) { e.style.transitionDelay = Math.min(k, 3) * 70 + 'ms'; io.observe(e); });
   }
-  // ความคืบหน้า: 4 ข้อ
+  // ความคืบหน้า: 5 ข้อ
   function progress() {
     if (!$('ring')) return;
-    var a = S.a, rated = ASPECTS.filter(function (x) { return a.rates[x[0]]; }).length;
-    var d = [!!a.overall, rated > 0, !!(a.like.trim() || a.problem.trim()), !!a.want.trim()];
+    var a = S.a, any = function (L) { return L.some(function (x) { return a.rates[x[0]]; }); };
+    var d = [!!a.overall, any(ASPECTS), any(PROV) || !!a.pnote.trim(), !!(a.like.trim() || a.problem.trim()), !!a.want.trim()];
     var n = d.filter(Boolean).length;
-    ['cOverall', 'cAsp', 'cCom', 'cWant'].forEach(function (id, k) { $(id).classList.toggle('done', d[k] && (k !== 3 || !!deptVal())); });
-    $('ring').setAttribute('stroke-dashoffset', String(69.1 * (1 - n / 4)));
-    $('progI').style.width = (n / 4 * 100) + '%';
-    $('stTxt').innerHTML = !a.overall ? 'ตอบ <b>ข้อ 1</b> ก็ส่งได้แล้ว ข้ออื่นไม่บังคับ' : 'ตอบแล้ว <b>' + n + ' จาก 4 ข้อ</b> · พร้อมส่ง';
+    ['cOverall', 'cAsp', 'cProv', 'cCom', 'cWant'].forEach(function (id, k) { $(id).classList.toggle('done', d[k] && (k !== 4 || !!deptVal())); });
+    $('ring').setAttribute('stroke-dashoffset', String(69.1 * (1 - n / 5)));
+    $('progI').style.width = (n / 5 * 100) + '%';
+    $('stTxt').innerHTML = !a.overall ? 'ตอบ <b>ข้อ 1</b> ก็ส่งได้แล้ว ข้ออื่นไม่บังคับ' : 'ตอบแล้ว <b>' + n + ' จาก 5 ข้อ</b> · พร้อมส่ง';
   }
   function counts() {
-    [['fLike', 'nLike'], ['fProblem', 'nProblem'], ['fWant', 'nWant']].forEach(function (p) {
+    [['fPnote', 'nPnote'], ['fLike', 'nLike'], ['fProblem', 'nProblem'], ['fWant', 'nWant']].forEach(function (p) {
       var l = $(p[0]).value.length; $(p[1]).textContent = l ? l.toLocaleString() + ' / 2,000' : '';
     });
   }
@@ -421,7 +428,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
         saveDraft();
       });
     });
-    [['fLike', 'like'], ['fProblem', 'problem'], ['fDeptOther', 'deptOther']].forEach(function (p) {
+    [['fPnote', 'pnote'], ['fLike', 'like'], ['fProblem', 'problem'], ['fDeptOther', 'deptOther']].forEach(function (p) {
       $(p[0]).addEventListener('input', function () {
         S.a[p[1]] = this.value;
         if (p[1] === 'deptOther') { this.classList.remove('need'); $('eDept').classList.remove('show'); }
@@ -451,12 +458,12 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     hideMsg();
     if (!S.a.overall) return fail($('faces'), 'eOverall', 'ยังไม่ได้ตอบข้อ 1 (พอใจโดยรวม)');
     if (S.a.want.trim() && !deptVal()) {
-      if (S.a.dept === '__other') { $('fDeptOther').classList.add('need'); return fail($('fDeptOther'), 'eDept', 'พิมพ์ชื่อแผนกในข้อ 4 ด้วย', $('fDeptOther')); }
+      if (S.a.dept === '__other') { $('fDeptOther').classList.add('need'); return fail($('fDeptOther'), 'eDept', 'พิมพ์ชื่อแผนกในข้อ 5 ด้วย', $('fDeptOther')); }
       $('dChips').classList.add('need');
-      return fail($('dChips'), 'eDept', 'มีสิ่งที่ต้องการให้เพิ่ม — เลือกแผนกในข้อ 4 ด้วย');
+      return fail($('dChips'), 'eDept', 'มีสิ่งที่ต้องการให้เพิ่ม — เลือกแผนกในข้อ 5 ด้วย');
     }
     var a = S.a, b = $('send');
-    var payload = { overall: a.overall, rates: a.rates, like: a.like, problem: a.problem, want: a.want,
+    var payload = { overall: a.overall, rates: a.rates, pnote: a.pnote, like: a.like, problem: a.problem, want: a.want,
       dept: a.want.trim() ? deptVal() : '', website: $('fWeb').value };
     b.disabled = true; b.classList.add('fly');
     setTimeout(function () { if (b.disabled) { b.classList.remove('fly'); b.innerHTML = '<span class="spin"></span>กำลังส่ง…'; } }, 450);
@@ -496,7 +503,6 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   }
   function start(info) {
     S.info = info;
-    if (info.round) { $('hRound').hidden = false; $('hRound').textContent = info.round; }
     if (!info.open) return closed();
     loadDraft(); form();
   }

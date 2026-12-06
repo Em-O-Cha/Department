@@ -1697,6 +1697,7 @@
     if (state.page === 'admsv') {
       var svUrl = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'survey.html';
       var SVA = [['easy', 'ใช้งานง่าย'], ['speed', 'ความเร็ว'], ['data', 'ข้อมูลถูกต้องครบถ้วน'], ['mobile', 'ใช้บนมือถือสะดวก'], ['save', 'ช่วยลดงาน / ประหยัดเวลา']];
+      var SVP = [['pfast', 'ตอบกลับ / แก้ไขรวดเร็ว'], ['pfix', 'แก้ปัญหาได้ตรงจุด'], ['pteach', 'อธิบาย / สอนเข้าใจง่าย'], ['pkind', 'สุภาพ เป็นมิตร ติดต่อง่าย'], ['pnew', 'พัฒนาสิ่งที่ขอได้ตรงความต้องการ']];
       var SVS = ['ไม่พอใจมาก', 'ไม่พอใจ', 'เฉย ๆ', 'พอใจ', 'พอใจมาก'];
       $('main').innerHTML = '<h3>แบบสอบถามความพึงพอใจ</h3>'
         + '<div class="panel svshare"><div class="svqr" id="svQr" aria-label="QR แบบสอบถาม"></div><div class="svsh">'
@@ -1778,6 +1779,13 @@
           return bar(x[1], m, 5, f1(m) + ' <small>(' + v.length + ' คน)</small>', m >= 4 ? 'g' : m >= 3 ? 'y' : m ? 'r' : '');
         }).join('') + '<div class="svnote">สีเขียว ≥ 4 · เหลือง 3–3.9 · แดง &lt; 3 = ควรปรับปรุงก่อน</div></div>';
         h += '</div>';
+        var pn = rows.filter(function (r) { return r.pnote; });
+        h += '<div class="svgrid two"><div class="svbox"><h5>ความพึงพอใจต่อผู้ให้บริการ (เฉลี่ย / 5)</h5>' + SVP.map(function (x) {
+          var v = rows.map(function (r) { return r.rates[x[0]]; }).filter(Boolean), m = avg(v);
+          return bar(x[1], m, 5, f1(m) + ' <small>(' + v.length + ' คน)</small>', m >= 4 ? 'g' : m >= 3 ? 'y' : m ? 'r' : '');
+        }).join('') + '</div>'
+          + '<details class="svbox svdet"' + (pn.length ? ' open' : '') + '><summary><h5>ข้อเสนอแนะถึงผู้ให้บริการ (' + pn.length + ')</h5></summary>'
+          + (pn.map(function (r) { return '<div class="svitem"><p>' + esc(r.pnote) + '</p><small>' + who(r) + '</small></div>'; }).join('') || '<div class="muted">ยังไม่มี</div>') + '</details></div>';
         var byD = {}; wants.forEach(function (r) { var k = r.dept || 'ไม่ระบุแผนก'; (byD[k] = byD[k] || []).push(r); });
         h += '<div class="svbox"><h5>สิ่งที่ต้องการให้เพิ่ม แยกตามแผนก (' + wants.length + ')</h5>' + (Object.keys(byD).sort(function (p, q) { return byD[q].length - byD[p].length; }).map(function (k) {
           return '<div class="svdept"><div class="svdh">' + esc(k) + ' <span>' + byD[k].length + ' เรื่อง</span></div>' + byD[k].map(function (r) {
@@ -1814,9 +1822,9 @@
         $('svXls').addEventListener('click', function () {
           var rows = D.rows.filter(function (r) { return !F || r.round === F; });
           xpLoad(XP_LIB.xlsx, function () { return !!window.XLSX; }).then(function () {
-            var head = ['วันที่ตอบ', 'รอบ', 'แผนก (ของคนที่ขอให้เพิ่ม)', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']);
+            var head = ['วันที่ตอบ', 'รอบ', 'แผนก (ของคนที่ขอให้เพิ่ม)', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']).concat(SVP.map(function (x) { return 'ผู้ให้บริการ: ' + x[1]; })).concat(['ข้อเสนอแนะถึงผู้ให้บริการ']);
             var aoa = [head].concat(rows.map(function (r) {
-              return [thDay(r.date), r.round, r.dept, r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]);
+              return [thDay(r.date), r.round, r.dept, r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]).concat(SVP.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.pnote || '']);
             }));
             var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = head.map(function (x, i) { return { wch: i >= head.length - 3 ? 50 : i === 4 ? 36 : 16 }; });
             var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'คำตอบ');

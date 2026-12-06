@@ -9,8 +9,11 @@
 var SV_TAB_ = 'คำตอบ';
 var SV_HEAD_ = ['id', 'วันที่ตอบ', 'รอบ', 'ชื่อ (ถ้าใส่)', 'แผนก', 'ระบบที่ใช้', 'พอใจโดยรวม (1-5)',
   'ใช้งานง่าย', 'ความเร็ว', 'ข้อมูลถูกต้องครบถ้วน', 'ใช้บนมือถือสะดวก', 'ช่วยลดงาน / ประหยัดเวลา',
-  'สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม'];
+  'สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม',
+  'ผู้ให้บริการ: ตอบกลับ / แก้ไขรวดเร็ว', 'ผู้ให้บริการ: แก้ปัญหาได้ตรงจุด', 'ผู้ให้บริการ: อธิบาย / สอนเข้าใจง่าย',
+  'ผู้ให้บริการ: สุภาพ เป็นมิตร ติดต่อง่าย', 'ผู้ให้บริการ: พัฒนาสิ่งที่ขอได้ตรงความต้องการ', 'ข้อเสนอแนะถึงผู้ให้บริการ'];
 var SV_ASPECTS_ = ['easy', 'speed', 'data', 'mobile', 'save'];
+var SV_PROV_ = ['pfast', 'pfix', 'pteach', 'pkind', 'pnew'];   // ความพึงพอใจต่อผู้ให้บริการ (ผู้ใช้ขอ 6/12/69)
 var SV_MAX_HOUR_ = 300;   // กันสแปม: รวมทั้งระบบไม่เกิน 300 คำตอบ / ชั่วโมง
 
 function svCfg_() {
@@ -35,6 +38,8 @@ function svBook_(create) {
     sh.setName(SV_TAB_);
     sh.getRange(1, 1, 1, SV_HEAD_.length).setValues([SV_HEAD_]).setFontWeight('bold').setBackground('#eef4ff');
     sh.setFrozenRows(1);
+  } else if (create && String(sh.getRange(1, SV_HEAD_.length).getValue()) !== SV_HEAD_[SV_HEAD_.length - 1]) {
+    sh.getRange(1, 1, 1, SV_HEAD_.length).setValues([SV_HEAD_]).setFontWeight('bold').setBackground('#eef4ff');   // คอลัมน์ผู้ให้บริการที่เพิ่มทีหลัง
   }
   return { ss: ss, sh: sh };
 }
@@ -68,7 +73,9 @@ function surveySubmit(a) {
     Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'), c.round,
     '', svSafeCell_(dept), '', overall]
     .concat(SV_ASPECTS_.map(function (k) { return rate(r[k]); }))
-    .concat([svSafeCell_(svClean_(a.like, 2000)), svSafeCell_(svClean_(a.problem, 2000)), svSafeCell_(want)]);
+    .concat([svSafeCell_(svClean_(a.like, 2000)), svSafeCell_(svClean_(a.problem, 2000)), svSafeCell_(want)])
+    .concat(SV_PROV_.map(function (k) { return rate(r[k]); }))
+    .concat([svSafeCell_(svClean_(a.pnote, 2000))]);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -82,12 +89,13 @@ function surveySubmit(a) {
 function svRows_() {
   var b = svBook_(false);
   if (!b || b.sh.getLastRow() < 2) return [];
-  var v = b.sh.getRange(2, 1, b.sh.getLastRow() - 1, SV_HEAD_.length).getDisplayValues();
+  var v = b.sh.getRange(2, 1, b.sh.getLastRow() - 1, Math.min(SV_HEAD_.length, b.sh.getMaxColumns())).getDisplayValues();
   var un = function (s) { return String(s || '').replace(/^'/, ''); };
   return v.filter(function (x) { return x[0]; }).map(function (x) {
     var rt = {}; SV_ASPECTS_.forEach(function (k, i) { rt[k] = Number(x[7 + i]) || 0; });
+    SV_PROV_.forEach(function (k, i) { rt[k] = Number(x[15 + i]) || 0; });
     return { id: x[0], date: x[1], round: x[2], name: un(x[3]), dept: un(x[4]), systems: x[5] ? x[5].split(', ') : [],
-      overall: Number(x[6]) || 0, rates: rt, like: un(x[12]), problem: un(x[13]), want: un(x[14]) };
+      overall: Number(x[6]) || 0, rates: rt, like: un(x[12]), problem: un(x[13]), want: un(x[14]), pnote: un(x[20]) };
   });
 }
 
