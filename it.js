@@ -53,11 +53,11 @@
     var go_ = function () {
       if (!$('itWrap')) return;
       var f = document.createElement('iframe');
-      f.title = 'จัดการสมาชิก'; f.src = I.info.membersUrl + (I.info.membersUrl.indexOf('?') < 0 ? '?' : '&') + 'embed=it'; f.setAttribute('allow', 'clipboard-write; camera');
+      f.title = 'จัดการสมาชิก'; f.src = I.info.membersUrl + (I.info.membersUrl.indexOf('?') < 0 ? '?' : '&') + 'embed=it' + (I.info.ticket ? '&t=' + encodeURIComponent(I.info.ticket) : ''); f.setAttribute('allow', 'clipboard-write; camera');
       f.onload = function () { var w = $('itWait'); if (w) w.classList.add('hidden'); };
       $('itWrap').appendChild(f);
     };
-    if (I.info) return go_();
+    // ใบผ่านเข้าหน้าจัดการสมาชิกใช้ได้ครั้งเดียว / 3 นาที → ขอใหม่ทุกครั้งที่เปิดเมนูนี้ (6/12/69)
     call('itInfo', state.token).then(function (r) { if (!r || !r.ok || !r.membersUrl) throw new Error('ยังไม่ได้ตั้งลิงก์ระบบสมาชิก'); I.info = r; go_(); })
       .catch(function (e) { if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) return onServerError(e); $('main').innerHTML = '<div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>เปิดระบบสมาชิกไม่ได้</b><span>' + esc(e.message) + '</span></div></div>'; });
   }

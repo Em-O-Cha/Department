@@ -293,7 +293,7 @@
     pr.then(function (r) { try { ev.source.postMessage({ deptI18n: 'mtr', id: ev.data.id, tr: (r && r.tr) || {} }, ev.origin); } catch (e) {} }, function () {});
   }
   // ฝ่ายการตลาด: Marketing Command Center เป็นเว็บแอป Apps Script (หน้าเว็บอยู่ในกรอบย่อยของ googleusercontent)
-  // ไม่มีรหัสผ่าน เปิดในกรอบ = ดูอย่างเดียว · รับเฉพาะข้อความความสูงจากกรอบที่อยู่ใต้ xFrame ของเรา (ไม่ส่งตั๋วผู้บริหารให้)
+  // เปิดในกรอบ = ดูอย่างเดียว (ตั๋วผู้บริหารส่งให้ทาง postMessage) · รับเฉพาะข้อความความสูงจากกรอบที่อยู่ใต้ xFrame ของเรา (ไม่ส่งตั๋วผู้บริหารให้)
   var GAS_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
   function fromFrame(src, f) {
     for (var w = src, i = 0; w && i < 4; i++) { if (w === f.contentWindow) return true; try { if (w === w.parent) break; w = w.parent; } catch (e) { break; } }
@@ -310,6 +310,8 @@
     }
     if (GAS_ORIGIN.test(ev.origin) && fromFrame(ev.source, f)) {
       if (ev.data.type === 'mkt-height') f.style.height = Math.max(700, Number(ev.data.h) || 0) + 'px';
+      // ฝ่ายการตลาดต้องเข้าระบบแล้ว (6/12/69): ส่งตั๋วผู้บริหารให้ → ตรวจกับ execVerify → ดูอย่างเดียว
+      if (ev.data.type === 'mkt-ready' && state.token) { try { ev.source.postMessage({ type: 'exec-token', token: state.token }, ev.origin); } catch (e) {} }
     }
   });
 

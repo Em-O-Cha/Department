@@ -65,7 +65,10 @@
     b.innerHTML = '<div id="slWait_' + app + '" class="slwait"><span class="spinner dark"></span><div><b>กำลังเปิด' + esc(APP[app].title) + '…</b><span>ครั้งแรกอาจใช้เวลา 5–10 วินาที</span></div></div>';
     var f = document.createElement('iframe'), url = S.info[APP[app].key];
     f.title = APP[app].title; f.setAttribute('allow', 'clipboard-write');
-    f.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'tab=' + encodeURIComponent(tab);
+    // Revenue ต้องเข้าระบบ (6/12/69): ใบผ่านครั้งเดียวจาก salesInfo → เข้าให้เลย (ใช้แล้ว = Revenue ใช้ตั๋วที่จำไว้ในกรอบเอง)
+    var tk = app === 'rev' && S.info.ticket ? '&t=' + encodeURIComponent(S.info.ticket) : '';
+    if (app === 'rev') S.info.ticket = '';
+    f.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'tab=' + encodeURIComponent(tab) + tk;
     b.appendChild(f);
     setTimeout(function () { var wt = $('slWait_' + app); if (wt && !W[app].ready) wt.querySelector('span:last-child').textContent = 'ยังโหลดอยู่ — ถ้าค้างนาน กดเมนูอีกครั้ง หรือรีเฟรชหน้า'; }, 20000);
     return b;
