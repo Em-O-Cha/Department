@@ -1705,7 +1705,7 @@
         + '<a class="btn btn-sm btn-line" href="' + esc(svUrl) + '" target="_blank" rel="noopener">เปิดแบบสอบถาม ↗</a>'
         + '<button type="button" class="btn btn-sm btn-line" id="svQrDl">ดาวน์โหลด QR</button></div>'
         + '<div class="svstat" id="svStat"><span class="spinner dark"></span></div>'
-        + '<div class="note" style="margin:8px 0 0">ไม่ใส่ชื่อ = ไม่ระบุตัวตน ระบบไม่เก็บว่าใครตอบ (ไม่เก็บ LINE / เครื่อง / เวลา เก็บแค่วันที่)</div></div></div>'
+        + '<div class="note" style="margin:8px 0 0">แบบสอบถามไม่ระบุตัวตน: ไม่มีช่องชื่อ ระบบไม่เก็บว่าใครตอบ (ไม่เก็บ LINE / เครื่อง / เวลา เก็บแค่วันที่)</div></div></div>'
         + '<div id="svOut" class="panel"><span class="spinner dark"></span> กำลังโหลดผลแบบสอบถาม…</div>';
       loadQrLib(function () {
         if (!$('svQr')) return;
@@ -1722,14 +1722,14 @@
         g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
         g.drawImage(src, 40, 40, W - 80, W - 80);
         g.fillStyle = '#151920'; g.font = '600 34px Kanit, sans-serif'; g.textAlign = 'center'; g.fillText('แบบสอบถามความพึงพอใจ ระบบงานองค์กร', W / 2, W + 30);
-        g.fillStyle = '#535b69'; g.font = '24px sans-serif'; g.fillText('สแกนด้วยกล้องมือถือ · ไม่ต้องใส่ชื่อก็ได้', W / 2, W + 70);
+        g.fillStyle = '#535b69'; g.font = '24px sans-serif'; g.fillText('สแกนด้วยกล้องมือถือ · ไม่ระบุตัวตน', W / 2, W + 70);
         var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'QR-แบบสอบถามความพึงพอใจ.png'; document.body.appendChild(a); a.click(); a.remove();
       });
       var D = null, F = '';
       var avg = function (arr) { return arr.length ? arr.reduce(function (s, x) { return s + x; }, 0) / arr.length : 0; };
       var f1 = function (n) { return n ? n.toFixed(1) : '–'; };
       var bar = function (label, v, max, txt, cls) { return '<div class="svbar"><span class="svbl">' + esc(label) + '</span><span class="svbt"><i class="' + (cls || '') + '" style="width:' + (max ? Math.round(v / max * 100) : 0) + '%"></i></span><b>' + txt + '</b></div>'; };
-      var who = function (r) { return (r.name ? '<b>' + esc(r.name) + '</b>' : '<span class="svanon">ไม่ระบุชื่อ</span>') + ' · ' + esc(thDay(r.date)); };
+      var who = function (r) { return esc(thDay(r.date)); };
       var stat = function () {
         $('svStat').innerHTML = (D.open ? '<span class="tag ok">✓ เปิดรับคำตอบอยู่</span>' : '<span class="tag lock">✕ ปิดรับคำตอบแล้ว</span>')
           + '<span class="tag code">' + esc(D.round) + '</span>'
@@ -1766,20 +1766,18 @@
           bindTool(); return;
         }
         var ov = rows.map(function (r) { return r.overall; }), a = avg(ov), good = ov.filter(function (x) { return x >= 4; }).length;
-        var named = rows.filter(function (r) { return r.name; }).length, wants = rows.filter(function (r) { return r.want; });
-        h += '<div class="svkpis"><div class="svk"><span>ผู้ตอบ</span><b>' + rows.length + '</b><small>ใส่ชื่อ ' + named + ' · ไม่ระบุ ' + (rows.length - named) + '</small></div>'
+        var wants = rows.filter(function (r) { return r.want; });
+        h += '<div class="svkpis"><div class="svk"><span>ผู้ตอบ</span><b>' + rows.length + '</b><small>คน (ไม่ระบุตัวตน)</small></div>'
           + '<div class="svk"><span>พอใจโดยรวมเฉลี่ย</span><b>' + f1(a) + '<em> / 5</em></b><small>' + esc(SVS[Math.round(a) - 1] || '') + '</small></div>'
           + '<div class="svk"><span>พอใจ – พอใจมาก</span><b>' + Math.round(good / rows.length * 100) + '<em>%</em></b><small>' + good + ' จาก ' + rows.length + ' คน</small></div>'
           + '<div class="svk"><span>อยากให้เพิ่ม</span><b>' + wants.length + '</b><small>เรื่อง</small></div></div>';
         var dist = [1, 2, 3, 4, 5].map(function (n) { return ov.filter(function (x) { return x === n; }).length; }), mx = Math.max.apply(null, dist);
-        h += '<div class="svgrid"><div class="svbox"><h5>ความพึงพอใจโดยรวม</h5>' + [5, 4, 3, 2, 1].map(function (n) { return bar(n + ' · ' + SVS[n - 1], dist[n - 1], mx, dist[n - 1] + ' คน', n >= 4 ? 'g' : n === 3 ? 'y' : 'r'); }).join('') + '</div>';
+        h += '<div class="svgrid two"><div class="svbox"><h5>ความพึงพอใจโดยรวม</h5>' + [5, 4, 3, 2, 1].map(function (n) { return bar(n + ' · ' + SVS[n - 1], dist[n - 1], mx, dist[n - 1] + ' คน', n >= 4 ? 'g' : n === 3 ? 'y' : 'r'); }).join('') + '</div>';
         h += '<div class="svbox"><h5>คะแนนแต่ละด้าน (เฉลี่ย / 5)</h5>' + SVA.map(function (x) {
           var v = rows.map(function (r) { return r.rates[x[0]]; }).filter(Boolean), m = avg(v);
           return bar(x[1], m, 5, f1(m) + ' <small>(' + v.length + ' คน)</small>', m >= 4 ? 'g' : m >= 3 ? 'y' : m ? 'r' : '');
         }).join('') + '<div class="svnote">สีเขียว ≥ 4 · เหลือง 3–3.9 · แดง &lt; 3 = ควรปรับปรุงก่อน</div></div>';
-        var sys = {}; rows.forEach(function (r) { r.systems.forEach(function (s) { sys[s] = (sys[s] || 0) + 1; }); });
-        var sk = Object.keys(sys).sort(function (p, q) { return sys[q] - sys[p]; }), smx = sk.length ? sys[sk[0]] : 0;
-        h += '<div class="svbox"><h5>ระบบที่ใช้</h5>' + (sk.map(function (s) { return bar(s, sys[s], smx, sys[s] + ' คน'); }).join('') || '<div class="muted">ยังไม่มีคนเลือก</div>') + '</div></div>';
+        h += '</div>';
         var byD = {}; wants.forEach(function (r) { var k = r.dept || 'ไม่ระบุแผนก'; (byD[k] = byD[k] || []).push(r); });
         h += '<div class="svbox"><h5>สิ่งที่ต้องการให้เพิ่ม แยกตามแผนก (' + wants.length + ')</h5>' + (Object.keys(byD).sort(function (p, q) { return byD[q].length - byD[p].length; }).map(function (k) {
           return '<div class="svdept"><div class="svdh">' + esc(k) + ' <span>' + byD[k].length + ' เรื่อง</span></div>' + byD[k].map(function (r) {
@@ -1793,7 +1791,7 @@
         h += '<div class="svgrid two">' + txtBox('ปัญหาที่พบ / สิ่งที่ใช้ยาก', 'problem') + txtBox('สิ่งที่ชอบ', 'like') + '</div>';
         h += '<details class="svbox svdet"><summary><h5>คำตอบทั้งหมด (' + rows.length + ')</h5></summary><div class="svall">' + rows.slice().reverse().map(function (r) {
           return '<div class="svrow"><div><b>' + r.overall + ' · ' + esc(SVS[r.overall - 1] || '') + '</b> <small>' + who(r) + (r.dept ? ' · ' + esc(r.dept) : '') + '</small>'
-            + (r.systems.length ? '<div class="svsm">ใช้: ' + esc(r.systems.join(', ')) + '</div>' : '') + '</div>'
+            + '</div>'
             + '<button type="button" class="btn btn-sm btn-line svdel" data-svdel="' + esc(r.id) + '" aria-label="ลบคำตอบนี้">' + icon('trash', 16) + '</button></div>';
         }).join('') + '</div><div class="svnote">ลบได้เฉพาะคำตอบที่ไม่เกี่ยวข้อง / ก่อกวน</div></details>';
         $('svOut').innerHTML = h;
@@ -1816,9 +1814,9 @@
         $('svXls').addEventListener('click', function () {
           var rows = D.rows.filter(function (r) { return !F || r.round === F; });
           xpLoad(XP_LIB.xlsx, function () { return !!window.XLSX; }).then(function () {
-            var head = ['วันที่ตอบ', 'รอบ', 'ชื่อ', 'แผนก', 'ระบบที่ใช้', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']);
+            var head = ['วันที่ตอบ', 'รอบ', 'แผนก (ของคนที่ขอให้เพิ่ม)', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']);
             var aoa = [head].concat(rows.map(function (r) {
-              return [thDay(r.date), r.round, r.name || 'ไม่ระบุชื่อ', r.dept, r.systems.join(', '), r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]);
+              return [thDay(r.date), r.round, r.dept, r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]);
             }));
             var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = head.map(function (x, i) { return { wch: i >= head.length - 3 ? 50 : i === 4 ? 36 : 16 }; });
             var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'คำตอบ');

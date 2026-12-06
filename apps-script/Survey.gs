@@ -1,7 +1,8 @@
 // ==================== แบบสอบถามความพึงพอใจ ระบบงานองค์กร (ผู้ใช้ขอ 6/12/69) ====================
 // หน้าแบบฟอร์ม: Department/survey.html (ลิงก์ / QR สาธารณะ ไม่ต้องเข้าระบบ)
-// · ชื่อไม่บังคับ — ไม่ใส่ชื่อ = ไม่ระบุตัวตนจริง: ไม่เก็บ IP / LINE / เครื่อง / เวลาเป็นนาที (เก็บแค่วันที่)
-// · ใส่ "สิ่งที่ต้องการให้เพิ่ม" แล้วต้องเลือกแผนก
+// · ไม่ระบุตัวตน (ผู้ใช้ขอเอาช่องชื่อ + ระบบที่ใช้ออก 6/12/69): ไม่เก็บชื่อ / IP / LINE / เครื่อง / เวลาเป็นนาที (เก็บแค่วันที่)
+// · ใส่ "สิ่งที่ต้องการให้เพิ่ม" แล้วต้องเลือกแผนก (เก็บแผนกเฉพาะเมื่อมีสิ่งที่ต้องการให้เพิ่ม)
+// · คอลัมน์ ชื่อ / ระบบที่ใช้ ยังอยู่ในชีตสำหรับคำตอบเก่า คำตอบใหม่ว่างเสมอ
 // ผลเก็บในชีต "แบบสอบถามความพึงพอใจ ระบบงานองค์กร" ใน Drive ของบัญชีสคริปต์ (สร้างเอง, id ใน Script Property SURVEY_SHEET)
 // ดูผลได้เฉพาะผู้ดูแลระบบ (หน้าแอดมิน → แบบสอบถาม)
 
@@ -16,10 +17,6 @@ function svCfg_() {
   var c = {};
   try { c = JSON.parse(props_().getProperty('SURVEY_CFG') || '{}') || {}; } catch (e) {}
   return { open: c.open !== false, round: String(c.round || 'รอบที่ 1') };
-}
-function svSystems_() {
-  return activeDepartments_().filter(function (d) { return !d.exec; }).map(function (d) { return d.name; })
-    .concat(['ลงเวลาเข้า-ออก (LINE)', 'ขอลา (QR / LINE)', 'แจ้งซ่อม (QR / LINE)', 'หน้าผู้บริหาร']);
 }
 function svDepts_() {
   return activeDepartments_().filter(function (d) { return !d.exec; }).map(function (d) { return d.name; }).concat(['ผู้บริหาร']);
@@ -49,7 +46,7 @@ function svSafeCell_(s) { return /^[=+\-@]/.test(s) ? "'" + s : s; }   // กั
 // หน้าแบบฟอร์มเรียกตอนเปิด
 function surveyInfo() {
   var c = svCfg_();
-  return { ok: true, open: c.open, round: c.round, systems: svSystems_(), depts: svDepts_() };
+  return { ok: true, open: c.open, round: c.round, depts: svDepts_() };
 }
 
 function surveySubmit(a) {
@@ -65,12 +62,11 @@ function surveySubmit(a) {
   if (!overall) return { ok: false, error: 'กรุณาให้คะแนนความพึงพอใจโดยรวม' };
   var want = svClean_(a.want, 2000), dept = svClean_(a.dept, 80);
   if (want && !dept) return { ok: false, field: 'dept', error: 'ใส่สิ่งที่ต้องการให้เพิ่มแล้ว กรุณาเลือกแผนกด้วย' };
-  var sysOk = svSystems_(), systems = (Array.isArray(a.systems) ? a.systems : []).map(function (x) { return svClean_(x, 60); })
-    .filter(function (x, i, arr) { return x && sysOk.indexOf(x) >= 0 && arr.indexOf(x) === i; });
+  if (!want) dept = '';
   var r = a.rates || {};
   var row = ['S' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36),
     Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'), c.round,
-    svSafeCell_(svClean_(a.name, 80)), svSafeCell_(dept), systems.join(', '), overall]
+    '', svSafeCell_(dept), '', overall]
     .concat(SV_ASPECTS_.map(function (k) { return rate(r[k]); }))
     .concat([svSafeCell_(svClean_(a.like, 2000)), svSafeCell_(svClean_(a.problem, 2000)), svSafeCell_(want)]);
   var lock = LockService.getScriptLock();
