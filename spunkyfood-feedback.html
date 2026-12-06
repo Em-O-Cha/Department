@@ -154,9 +154,10 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 /* แผนก (แสดงเมื่อกรอกสิ่งที่ต้องการให้เพิ่ม) */
-.dwrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--ease); }
-.dwrap.on { grid-template-rows: 1fr; }
-.dwrap > div { overflow: hidden; }
+.dwrap { display: block; }
+.dwrap .dreq { display: none; }
+.dwrap.on .dreq { display: inline; }
+.dwrap.on .ds b { color: var(--danger); }
 .deptbox { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--primary-soft); border: 1px solid #cddcfd; }
 .deptbox .dt { display: flex; align-items: center; gap: 8px; font: 500 14px/20px var(--font-sans); flex-wrap: wrap; }
 .deptbox .dt .ic { width: 20px; height: 20px; color: var(--primary-text); }
@@ -355,10 +356,10 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
       + '<div class="fld"><label class="fl" for="fLike">' + ic('thumb') + 'สิ่งที่ชอบในระบบ<span class="cnt" id="nLike"></span></label><textarea id="fLike" maxlength="2000" placeholder="เช่น ขอลาผ่านมือถือได้เลย สะดวกมาก">' + esc(a.like) + '</textarea></div>'
       + '<div class="fld"><label class="fl" for="fProblem">' + ic('warn') + 'ปัญหาที่พบ / สิ่งที่ใช้ยาก<span class="cnt" id="nProblem"></span></label><textarea id="fProblem" maxlength="2000" placeholder="เช่น หน้ารายงานโหลดช้าตอนเช้า">' + esc(a.problem) + '</textarea></div>'
       + '<div class="fld"><label class="fl" for="fMore">' + ic('chat') + 'ข้อเสนอแนะเพิ่มเติม<span class="cnt" id="nMore"></span></label><textarea id="fMore" maxlength="2000" placeholder="เรื่องอื่น ๆ ที่อยากบอกทีมงาน">' + esc(a.more || '') + '</textarea></div></div>';
-    h += '<div class="card q rise" id="cWant">' + head('bulb', 5, 'อยากให้เพิ่ม<span class="nb">อะไรในระบบ</span>', 'ฟังก์ชัน รายงาน หรือเมนูที่อยากได้ · ถ้ากรอก ต้องเลือกแผนกด้วย เพื่อส่งเรื่องให้ถูกฝ่าย', true)
+    h += '<div class="card q rise" id="cWant">' + head('bulb', 5, 'อยากให้เพิ่ม<span class="nb">อะไรในระบบ</span>', 'ฟังก์ชัน รายงาน หรือเมนูที่อยากได้', true)
       + '<div class="fld"><label class="fl" for="fWant">สิ่งที่ต้องการให้เพิ่ม<span class="cnt" id="nWant"></span></label><textarea id="fWant" maxlength="2000" placeholder="เช่น อยากให้มีรายงานสรุปยอดรายสัปดาห์ส่งเข้า LINE">' + esc(a.want) + '</textarea></div>'
-      + '<div class="dwrap" id="dWrap"><div><div class="deptbox"><div class="dt" id="dLabel">' + ic('building') + 'แผนกของคุณ <span class="req">*</span></div>'
-      + '<div class="ds">เลือก 1 แผนก เพื่อส่งเรื่องให้ฝ่ายที่เกี่ยวข้อง</div>'
+      + '<div class="dwrap" id="dWrap"><div><div class="deptbox"><div class="dt" id="dLabel">' + ic('building') + 'แผนกของคุณ <span class="req dreq">*</span></div>'
+      + '<div class="ds">เลือก 1 แผนก เพื่อส่งเรื่องให้ฝ่ายที่เกี่ยวข้อง · <b>ต้องเลือกเมื่อกรอกสิ่งที่ต้องการให้เพิ่ม</b></div>'
       + '<div class="chips" role="radiogroup" aria-labelledby="dLabel" id="dChips">'
       + depts.concat(['__other']).map(function (d) {
         return '<button type="button" class="chip" role="radio" aria-checked="' + (a.dept === d) + '" data-dept="' + esc(d) + '">' + ic('check') + (d === '__other' ? 'อื่น ๆ (พิมพ์เอง)' : esc(d)) + '</button>';
@@ -404,10 +405,8 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   }
   function deptState(anim) {
     var on = !!S.a.want.trim(), w = $('dWrap');
-    if (on && !w.classList.contains('on') && anim !== false) setTimeout(function () { try { w.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }, 260);
     w.classList.toggle('on', on);
     $('cWant').classList.toggle('lit', on);
-    w.querySelectorAll('button, input').forEach(function (x) { x.tabIndex = on ? 0 : -1; });
     if (!on) { $('dChips').classList.remove('need'); $('fDeptOther').classList.remove('need'); $('eDept').classList.remove('show'); }
   }
   function deptVal() { return S.a.dept === '__other' ? S.a.deptOther.trim() : S.a.dept; }
