@@ -423,6 +423,11 @@
     .app.exec-theme .morebtn { color: var(--ink); border-color: var(--line); background: #f8fafc; }
     .morebtn svg.ic { width: 22px; height: 22px; }
   }
+.bksteps{margin:8px 0 0;padding-left:22px;line-height:1.7;font-size:14.5px}
+.bklist{margin-top:10px;display:grid;gap:6px}
+.bkrow{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;font-size:14px}
+.bkrow.ok{background:#f0fdf4;color:#14532d}.bkrow.no{background:#fef2f2;color:#7f1d1d}
+.bkrow>span{font-weight:700;width:16px;flex:none}.bkrow small{display:block;font-size:12.5px;margin-top:2px}
 </style>
 </head>
 <body>
@@ -1041,7 +1046,7 @@
   }
   function renderNav() {
     var items = state.admin
-      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }]
+      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }]
       : (deptModule() ? deptModule().menus() : [{ id: 'home', label: 'หน้าหลัก', ic: 'home' }].concat(state.dept.menus.map(function (m, i) {
           return { id: 'm' + i, label: m, ic: 'form' };
         }))).concat([{ id: 'pw', label: 'เปลี่ยนรหัสผ่าน', ic: 'key' }]);
@@ -1617,6 +1622,50 @@
         });
       };
       call('adminDbStatus', state.token).then(function (r) { if (state.page === 'admdb') draw(r.depts || []); }).catch(onServerError);
+      return;
+    }
+    // สำรองข้อมูลไปบัญชี Google สำรอง (ผู้ใช้ขอ 6/12/69): แชร์ทุกชีต / โฟลเดอร์แบบดูอย่างเดียว แล้วบัญชีสำรองดึงสำเนาไปเก็บเองทุกสัปดาห์
+    if (state.page === 'admbk') {
+      $('main').innerHTML = '<h3>สำรองข้อมูล (บัญชีสำรอง)</h3>'
+        + '<div class="panel"><b>ถ้าบัญชีหลักโดนแฮก ข้อมูลยังอยู่</b><ol class="bksteps">'
+        + '<li>สร้างบัญชี Gmail ใหม่ไว้สำรองโดยเฉพาะ (ไม่ใช้ทำงานอื่น) และเปิด<b>ยืนยัน 2 ขั้นตอน</b></li>'
+        + '<li>ใส่อีเมลบัญชีสำรองด้านล่าง แล้วกด <b>แชร์ข้อมูลให้บัญชีสำรอง</b> (ดูได้อย่างเดียว แก้ / ลบไม่ได้)</li>'
+        + '<li>เข้า Google ด้วยบัญชีสำรอง → เปิด <b>โปรแกรมสำรองข้อมูล</b> → เมนูไฟล์ → ทำสำเนา</li>'
+        + '<li>ในสำเนา เลือกฟังก์ชัน <b>setup</b> → กด Run → อนุญาตสิทธิ์ · ระบบจะสำรองทุกวันอาทิตย์ตี 2 และส่งอีเมลสรุปให้</li></ol></div>'
+        + '<form class="panel form-panel" id="bkForm" autocomplete="off">' + field('bkEmail', 'อีเมลบัญชีสำรอง', 'email', 'เช่น name.backup@gmail.com')
+        + '<div class="err" id="bkErr"></div><div class="actions"><button type="submit" class="btn btn-primary" id="bkBtn">แชร์ข้อมูลให้บัญชีสำรอง</button></div></form>'
+        + '<div class="panel" id="bkOut"><span class="spinner dark"></span> กำลังโหลด…</div>';
+      var bkDraw = function (r) {
+        var h = '';
+        if (r.scriptUrl) h += '<div class="arow"><div class="info"><b>โปรแกรมสำรองข้อมูล</b><span class="muted" style="font-size:13px">เปิดด้วยบัญชีสำรองเท่านั้น (แชร์ให้แล้วหลังกดปุ่มด้านบน)</span></div>'
+          + '<div class="btns"><a class="btn btn-sm btn-line" target="_blank" rel="noopener" href="' + esc(r.scriptUrl) + '">เปิดโปรแกรม ↗</a></div></div>';
+        if (r.last) h += '<div class="note" style="margin:8px 0 0">แชร์ล่าสุด ' + esc(thDay(r.last.at, true)) + ' · สำเร็จ ' + r.last.ok + ' รายการ' + (r.last.fail ? ' · <b style="color:#b42318">ไม่สำเร็จ ' + r.last.fail + ' รายการ</b>' : '') + '</div>';
+        if (r.rows) h += '<div class="bklist">' + r.rows.map(function (x) {
+          return '<div class="bkrow ' + (x.ok ? 'ok' : 'no') + '"><span>' + (x.ok ? '✓' : '✕') + '</span><div><b>' + esc(x.name) + '</b>' + (x.ok ? '' : '<small>' + esc(x.error) + '</small>') + '</div></div>';
+        }).join('') + '</div>';
+        $('bkOut').innerHTML = h || '<div class="muted">ยังไม่ได้แชร์ — ใส่อีเมลบัญชีสำรองแล้วกดปุ่มด้านบน</div>';
+      };
+      $('bkForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var em = val('bkEmail').trim(); $('bkErr').textContent = '';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) { $('bkErr').textContent = 'ใส่อีเมลให้ถูกต้อง'; $('bkEmail').focus(); return; }
+        var prev = state.bkEmail;
+        ask({ title: 'แชร์ข้อมูลให้ ' + em + '?', text: 'บัญชีนี้จะเปิดดูชีตและไฟล์ของทุกฝ่ายได้ (แก้ / ลบไม่ได้) · ใช้เฉพาะบัญชีสำรองของบริษัทเท่านั้น' + (prev && prev !== em.toLowerCase() ? ' · บัญชีสำรองเดิม (' + prev + ') จะถูกเอาสิทธิ์ออก' : ''), ok: 'แชร์ข้อมูล', cancel: 'ยกเลิก' }).then(function (yes) {
+          if (!yes) return;
+          var b = $('bkBtn'); b.disabled = true; b.innerHTML = '<span class="spinner"></span> กำลังแชร์… (อาจใช้ 1–2 นาที)';
+          call('adminBackupShare', state.token, em).then(function (r) {
+            b.disabled = false; b.textContent = 'แชร์ข้อมูลให้บัญชีสำรอง';
+            if (!r.ok) { $('bkErr').textContent = r.error; return; }
+            state.bkEmail = r.email; bkDraw(r);
+            toast(r.last.fail ? 'แชร์แล้ว แต่มี ' + r.last.fail + ' รายการที่แชร์ไม่ได้ — ดูรายการด้านล่าง' : 'แชร์ข้อมูลให้บัญชีสำรองครบแล้ว');
+          }).catch(function (err) { b.disabled = false; b.textContent = 'แชร์ข้อมูลให้บัญชีสำรอง'; onServerError(err); });
+        });
+      });
+      call('adminBackupStatus', state.token).then(function (r) {
+        if (state.page !== 'admbk') return;
+        state.bkEmail = r.email || ''; if (r.email) $('bkEmail').value = r.email;
+        bkDraw(r);
+      }).catch(onServerError);
       return;
     }
     if (state.page === 'admpw') {
