@@ -20,7 +20,23 @@ function requireIt_(token) {
 }
 function itInfo(token) {
   requireIt_(token);
-  return { ok: true, membersUrl: typeof IT_MEMBERS_URL_ !== 'undefined' ? IT_MEMBERS_URL_ : '' };
+  // ใบผ่านเข้าหน้าจัดการสมาชิก (Members LINE AdminAuth.gs adminItLogin) — สุ่ม ใช้ได้ครั้งเดียว อายุ 3 นาที (6/12/69)
+  return { ok: true, membersUrl: typeof IT_MEMBERS_URL_ !== 'undefined' ? IT_MEMBERS_URL_ : '', ticket: deptTicket_('IT') };
+}
+// ใบผ่านจากการ์ดฝ่าย (IT → หน้าจัดการสมาชิก, SALES → Revenue) — สุ่ม ใช้ได้ครั้งเดียว อายุ 3 นาที
+function deptTicket_(key) {
+  var t = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('ITT_' + t, String(key), 180);
+  return t;
+}
+// Members LINE ถามกลับว่าใบผ่านนี้ออกจากการ์ดฝ่าย IT จริงไหม (สาธารณะ แต่ใบผ่านเดาไม่ได้ + ใช้ได้ครั้งเดียว)
+function itTicketCheck(t, key) {
+  t = String(t || '');
+  if (!/^[a-f0-9]{64}$/.test(t)) return { ok: false };
+  var c = CacheService.getScriptCache(), k = 'ITT_' + t, v = c.get(k);
+  if (!v) return { ok: false };
+  c.remove(k);
+  return { ok: v === String(key || 'IT') };
 }
 function itSheet_(key) {
   var t = IT_TABS_[key];

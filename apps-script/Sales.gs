@@ -6,7 +6,7 @@ function salesInfo(token) {
   if (DEPT_MODULES_[dept.key] !== 'sales') throw new Error('แผนกนี้ไม่มีระบบงานขาย');
   var url = typeof SALES_APP_URL_ !== 'undefined' ? SALES_APP_URL_ : '';
   if (!url) return { ok: false, error: 'ยังไม่ได้ตั้งลิงก์ระบบ Revenue Spunky Online' };
-  return { ok: true, url: url, stockUrl: typeof SALES_STOCK_URL_ !== 'undefined' ? SALES_STOCK_URL_ : '' };
+  return { ok: true, url: url, ticket: deptTicket_('SALES'), stockUrl: typeof SALES_STOCK_URL_ !== 'undefined' ? SALES_STOCK_URL_ : '' };
 }
 function salesSheetLinks_() {
   return typeof SALES_SHEETS_ !== 'undefined' ? SALES_SHEETS_.map(function (s) { return { label: s.label, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' }; }) : [];
