@@ -266,10 +266,10 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
   var DRAFT = 'sv_draft_v2';
   var SCALE = ['ไม่พอใจมาก', 'ไม่พอใจ', 'เฉย ๆ', 'พอใจ', 'พอใจมาก'];
   var FEEL = ['เสียใจที่ระบบยังไม่ดีพอ — บอกปัญหาในข้อ 4 ได้เลย', 'ขอบคุณที่บอก — เล่าปัญหาในข้อ 4 ได้', 'ขอบคุณ — มีอะไรที่ทำให้ดีขึ้นได้บอกเราได้', 'ดีใจที่ระบบช่วยได้', 'ดีใจมาก ขอบคุณค่ะ'];
-  var ASPECTS = [['easy', 'ใช้งานง่าย เข้าใจได้เอง', 'pointer'], ['speed', 'ความเร็วในการเปิด / บันทึก', 'zap'], ['data', 'ข้อมูลถูกต้อง ครบถ้วน', 'db'],
+  var ASPECTS = [['easy', 'ใช้งาน และ เข้าใจง่าย', 'pointer'], ['speed', 'ความเร็วในการเปิด / บันทึก', 'zap'], ['data', 'ข้อมูลถูกต้อง ครบถ้วน', 'db'],
     ['mobile', 'ใช้บนมือถือสะดวก', 'phone'], ['save', 'ช่วยลดงาน / ประหยัดเวลา', 'timer']];
   var PROV = [['pfast', 'ตอบกลับ / แก้ไขรวดเร็วเมื่อแจ้งปัญหา', 'timer'], ['pfix', 'แก้ปัญหาได้ตรงจุด', 'target'],
-    ['pteach', 'อธิบาย / สอนการใช้งานเข้าใจง่าย', 'book'], ['pkind', 'สุภาพ เป็นมิตร ติดต่อง่าย', 'smile'], ['pnew', 'พัฒนาสิ่งที่ขอได้ตรงความต้องการ', 'sparkle']];
+    ['pteach', 'อธิบาย / สอนการใช้งานเข้าใจง่าย', 'book'], ['pkind', 'ติดต่อง่าย และ พร้อมช่วยเหลือ', 'smile'], ['pnew', 'พัฒนาสิ่งที่ขอได้ตรงความต้องการ', 'sparkle']];
   var FALLBACK = { open: true, round: '', depts: ['ฝ่ายจัดซื้อ', 'ฝ่ายบุคคล', 'ฝ่ายบัญชี', 'ฝ่ายผลิต', 'ฝ่ายประกันคุณภาพ', 'ฝ่ายความปลอดภัย', 'ผู้บริหาร'] };
   var IC = {
     shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path class="tk" d="m9 12 2 2 4-4"/>',
@@ -352,7 +352,7 @@ textarea:focus, input[type=text]:focus { outline: none; border-color: var(--prim
     h += '<div class="card q rise" id="cProv">' + head('headset', 3, 'ความพึงพอใจต่อ<span class="nb">ผู้ให้บริการ</span>', 'ทีมที่พัฒนาและดูแลระบบ · 1 = ควรปรับปรุงมาก · 5 = ดีมาก · ข้ามข้อที่ไม่เคยติดต่อได้', true)
       + rateRows(PROV)
       + '<div class="fld" style="margin-top:16px"><label class="fl" for="fPnote">' + ic('chat') + 'ข้อเสนอแนะถึงผู้ให้บริการ<span class="cnt" id="nPnote"></span></label><textarea id="fPnote" maxlength="2000" placeholder="เช่น อยากให้มีคู่มือสั้น ๆ ส่งใน LINE">' + esc(a.pnote) + '</textarea></div></div>';
-    h += '<div class="card q rise" id="cCom">' + head('chat', 4, 'ความคิดเห็นต่อระบบ', 'เล่าสั้น ๆ ก็ได้', true)
+    h += '<div class="card q rise" id="cCom">' + head('chat', 4, 'ความคิดเห็นต่อระบบ', '', true)
       + '<div class="fld"><label class="fl" for="fLike">' + ic('thumb') + 'สิ่งที่ชอบในระบบ<span class="cnt" id="nLike"></span></label><textarea id="fLike" maxlength="2000" placeholder="เช่น ขอลาผ่านมือถือได้เลย สะดวกมาก">' + esc(a.like) + '</textarea></div>'
       + '<div class="fld"><label class="fl" for="fProblem">' + ic('warn') + 'ปัญหาที่พบ / สิ่งที่ใช้ยาก<span class="cnt" id="nProblem"></span></label><textarea id="fProblem" maxlength="2000" placeholder="เช่น หน้ารายงานโหลดช้าตอนเช้า">' + esc(a.problem) + '</textarea></div>'
       + '<div class="fld"><label class="fl" for="fMore">' + ic('chat') + 'ข้อเสนอแนะเพิ่มเติม<span class="cnt" id="nMore"></span></label><textarea id="fMore" maxlength="2000" placeholder="เรื่องอื่น ๆ ที่อยากบอกทีมงาน">' + esc(a.more || '') + '</textarea></div></div>';
