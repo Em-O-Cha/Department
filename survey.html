@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>แบบสอบถามความพึงพอใจ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Kanit:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Foundation design system tokens (light) */
+:root {
+  --surface: #f7f8fa; --surface-raised: #ffffff; --surface-sunken: #eef0f4;
+  --line: #e0e4ea; --line-strong: #7c8594; --ink: #151920; --ink-muted: #535b69;
+  --primary: #1f4fcc; --primary-hover: #1c40a3; --primary-soft: #eef4ff; --primary-text: #1c40a3; --on-primary: #ffffff;
+  --secondary-soft: #fff4ec; --secondary-text: #9a380c;
+  --success: #166a35; --success-soft: #e9f6ee; --warning: #7a5600; --warning-soft: #fdf6d8;
+  --danger: #b42318; --danger-soft: #fde8e6; --focus-ring: #1c40a3;
+  --blue-500: #2f66e8; --blue-700: #1c40a3;
+  --shadow-sm: 0 1px 2px rgba(21,25,32,.08); --shadow-md: 0 4px 12px rgba(21,25,32,.10); --shadow-lg: 0 12px 32px rgba(21,25,32,.14);
+  --radius-md: 8px; --radius-lg: 16px; --radius-xl: 24px; --radius-full: 9999px;
+  --font-display: "Kanit", "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Thai", "Noto Sans Thai", "Leelawadee UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--surface); color: var(--ink); font: 400 16px/26px var(--font-sans); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ic { width: 24px; height: 24px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ic.sm { width: 20px; height: 20px; }
+
+.hero { background: linear-gradient(270deg, #2f66e8, #1f4fcc 55%, #1c40a3); color: var(--on-primary);
+  padding: calc(28px + env(safe-area-inset-top)) 16px 64px; }
+.hero .in { max-width: 720px; margin: 0 auto; }
+.hero .ov { font: 600 12px/16px var(--font-sans); letter-spacing: .08em; opacity: .9; }
+.hero h1 { font: 600 26px/38px var(--font-display); margin: 4px 0 4px; }
+.hero p { margin: 0; font-size: 16px; opacity: .95; }
+.wrap { max-width: 720px; margin: -44px auto 0; padding: 0 16px calc(120px + env(safe-area-inset-bottom)); }
+
+.card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+  padding: 20px 16px; margin-bottom: 16px; }
+.card h2 { font: 500 21px/32px var(--font-display); margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.card h2 .num { width: 32px; height: 32px; border-radius: var(--radius-full); background: var(--primary-soft); color: var(--primary-text);
+  display: inline-flex; align-items: center; justify-content: center; font: 600 16px/1 var(--font-display); flex: none; }
+.card .sub { color: var(--ink-muted); font-size: 14px; line-height: 22px; margin: 0 0 12px; }
+.req { color: var(--danger); font-weight: 600; }
+.opt { font: 500 12px/18px var(--font-sans); color: var(--ink-muted); background: var(--surface-sunken); border-radius: var(--radius-full); padding: 2px 10px; margin-left: 4px; white-space: nowrap; }
+
+.privacy { display: flex; gap: 12px; background: var(--success-soft); border-color: #bfe3cb; color: var(--ink); }
+.privacy .ic { color: var(--success); margin-top: 2px; }
+.privacy b { color: var(--success); }
+.privacy p { margin: 2px 0 0; font-size: 14px; line-height: 22px; }
+
+/* คะแนนโดยรวม */
+.scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.scale button { min-height: 76px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 2px; cursor: pointer; transition: background .15s, transform .1s; }
+.scale button b { font: 600 24px/32px var(--font-display); }
+.scale button span { font: 500 12px/16px var(--font-sans); color: var(--ink-muted); text-align: center; }
+.scale button:active { transform: scale(.97); }
+.scale button[aria-checked="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-md); }
+.scale button[aria-checked="true"] span { color: var(--on-primary); }
+
+/* คะแนนรายด้าน */
+.asp { border-top: 1px solid var(--line); padding: 12px 0; }
+.asp:first-of-type { border-top: 0; padding-top: 4px; }
+.asp .al { font: 500 14px/20px var(--font-sans); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+.asp .al em { font-style: normal; color: var(--primary-text); font-weight: 500; white-space: nowrap; }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.seg button { min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface-raised);
+  font: 600 16px/1 var(--font-display); cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.legend { display: flex; justify-content: space-between; font-size: 12px; line-height: 18px; color: var(--ink-muted); margin-top: 4px; }
+
+/* ระบบที่ใช้ */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-full); background: var(--surface-raised);
+  padding: 8px 16px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; line-height: 20px; }
+.chip .ic { display: none; }
+.chip[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-text); font-weight: 500; }
+.chip[aria-pressed="true"] .ic { display: block; }
+
+label.lb { display: block; font: 500 14px/20px var(--font-sans); margin: 12px 0 6px; }
+label.lb:first-child { margin-top: 0; }
+textarea, input[type=text], select { width: 100%; font-size: 16px; line-height: 24px; border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+  background: var(--surface-raised); padding: 11px 12px; }
+input[type=text], select { min-height: 48px; }
+textarea { min-height: 96px; resize: vertical; }
+select { appearance: none; -webkit-appearance: none; padding-right: 40px;
+  background: var(--surface-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23535b69' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.hint { font-size: 12px; line-height: 18px; color: var(--ink-muted); margin-top: 4px; }
+.count { float: right; }
+.need { border-color: var(--danger) !important; background: var(--danger-soft) !important; }
+.ferr { display: none; align-items: center; gap: 6px; color: var(--danger); font: 500 14px/20px var(--font-sans); margin-top: 6px; }
+.ferr.show { display: flex; }
+.deptbox { margin-top: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-sunken); }
+.deptbox.on { background: var(--warning-soft); }
+.deptbox .dl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface-raised); border-top: 1px solid var(--line); box-shadow: 0 -4px 12px rgba(21,25,32,.06);
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); z-index: 5; }
+.bar .in { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.bar .msg { display: none; gap: 8px; align-items: flex-start; background: var(--danger-soft); color: var(--danger); border-radius: var(--radius-md); padding: 8px 12px; font: 500 14px/20px var(--font-sans); }
+.bar .msg.show { display: flex; }
+.btn { min-height: 48px; border-radius: var(--radius-md); border: 1px solid transparent; padding: 10px 20px; font: 600 16px/24px var(--font-display);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; width: 100%; }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.primary:hover { background: var(--primary-hover); }
+.btn.outline { background: var(--surface-raised); color: var(--primary-text); border-color: var(--primary); }
+.btn[disabled] { opacity: .75; cursor: progress; }
+.spin { width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: sp .8s linear infinite; }
+.spin.dk { border-color: var(--primary-soft); border-top-color: var(--primary); width: 32px; height: 32px; }
+@keyframes sp { to { transform: rotate(360deg); } }
+
+.ov { position: fixed; inset: 0; background: rgba(21,25,32,.45); display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.ov.show { display: flex; }
+.ov .box { background: var(--surface-raised); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 24px; max-width: 320px; width: 100%; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ov .box b { font: 500 21px/32px var(--font-display); }
+.ov .box span { color: var(--ink-muted); font-size: 14px; line-height: 22px; }
+
+.state { text-align: center; padding: 32px 20px; }
+.state .big { width: 72px; height: 72px; border-radius: var(--radius-full); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+.state .big .ic { width: 40px; height: 40px; }
+.state.ok .big { background: var(--success-soft); color: var(--success); }
+.state.info .big { background: var(--primary-soft); color: var(--primary-text); }
+.state h2 { justify-content: center; font: 600 26px/38px var(--font-display); }
+.state p { color: var(--ink-muted); margin: 4px 0 20px; }
+.state .btn { max-width: 320px; }
+.load { display: flex; align-items: center; justify-content: center; gap: 12px; color: var(--ink-muted); padding: 32px 0; }
+@media (min-width: 768px) {
+  .card { padding: 24px; }
+  .bar .in { flex-direction: row; align-items: center; justify-content: flex-end; }
+  .bar .msg { flex: 1; }
+  .bar .btn { width: auto; min-width: 240px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation-duration: 0s !important; } }
+</style>
+</head>
+<body>
+<header class="hero"><div class="in">
+  <div class="ov">SPUNKY FOOD · ระบบงานองค์กร</div>
+  <h1>แบบสอบถามความพึงพอใจ</h1>
+  <p id="hSub">ช่วยบอกเราว่าระบบใช้งานเป็นอย่างไร และอยากให้เพิ่มอะไร · ใช้เวลาประมาณ 3 นาที</p>
+</div></header>
+<main class="wrap" id="app"><div class="card"><div class="load"><span class="spin dk"></span> กำลังเปิดแบบสอบถาม…</div></div></main>
+<div class="ov" id="busy" role="alertdialog" aria-live="assertive" aria-label="กำลังส่ง"><div class="box"><span class="spin dk"></span><b>กำลังส่งแบบสอบถาม…</b><span>กรุณารอสักครู่ ไม่ต้องกดซ้ำ</span></div></div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbyWj0ra2zC_T-qOE6kAr0cHHzIV944lk_5n4Nk54md9WkHcslA_Pwx7UBNF5Uc0LXTc/exec';
+  var DRAFT = 'sv_draft_v1';
+  var SCALE = ['ไม่พอใจมาก', 'ไม่พอใจ', 'เฉย ๆ', 'พอใจ', 'พอใจมาก'];
+  var ASPECTS = [['easy', 'ใช้งานง่าย เข้าใจได้เอง'], ['speed', 'ความเร็วในการเปิด / บันทึก'], ['data', 'ข้อมูลถูกต้อง ครบถ้วน'],
+    ['mobile', 'ใช้บนมือถือสะดวก'], ['save', 'ช่วยลดงาน / ประหยัดเวลา']];
+  var FALLBACK = { open: true, round: '', systems: ['ฝ่ายจัดซื้อ', 'ฝ่ายบุคคล', 'ฝ่ายบัญชี', 'ฝ่ายผลิต', 'ฝ่ายประกันคุณภาพ', 'ฝ่ายความปลอดภัย', 'ลงเวลาเข้า-ออก (LINE)', 'ขอลา (QR / LINE)', 'แจ้งซ่อม (QR / LINE)'],
+    depts: ['ฝ่ายจัดซื้อ', 'ฝ่ายบุคคล', 'ฝ่ายบัญชี', 'ฝ่ายผลิต', 'ฝ่ายประกันคุณภาพ', 'ฝ่ายความปลอดภัย', 'ผู้บริหาร'] };
+  var IC = {
+    shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
+    send: '<path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4 18-7Z"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    redo: '<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>'
+  };
+  function ic(n, c) { return '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function nice(e) {
+    var m = String(e && e.message || e || '');
+    if (/fetch|network|load failed|NetworkError|timeout/i.test(m)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ ตรวจสัญญาณแล้วกดส่งอีกครั้ง (คำตอบที่กรอกไว้ยังอยู่)';
+    return /[ก-๙]/.test(m) ? m : 'ส่งไม่สำเร็จ ลองกดส่งอีกครั้ง (คำตอบที่กรอกไว้ยังอยู่)';
+  }
+  function call(fn, args) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.err || 'error'); return r.val; });
+  }
+
+  var S = { info: null, a: { overall: 0, rates: {}, systems: [], like: '', problem: '', want: '', dept: '', deptOther: '', name: '' } };
+  function loadDraft() { try { var d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d === 'object') S.a = Object.assign(S.a, d); } catch (e) {} }
+  function saveDraft() { try { localStorage.setItem(DRAFT, JSON.stringify(S.a)); } catch (e) {} }
+  function clearDraft() { try { localStorage.removeItem(DRAFT); } catch (e) {} }
+
+  function form() {
+    var i = S.info, a = S.a;
+    var depts = i.depts.slice(), other = a.dept && depts.indexOf(a.dept) < 0 && a.dept !== '__other';
+    if (other) { a.deptOther = a.dept; a.dept = '__other'; }
+    var h = '<div class="card privacy">' + ic('shield') + '<div><b>ไม่ต้องใส่ชื่อก็ได้</b>'
+      + '<p>ถ้าไม่ใส่ชื่อ ระบบไม่รู้ว่าใครเป็นคนตอบ · ไม่เก็บชื่อ LINE เบอร์โทร เครื่องที่ใช้ หรือเวลาที่ตอบ (เก็บแค่วันที่)</p></div></div>';
+    h += '<div class="card" id="cOverall"><h2><span class="num">1</span><span>พอใจกับระบบงานองค์กรโดยรวมแค่ไหน <span class="req" aria-hidden="true">*</span></span></h2>'
+      + '<p class="sub">แตะเลือก 1 ข้อ</p><div class="scale" role="radiogroup" aria-label="ความพึงพอใจโดยรวม" id="scale">'
+      + SCALE.map(function (t, k) { return '<button type="button" role="radio" aria-checked="' + (a.overall === k + 1) + '" data-ov="' + (k + 1) + '"><b>' + (k + 1) + '</b><span>' + t + '</span></button>'; }).join('')
+      + '</div><div class="ferr" id="eOverall">' + ic('alert', 'sm') + 'กรุณาเลือกคะแนนความพึงพอใจโดยรวม</div></div>';
+    h += '<div class="card"><h2><span class="num">2</span>ให้คะแนนแต่ละด้าน<span class="opt">ไม่บังคับ</span></h2><p class="sub">1 = ควรปรับปรุงมาก · 5 = ดีมาก · ข้ามด้านที่ไม่แน่ใจได้</p>'
+      + ASPECTS.map(function (x) {
+        var v = a.rates[x[0]] || 0;
+        return '<div class="asp"><div class="al"><span id="al_' + x[0] + '">' + x[1] + '</span><em id="av_' + x[0] + '">' + (v ? v + ' · ' + SCALE[v - 1] : '') + '</em></div>'
+          + '<div class="seg" role="radiogroup" aria-labelledby="al_' + x[0] + '">' + [1, 2, 3, 4, 5].map(function (n) {
+            return '<button type="button" role="radio" aria-checked="' + (v === n) + '" aria-label="' + n + ' ' + SCALE[n - 1] + '" data-rk="' + x[0] + '" data-rv="' + n + '">' + n + '</button>';
+          }).join('') + '</div></div>';
+      }).join('') + '<div class="legend"><span>ควรปรับปรุงมาก</span><span>ดีมาก</span></div></div>';
+    h += '<div class="card"><h2><span class="num">3</span>คุณใช้ระบบไหนบ้าง<span class="opt">ไม่บังคับ</span></h2><p class="sub">เลือกได้หลายข้อ</p><div class="chips">'
+      + i.systems.map(function (s) { return '<button type="button" class="chip" aria-pressed="' + (a.systems.indexOf(s) >= 0) + '" data-sys="' + esc(s) + '">' + ic('check', 'sm') + esc(s) + '</button>'; }).join('')
+      + '</div></div>';
+    h += '<div class="card"><h2><span class="num">4</span>ความคิดเห็น<span class="opt">ไม่บังคับ</span></h2>'
+      + '<label class="lb" for="fLike">สิ่งที่ชอบในระบบ</label><textarea id="fLike" maxlength="2000" placeholder="เช่น ขอลาผ่านมือถือได้เลย สะดวกมาก">' + esc(a.like) + '</textarea>'
+      + '<label class="lb" for="fProblem">ปัญหาที่พบ / สิ่งที่ใช้ยาก</label><textarea id="fProblem" maxlength="2000" placeholder="เช่น หน้ารายงานโหลดช้าตอนเช้า">' + esc(a.problem) + '</textarea></div>';
+    h += '<div class="card" id="cWant"><h2><span class="num">5</span>อยากให้เพิ่มอะไรในระบบ<span class="opt">ไม่บังคับ</span></h2>'
+      + '<p class="sub">ฟังก์ชัน รายงาน หรือเมนูที่อยากได้ · ถ้ากรอกข้อนี้ ต้องเลือกแผนกด้วย เพื่อส่งเรื่องให้ถูกฝ่าย</p>'
+      + '<label class="lb" for="fWant">สิ่งที่ต้องการให้เพิ่ม</label><textarea id="fWant" maxlength="2000" placeholder="เช่น อยากให้มีรายงานสรุปยอดรายสัปดาห์ส่งเข้า LINE">' + esc(a.want) + '</textarea>'
+      + '<div class="deptbox" id="deptBox"><div class="dl"><label class="lb" for="fDept" style="margin:0" id="dLabel"></label></div>'
+      + '<select id="fDept" style="margin-top:6px"><option value="">— เลือกแผนก —</option>' + depts.map(function (d) { return '<option' + (a.dept === d ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('')
+      + '<option value="__other"' + (a.dept === '__other' ? ' selected' : '') + '>อื่น ๆ (พิมพ์ชื่อแผนก)</option></select>'
+      + '<input type="text" id="fDeptOther" maxlength="60" placeholder="พิมพ์ชื่อแผนก" value="' + esc(a.deptOther) + '" style="margin-top:8px' + (a.dept === '__other' ? '' : ';display:none') + '" aria-label="ชื่อแผนก">'
+      + '<div class="ferr" id="eDept">' + ic('alert', 'sm') + '<span>เลือกแผนกด้วย เพราะมีสิ่งที่ต้องการให้เพิ่ม</span></div></div></div>';
+    h += '<div class="card"><h2><span class="num">6</span>ชื่อของคุณ<span class="opt">ไม่บังคับ</span></h2>'
+      + '<label class="lb" for="fName">ชื่อ หรือชื่อเล่น</label><input type="text" id="fName" maxlength="80" autocomplete="off" placeholder="เว้นว่างได้" value="' + esc(a.name) + '">'
+      + '<div class="hint">ใส่ชื่อ = ทีมงานติดต่อกลับเพื่อถามรายละเอียดได้ · เว้นว่าง = ไม่ระบุตัวตน</div>'
+      + '<div class="hp" aria-hidden="true"><label>เว็บไซต์<input type="text" id="fWeb" tabindex="-1" autocomplete="off"></label></div></div>';
+    $('app').innerHTML = h;
+    var bar = document.createElement('div'); bar.className = 'bar'; bar.id = 'bar';
+    bar.innerHTML = '<div class="in"><div class="msg" id="barMsg" role="alert">' + ic('alert', 'sm') + '<span id="barTxt"></span></div>'
+      + '<button type="button" class="btn primary" id="send">' + ic('send', 'sm') + 'ส่งแบบสอบถาม</button></div>';
+    document.body.appendChild(bar);
+    bind(); deptState();
+  }
+  function deptState() {
+    var on = !!S.a.want.trim();
+    $('deptBox').classList.toggle('on', on);
+    $('dLabel').innerHTML = on ? 'แผนกของคุณ <span class="req">*</span> <span class="opt" style="background:var(--warning-soft);color:var(--warning)">ต้องเลือก เพราะมีสิ่งที่ต้องการให้เพิ่ม</span>'
+      : 'แผนกของคุณ <span class="opt">ไม่บังคับ</span>';
+    if (!on) { $('fDept').classList.remove('need'); $('fDeptOther').classList.remove('need'); $('eDept').classList.remove('show'); }
+  }
+  function deptVal() { return S.a.dept === '__other' ? S.a.deptOther.trim() : S.a.dept; }
+  function hideMsg() { $('barMsg').classList.remove('show'); }
+  function bind() {
+    $('scale').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ov]'); if (!b) return;
+      S.a.overall = +b.getAttribute('data-ov');
+      Array.prototype.forEach.call($('scale').children, function (x) { x.setAttribute('aria-checked', String(x === b)); });
+      $('eOverall').classList.remove('show'); hideMsg(); saveDraft();
+    });
+    document.querySelectorAll('.seg').forEach(function (g) {
+      g.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-rk]'); if (!b) return;
+        var k = b.getAttribute('data-rk'), v = +b.getAttribute('data-rv');
+        if (S.a.rates[k] === v) v = 0;   // แตะซ้ำ = ยกเลิก
+        S.a.rates[k] = v;
+        Array.prototype.forEach.call(g.children, function (x) { x.setAttribute('aria-checked', String(+x.getAttribute('data-rv') === v)); });
+        $('av_' + k).textContent = v ? v + ' · ' + SCALE[v - 1] : '';
+        saveDraft();
+      });
+    });
+    document.querySelectorAll('[data-sys]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var s = b.getAttribute('data-sys'), k = S.a.systems.indexOf(s);
+        if (k >= 0) S.a.systems.splice(k, 1); else S.a.systems.push(s);
+        b.setAttribute('aria-pressed', String(k < 0)); saveDraft();
+      });
+    });
+    [['fLike', 'like'], ['fProblem', 'problem'], ['fName', 'name'], ['fDeptOther', 'deptOther']].forEach(function (p) {
+      $(p[0]).addEventListener('input', function () { S.a[p[1]] = this.value; if (p[1] === 'deptOther') { this.classList.remove('need'); $('eDept').classList.remove('show'); } saveDraft(); });
+    });
+    $('fWant').addEventListener('input', function () { S.a.want = this.value; deptState(); saveDraft(); });
+    $('fDept').addEventListener('change', function () {
+      S.a.dept = this.value; this.classList.remove('need'); $('eDept').classList.remove('show'); hideMsg();
+      $('fDeptOther').style.display = this.value === '__other' ? '' : 'none';
+      if (this.value === '__other') $('fDeptOther').focus();
+      saveDraft();
+    });
+    $('send').addEventListener('click', submit);
+  }
+  function fail(el, err, msg) {
+    $('barTxt').textContent = msg; $('barMsg').classList.add('show');
+    if (err) $(err).classList.add('show');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var f = el.querySelector ? (el.matches('select,input,textarea') ? el : el.querySelector('button,select,input')) : el;
+    setTimeout(function () { try { f && f.focus({ preventScroll: true }); } catch (e) {} }, 350);
+  }
+  function submit() {
+    hideMsg();
+    if (!S.a.overall) return fail($('cOverall'), 'eOverall', 'ยังไม่ได้ให้คะแนนข้อ 1 (พอใจโดยรวม)');
+    if (S.a.want.trim() && !deptVal()) {
+      var t = S.a.dept === '__other' ? $('fDeptOther') : $('fDept');
+      t.classList.add('need');
+      return fail(t, 'eDept', 'มีสิ่งที่ต้องการให้เพิ่ม — เลือกแผนกในข้อ 5 ด้วย');
+    }
+    var a = S.a, b = $('send');
+    var payload = { overall: a.overall, rates: a.rates, systems: a.systems, like: a.like, problem: a.problem, want: a.want,
+      dept: deptVal(), name: a.name, website: $('fWeb').value };
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>กำลังส่ง…';
+    var t0 = setTimeout(function () { $('busy').classList.add('show'); }, 600);
+    call('surveySubmit', [payload]).then(function (r) {
+      if (!r.ok) {
+        if (r.closed) { clearDraft(); return closed(r.error); }
+        if (r.field === 'dept') { $('fDept').classList.add('need'); return fail($('fDept'), 'eDept', r.error); }
+        throw new Error(r.error);
+      }
+      clearDraft(); done();
+    }).catch(function (e) {
+      $('barTxt').textContent = nice(e); $('barMsg').classList.add('show');
+    }).then(function () {
+      clearTimeout(t0); $('busy').classList.remove('show');
+      if ($('send')) { b.disabled = false; b.innerHTML = ic('send', 'sm') + 'ส่งแบบสอบถาม'; }
+    });
+  }
+  function removeBar() { var b = $('bar'); if (b) b.remove(); }
+  function done() {
+    removeBar();
+    S.a = { overall: 0, rates: {}, systems: [], like: '', problem: '', want: '', dept: '', deptOther: '', name: '' };
+    $('app').innerHTML = '<div class="card state ok"><div class="big">' + ic('check') + '</div><h2>ส่งแบบสอบถามแล้ว</h2>'
+      + '<p>ขอบคุณค่ะ ทีมงานจะนำความเห็นไปปรับปรุงระบบให้ใช้งานได้ดีขึ้น</p>'
+      + '<button type="button" class="btn outline" id="again">' + ic('redo', 'sm') + 'ตอบแบบสอบถามอีกครั้ง</button></div>';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('again').addEventListener('click', function () { form(); window.scrollTo({ top: 0 }); });
+  }
+  function closed(msg) {
+    removeBar();
+    $('app').innerHTML = '<div class="card state info"><div class="big">' + ic('info') + '</div><h2>ปิดรับคำตอบแล้ว</h2><p>' + esc(msg || 'แบบสอบถามรอบนี้ปิดรับคำตอบแล้ว ขอบคุณค่ะ') + '</p></div>';
+  }
+  function start(info) {
+    S.info = info;
+    if (info.round) $('hSub').textContent = 'ระบบงานองค์กร · ' + info.round + ' · ใช้เวลาประมาณ 3 นาที';
+    if (!info.open) return closed();
+    loadDraft(); form();
+  }
+  call('surveyInfo', []).then(start).catch(function () { start(FALLBACK); });
+})();
+</script>
+</body>
+</html>

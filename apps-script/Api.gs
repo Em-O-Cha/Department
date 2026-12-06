@@ -15,6 +15,8 @@ function apiFunctions_() {
     adminLogin: adminLogin, adminChangePassword: adminChangePassword, adminOverview: adminOverview,
     adminIssueDeptCode: adminIssueDeptCode, adminCancelDeptCode: adminCancelDeptCode, adminUnlockDept: adminUnlockDept,
     adminSetDeptLinks: adminSetDeptLinks, adminDbStatus: adminDbStatus, adminSetDb: adminSetDb, adminBackupStatus: adminBackupStatus, adminBackupShare: adminBackupShare,
+    // แบบสอบถามความพึงพอใจ (Survey.gs) — surveyInfo / surveySubmit เปิดสาธารณะ, ผลดูได้เฉพาะผู้ดูแล
+    surveyInfo: surveyInfo, surveySubmit: surveySubmit, adminSurveyList: adminSurveyList, adminSurveySet: adminSurveySet, adminSurveyDelete: adminSurveyDelete,
     // จัดซื้อ & สต๊อก (Purchasing.gs)
     purLoad: purLoad, purMoves: purMoves, purReport: purReport, purStockReport: purStockReport, purPriceReport: purPriceReport,
     purSaveVendor: purSaveVendor, purImportVendors: purImportVendors, purSaveMaterial: purSaveMaterial, purSavePrice: purSavePrice, purDeletePrice: purDeletePrice, purPriceHistory: purPriceHistory,

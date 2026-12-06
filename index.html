@@ -428,6 +428,27 @@
 .bkrow{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;font-size:14px}
 .bkrow.ok{background:#f0fdf4;color:#14532d}.bkrow.no{background:#fef2f2;color:#7f1d1d}
 .bkrow>span{font-weight:700;width:16px;flex:none}.bkrow small{display:block;font-size:12.5px;margin-top:2px}
+/* แบบสอบถามความพึงพอใจ (หน้าแอดมิน admsv) */
+.svshare{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}.svqr{width:176px;height:176px;padding:8px;border:1px solid #e0e4ea;border-radius:12px;background:#fff;flex:none}
+.svqr img,.svqr canvas{width:158px!important;height:158px!important}.svsh{flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px}
+.svlink input{width:100%;font-size:14px;padding:9px 10px;border:1px solid #c9cfd8;border-radius:8px;background:#f7f8fa}
+.svbtns,.svstat{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.svbtns .btn,.svstat .btn{min-height:40px}
+.svtool{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.svtool h4{margin:0;flex:1;font-size:17px}.svtool select{min-height:40px;border-radius:8px;border:1px solid #c9cfd8;padding:0 10px;font:inherit}
+.svkpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}.svk{border:1px solid #e0e4ea;border-radius:14px;padding:12px 14px;background:#fff;display:flex;flex-direction:column;gap:2px}
+.svk span{font-size:13px;color:#535b69}.svk b{font-size:28px;line-height:36px;color:#151920}.svk b em{font-style:normal;font-size:15px;color:#535b69;font-weight:500}.svk small{font-size:12.5px;color:#535b69}
+.svgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px}.svgrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.svbox{border:1px solid #e0e4ea;border-radius:14px;padding:14px;background:#fff;margin-bottom:12px;min-width:0}.svgrid .svbox{margin-bottom:0}.svbox h5{margin:0 0 10px;font-size:15px;display:inline}
+.svbox>h5{display:block}.svdet summary{cursor:pointer;list-style:none;min-height:28px}.svdet summary::-webkit-details-marker{display:none}.svdet summary h5::after{content:' ▾';color:#535b69}.svdet[open] summary{margin-bottom:10px}
+.svbar{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13.5px;padding:4px 0}.svbl{overflow-wrap:anywhere}
+.svbt{height:10px;border-radius:99px;background:#eef0f4;overflow:hidden}.svbt i{display:block;height:100%;background:#1f4fcc;border-radius:99px}.svbt i.g{background:#16a34a}.svbt i.y{background:#d4a017}.svbt i.r{background:#dc2626}
+.svbar b{white-space:nowrap;font-size:13.5px}.svbar b small{font-weight:400;color:#535b69}.svnote{font-size:12.5px;color:#535b69;margin-top:8px}
+.svdept{margin-bottom:12px}.svdh{font-weight:700;color:#1c40a3;background:#eef4ff;border-radius:8px;padding:6px 10px;margin-bottom:6px}.svdh span{font-weight:500;color:#535b69;font-size:13px}
+.svitem{border-left:3px solid #c9cfd8;padding:4px 0 4px 10px;margin:0 0 8px}.svitem p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.svitem small{color:#535b69;font-size:12.5px}
+.svanon{color:#535b69}.svall{display:grid;gap:6px}.svrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid #eef0f4;border-radius:10px;padding:8px 10px}
+.svrow small{color:#535b69}.svsm{font-size:12.5px;color:#535b69}.svdel{min-width:44px;min-height:40px;color:#b42318}
+.svempty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:28px 12px;color:#535b69}.svempty b{color:#151920;font-size:16px}
+@media (max-width:900px){.svgrid{grid-template-columns:1fr}.svgrid.two{grid-template-columns:1fr}}
+@media (max-width:560px){.svkpis{grid-template-columns:repeat(2,minmax(0,1fr))}.svqr{margin:0 auto}.svbar{grid-template-columns:minmax(0,1fr) auto;}.svbar .svbt{grid-column:1/-1;grid-row:2}}
 </style>
 </head>
 <body>
@@ -1046,7 +1067,7 @@
   }
   function renderNav() {
     var items = state.admin
-      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }]
+      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }, { id: 'admsv', label: 'แบบสอบถามความพึงพอใจ', ic: 'form' }]
       : (deptModule() ? deptModule().menus() : [{ id: 'home', label: 'หน้าหลัก', ic: 'home' }].concat(state.dept.menus.map(function (m, i) {
           return { id: 'm' + i, label: m, ic: 'form' };
         }))).concat([{ id: 'pw', label: 'เปลี่ยนรหัสผ่าน', ic: 'key' }]);
@@ -1205,6 +1226,10 @@
   //        ไม่งั้นอ่านจากหน้าจอ: ตารางทุกตาราง (แยกชีต) + กล่องตัวเลขสรุป (.kpi) + รายการแบบการ์ด
   // PDF: ถ่ายภาพหน้าจอ (html2canvas) ตัดเป็นหน้า A4 ไม่ตัดกลางแถว แล้วรวมเป็น PDF (jsPDF)
   var XP_LIB = { xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', h2c: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js' };
+  function loadQrLib(cb) {   // qrcodejs (หน้าแอดมิน → แบบสอบถาม)
+    if (window.QRCode) return cb();
+    xpLoad('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', function () { return !!window.QRCode; }).then(cb).catch(function () { var q = $('svQr'); if (q) q.innerHTML = '<span class="muted" style="font-size:13px">โหลด QR ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่</span>'; });
+  }
   function xpLoad(url, ready) {
     if (ready()) return Promise.resolve();
     return new Promise(function (ok, fail) { var s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = function () { fail(new Error('โหลดตัวสร้างไฟล์ไม่ได้ — ตรวจอินเทอร์เน็ตแล้วลองใหม่')); }; document.head.appendChild(s); });
@@ -1666,6 +1691,142 @@
         state.bkEmail = r.email || ''; if (r.email) $('bkEmail').value = r.email;
         bkDraw(r);
       }).catch(onServerError);
+      return;
+    }
+    // แบบสอบถามความพึงพอใจ (ผู้ใช้ขอ 6/12/69): ลิงก์ / QR สาธารณะ survey.html · ชื่อไม่บังคับ · ใส่สิ่งที่ต้องการเพิ่มต้องเลือกแผนก
+    if (state.page === 'admsv') {
+      var svUrl = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'survey.html';
+      var SVA = [['easy', 'ใช้งานง่าย'], ['speed', 'ความเร็ว'], ['data', 'ข้อมูลถูกต้องครบถ้วน'], ['mobile', 'ใช้บนมือถือสะดวก'], ['save', 'ช่วยลดงาน / ประหยัดเวลา']];
+      var SVS = ['ไม่พอใจมาก', 'ไม่พอใจ', 'เฉย ๆ', 'พอใจ', 'พอใจมาก'];
+      $('main').innerHTML = '<h3>แบบสอบถามความพึงพอใจ</h3>'
+        + '<div class="panel svshare"><div class="svqr" id="svQr" aria-label="QR แบบสอบถาม"></div><div class="svsh">'
+        + '<b>ลิงก์แบบสอบถาม (ส่งใน LINE หรือพิมพ์ QR ติดบอร์ด)</b><div class="svlink"><input type="text" id="svUrl" readonly value="' + esc(svUrl) + '" aria-label="ลิงก์แบบสอบถาม"></div>'
+        + '<div class="svbtns"><button type="button" class="btn btn-sm btn-primary" id="svCopy">' + icon('copy', 16) + ' คัดลอกลิงก์</button>'
+        + '<a class="btn btn-sm btn-line" href="' + esc(svUrl) + '" target="_blank" rel="noopener">เปิดแบบสอบถาม ↗</a>'
+        + '<button type="button" class="btn btn-sm btn-line" id="svQrDl">ดาวน์โหลด QR</button></div>'
+        + '<div class="svstat" id="svStat"><span class="spinner dark"></span></div>'
+        + '<div class="note" style="margin:8px 0 0">ไม่ใส่ชื่อ = ไม่ระบุตัวตน ระบบไม่เก็บว่าใครตอบ (ไม่เก็บ LINE / เครื่อง / เวลา เก็บแค่วันที่)</div></div></div>'
+        + '<div id="svOut" class="panel"><span class="spinner dark"></span> กำลังโหลดผลแบบสอบถาม…</div>';
+      loadQrLib(function () {
+        if (!$('svQr')) return;
+        new window.QRCode($('svQr'), { text: svUrl, width: 160, height: 160, correctLevel: window.QRCode.CorrectLevel.M });
+      });
+      $('svCopy').addEventListener('click', function () {
+        var inp = $('svUrl'); inp.select();
+        (navigator.clipboard ? navigator.clipboard.writeText(svUrl) : Promise.reject()).catch(function () { document.execCommand('copy'); }).then(function () { toast('คัดลอกลิงก์แล้ว — วางในกลุ่ม LINE ได้เลย'); });
+      });
+      $('svQrDl').addEventListener('click', function () {
+        var src = $('svQr').querySelector('canvas'), cv = document.createElement('canvas'), W = 640;
+        if (!src) return toast('QR ยังโหลดไม่เสร็จ ลองอีกครั้ง');
+        cv.width = W; cv.height = W + 90; var g = cv.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false;
+        g.drawImage(src, 40, 40, W - 80, W - 80);
+        g.fillStyle = '#151920'; g.font = '600 34px Kanit, sans-serif'; g.textAlign = 'center'; g.fillText('แบบสอบถามความพึงพอใจ ระบบงานองค์กร', W / 2, W + 30);
+        g.fillStyle = '#535b69'; g.font = '24px sans-serif'; g.fillText('สแกนด้วยกล้องมือถือ · ไม่ต้องใส่ชื่อก็ได้', W / 2, W + 70);
+        var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'QR-แบบสอบถามความพึงพอใจ.png'; document.body.appendChild(a); a.click(); a.remove();
+      });
+      var D = null, F = '';
+      var avg = function (arr) { return arr.length ? arr.reduce(function (s, x) { return s + x; }, 0) / arr.length : 0; };
+      var f1 = function (n) { return n ? n.toFixed(1) : '–'; };
+      var bar = function (label, v, max, txt, cls) { return '<div class="svbar"><span class="svbl">' + esc(label) + '</span><span class="svbt"><i class="' + (cls || '') + '" style="width:' + (max ? Math.round(v / max * 100) : 0) + '%"></i></span><b>' + txt + '</b></div>'; };
+      var who = function (r) { return (r.name ? '<b>' + esc(r.name) + '</b>' : '<span class="svanon">ไม่ระบุชื่อ</span>') + ' · ' + esc(thDay(r.date)); };
+      var stat = function () {
+        $('svStat').innerHTML = (D.open ? '<span class="tag ok">✓ เปิดรับคำตอบอยู่</span>' : '<span class="tag lock">✕ ปิดรับคำตอบแล้ว</span>')
+          + '<span class="tag code">' + esc(D.round) + '</span>'
+          + '<button type="button" class="btn btn-sm ' + (D.open ? 'btn-line' : 'btn-dark') + '" id="svOpen">' + (D.open ? 'ปิดรับคำตอบ' : 'เปิดรับคำตอบ') + '</button>'
+          + '<button type="button" class="btn btn-sm btn-line" id="svRound">เริ่มรอบใหม่ / เปลี่ยนชื่อรอบ</button>';
+        $('svOpen').addEventListener('click', function () {
+          var b = this, to = !D.open;
+          ask(to ? { title: 'เปิดรับคำตอบ?', text: 'คนที่มีลิงก์ / QR จะตอบแบบสอบถาม ' + D.round + ' ได้', ok: 'เปิดรับคำตอบ', cancel: 'ยกเลิก' }
+            : { title: 'ปิดรับคำตอบ?', text: 'คนที่เปิดลิงก์จะเห็นว่า "ปิดรับคำตอบแล้ว" · คำตอบเดิมยังอยู่ครบ เปิดใหม่ได้ทุกเมื่อ', ok: 'ปิดรับคำตอบ', cancel: 'ยกเลิก', tone: 'danger' }).then(function (yes) {
+            if (!yes) return; b.disabled = true;
+            call('adminSurveySet', state.token, { open: to }).then(function (r) { if (!r.ok) return toast(r.error); D.open = r.open; stat(); toast(r.open ? 'เปิดรับคำตอบแล้ว' : 'ปิดรับคำตอบแล้ว'); }).catch(onServerError);
+          });
+        });
+        $('svRound').addEventListener('click', function () {
+          openModal({ color: ADMIN_COLOR, icon: 'form', title: 'ชื่อรอบแบบสอบถาม', sub: 'คำตอบใหม่จะถูกบันทึกเป็นรอบนี้ · คำตอบรอบเก่ายังดูได้',
+            body: field('svRd', 'ชื่อรอบ', 'text', 'เช่น รอบที่ 2 (ม.ค. 70)') + '<div class="note">ตั้งชื่อใหม่ = เริ่มรอบใหม่ ใช้เปรียบเทียบผลก่อน-หลังปรับปรุงระบบได้</div>',
+            ok: 'บันทึกชื่อรอบ', onOpen: function () { $('svRd').value = D.round; },
+            submit: function () {
+              var v = val('svRd').trim(); if (!v) return Promise.resolve('ใส่ชื่อรอบ');
+              return call('adminSurveySet', state.token, { round: v }).then(function (r) { if (!r.ok) return r.error; D.round = r.round; closeModal(); stat(); draw(); toast('ตั้งชื่อรอบเป็น "' + r.round + '" แล้ว'); });
+            } });
+        });
+      };
+      var draw = function () {
+        var rounds = []; D.rows.forEach(function (r) { if (rounds.indexOf(r.round) < 0) rounds.push(r.round); });
+        if (F && rounds.indexOf(F) < 0) F = '';
+        var rows = D.rows.filter(function (r) { return !F || r.round === F; });
+        var h = '<div class="svtool"><h4>ผลแบบสอบถาม</h4>' + (rounds.length > 1 ? '<select id="svF" aria-label="เลือกรอบ"><option value="">ทุกรอบ (' + D.rows.length + ' คำตอบ)</option>'
+          + rounds.map(function (x) { return '<option' + (x === F ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '')
+          + '<button type="button" class="btn btn-sm btn-line" id="svXls"' + (rows.length ? '' : ' disabled') + '>ดาวน์โหลด Excel</button>'
+          + (D.sheetUrl ? '<a class="btn btn-sm btn-line" href="' + esc(D.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet ↗</a>' : '') + '</div>';
+        if (!rows.length) {
+          $('svOut').innerHTML = h + '<div class="svempty">' + icon('info', 28) + '<b>ยังไม่มีคนตอบ' + (F ? 'ในรอบนี้' : '') + '</b><span>ส่งลิงก์หรือ QR ด้านบนให้พนักงาน แล้วกลับมาดูผลที่หน้านี้</span></div>';
+          bindTool(); return;
+        }
+        var ov = rows.map(function (r) { return r.overall; }), a = avg(ov), good = ov.filter(function (x) { return x >= 4; }).length;
+        var named = rows.filter(function (r) { return r.name; }).length, wants = rows.filter(function (r) { return r.want; });
+        h += '<div class="svkpis"><div class="svk"><span>ผู้ตอบ</span><b>' + rows.length + '</b><small>ใส่ชื่อ ' + named + ' · ไม่ระบุ ' + (rows.length - named) + '</small></div>'
+          + '<div class="svk"><span>พอใจโดยรวมเฉลี่ย</span><b>' + f1(a) + '<em> / 5</em></b><small>' + esc(SVS[Math.round(a) - 1] || '') + '</small></div>'
+          + '<div class="svk"><span>พอใจ – พอใจมาก</span><b>' + Math.round(good / rows.length * 100) + '<em>%</em></b><small>' + good + ' จาก ' + rows.length + ' คน</small></div>'
+          + '<div class="svk"><span>อยากให้เพิ่ม</span><b>' + wants.length + '</b><small>เรื่อง</small></div></div>';
+        var dist = [1, 2, 3, 4, 5].map(function (n) { return ov.filter(function (x) { return x === n; }).length; }), mx = Math.max.apply(null, dist);
+        h += '<div class="svgrid"><div class="svbox"><h5>ความพึงพอใจโดยรวม</h5>' + [5, 4, 3, 2, 1].map(function (n) { return bar(n + ' · ' + SVS[n - 1], dist[n - 1], mx, dist[n - 1] + ' คน', n >= 4 ? 'g' : n === 3 ? 'y' : 'r'); }).join('') + '</div>';
+        h += '<div class="svbox"><h5>คะแนนแต่ละด้าน (เฉลี่ย / 5)</h5>' + SVA.map(function (x) {
+          var v = rows.map(function (r) { return r.rates[x[0]]; }).filter(Boolean), m = avg(v);
+          return bar(x[1], m, 5, f1(m) + ' <small>(' + v.length + ' คน)</small>', m >= 4 ? 'g' : m >= 3 ? 'y' : m ? 'r' : '');
+        }).join('') + '<div class="svnote">สีเขียว ≥ 4 · เหลือง 3–3.9 · แดง &lt; 3 = ควรปรับปรุงก่อน</div></div>';
+        var sys = {}; rows.forEach(function (r) { r.systems.forEach(function (s) { sys[s] = (sys[s] || 0) + 1; }); });
+        var sk = Object.keys(sys).sort(function (p, q) { return sys[q] - sys[p]; }), smx = sk.length ? sys[sk[0]] : 0;
+        h += '<div class="svbox"><h5>ระบบที่ใช้</h5>' + (sk.map(function (s) { return bar(s, sys[s], smx, sys[s] + ' คน'); }).join('') || '<div class="muted">ยังไม่มีคนเลือก</div>') + '</div></div>';
+        var byD = {}; wants.forEach(function (r) { var k = r.dept || 'ไม่ระบุแผนก'; (byD[k] = byD[k] || []).push(r); });
+        h += '<div class="svbox"><h5>สิ่งที่ต้องการให้เพิ่ม แยกตามแผนก (' + wants.length + ')</h5>' + (Object.keys(byD).sort(function (p, q) { return byD[q].length - byD[p].length; }).map(function (k) {
+          return '<div class="svdept"><div class="svdh">' + esc(k) + ' <span>' + byD[k].length + ' เรื่อง</span></div>' + byD[k].map(function (r) {
+            return '<div class="svitem"><p>' + esc(r.want) + '</p><small>' + who(r) + '</small></div>'; }).join('') + '</div>';
+        }).join('') || '<div class="muted">ยังไม่มีใครบอกสิ่งที่ต้องการให้เพิ่ม</div>') + '</div>';
+        var txtBox = function (title, key) {
+          var list = rows.filter(function (r) { return r[key]; });
+          return '<details class="svbox svdet"' + (list.length ? ' open' : '') + '><summary><h5>' + title + ' (' + list.length + ')</h5></summary>'
+            + (list.map(function (r) { return '<div class="svitem"><p>' + esc(r[key]) + '</p><small>' + who(r) + (r.dept ? ' · ' + esc(r.dept) : '') + '</small></div>'; }).join('') || '<div class="muted">ยังไม่มี</div>') + '</details>';
+        };
+        h += '<div class="svgrid two">' + txtBox('ปัญหาที่พบ / สิ่งที่ใช้ยาก', 'problem') + txtBox('สิ่งที่ชอบ', 'like') + '</div>';
+        h += '<details class="svbox svdet"><summary><h5>คำตอบทั้งหมด (' + rows.length + ')</h5></summary><div class="svall">' + rows.slice().reverse().map(function (r) {
+          return '<div class="svrow"><div><b>' + r.overall + ' · ' + esc(SVS[r.overall - 1] || '') + '</b> <small>' + who(r) + (r.dept ? ' · ' + esc(r.dept) : '') + '</small>'
+            + (r.systems.length ? '<div class="svsm">ใช้: ' + esc(r.systems.join(', ')) + '</div>' : '') + '</div>'
+            + '<button type="button" class="btn btn-sm btn-line svdel" data-svdel="' + esc(r.id) + '" aria-label="ลบคำตอบนี้">' + icon('trash', 16) + '</button></div>';
+        }).join('') + '</div><div class="svnote">ลบได้เฉพาะคำตอบที่ไม่เกี่ยวข้อง / ก่อกวน</div></details>';
+        $('svOut').innerHTML = h;
+        bindTool();
+        Array.prototype.forEach.call($('svOut').querySelectorAll('[data-svdel]'), function (b) {
+          b.addEventListener('click', function () {
+            var id = b.getAttribute('data-svdel');
+            ask({ title: 'ลบคำตอบนี้?', text: 'ลบแล้วกู้คืนไม่ได้ · ใช้กับคำตอบที่ไม่เกี่ยวข้องหรือก่อกวนเท่านั้น', ok: 'ลบคำตอบ', cancel: 'ยกเลิก', tone: 'danger' }).then(function (yes) {
+              if (!yes) return; b.disabled = true;
+              call('adminSurveyDelete', state.token, id).then(function (r) {
+                if (!r.ok) { b.disabled = false; return toast(r.error); }
+                D.rows = D.rows.filter(function (x) { return x.id !== id; }); draw(); toast('ลบคำตอบแล้ว');
+              }).catch(onServerError);
+            });
+          });
+        });
+      };
+      var bindTool = function () {
+        if ($('svF')) $('svF').addEventListener('change', function () { F = this.value; draw(); });
+        $('svXls').addEventListener('click', function () {
+          var rows = D.rows.filter(function (r) { return !F || r.round === F; });
+          xpLoad(XP_LIB.xlsx, function () { return !!window.XLSX; }).then(function () {
+            var head = ['วันที่ตอบ', 'รอบ', 'ชื่อ', 'แผนก', 'ระบบที่ใช้', 'พอใจโดยรวม (1-5)'].concat(SVA.map(function (x) { return x[1]; })).concat(['สิ่งที่ชอบ', 'ปัญหาที่พบ', 'สิ่งที่ต้องการให้เพิ่ม']);
+            var aoa = [head].concat(rows.map(function (r) {
+              return [thDay(r.date), r.round, r.name || 'ไม่ระบุชื่อ', r.dept, r.systems.join(', '), r.overall].concat(SVA.map(function (x) { return r.rates[x[0]] || ''; })).concat([r.like, r.problem, r.want]);
+            }));
+            var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = head.map(function (x, i) { return { wch: i >= head.length - 3 ? 50 : i === 4 ? 36 : 16 }; });
+            var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'คำตอบ');
+            XLSX.writeFile(wb, 'แบบสอบถามความพึงพอใจ' + (F ? ' - ' + F : '') + '.xlsx');
+          }).catch(function (e) { toast(e.message); });
+        });
+      };
+      call('adminSurveyList', state.token).then(function (r) { if (state.page !== 'admsv') return; D = r; stat(); draw(); }).catch(onServerError);
       return;
     }
     if (state.page === 'admpw') {
