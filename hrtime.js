@@ -205,7 +205,7 @@
   function isLeave(r) { return ['sick', 'personal', 'vacation', 'other'].indexOf(r.kind) >= 0; }
   function isMiss(r) { return /ไม่สแกน/.test(r.remark); }
   // ใบหน้าผ่านแบบเฉียดเส้น (ผู้ใช้ขอ 1/12/69): ผ่าน ≥ 70% แต่ต่ำกว่า 76% (หรือรายการเก่าที่ผ่านด้วยเกณฑ์เดิม) → ธงแดงให้ HR เทียบรูปด้วยตา
-  var FLAG_SC = 76;
+  var FLAG_SC = 66;   // ผู้ใช้ขอ 7/12/69: ธงแดงเมื่อหน้าตรงไม่เกิน 65% (ผ่านได้ตั้งแต่ 55%)
   function faceParts(r) { return (r.parts || [r]).filter(function (p) { return p.machineId === 'ใบหน้า'; }); }
   function faceLow(r) {
     var a = [];
@@ -246,7 +246,7 @@
     if (nm) h += '<div class="htnote warn"><span>🔗 มี <b>' + nm + ' คน</b> ยังไม่จับคู่กับทะเบียน — มาสายของคนกลุ่มนี้ยังไม่ลงหน้าการลา</span><button class="btn btn-sm" id="htRemap">จับคู่รายชื่อ</button></div>';
     if (ud) h += '<div class="htnote wait"><span>⏳ <b>' + ud + ' คน</b> ไม่มีเวลาสแกนวันนี้ (ไฟล์เขียนว่าขาดงาน) — ระบบยังไม่ลงให้ แตะแถวเพื่อเลือก ขาดงาน / ลา / มาทำงาน</span>' + (T.f !== 'absent' ? '<button class="btn btn-sm" data-f="absent">ดูเฉพาะรายการนี้</button>' : '') + '</div>';
     var fl = all.filter(function (r) { return faceLow(r).length; }).length;
-    if (fl) h += '<div class="htnote flag"><span>🚩 <b>' + fl + ' รายการ</b> สแกนหน้าผ่านแบบคะแนนเฉียดเส้น (ต่ำกว่า ' + FLAG_SC + '%) — แตะแถวเพื่อเทียบรูปตอนสแกนกับรูปตอนลงทะเบียน</span>' + (T.f !== 'flag' ? '<button class="btn btn-sm" data-f="flag">ดูเฉพาะรายการนี้</button>' : '<button class="btn btn-sm" data-f="all">ดูทั้งหมด</button>') + '</div>';
+    if (fl) h += '<div class="htnote flag"><span>🚩 <b>' + fl + ' รายการ</b> สแกนหน้าผ่านแบบคะแนนเฉียดเส้น (ไม่เกิน ' + (FLAG_SC - 1) + '%) — แตะแถวเพื่อเทียบรูปตอนสแกนกับรูปตอนลงทะเบียน</span>' + (T.f !== 'flag' ? '<button class="btn btn-sm" data-f="flag">ดูเฉพาะรายการนี้</button>' : '<button class="btn btn-sm" data-f="all">ดูทั้งหมด</button>') + '</div>';
     return h;
   }
   // สแกนหน้า + สแกนนิ้ว คนเดียวกันวันเดียวกัน = 1 รายการ (ผู้ใช้เลือก 30/11/69): เข้าเร็วสุด / ออกช้าสุด · สาย จากแถวที่เข้าเร็วสุด · สถานะที่ HR เลือกใช้ก่อน (เหมือน hrtMergeDay_ ฝั่งระบบ)
