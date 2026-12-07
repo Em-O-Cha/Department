@@ -477,6 +477,8 @@
     }).then(function (d) {
       PF.init = mark();
       if (!d || !d.ok) throw new Error((d && d.error) || 'โหลดข้อมูลไม่สำเร็จ');
+      // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69): บันทึกทุกครั้งที่เปิดหน้า แม้ไม่ได้สแกน — ส่งแบบไม่รอผล
+      try { call('hrClockVisit', [S.tok, { page: S.goLeave ? 'leave' : 'clock', ms: Math.round(PF.init || 0), dev: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'อื่น ๆ' }]).catch(function () {}); } catch (e) {}
       if (d.leaveUrl) lsSet('clk_leave', d.leaveUrl);
       if (S.goLeave && d.leaveUrl) { location.replace(d.leaveUrl); return; }
       var was = S.d;

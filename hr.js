@@ -1480,10 +1480,11 @@
           }).join('') + '</div>'
         + '<div class="pfoot"><button class="btn btn-primary" id="ckSave">บันทึกการตั้งค่าลงเวลา</button></div>'
         + '<div class="ok">5. ลงทะเบียนใบหน้าแล้ว ' + (r.faces || []).length + ' คน</div>'
+        + '<div class="pfoot" style="justify-content:flex-start;margin-top:4px"><button type="button" class="btn btn-sm btn-line" data-cklog="" data-nm="">📋 ประวัติการใช้งานทุกคน (รวมคนที่ยังไม่ลงทะเบียน)</button></div>'
         + ((r.faces || []).length > 3 ? '<div class="ckqbar"><input type="search" id="ckFQ" class="ckq" placeholder="🔍 ค้นหาคนที่ลงทะเบียนหน้าแล้ว (ชื่อ / ชื่อ LINE)" aria-label="ค้นหาคนที่ลงทะเบียนใบหน้า" autocomplete="off"></div><div class="ckqres muted" id="ckFQRes"></div>' : '')
         + ((r.faces || []).length ? '<div class="ckfaces">' + r.faces.map(function (f) {
             return '<div class="ckf" data-q="' + esc(ckNorm(f.name + ' ' + (f.lineName || ''))) + '"><div><b>' + esc(f.name) + '</b><small class="muted">LINE: ' + esc(f.lineName || '-') + ' · ลงทะเบียน ' + dd(f.enrolledAt) + (f.lastUsedAt ? ' · ใช้ล่าสุด ' + dd(f.lastUsedAt) + ' ' + esc(f.lastUsedAt.slice(11, 16)) : '') + '</small><div data-ckimg="' + esc(f.photo) + '"></div></div>'
-              + '<div class="ckfb">' + (f.photo ? '<button class="btn btn-sm btn-line" data-ckph="' + esc(f.photo) + '">ดูรูป</button>' : '') + '<button class="btn btn-sm btn-line" data-ckdel="' + esc(f.empId) + '" data-nm="' + esc(f.name) + '">ล้างข้อมูลใบหน้า</button></div></div>';
+              + '<div class="ckfb"><button class="btn btn-sm btn-line" data-cklog="' + esc(f.empId) + '" data-nm="' + esc(f.name) + '">📋 ประวัติการใช้งาน</button>' + (f.photo ? '<button class="btn btn-sm btn-line" data-ckph="' + esc(f.photo) + '">ดูรูป</button>' : '') + '<button class="btn btn-sm btn-line" data-ckdel="' + esc(f.empId) + '" data-nm="' + esc(f.name) + '">ล้างข้อมูลใบหน้า</button></div></div>';
           }).join('') + '</div>' : '<p class="muted" style="margin:2px 0">ยังไม่มี — พนักงานกดปุ่ม "ลงเวลา" ในเมนู LINE ครั้งแรกแล้วลงทะเบียนเอง</p>')
         + '<small class="muted">ล้างข้อมูลใบหน้า = ลบรหัสใบหน้า + รูปลงทะเบียน คนนั้นต้องลงทะเบียนใหม่ (ใช้เมื่อเปลี่ยนมือถือ / บัญชี LINE หรือพนักงานขอลบตาม PDPA) · ประวัติลงเวลาเดิมยังอยู่</small></div>';
       // ---------- 3.1 เวลาทำงานเฉพาะคน (ผู้ใช้ขอ 7/12/69) ----------
@@ -1654,6 +1655,9 @@
             .catch(function (e) { b.disabled = false; b.textContent = 'ดูรูป'; onServerError(e); });
         });
       });
+      Array.prototype.forEach.call(box.querySelectorAll('[data-cklog]'), function (b) {
+        b.addEventListener('click', function () { clockLog(b.getAttribute('data-cklog'), b.getAttribute('data-nm')); });
+      });
       Array.prototype.forEach.call(box.querySelectorAll('[data-ckdel]'), function (b) {
         b.addEventListener('click', function () {
           ask({ title: 'ล้างข้อมูลใบหน้าของ ' + b.getAttribute('data-nm') + '?', text: 'ลบรหัสใบหน้าและรูปลงทะเบียน คนนี้ต้องลงทะเบียนใหม่ก่อนลงเวลาครั้งถัดไป · ประวัติลงเวลาเดิมยังอยู่', ok: 'ล้างข้อมูล', tone: 'danger' }).then(function (ok) {
@@ -1663,6 +1667,54 @@
         });
       });
     }).catch(onServerError);
+  }
+  // ---------- ประวัติการใช้งานหน้าลงเวลา (ผู้ใช้ขอ 7/12/69: ทุกครั้ง ตั้งแต่เปิดหน้า แม้ไม่ได้สแกน) ----------
+  var CKL = { per: '7', kind: 'all' };
+  function clockLog(empId, name) {
+    var all = !empId, rows = [];
+    var PER = [['0', 'วันนี้'], ['7', '7 วัน'], ['30', '30 วัน'], ['', 'ทั้งหมด']];
+    var KIND = [['all', 'ทั้งหมด'], ['punch', 'ลงเวลา'], ['fail', '✕ ไม่สำเร็จ'], ['open', 'เปิดหน้า'], ['other', 'ทดสอบ / ลงทะเบียน']];
+    var kindOf = function (x) { return /^เปิดหน้า/.test(x.action) ? 'open' : /^ลงเวลา/.test(x.action) ? 'punch' : 'other'; };
+    var ico = function (x) { var k = kindOf(x); return k === 'open' ? '👁' : k === 'punch' ? (/เข้า/.test(x.action) ? '⬇' : '⬆') : /ทดสอบ/.test(x.action) ? '🧪' : '📝'; };
+    var fromOf = function () { if (CKL.per === '') return ''; var d = new Date(); d.setDate(d.getDate() - Number(CKL.per)); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    var draw = function () {
+      var box = $('cklBody'); if (!box) return;
+      var list = rows.filter(function (x) { return CKL.kind === 'all' || (CKL.kind === 'fail' ? x.result === 'ไม่สำเร็จ' : kindOf(x) === CKL.kind); });
+      var nOpen = rows.filter(function (x) { return kindOf(x) === 'open'; }).length, nOk = rows.filter(function (x) { return kindOf(x) === 'punch' && x.result === 'สำเร็จ'; }).length, nFail = rows.filter(function (x) { return x.result === 'ไม่สำเร็จ'; }).length;
+      var days = {}; list.forEach(function (x) { var d = x.at.slice(0, 10); (days[d] = days[d] || []).push(x); });
+      box.innerHTML = '<div class="cklsum"><span>👁 เปิดหน้า <b>' + nOpen + '</b> ครั้ง</span><span class="g">✓ ลงเวลาสำเร็จ <b>' + nOk + '</b></span><span class="' + (nFail ? 'r' : '') + '">✕ ไม่สำเร็จ <b>' + nFail + '</b></span></div>'
+        + (list.length ? Object.keys(days).map(function (d) {
+          return '<div class="ckld">' + esc(window.thDay(d)) + ' <small>(' + days[d].length + ' ครั้ง)</small></div>' + days[d].map(function (x) {
+            var st = x.result === 'สำเร็จ' ? '<span class="cklp ok">✓ สำเร็จ</span>' : x.result === 'ไม่สำเร็จ' ? '<span class="cklp no">✕ ไม่สำเร็จ</span>' : '';
+            return '<div class="cklr' + (x.result === 'ไม่สำเร็จ' ? ' bad' : '') + '"><span class="cklt">' + esc(x.at.slice(11, 16)) + '</span><span class="ckli" aria-hidden="true">' + ico(x) + '</span>'
+              + '<div class="cklm"><b>' + esc(x.action) + '</b>' + st + (all ? '<span class="ckln">' + esc(x.name || ('ยังไม่ลงทะเบียน · LINE: ' + (x.lineName || '-'))) + '</span>' : '')
+              + (x.detail ? '<small>' + esc(x.detail) + '</small>' : '') + '</div></div>';
+          }).join('');
+        }).join('') : '<p class="muted" style="margin:10px 0">ไม่มีการใช้งานในช่วงนี้' + (CKL.kind !== 'all' ? ' (ตามตัวกรองที่เลือก)' : '') + '</p>');
+    };
+    var load = function () {
+      var box = $('cklBody'); if (box) box.innerHTML = '<span class="spinner dark"></span> กำลังโหลดประวัติ…';
+      call('hrClockLog', state.token, empId || '', fromOf(), '').then(function (r) {
+        if (!r.ok) { if ($('cklBody')) $('cklBody').innerHTML = '<div class="msg err">' + esc(r.error || 'โหลดไม่สำเร็จ') + '</div>'; return; }
+        rows = r.rows || []; draw();
+      }).catch(function (e) { if ($('cklBody')) $('cklBody').innerHTML = '<div class="msg err">โหลดประวัติไม่สำเร็จ — ' + esc(String(e.message || e)) + '</div>'; });
+    };
+    var chips = function (id, arr, cur) { return '<div class="pchips" id="' + id + '">' + arr.map(function (a) { return '<button type="button" class="chip' + (a[0] === cur ? ' on' : '') + '" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>'; };
+    openModal({ color: state.dept.color, icon: 'clock', wide: true, noCancel: true, ok: 'ปิด',
+      title: all ? 'ประวัติการใช้งานหน้าลงเวลา (ทุกคน)' : 'ประวัติการใช้งาน · ' + name,
+      body: '<p class="muted" style="margin:0 0 8px;font-size:13.5px">บันทึกทุกครั้งที่เปิดหน้าลงเวลาใน LINE (แม้ไม่ได้สแกน) · ลงเวลาเข้า / ออก ทั้งสำเร็จและไม่สำเร็จพร้อมเหตุผล · ทดสอบสแกน · ลงทะเบียนใบหน้า</p>'
+        + chips('cklPer', PER, CKL.per) + chips('cklKind', KIND, CKL.kind) + '<div id="cklBody"></div>',
+      onOpen: function () {
+        ['cklPer', 'cklKind'].forEach(function (id) {
+          $(id).addEventListener('click', function (e) {
+            var b = e.target.closest('[data-v]'); if (!b) return;
+            Array.prototype.forEach.call($(id).children, function (c) { c.classList.toggle('on', c === b); });
+            if (id === 'cklPer') { CKL.per = b.getAttribute('data-v'); load(); } else { CKL.kind = b.getAttribute('data-v'); draw(); }
+          });
+        });
+        load();
+      },
+      submit: function () { closeModal(); return Promise.resolve(); } });
   }
   // แบบฟอร์มขอลาของพนักงาน (ลิงก์ + QR) และการแจ้งเตือน LINE กลุ่ม
   function formSettings() {
@@ -1830,6 +1882,11 @@
     '.hbcx{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:14px;font-weight:600}.hbcx .neg{color:#b91c1c}.hbcx .warn{color:#c2410c}',
     '@media (max-width:700px){.hbcards{display:block}.hbalw{display:none}}',
     '.ckqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 0}.ckq{flex:1 1 240px;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.ckq:focus{outline:none;border-color:var(--c)}.ckonly{display:flex;gap:6px;align-items:center;font-size:14px;min-height:42px;cursor:pointer}.ckonly input{width:18px;height:18px}.ckqres{font-size:13.5px;margin:4px 0 0;min-height:0}.ckemp{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:6px 0}.ckg{padding:6px 0;border-bottom:1px solid #eef2f7}.ckg:last-child{border-bottom:0}.ckgh{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}.cke{display:flex;gap:8px;align-items:center;min-height:36px;padding-left:26px;cursor:pointer;font-size:14.5px;flex-wrap:wrap}.ckg input{width:18px;height:18px}.cktag{background:#dcfce7;color:#166534;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}.ckfaces{display:flex;flex-direction:column;gap:8px;margin:6px 0}.ckf{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;flex-wrap:wrap}.ckf small{display:block}.ckfb{display:flex;gap:6px;flex-wrap:wrap}.ckimg{width:120px;border-radius:10px;margin-top:6px;display:block}'
+    + '.cklsum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.cklsum span{background:#f1f5f9;border-radius:999px;padding:4px 12px;font-size:14px}.cklsum .g{background:#dcfce7;color:#166534}.cklsum .r{background:#fee2e2;color:#991b1b}'
+    + '.ckld{font-weight:700;margin:12px 0 4px;padding:4px 0;border-bottom:2px solid var(--line);font-size:14.5px}.ckld small{color:#64748b;font-weight:400}'
+    + '.cklr{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-bottom:1px solid #eef2f7}.cklr.bad{background:#fff5f5}.cklt{font-variant-numeric:tabular-nums;font-weight:700;min-width:44px;color:#334155}.ckli{width:22px;text-align:center}'
+    + '.cklm{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.cklm small{flex-basis:100%;color:#475569;font-size:13.5px;overflow-wrap:anywhere}.ckln{color:#334155;font-size:14px}'
+    + '.cklp{border-radius:999px;padding:1px 8px;font-size:12.5px;font-weight:700}.cklp.ok{background:#dcfce7;color:#166534}.cklp.no{background:#fee2e2;color:#991b1b}'
     + '.cksch{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin:6px 0;background:#fff}.ckschm{flex:1 1 260px;min-width:0}.ckschm b{font-size:15.5px}.ckscht{font-size:14px;margin:3px 0 6px;color:#1f2937}.ckschp{display:flex;flex-wrap:wrap;gap:5px}.ckschp span{background:#eef2ff;color:#3730a3;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}'
     + '.schh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px}.schdays{display:flex;flex-direction:column;gap:6px}.schd{display:grid;grid-template-columns:minmax(110px,1fr) 1fr 1fr;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}.schd.off{background:#f8fafc}.schd.off .scht{opacity:.45}.schdn{display:flex;gap:8px;align-items:center;font-weight:600;min-height:40px;cursor:pointer}.schdn input{width:20px;height:20px}.scht{display:flex;gap:6px;align-items:center;font-size:13.5px}.scht input{flex:1;min-width:0;min-height:40px;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px;font:inherit}.schot{background:#fef3c7;color:#92400e;border-radius:6px;padding:0 6px;font-size:12px;font-weight:600}.schppl{max-height:260px}'
     + '@media(max-width:520px){.schd{grid-template-columns:1fr 1fr}.schdn{grid-column:1/-1;min-height:32px}}',

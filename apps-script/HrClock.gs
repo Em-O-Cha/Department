@@ -198,6 +198,15 @@ function hrClockInit(idToken) {
 // ลงทะเบียนใบหน้าครั้งแรก: descs = รหัสใบหน้าหลายรูปที่หน้าเว็บถ่ายจนมั่นใจ (3–8 รูป)
 // redo = ลงทะเบียนใหม่ทับของเดิมของตัวเอง ภายใน 30 นาทีหลังลงทะเบียน (ทดสอบสแกนแล้วไม่ผ่าน, ผู้ใช้ขอ 29/11/69)
 function hrClockEnroll(idToken, empId, descs, photo, redo) {
+  var res = hrcEnroll_(idToken, empId, descs, photo, redo);
+  try {   // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69)
+    var u = hrcUser_(idToken), e = res.emp || {};
+    if (!res.ok) { var p = purRead_(hrcBook_().rb(), 'hr_emps').filter(function (x) { return x.id === String(empId); })[0]; if (p) e = { id: p.id, name: p.fullName }; }
+    hrcLog_({ u: u, emp: e, action: redo ? 'ลงทะเบียนใบหน้าใหม่' : 'ลงทะเบียนใบหน้า', ok: !!res.ok, detail: res.ok ? 'ลงทะเบียนสำเร็จ' : res.error });
+  } catch (x) {}
+  return res;
+}
+function hrcEnroll_(idToken, empId, descs, photo, redo) {
   try {
     var u = hrcUser_(idToken), b = hrcBook_();
     var list = (Array.isArray(descs) ? descs : []).map(hrcDesc_).filter(Boolean);
@@ -240,10 +249,11 @@ function hrClockTest(idToken, desc) {
   try {
     var u = hrcUser_(idToken), d = hrcDesc_(desc);
     if (!d) return { ok: false, error: 'อ่านใบหน้าไม่ได้ — ทดสอบใหม่อีกครั้ง' };
-    var me = hrcProfile_(hrcBook_(), u.id);
+    var b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า — ปิดแล้วเปิดหน้าใหม่' };
-    var dist = hrcBest_(me.faces, d);
-    return { ok: true, match: dist <= HRC_MATCH_, score: hrcScore_(dist), canRedo: hrcRecent_(me) };
+    var dist = hrcBest_(me.faces, d), ok = dist <= HRC_MATCH_;
+    hrcLog_({ b: b, u: u, emp: me.emp, action: 'ทดสอบสแกนหน้า', ok: ok, detail: (ok ? 'ระบบจำหน้าได้' : 'ระบบจำหน้าไม่ได้') + ' · หน้าตรง ' + hrcScore_(dist) + '%' });
+    return { ok: true, match: ok, score: hrcScore_(dist), canRedo: hrcRecent_(me) };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 // เวลาตอนกดปุ่มสแกน (ผู้ใช้ห่วงว่าโหลดนานแล้วจะสาย 27/11/69): หน้าเว็บขอเวลานี้ทันทีที่กด → ลงเวลาตามเวลาที่กด ถ้าส่งผลภายใน 3 นาที
@@ -267,9 +277,23 @@ function hrcStampTime_(st) {
 }
 // ลงเวลา: kind in | out · desc = รหัสใบหน้าตอนนี้ · geo = {lat, lng, acc} · live = กะพริบตาผ่าน (หน้าเว็บตรวจ)
 function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
+  var C = {}, res = hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C);
+  // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69): ทุกครั้งที่กดลงเวลา ทั้งสำเร็จและไม่สำเร็จ
+  if (C.u) {
+    var act = kind === 'in' ? 'ลงเวลาเข้างาน' : kind === 'out' ? 'ลงเวลาออกงาน' : 'ลงเวลา', d = [];
+    if (res.ok) { d.push(res.time + ' น.'); if (res.lateMin) d.push('สาย ' + res.lateMin + ' นาที'); if (res.earlyMin) d.push('ออกก่อน ' + res.earlyMin + ' นาที'); if (!res.work) d.push('วันหยุด'); }
+    else d.push(res.error || 'ไม่สำเร็จ');
+    if (C.score != null) d.push('หน้าตรง ' + C.score + '%');
+    if (C.m != null) d.push('ห่างจุดลงเวลา ' + C.m + ' ม.');
+    if (C.acc != null) d.push('GPS ±' + C.acc + ' ม.');
+    hrcLog_({ b: C.b, u: C.u, emp: C.emp, action: act, ok: !!res.ok, detail: d.join(' · ') });
+  }
+  return res;
+}
+function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
   var pid = '', saved = false;
   try {
-    var u = hrcUser_(idToken), b = hrcBook_();
+    var u = hrcUser_(idToken), b = hrcBook_(); C.u = u; C.b = b;
     if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
     var d = hrcDesc_(desc);
     if (!d) return { ok: false, error: 'อ่านใบหน้าไม่ได้ — สแกนใหม่อีกครั้ง' };
@@ -278,16 +302,16 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
     // คิว (lock) มีแค่ หาแถว + บันทึกเวลา + มาสาย → ตอนเช้าที่สแกนพร้อมกันหลายคน ไม่ต้องรอกันนาน
     var me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า — ปิดแล้วเปิดหน้าใหม่' };
-    var emp = me.emp, cfg = me.cfg;
+    var emp = me.emp, cfg = me.cfg; C.emp = emp;
     if (!emp || emp.status === 'ลาออก') return { ok: false, error: 'บัญชีนี้ไม่ได้อยู่ในรายชื่อพนักงานที่ทำงานอยู่' };
-    var dist = hrcBest_(me.faces, d);
+    var dist = hrcBest_(me.faces, d); C.score = hrcScore_(dist);
     if (dist > HRC_MATCH_) return { ok: false, face: true, error: 'ใบหน้าไม่ตรงกับที่ลงทะเบียนไว้ — ถอดหน้ากาก / แว่นกันแดด หันหน้าตรงในที่สว่าง แล้วลองใหม่' };
     // ตำแหน่ง: ตรวจซ้ำที่เซิร์ฟเวอร์
     if (!(cfg.lat && cfg.lng)) return { ok: false, error: 'ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา' };
-    var g = geo || {}, lat = Number(g.lat), lng = Number(g.lng), acc = Math.round(Number(g.acc) || 9999);
+    var g = geo || {}, lat = Number(g.lat), lng = Number(g.lng), acc = Math.round(Number(g.acc) || 9999); C.acc = acc;
     if (!isFinite(lat) || !isFinite(lng) || !lat) return { ok: false, error: 'ไม่ได้รับตำแหน่ง — เปิด GPS แล้วลองใหม่' };
     if (acc > Number(cfg.maxAcc || 100)) return { ok: false, error: 'ตำแหน่งยังไม่แม่นพอ (คลาดเคลื่อน ' + acc + ' ม.) — ออกไปที่โล่ง / เปิด GPS แล้วลองใหม่' };
-    var m = hrcMeters_(lat, lng, Number(cfg.lat), Number(cfg.lng));
+    var m = hrcMeters_(lat, lng, Number(cfg.lat), Number(cfg.lng)); C.m = m;
     if (m > Number(cfg.radius || 200)) return { ok: false, error: 'อยู่นอกพื้นที่บริษัท (ห่าง ' + m + ' ม.)' };
     var now = purNow_(), at = hrcStampTime_(stamp), atS = at ? Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm:ss') : now;
     var date = atS.slice(0, 10), hm = atS.slice(11, 16), day = hrcDay_(cfg, date, emp.id), rid = 'F' + date.replace(/-/g, '') + '_' + emp.id;
