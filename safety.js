@@ -50,7 +50,7 @@
   function pad(n) { return ('0' + n).slice(-2); }
   function todayIso() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function addDays(iso, n) { var p = iso.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function sdd(iso) { if (!iso) return ''; var p = String(iso).split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
+  function sdd(iso) { if (!iso) return ''; var p = String(iso).split('-'), y = Number(p[0]); return p[2] + '/' + p[1] + '/' + (y ? String((y < 2400 ? y + 543 : y) % 100).padStart(2, '0') : p[0]); }
   function dd(iso) { return esc(window.thDay(iso)); }
   function thDate(iso) { return window.thDay(iso); }
   function days(a, b) { var p = a.split('-'), q = b.split('-'); return Math.round((new Date(+q[0], +q[1] - 1, +q[2]) - new Date(+p[0], +p[1] - 1, +p[2])) / 864e5); }
@@ -69,7 +69,40 @@
   function list(s) { return String(s || '').split(/[,\n]/).map(function (x) { return x.trim(); }).filter(String); }
   function area(id) { return (H.data.areas.filter(function (a) { return a.id === id; })[0]) || null; }
   function activeAreas() { return H.data.areas.filter(function (a) { return a.active !== 'ปิด'; }); }
-  function img(id, w) { return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 600); }
+  // รูปใน Drive เป็นแบบส่วนตัว (ไม่แชร์ลิงก์) → ลิงก์ thumbnail ของ Drive เปิดไม่ได้ในเครื่องผู้ใช้
+  // ถ้าโหลดไม่ขึ้น ให้ขอรูปจากเซิร์ฟเวอร์ (shePhotos) แล้วใส่แทน · เก็บไว้ใช้ซ้ำในหน้านี้
+  var PHS = {}, phQ = {}, phT = 0, phBusy = 0;
+  function img(id, w) { return PHS[id] || ('https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 600)); }
+  function phPut(id, d) {
+    PHS[id] = d;
+    Array.prototype.forEach.call(document.querySelectorAll('img[data-shid]'), function (el) { if (el.getAttribute('data-shid') === id) { el.src = d; el.classList.remove('shload'); } });
+  }
+  function phFlush() {
+    phT = 0;
+    var ids = Object.keys(phQ);
+    if (!ids.length || !state.token) return;
+    var take = ids.slice(0, 16), w = 0;
+    take.forEach(function (id) { w = Math.max(w, phQ[id]); delete phQ[id]; });
+    phBusy++;
+    call.quiet = true; var p = call('shePhotos', state.token, take, w); call.quiet = false;
+    p.then(function (r) {
+      var ph = (r && r.photos) || {};
+      take.forEach(function (id) { if (ph[id]) phPut(id, ph[id]); else PHS[id] = PHS[id] || ''; });
+    }, function () {}).then(function () { phBusy--; if (Object.keys(phQ).length) phFlush(); });
+  }
+  document.addEventListener('error', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'IMG') return;
+    var m = /drive\.google\.com\/thumbnail\?id=([\w-]+)&sz=w(\d+)/.exec(el.getAttribute('src') || '');
+    if (!m) return;
+    var id = m[1];
+    el.setAttribute('data-shid', id);
+    if (PHS[id]) { el.src = PHS[id]; return; }
+    if (PHS[id] === '') return;   // ขอแล้วแต่ไม่มีรูป
+    el.classList.add('shload');
+    phQ[id] = Math.max(phQ[id] || 0, Math.min(1000, Number(m[2]) || 500));
+    if (!phT) phT = setTimeout(phFlush, 60);
+  }, true);
   function riskTag(r) { return '<span class="stag r' + (r || 'M') + '">' + (RISK[r] || 'ปานกลาง') + '</span>'; }
   // "ตรวจพบล่าสุด 17 พ.ย. 69 รอบ 3 · พบ 4 ครั้ง" (แสดงเมื่อพบซ้ำ)
   function seenText(f) {
@@ -1919,7 +1952,7 @@
     '.stitle{text-align:center;font-weight:700;font-size:15px}.sfm{font-size:10.5px;text-align:right;line-height:1.5;border:1px solid #94a3b8;border-radius:4px;padding:3px 7px;white-space:nowrap}',
     '.sinfo{display:flex;flex-wrap:wrap;gap:4px 24px;font-size:12.5px;border:1px solid #0f172a;border-top:0;padding:6px 10px;margin-bottom:6px}',
     '.st05{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.st05 th{background:#f1f5f9;border:1px solid #0f172a;padding:5px 4px;font-size:11.5px;text-align:center}.st05 td{border:1px solid #0f172a;padding:5px;vertical-align:top;word-wrap:break-word}',
-    '.st05 .c{text-align:center}.sph img{width:100%;max-height:130px;object-fit:cover;display:block;margin-bottom:3px;border-radius:3px}.snone{color:#94a3b8}.ssm{font-size:10.5px;color:#64748b;margin-top:3px}.sck{font-size:18px;color:#15803d;font-weight:700}',
+    '.st05 .c{text-align:center}.sph img{width:100%;max-height:130px;object-fit:cover;display:block;margin-bottom:3px;border-radius:3px}.snone{color:#94a3b8}img.shload{min-height:48px;background:#f1f5f9;color:transparent}.ssm{font-size:10.5px;color:#64748b;margin-top:3px}.sck{font-size:18px;color:#15803d;font-weight:700}',
     '.ssign{display:flex;justify-content:space-around;gap:16px;margin-top:22px;text-align:center;font-size:12.5px;line-height:2;break-inside:avoid;border:1px solid #0f172a;padding:10px}.ssign span{display:block;width:200px;border-bottom:1px dotted #475569;height:26px;margin:0 auto}',
     '.ssign.s6{border:0}.ssign.s6 span{line-height:26px;font-size:12px}.ssum{margin-top:8px}',
     '.st06{width:100%;border-collapse:collapse;font-size:10.5px;table-layout:fixed}.st06 th,.st06 td{border:1px solid #0f172a;padding:2px 3px}.st06 th{background:#d9f7d9;text-align:center}.st06 .sd{text-align:center;padding:1px 0}.st06 .off{background:#e5e7eb}',
