@@ -82,6 +82,7 @@
       .sort(function (a, b) { return String(b.orderDate).localeCompare(String(a.orderDate)) || String(b.docNo).localeCompare(String(a.docNo)); });
     $('main').innerHTML = '<h3>เอกสาร PO (อนุมัติแล้ว)</h3>'
       + '<div class="pa-up"><button class="btn btn-primary" id="paImp">' + icon('upload', 18) + 'อัปโหลด PO ที่อนุมัติแล้ว (PDF / ถ่ายรูป)</button><small class="muted">ถ่ายรูป หรือเลือก PDF / รูปได้หลายไฟล์ — ระบบแยกเป็นใบ ๆ ตามเลขที่ PO อ่านผู้ขาย วันที่ รายการ ยอดเงิน แล้วให้ตรวจทีละใบก่อนบันทึก</small></div>'
+      + (window.PURPEAK ? '<div class="pa-up"><button class="btn btn-line" id="paPeak">' + icon('download', 18) + 'ดึง PO จาก PEAK</button><small class="muted">ดึงใบสั่งซื้อจากโปรแกรม PEAK โดยตรง พร้อมไฟล์ PDF — เลือกใบที่ต้องการแล้วนำเข้าได้ทีละหลายใบ</small></div>' : '')
       + '<div class="pform" style="margin-bottom:10px"><div class="pf full"><label for="paQ">ค้นหาเลขที่ PO / ผู้ขาย / สินค้า</label><input id="paQ" type="search" value="' + esc(q.paQ || '') + '" placeholder="เช่น PO-2026 หรือชื่อผู้ขาย"></div></div>'
       + '<div id="paList"></div>';
     var draw = function () {
@@ -93,6 +94,7 @@
     draw();
     $('paQ').addEventListener('input', function () { q.paQ = this.value; draw(); });
     $('paImp').addEventListener('click', A.importPdf);
+    if ($('paPeak')) $('paPeak').addEventListener('click', function () { window.PURPEAK.open(); });
     $('paList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-po]'); if (!b) return;
       var d = P().idx.doc[b.getAttribute('data-po')]; if (!d) return;
@@ -614,15 +616,17 @@
     var vp = vn ? (cr !== '' && !isNaN(cr) && String(vn.creditDays) !== String(cr) ? call('purSaveVendor', state.token, Object.assign({}, vn, { creditDays: cr })).then(function (r) { return r.ok ? r.vendor : vn; }) : Promise.resolve(vn))
       : call('purSaveVendor', state.token, { name: po.vendor || 'ไม่ระบุผู้ขาย', taxId: po.vendorTax || '', address: po.vendorAddr || '', creditDays: isNaN(cr) ? '' : cr, note: 'เพิ่มอัตโนมัติจากไฟล์ PO ' + po.docNo }).then(function (r) { if (!r.ok) throw new Error(r.error); return r.vendor; });
     return vp.then(function (v) {
+      po._vendorId = v.id;
       var d = old || {}, due = dueIn || '';
       var rec = { id: d.id || '', type: 'PO', docNo: po.docNo, refId: d.refId || '', vendorId: v.id, vendorName: v.name, vendorPhone: d.vendorPhone || v.phone || '', orderDate: po.date || todayIso(), deliveryDate: d.deliveryDate || po.due || '',
         status: d.status && d.status !== 'draft' ? d.status : 'approved', approvedBy: d.approvedBy || '', approvedDate: d.approvedDate || todayIso(), paymentStatus: d.paymentStatus || 'none', dueDate: due, paidDate: d.paidDate || '', paidAmount: d.paidAmount || '',
-        note: d.note || ('นำเข้าจากไฟล์ PEAK ' + file.name), matchNote: d.matchNote || '', rfqId: d.rfqId || '' };
+        note: d.note || po.note || ('นำเข้าจากไฟล์ PEAK ' + file.name), matchNote: d.matchNote || '', rfqId: d.rfqId || '' };
       var items = po.items.map(function (it) { var m = findMat(it); return { materialId: m ? m.id : '', materialName: m ? m.name : it.name + (it.code ? ' (' + it.code + ')' : ''), qty: it.qty, unit: m ? m.unit : '', price: it.price }; });
       return call('purSaveDoc', state.token, rec, items);
     }).then(function (r) {
       if (!r.ok) return r.error;
-      return call('purUploadFile', state.token, 'doc', r.id, file.name, 'application/pdf', bytesToB64(bytes), 'ไฟล์ PR / PO').then(function (u) {
+      po._docId = r.id;
+      return (bytes ? call('purUploadFile', state.token, 'doc', r.id, file.name, 'application/pdf', bytesToB64(bytes), 'ไฟล์ PR / PO') : Promise.resolve({ ok: true })).then(function (u) {
         if (!u.ok) throw new Error('บันทึกใบแล้ว แต่แนบไฟล์ไม่สำเร็จ: ' + u.error);
         return P().load().then(function () {
           var doc = P().idx.doc[r.id];
@@ -634,6 +638,9 @@
       });
     }).catch(function (e) { if (String(e && e.message).indexOf('SESSION_EXPIRED') >= 0) return onServerError(e); return String(e && e.message || e); });
   }
+
+  // ใช้ร่วมกับ purpeak.js (ดึง PO จาก PEAK) — บันทึกแบบเดียวกับการอัปโหลดไฟล์
+  A.imp = { saveImport: saveImport, findVendor: findVendor, payDueOf: payDueOf, b64ToBytes: b64ToBytes, vkey: vkey };
 
   // ---------- เลือกใบ PO + ไฟล์ PDF ----------
   function pickDoc() {
