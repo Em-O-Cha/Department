@@ -36,7 +36,13 @@ function hrcCfg_(ss) {
   try { c = JSON.parse((row && row.value) || '{}') || {}; } catch (e) { c = {}; }
   var o = {}; Object.keys(HRC_CFG_DEFAULT_).forEach(function (k) { o[k] = c[k] != null && c[k] !== '' ? c[k] : HRC_CFG_DEFAULT_[k]; });
   if (!Array.isArray(o.emps)) o.emps = [];
+  o.scheds = Array.isArray(c.scheds) ? c.scheds : [];
+  o.empSched = c.empSched && typeof c.empSched === 'object' && !Array.isArray(c.empSched) ? c.empSched : {};
   return o;
+}
+function hrcWriteCfg_(ss, cfg) {
+  var r = purRead_(ss, 'hr_settings').filter(function (x) { return x.id === 'clockCfg'; })[0];
+  purWrite_(ss, 'hr_settings', r ? Object.assign(r, { value: JSON.stringify(cfg) }) : { id: 'clockCfg', value: JSON.stringify(cfg) });
 }
 function hrcUser_(idToken) {
   var L = hrcLiffId_();
@@ -67,9 +73,18 @@ function hrcMeters_(lat1, lng1, lat2, lng2) {
   return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 function hrcMin_(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
-// เวลาเข้า-ออกของวันนั้น: จ-พฤ เข้า inTime ออก outMonThu · ศ ออก outFri · ส-อา ไม่ใช่วันทำงาน
-function hrcDay_(cfg, date) {
-  var d = purToDate_(date), wd = d ? d.getDay() : 1;
+// เวลาทำงานเฉพาะคน (ผู้ใช้ขอ 7/12/69: คนที่ลงเวลาในเวลาอื่นที่ไม่ใช่เวลาปกติ)
+// clockCfg.scheds = [{ id, name, days: [null | { in, out }] × 7 (0 = อาทิตย์ … 6 = เสาร์) }] · clockCfg.empSched = { empId: id }
+// คนที่ไม่มีเวลาเฉพาะ = ใช้เวลาปกติของบริษัท · ยังไม่รองรับกะข้ามคืน (เวลาออกต้องหลังเวลาเข้าในวันเดียวกัน)
+function hrcSchedOf_(cfg, empId) {
+  var sid = empId && cfg && cfg.empSched ? cfg.empSched[empId] : '';
+  if (!sid) return null;
+  return (cfg.scheds || []).filter(function (s) { return s && s.id === sid; })[0] || null;
+}
+// เวลาเข้า-ออกของวันนั้น: จ-พฤ เข้า inTime ออก outMonThu · ศ ออก outFri · ส-อา ไม่ใช่วันทำงาน · คนที่มีเวลาเฉพาะ = ตามเวลาของคนนั้น
+function hrcDay_(cfg, date, empId) {
+  var d = purToDate_(date), wd = d ? d.getDay() : 1, s = hrcSchedOf_(cfg, empId);
+  if (s) { var x = (s.days || [])[wd]; return x && x.in && x.out ? { work: true, inT: x.in, outT: x.out, sched: s.name } : { work: false, inT: '', outT: '', sched: s.name }; }
   if (wd === 0 || wd === 6) return { work: false, inT: '', outT: '' };
   return { work: true, inT: cfg.inTime, outT: wd === 5 ? cfg.outFri : cfg.outMonThu };
 }
@@ -160,7 +175,7 @@ function hrClockInit(idToken) {
       if (!L.users[u.id]) return Object.assign(L.base, { now: purNow_().slice(11, 16), registered: false, lineName: u.name, people: L.people, leaveUrl: hrcLeaveUrl_(''), fast: true });
     } catch (e) {}
     var b = hrcBook_(), me = hrcProfile_(b, u.id), cfg = me ? me.cfg : hrcCfg_(b.rb());
-    var day = hrcDay_(cfg, today), base = { ok: true, today: today, now: purNow_().slice(11, 16), day: day,
+    var day = hrcDay_(cfg, today, me ? me.empId : ''), base = { ok: true, today: today, now: purNow_().slice(11, 16), day: day,
       geo: { set: !!(cfg.lat && cfg.lng), lat: Number(cfg.lat) || 0, lng: Number(cfg.lng) || 0, radius: Number(cfg.radius) || 200, maxAcc: Number(cfg.maxAcc) || 100 } };
     if (me) {
       var emp = me.emp;
@@ -275,7 +290,7 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
     var m = hrcMeters_(lat, lng, Number(cfg.lat), Number(cfg.lng));
     if (m > Number(cfg.radius || 200)) return { ok: false, error: 'อยู่นอกพื้นที่บริษัท (ห่าง ' + m + ' ม.)' };
     var now = purNow_(), at = hrcStampTime_(stamp), atS = at ? Utilities.formatDate(at, PUR_TZ_, 'yyyy-MM-dd HH:mm:ss') : now;
-    var date = atS.slice(0, 10), hm = atS.slice(11, 16), day = hrcDay_(cfg, date), rid = 'F' + date.replace(/-/g, '') + '_' + emp.id;
+    var date = atS.slice(0, 10), hm = atS.slice(11, 16), day = hrcDay_(cfg, date, emp.id), rid = 'F' + date.replace(/-/g, '') + '_' + emp.id;
     // ตรวจจากเวลาวันนี้ที่จำไว้ก่อน (ไม่ต้องอัปโหลดรูปถ้าลงซ้ำ) · ตรวจกับชีตจริงอีกครั้งในคิว
     var known = hrcRecGet_(emp.id, date);
     if (kind === 'in' && known && known.timeIn) return { ok: false, error: 'วันนี้ลงเวลาเข้างานไปแล้ว ' + known.timeIn + ' น.', rec: known };
@@ -363,9 +378,59 @@ function hrClockSave(token, c) {
     inTime: t(c.inTime, '07:00'), outMonThu: t(c.outMonThu, '18:00'), outFri: t(c.outFri, '16:00'),
     emps: (Array.isArray(c.emps) ? c.emps : []).map(String).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, 500) };
   return purLocked_(function () {
-    var ss = hrBook_(dept), r = purRead_(ss, 'hr_settings').filter(function (x) { return x.id === 'clockCfg'; })[0];
-    purWrite_(ss, 'hr_settings', r ? Object.assign(r, { value: JSON.stringify(cfg) }) : { id: 'clockCfg', value: JSON.stringify(cfg) });
+    var ss = hrBook_(dept), old = hrcCfg_(ss);
+    cfg.scheds = old.scheds; cfg.empSched = old.empSched;   // เวลาทำงานเฉพาะคนบันทึกแยก (hrClockSaveSched)
+    hrcWriteCfg_(ss, cfg);
     purLogWrite_(ss, 'ตั้งค่าลงเวลาด้วยใบหน้า', 'hr_settings', 'clockCfg', 'จุด ' + cfg.lat + ',' + cfg.lng + ' รัศมี ' + cfg.radius + ' ม. · ' + cfg.emps.length + ' คน');
+    hrcBump_('HRC_VER');
+    return { ok: true, cfg: cfg };
+  });
+}
+// เพิ่ม / แก้เวลาทำงานเฉพาะคน: s = { id ('' = ใหม่), name, days: [null | { in, out }] × 7 } · empIds = คนที่ใช้เวลานี้ (คนที่อยู่เวลาอื่นจะย้ายมา)
+var HRC_DAYN_ = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+function hrClockSaveSched(token, s, empIds) {
+  var dept = requireHr_(token);
+  s = s || {};
+  var name = purClean_(s.name, 40);
+  if (!name) return { ok: false, error: 'ตั้งชื่อเวลาทำงาน เช่น "กะบ่าย" หรือ "ทำงานวันเสาร์"' };
+  var tm = function (v) { var m = String(v || '').match(/^(\d{1,2}):(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + (+m[1])).slice(-2) + ':' + m[2] : ''; };
+  var days = [], n = 0;
+  for (var i = 0; i < 7; i++) {
+    var x = (Array.isArray(s.days) ? s.days : [])[i];
+    if (!x) { days.push(null); continue; }
+    var a = tm(x.in), b = tm(x.out);
+    if (!a || !b) return { ok: false, error: 'ใส่เวลาเข้า-ออกของวัน' + HRC_DAYN_[i] + 'ให้ครบ' };
+    if (b <= a) return { ok: false, error: 'วัน' + HRC_DAYN_[i] + ': เวลาออกต้องหลังเวลาเข้า (ยังไม่รองรับกะข้ามคืน)' };
+    days.push({ in: a, out: b }); n++;
+  }
+  if (!n) return { ok: false, error: 'เลือกวันทำงานอย่างน้อย 1 วัน' };
+  var ids = (Array.isArray(empIds) ? empIds : []).map(String).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).slice(0, 500);
+  return purLocked_(function () {
+    var ss = hrBook_(dept), cfg = hrcCfg_(ss), list = cfg.scheds.slice(), id = String(s.id || '');
+    var cur = list.filter(function (x) { return x.id === id; })[0];
+    if (!cur) { if (list.length >= 30) return { ok: false, error: 'ตั้งเวลาเฉพาะได้ไม่เกิน 30 แบบ' }; id = 'S' + Date.now().toString(36); }
+    if (list.some(function (x) { return x.id !== id && String(x.name) === name; })) return { ok: false, error: 'มีชื่อ "' + name + '" แล้ว — ตั้งชื่ออื่น' };
+    var rec = { id: id, name: name, days: days };
+    list = cur ? list.map(function (x) { return x.id === id ? rec : x; }) : list.concat([rec]);
+    var es = {}; Object.keys(cfg.empSched).forEach(function (k) { if (cfg.empSched[k] !== id) es[k] = cfg.empSched[k]; });
+    ids.forEach(function (k) { es[k] = id; });
+    cfg.scheds = list; cfg.empSched = es;
+    hrcWriteCfg_(ss, cfg);
+    purLogWrite_(ss, cur ? 'แก้เวลาทำงานเฉพาะคน' : 'เพิ่มเวลาทำงานเฉพาะคน', 'hr_settings', 'clockCfg', name + ' · ' + ids.length + ' คน · ' + days.map(function (d, i) { return d ? HRC_DAYN_[i].slice(0, 2) + ' ' + d.in + '-' + d.out : ''; }).filter(String).join(', '));
+    hrcBump_('HRC_VER');
+    return { ok: true, cfg: cfg, id: id };
+  });
+}
+// ลบเวลาทำงานเฉพาะ → คนที่ใช้เวลานี้กลับไปใช้เวลาปกติของบริษัท (เวลาที่ลงไปแล้วไม่เปลี่ยน)
+function hrClockDeleteSched(token, id) {
+  var dept = requireHr_(token);
+  return purLocked_(function () {
+    var ss = hrBook_(dept), cfg = hrcCfg_(ss), cur = cfg.scheds.filter(function (x) { return x.id === String(id); })[0];
+    if (!cur) return { ok: false, error: 'ไม่พบเวลาทำงานนี้ (อาจถูกลบไปแล้ว)' };
+    var es = {}, n = 0; Object.keys(cfg.empSched).forEach(function (k) { if (cfg.empSched[k] !== cur.id) es[k] = cfg.empSched[k]; else n++; });
+    cfg.scheds = cfg.scheds.filter(function (x) { return x.id !== cur.id; }); cfg.empSched = es;
+    hrcWriteCfg_(ss, cfg);
+    purLogWrite_(ss, 'ลบเวลาทำงานเฉพาะคน', 'hr_settings', 'clockCfg', cur.name + ' · ' + n + ' คนกลับไปใช้เวลาปกติ');
     hrcBump_('HRC_VER');
     return { ok: true, cfg: cfg };
   });

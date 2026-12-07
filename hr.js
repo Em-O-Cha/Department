@@ -1469,6 +1469,9 @@
         + '<div class="pfoot"><button class="btn btn-sm btn-line" id="ckHere">📍 ใช้ตำแหน่งที่ยืนอยู่ตอนนี้</button><a class="btn btn-sm btn-line" id="ckMap" target="_blank" rel="noopener" href="#">ดูจุดบนแผนที่ ↗</a></div>'
         + '<div class="ok">3. เวลาเข้า-ออกงาน (นับสาย / ออกก่อน)</div><div class="pform">' + inp('ckIn', 'เข้างาน (ทุกวัน)', c.inTime, 'time') + inp('ckOutMT', 'ออกงาน จันทร์–พฤหัส', c.outMonThu, 'time') + inp('ckOutF', 'ออกงาน วันศุกร์', c.outFri, 'time') + '</div>'
         + '<p class="muted" style="margin:2px 0 6px;font-size:13.5px">เสาร์–อาทิตย์ลงเวลาได้ แต่ไม่นับสาย · มาสายลงหน้าการลา "มาสาย" อัตโนมัติเหมือนเครื่องสแกน</p>'
+        + '<div class="ok">3.1 เวลาทำงานเฉพาะคน (คนที่เข้า-ออกไม่ตรงเวลาปกติข้างบน)</div>'
+        + '<p class="muted" style="margin:2px 0 6px;font-size:13.5px">เช่น กะบ่าย หรือคนที่ทำงานวันเสาร์ · ตั้งวัน + เวลาเข้า-ออก แล้วเลือกคน → ระบบนับสาย / ออกก่อน / ไม่ลงเวลา ตามเวลาของคนนั้น · คนที่ไม่ได้อยู่ในรายการนี้ใช้เวลาปกติ · บันทึกทันที (ไม่ต้องกดปุ่มบันทึกด้านล่าง)</p>'
+        + '<div id="ckSch"></div><div class="pfoot"><button type="button" class="btn btn-sm btn-line" id="ckSchAdd">＋ เพิ่มเวลาทำงานเฉพาะคน</button></div>'
         + '<div class="' + ((c.emps || []).length ? 'ok' : '') + '">4. พนักงานที่ใช้ลงเวลาด้วยใบหน้า <span id="ckCnt"></span></div>'
         + '<div class="ckqbar"><input type="search" id="ckQ" class="ckq" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / แผนก" aria-label="ค้นหาพนักงาน" autocomplete="off"><label class="ckonly"><input type="checkbox" id="ckOnly"> แสดงเฉพาะที่เลือกไว้</label></div><div class="ckqres muted" id="ckQRes"></div>'
         + '<div class="ckemp" id="ckEmp">' + gk.map(function (g) {
@@ -1483,6 +1486,109 @@
               + '<div class="ckfb">' + (f.photo ? '<button class="btn btn-sm btn-line" data-ckph="' + esc(f.photo) + '">ดูรูป</button>' : '') + '<button class="btn btn-sm btn-line" data-ckdel="' + esc(f.empId) + '" data-nm="' + esc(f.name) + '">ล้างข้อมูลใบหน้า</button></div></div>';
           }).join('') + '</div>' : '<p class="muted" style="margin:2px 0">ยังไม่มี — พนักงานกดปุ่ม "ลงเวลา" ในเมนู LINE ครั้งแรกแล้วลงทะเบียนเอง</p>')
         + '<small class="muted">ล้างข้อมูลใบหน้า = ลบรหัสใบหน้า + รูปลงทะเบียน คนนั้นต้องลงทะเบียนใหม่ (ใช้เมื่อเปลี่ยนมือถือ / บัญชี LINE หรือพนักงานขอลบตาม PDPA) · ประวัติลงเวลาเดิมยังอยู่</small></div>';
+      // ---------- 3.1 เวลาทำงานเฉพาะคน (ผู้ใช้ขอ 7/12/69) ----------
+      var DN = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'], SN = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'], ORD = [1, 2, 3, 4, 5, 6, 0];
+      var pById = {}; (r.people || []).forEach(function (p) { pById[p.id] = p; });
+      var pName = function (id) { var p = pById[id]; return p ? (p.nick || p.name) : ''; };
+      var schSum = function (days) {
+        var parts = [], run = null;
+        ORD.forEach(function (i) {
+          var x = (days || [])[i], k = x ? x.in + '–' + x.out : '';
+          if (run && x && run.k === k) { run.e = i; return; }
+          if (run) parts.push(run);
+          run = x ? { s: i, e: i, k: k } : null;
+        });
+        if (run) parts.push(run);
+        return parts.map(function (p) { return (p.s === p.e ? SN[p.s] : SN[p.s] + '–' + SN[p.e]) + ' ' + p.k + ' น.'; }).join(' · ') || '-';
+      };
+      var drawSch = function () {
+        var c2 = r.cfg, L = c2.scheds || [], es = c2.empSched || {};
+        $('ckSch').innerHTML = L.length ? L.map(function (sc) {
+          var who = Object.keys(es).filter(function (k) { return es[k] === sc.id && pById[k]; });
+          return '<div class="cksch"><div class="ckschm"><b>' + esc(sc.name) + '</b><div class="ckscht">🕘 ' + esc(schSum(sc.days)) + '</div>'
+            + '<div class="ckschp">' + (who.length ? who.map(function (k) { return '<span>' + esc(pName(k)) + '</span>'; }).join('') : '<em class="muted">ยังไม่ได้เลือกคน</em>') + '</div></div>'
+            + '<div class="ckfb"><button type="button" class="btn btn-sm btn-line" data-schedit="' + esc(sc.id) + '">' + icon('edit', 15) + ' แก้ไข</button><button type="button" class="btn btn-sm btn-line" style="color:#b42318;border-color:#f4b4ac" data-schdel="' + esc(sc.id) + '">ลบ</button></div></div>';
+        }).join('') : '<p class="muted" style="margin:2px 0">ยังไม่มี — ทุกคนใช้เวลาปกติข้างบน</p>';
+        Array.prototype.forEach.call($('ckSch').querySelectorAll('[data-schedit]'), function (b) { b.addEventListener('click', function () { schDlg((r.cfg.scheds || []).filter(function (x) { return x.id === b.getAttribute('data-schedit'); })[0]); }); });
+        Array.prototype.forEach.call($('ckSch').querySelectorAll('[data-schdel]'), function (b) {
+          b.addEventListener('click', function () {
+            var sc = (r.cfg.scheds || []).filter(function (x) { return x.id === b.getAttribute('data-schdel'); })[0]; if (!sc) return;
+            var n = Object.keys(r.cfg.empSched || {}).filter(function (k) { return r.cfg.empSched[k] === sc.id; }).length;
+            ask({ title: 'ลบเวลาทำงาน "' + sc.name + '"?', text: (n ? n + ' คนที่ใช้เวลานี้จะกลับไปใช้เวลาปกติของบริษัท · ' : '') + 'เวลาที่ลงไปแล้วไม่เปลี่ยน', ok: 'ลบ', tone: 'danger' }).then(function (ok) {
+              if (!ok) return; b.disabled = true;
+              call('hrClockDeleteSched', state.token, sc.id).then(function (x) { if (!x.ok) { b.disabled = false; return toast(x.error); } r.cfg = Object.assign(r.cfg, { scheds: x.cfg.scheds, empSched: x.cfg.empSched }); drawSch(); toast('ลบเวลาทำงานแล้ว'); })
+                .catch(function (e) { b.disabled = false; onServerError(e); });
+            });
+          });
+        });
+      };
+      var schDlg = function (sc) {
+        var c2 = r.cfg, es = c2.empSched || {}, isNew = !sc;
+        var def = function (i) { return i === 0 || i === 6 ? null : { in: c2.inTime || '07:00', out: i === 5 ? (c2.outFri || '16:00') : (c2.outMonThu || '18:00') }; };
+        var days = ORD.map(function (i) { return { i: i, x: sc ? (sc.days || [])[i] : def(i) }; });
+        var staff = (c2.emps || []).filter(function (id) { return pById[id]; }).sort(function (a, b) { return pName(a).localeCompare(pName(b), 'th'); });
+        var other = function (id) { var s2 = es[id] && (c2.scheds || []).filter(function (x) { return x.id === es[id]; })[0]; return s2 && (!sc || s2.id !== sc.id) ? s2.name : ''; };
+        var body = '<div class="pf"><label for="schName">ชื่อเวลาทำงาน *</label><input id="schName" maxlength="40" placeholder="เช่น กะบ่าย / ทำงานวันเสาร์" value="' + esc(sc ? sc.name : '') + '"></div>'
+          + '<div class="schh"><b>วันทำงาน + เวลาเข้า-ออก</b><button type="button" class="btn btn-sm btn-line" id="schSame">ใช้เวลาแถวแรกที่ติ๊กกับทุกวัน</button></div>'
+          + '<div class="schdays">' + days.map(function (d) {
+              var on = !!d.x;
+              return '<div class="schd' + (on ? '' : ' off') + '" data-d="' + d.i + '"><label class="schdn"><input type="checkbox" data-don="' + d.i + '"' + (on ? ' checked' : '') + '> ' + DN[d.i] + '</label>'
+                + '<label class="scht"><span>เข้า</span><input type="time" data-din="' + d.i + '" value="' + esc(on ? d.x.in : '') + '"' + (on ? '' : ' disabled') + ' aria-label="เวลาเข้า วัน' + DN[d.i] + '"></label>'
+                + '<label class="scht"><span>ออก</span><input type="time" data-dout="' + d.i + '" value="' + esc(on ? d.x.out : '') + '"' + (on ? '' : ' disabled') + ' aria-label="เวลาออก วัน' + DN[d.i] + '"></label></div>';
+            }).join('') + '</div><small class="muted">ไม่ติ๊ก = วันหยุดของคนนี้ (ลงเวลาได้แต่ไม่นับสาย) · ยังไม่รองรับกะข้ามคืน</small>'
+          + '<div class="schh" style="margin-top:12px"><b>ใช้กับใคร <span id="schCnt" class="muted"></span></b></div>'
+          + (staff.length ? '<input type="search" id="schQ" class="ckq" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น" aria-label="ค้นหาพนักงาน" autocomplete="off" style="width:100%;box-sizing:border-box">'
+            + '<div class="ckemp schppl">' + staff.map(function (id) {
+                var p = pById[id], o = other(id);
+                return '<label class="cke" data-q="' + esc(ckNorm(p.name + ' ' + p.nick + ' ' + (p.group || ''))) + '"><input type="checkbox" data-sp="' + esc(id) + '"' + (sc && es[id] === sc.id ? ' checked' : '') + '> ' + esc(p.nick ? p.nick + ' · ' + p.name : p.name)
+                  + (o ? ' <span class="schot">ตอนนี้ใช้ "' + esc(o) + '" · ติ๊ก = ย้ายมาเวลานี้</span>' : '') + '</label>';
+              }).join('') + '</div>'
+            : '<p class="muted">ยังไม่มีพนักงานที่ใช้ลงเวลาด้วยใบหน้า — ติ๊กชื่อในข้อ 4 แล้วกดบันทึกก่อน</p>');
+        var read = function () {
+          var out = [null, null, null, null, null, null, null], err = '';
+          for (var i = 0; i < 7; i++) {
+            if (!document.querySelector('[data-don="' + i + '"]').checked) continue;
+            var a = document.querySelector('[data-din="' + i + '"]').value, b = document.querySelector('[data-dout="' + i + '"]').value;
+            if (!err && (!a || !b)) err = 'ใส่เวลาเข้า-ออกของวัน' + DN[i] + 'ให้ครบ';
+            else if (!err && b <= a) err = 'วัน' + DN[i] + ': เวลาออกต้องหลังเวลาเข้า';
+            out[i] = { in: a, out: b };
+          }
+          if (!err && !out.some(Boolean)) err = 'ติ๊กวันทำงานอย่างน้อย 1 วัน';
+          return { days: out, err: err };
+        };
+        var picked = function () { return Array.prototype.filter.call(document.querySelectorAll('[data-sp]'), function (x) { return x.checked; }).map(function (x) { return x.getAttribute('data-sp'); }); };
+        openModal({ color: state.dept.color, icon: 'gear', wide: true, title: isNew ? 'เพิ่มเวลาทำงานเฉพาะคน' : 'แก้เวลาทำงาน "' + sc.name + '"', ok: 'บันทึกเวลาทำงาน', body: body,
+          onOpen: function () {
+            var cnt = function () { if ($('schCnt')) $('schCnt').textContent = '(เลือกไว้ ' + picked().length + ' คน)'; };
+            Array.prototype.forEach.call(document.querySelectorAll('[data-don]'), function (cb) {
+              cb.addEventListener('change', function () {
+                var i = cb.getAttribute('data-don'), row = cb.closest('.schd'), a = row.querySelector('[data-din]'), b = row.querySelector('[data-dout]');
+                a.disabled = b.disabled = !cb.checked; row.classList.toggle('off', !cb.checked);
+                if (cb.checked && !a.value) { var d0 = def(+i) || def(1); a.value = d0.in; b.value = d0.out; }
+              });
+            });
+            $('schSame').addEventListener('click', function () {
+              var f = Array.prototype.filter.call(document.querySelectorAll('[data-don]'), function (x) { return x.checked; })[0];
+              if (!f) return toast('ติ๊กวันทำงานก่อนอย่างน้อย 1 วัน');
+              var i = f.getAttribute('data-don'), a = document.querySelector('[data-din="' + i + '"]').value, b = document.querySelector('[data-dout="' + i + '"]').value;
+              Array.prototype.forEach.call(document.querySelectorAll('[data-don]'), function (x) { if (!x.checked) return; var j = x.getAttribute('data-don'); document.querySelector('[data-din="' + j + '"]').value = a; document.querySelector('[data-dout="' + j + '"]').value = b; });
+              toast('ใช้เวลา ' + a + '–' + b + ' กับทุกวันที่ติ๊กแล้ว');
+            });
+            Array.prototype.forEach.call(document.querySelectorAll('[data-sp]'), function (x) { x.addEventListener('change', cnt); });
+            if ($('schQ')) $('schQ').addEventListener('input', function () { var q = ckNorm(this.value); Array.prototype.forEach.call(document.querySelectorAll('.schppl .cke'), function (l) { l.style.display = !q || l.getAttribute('data-q').indexOf(q) >= 0 ? '' : 'none'; }); });
+            cnt();
+          },
+          check: function () { if (!$('schName').value.trim()) { $('schName').focus(); return 'ตั้งชื่อเวลาทำงานก่อน เช่น "กะบ่าย"'; } return read().err; },
+          submit: function () {
+            var d = read();
+            return call('hrClockSaveSched', state.token, { id: sc ? sc.id : '', name: $('schName').value.trim(), days: d.days }, picked()).then(function (x) {
+              if (!x.ok) return x.error;
+              r.cfg = Object.assign(r.cfg, { scheds: x.cfg.scheds, empSched: x.cfg.empSched }); closeModal(); drawSch(); toast('บันทึกเวลาทำงานแล้ว');
+            });
+          } });
+      };
+      drawSch();
+      $('ckSchAdd').addEventListener('click', function () { schDlg(null); });
       var copy = function (id, txt) { var i = $(id); i.select(); try { navigator.clipboard.writeText(txt); } catch (e) { document.execCommand('copy'); } toast('คัดลอกแล้ว'); };
       $('ckPageCopy').addEventListener('click', function () { copy('ckPage', r.page); });
       if ($('ckUrlCopy')) $('ckUrlCopy').addEventListener('click', function () { copy('ckUrl', r.liffUrl); });
@@ -1723,7 +1829,10 @@
     '.hbcg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.hbcg div{background:#f0fdf4;border-radius:10px;padding:6px 8px}.hbcg div.warn{background:#fffbeb}.hbcg div.neg{background:#fef2f2}.hbcg span{display:block;font-size:13px;color:#475569;font-weight:600}.hbcg b{display:block;font-size:14.5px}.hbcg small{font-size:12px;color:#64748b}',
     '.hbcx{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:14px;font-weight:600}.hbcx .neg{color:#b91c1c}.hbcx .warn{color:#c2410c}',
     '@media (max-width:700px){.hbcards{display:block}.hbalw{display:none}}',
-    '.ckqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 0}.ckq{flex:1 1 240px;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.ckq:focus{outline:none;border-color:var(--c)}.ckonly{display:flex;gap:6px;align-items:center;font-size:14px;min-height:42px;cursor:pointer}.ckonly input{width:18px;height:18px}.ckqres{font-size:13.5px;margin:4px 0 0;min-height:0}.ckemp{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:6px 0}.ckg{padding:6px 0;border-bottom:1px solid #eef2f7}.ckg:last-child{border-bottom:0}.ckgh{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}.cke{display:flex;gap:8px;align-items:center;min-height:36px;padding-left:26px;cursor:pointer;font-size:14.5px;flex-wrap:wrap}.ckg input{width:18px;height:18px}.cktag{background:#dcfce7;color:#166534;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}.ckfaces{display:flex;flex-direction:column;gap:8px;margin:6px 0}.ckf{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;flex-wrap:wrap}.ckf small{display:block}.ckfb{display:flex;gap:6px;flex-wrap:wrap}.ckimg{width:120px;border-radius:10px;margin-top:6px;display:block}',
+    '.ckqbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 0}.ckq{flex:1 1 240px;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.ckq:focus{outline:none;border-color:var(--c)}.ckonly{display:flex;gap:6px;align-items:center;font-size:14px;min-height:42px;cursor:pointer}.ckonly input{width:18px;height:18px}.ckqres{font-size:13.5px;margin:4px 0 0;min-height:0}.ckemp{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:6px 0}.ckg{padding:6px 0;border-bottom:1px solid #eef2f7}.ckg:last-child{border-bottom:0}.ckgh{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}.cke{display:flex;gap:8px;align-items:center;min-height:36px;padding-left:26px;cursor:pointer;font-size:14.5px;flex-wrap:wrap}.ckg input{width:18px;height:18px}.cktag{background:#dcfce7;color:#166534;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700}.ckfaces{display:flex;flex-direction:column;gap:8px;margin:6px 0}.ckf{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;flex-wrap:wrap}.ckf small{display:block}.ckfb{display:flex;gap:6px;flex-wrap:wrap}.ckimg{width:120px;border-radius:10px;margin-top:6px;display:block}'
+    + '.cksch{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:10px 12px;margin:6px 0;background:#fff}.ckschm{flex:1 1 260px;min-width:0}.ckschm b{font-size:15.5px}.ckscht{font-size:14px;margin:3px 0 6px;color:#1f2937}.ckschp{display:flex;flex-wrap:wrap;gap:5px}.ckschp span{background:#eef2ff;color:#3730a3;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}'
+    + '.schh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 6px}.schdays{display:flex;flex-direction:column;gap:6px}.schd{display:grid;grid-template-columns:minmax(110px,1fr) 1fr 1fr;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}.schd.off{background:#f8fafc}.schd.off .scht{opacity:.45}.schdn{display:flex;gap:8px;align-items:center;font-weight:600;min-height:40px;cursor:pointer}.schdn input{width:20px;height:20px}.scht{display:flex;gap:6px;align-items:center;font-size:13.5px}.scht input{flex:1;min-width:0;min-height:40px;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px;font:inherit}.schot{background:#fef3c7;color:#92400e;border-radius:6px;padding:0 6px;font-size:12px;font-weight:600}.schppl{max-height:260px}'
+    + '@media(max-width:520px){.schd{grid-template-columns:1fr 1fr}.schdn{grid-column:1/-1;min-height:32px}}',
     '.hnew{display:inline-flex;align-items:center;gap:4px;background:#dc2626;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;margin-top:4px;white-space:nowrap;animation:hnewp 1.2s ease-in-out infinite}.hnew.seen{background:#2563eb;animation:none}',
     '.pinfo .hnew{align-self:flex-start;margin-top:6px}.hnewbox{background:#fef2f2;border:1.5px solid #fca5a5;border-radius:14px;padding:10px 12px;margin:0 0 14px}.hnewbox>b{display:block;color:#b91c1c;margin-bottom:6px}',
     '@keyframes hnewp{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.55);opacity:1}50%{box-shadow:0 0 0 6px rgba(220,38,38,0);opacity:.75}}',

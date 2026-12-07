@@ -46,9 +46,11 @@ function hrClockMyTime(idToken, ym) {
       return o;
     });
     // ไม่ลงเวลา (ผู้ใช้ขอ 5/12/69): วันทำงาน (ชั่วโมงของวันนั้น > 0 และมีคนในบริษัทลงเวลา) ก่อนวันนี้ ที่ไม่มีเวลาเข้า-ออก / ใบลา / ขาดงาน
-    var hrs = hrDayHours_(hrSettings_(rb));
+    // คนที่มีเวลาทำงานเฉพาะ (ผู้ใช้ขอ 7/12/69): นับตามวันทำงานของคนนั้น · วันที่บริษัทปกติทำงานแต่ไม่มีใครลงเวลาเลย (วันหยุดพิเศษ) ไม่นับ
+    var hrs = hrDayHours_(hrSettings_(rb)), sch = hrcSchedOf_(me.cfg, me.empId);
     if (first) for (var d = ym + '-01', n = 0; d.slice(0, 7) === ym && d < today && n < 31; d = hrAddDays_(d, 1), n++) {
-      if (dates[d] || d < first || !worked[d] || !(hrs[new Date(d + 'T12:00:00Z').getUTCDay()] > 0)) continue;
+      var wd = new Date(d + 'T12:00:00Z').getUTCDay(), co = hrs[wd] > 0;
+      if (dates[d] || d < first || !(sch ? !!(sch.days || [])[wd] && (worked[d] || !co) : worked[d] && co)) continue;
       days.push({ date: d, in: '', out: '', late: 0, early: 0, noScan: true });
     }
     days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
