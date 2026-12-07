@@ -125,6 +125,13 @@
   .ring .rs { font-size: 15px; font-weight: 700; color: #fbd46b; line-height: 1.35; } .ring .rs.off { color: #c7d2fe; font-weight: 600; }
   .cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 56px); margin: 22px auto 0; min-height: 60px; border: 0; border-radius: 999px; background: #fff; color: #1b2780; font: 800 19px Sarabun, sans-serif; box-shadow: 0 10px 26px rgba(8,12,60,.35); cursor: pointer; }
   .cta svg { width: 26px; height: 26px; flex: none; } .cta:active:not(:disabled) { transform: scale(.98); }
+  /* เลย 11:00 ยังไม่เช็คอิน: กล่องเดียว แบ่งครึ่ง เช็คอิน | เช็คเอาท์ (ผู้ใช้เลือกแบบ A 7/12/69) */
+  .cta.split { padding: 0; gap: 0; overflow: hidden; } .cta.split i { width: 1.5px; align-self: stretch; margin: 12px 0; background: #c7cdf0; flex: none; }
+  .cta.split button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; border: 0; background: none; color: #1b2780; font: inherit; cursor: pointer; }
+  .cta.split button:disabled { color: rgba(27,39,128,.45); cursor: not-allowed; } .cta.split button:active:not(:disabled) { background: #eef1ff; }
+  .cta.split button:focus-visible { outline: 2px solid #1f4fcc; outline-offset: -4px; border-radius: 999px; }
+  .cta.split button:not(:disabled) svg { animation: ctaBr 2.4s ease-in-out infinite; }
+  .cta.split button:disabled svg { animation: none; } .cta.split:has(button:disabled) { background: rgba(255,255,255,.35); box-shadow: none; } .cta.split:has(button:disabled) i { background: rgba(27,39,128,.2); }
   .cta.ghost { background: rgba(255,255,255,.12); color: #fff; border: 1.5px solid rgba(255,255,255,.55); box-shadow: none; font-size: 17px; min-height: 52px; }
   .cta:disabled { background: rgba(255,255,255,.35); color: rgba(27,39,128,.55); box-shadow: none; cursor: not-allowed; } .cta.ghost:disabled { color: rgba(255,255,255,.6); }
   .hm .hint { color: #dbe2ff; margin: 8px 24px 0; font-size: 13.5px; } .hm .hint.wait { color: #fde68a; }
@@ -506,6 +513,8 @@
   // ---------- หน้าหลัก (แบบใหม่ ผู้ใช้ขอ 3/12/69: นาฬิกาวงแหวน · พื้นน้ำเงิน · ปุ่มสแกนแคปซูล · เมนูไอคอน + แถบเมนูล่าง) ----------
   function svg(p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
   var IC = {
+    in: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M3 12h11M10 8l4 4-4 4"/>',
+    out: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M10 12h11M17 8l4 4-4 4"/>',
     face: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1M15 9.5v1M9.5 15a3.5 3.5 0 0 0 5 0"/>',
     home: '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h4.5v-5.5h4V20h4.5V10"/>',
     leave: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M9 15.5l2 2 4-4"/>',
@@ -513,13 +522,17 @@
     hol: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
     me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'
   };
-  function stageOf() { var r = S.d.rec || {}; return !r.timeIn ? 'in' : (!r.timeOut ? 'out' : 'done'); }
+  function stageOf() { var r = S.d.rec || {}; return r.timeOut ? 'done' : !r.timeIn ? 'in' : 'out'; }
+  // ผู้ใช้ขอ 7/12/69: เลย 11:00 น. แล้วยังไม่มีเช็คอิน = เลือกได้ว่าจะเช็คอิน หรือ เช็คเอาท์ (ลืมเช็คอินตอนเช้า)
+  var LATE_PICK = '11:00';
+  function nowHm() { return ($('clk') && $('clk').textContent) || S.d.now || ''; }
+  function canPick() { return stageOf() === 'in' && nowHm() >= LATE_PICK; }
   // บรรทัดสีทองในวงนาฬิกา
   function ringSub() {
     var d = S.d, day = d.day || {}, st = stageOf(), now = ($('clk') && $('clk').textContent) || d.now;
     if (day.unknown) return ['', ''];
     if (!day.work) return ['🌴 วันหยุด', 'off'];
-    if (st === 'done') return ['✓ ลงเวลาครบแล้ววันนี้', ''];
+    if (st === 'done') return [(d.rec || {}).timeIn ? '✓ ลงเวลาครบแล้ววันนี้' : '✓ ลงเวลาออกงานแล้ว', ''];
     if (st === 'in') return [(now > day.inT ? 'เลยเวลาเข้างาน ' : 'เวลาเข้างาน ') + day.inT + ' น.', ''];
     return [(now >= day.outT ? 'ถึงเวลาเลิกงาน ' : 'เวลาเลิกงาน ') + day.outT + ' น.', ''];
   }
@@ -603,7 +616,9 @@
     var tile = function (k, c, t) { return '<button type="button" class="tile ' + c + '" data-nav="' + k + '"><span class="ti ' + c + '">' + svg(IC[k]) + '</span><b>' + t + '</b><span>' + esc(tileSub(k)) + '</span></button>'; };
     show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
       + '<div class="ring"><div class="arc"></div><div class="rin"><div class="rd">' + thDate(d.today) + '</div><div class="rt" id="clk" aria-label="เวลาตอนนี้">' + esc(d.now) + '</div><div class="rs' + (rs[1] ? ' ' + rs[1] : '') + '" id="rs">' + esc(rs[0]) + '</div></div></div>'
-      + '<button class="cta' + (st === 'done' ? ' ghost' : '') + '" id="go" disabled>' + svg(IC.face) + (st === 'in' ? 'เช็คอิน' : st === 'out' ? 'เช็คเอาท์' : 'เช็คเอาท์ใหม่') + '</button>'
+      + (canPick()
+        ? '<div class="cta split"><button id="go" disabled>' + svg(IC.in) + 'เช็คอิน</button><i aria-hidden="true"></i><button id="go2" disabled>' + svg(IC.out) + 'เช็คเอาท์</button></div>'
+        : '<button class="cta' + (st === 'done' ? ' ghost' : '') + '" id="go" disabled>' + svg(IC.face) + (st === 'in' ? 'เช็คอิน' : st === 'out' ? 'เช็คเอาท์' : 'เช็คเอาท์ใหม่') + '</button>')
       + '<div class="hint" id="goHint"></div>'
       + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
       + (note || '')
@@ -616,6 +631,7 @@
     S.stage = st;
     tick();
     $('go').onclick = function () { scan(st === 'in' ? 'in' : 'out'); };
+    if ($('go2')) $('go2').onclick = function () { scan('out'); };
     checkGps();
   }
   function fmtN(v) { v = Math.round((Number(v) || 0) * 100) / 100; return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -849,12 +865,12 @@
   function tick() {
     clearInterval(S.tk);
     var p = String(S.d.now).split(':'), base = Date.now(), m0 = +p[0] * 60 + +p[1];
-    S.tk = setInterval(function () { var el = $('clk'); if (!el) return clearInterval(S.tk); var m = (m0 + Math.floor((Date.now() - base) / 60000)) % 1440; el.textContent = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); var rs = $('rs'); if (rs) rs.textContent = ringSub()[0]; }, 5000);
+    S.tk = setInterval(function () { var el = $('clk'); if (!el) return clearInterval(S.tk); var m = (m0 + Math.floor((Date.now() - base) / 60000)) % 1440; el.textContent = ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); var rs = $('rs'); if (rs) rs.textContent = ringSub()[0]; if (S.view === 'home' && $('go') && !$('go2') && canPick() && $('vCam').classList.contains('hidden')) home(); }, 5000);
   }
   function meters(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2); var h = x * x + Math.cos(a * r) * Math.cos(c * r) * y * y; return Math.round(R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))); }
   function checkGps(restart) {
     var g = S.d.geo, box = $('gps'), go = $('go');
-    var timeHint = S.stage === 'in' ? 'เวลาเข้างานนับตอนกดเมนู "ลงเวลา" (ถ้ากดเช็คอินภายใน 3 นาที) — หน้าโหลดช้า / ถ่ายใหม่ ไม่ทำให้สาย' : S.stage === 'done' ? 'วันนี้ลงเวลาครบแล้ว ✓ · ออกงานจริงช้ากว่าที่บันทึก กด "เช็คเอาท์ใหม่" ได้' : 'เวลาออกงาน = เวลาที่กดปุ่มเช็คเอาท์';
+    var timeHint = canPick() ? '' : S.stage === 'in' ? 'เวลาเข้างานนับตอนกดเมนู "ลงเวลา" (ถ้ากดเช็คอินภายใน 3 นาที) — หน้าโหลดช้า / ถ่ายใหม่ ไม่ทำให้สาย' : S.stage === 'done' ? ((S.d.rec || {}).timeIn ? 'วันนี้ลงเวลาครบแล้ว ✓' : 'วันนี้ลงเวลาออกงานแล้ว ✓') + ' · ออกงานจริงช้ากว่าที่บันทึก กด "เช็คเอาท์ใหม่" ได้' : 'เวลาออกงาน = เวลาที่กดปุ่มเช็คเอาท์';
     var set = function (cls, t, sub, ok) {
       if (!$('gps')) return;
       var retry = cls === 'bad' && g.set && G.err !== 'nogeo';
@@ -862,7 +878,7 @@
       if (retry) $('regps').onclick = function () { checkGps(true); };
       // ผู้ใช้ขอให้เข้าลงเวลาเร็ว (28/11/69): ระหว่างรอ GPS กดสแกนได้เลย — ตรวจตำแหน่งต่อไปพร้อมกับสแกนหน้า · ปิดปุ่มเฉพาะเมื่อตำแหน่งไม่ผ่านแน่ ๆ
       var pending = cls === '';
-      go.disabled = !(ok || pending);
+      go.disabled = !(ok || pending); if ($('go2')) $('go2').disabled = go.disabled;
       var h = $('goHint'); if (h) { h.className = 'hint' + (ok || pending ? '' : ' wait'); h.textContent = ok ? timeHint : pending ? '📍 กดได้เลย — ระบบตรวจตำแหน่งไปพร้อมกัน' : '🔒 กดได้เมื่ออยู่ในพื้นที่บริษัท'; }
     };
     S.pos = null; clearTimeout(G.to);

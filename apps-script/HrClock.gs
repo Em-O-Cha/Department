@@ -290,6 +290,8 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
   }
   return res;
 }
+// ผู้ใช้ขอ 7/12/69: ตั้งแต่ 11:00 น. คนที่ยังไม่ได้เช็คอิน เลือกเช็คเอาท์ได้เลย (ลืมเช็คอินตอนเช้า) → แถวมีแต่เวลาออก ไม่นับสาย · เช็คเอาท์แล้วเช็คอินทีหลังไม่ได้
+var HRC_PICK_ = '11:00';
 function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
   var pid = '', saved = false;
   try {
@@ -318,7 +320,8 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
     // ตรวจจากเวลาวันนี้ที่จำไว้ก่อน (ไม่ต้องอัปโหลดรูปถ้าลงซ้ำ) · ตรวจกับชีตจริงอีกครั้งในคิว
     var known = hrcRecGet_(emp.id, date);
     if (kind === 'in' && known && known.timeIn) return { ok: false, error: 'วันนี้ลงเวลาเข้างานไปแล้ว ' + known.timeIn + ' น.', rec: known };
-    if (kind === 'out' && known === null) return { ok: false, error: 'ยังไม่ได้ลงเวลาเข้างานวันนี้' };
+    if (kind === 'in' && known && known.timeOut) return { ok: false, error: 'วันนี้ลงเวลาออกงานไปแล้ว ' + known.timeOut + ' น.', rec: known };
+    if (kind === 'out' && known === null && hm < HRC_PICK_) return { ok: false, error: 'ยังไม่ได้ลงเวลาเข้างานวันนี้' };
     var tag = (emp.nickname || emp.fullName) + '_' + date + '_' + (kind === 'in' ? 'เข้า' : 'ออก') + '_' + hm.replace(':', '');
     pid = hrcSavePunchPhoto_(b.dept, photo, tag, rid + '_' + kind);
     var geoTxt = lat.toFixed(6) + ',' + lng.toFixed(6) + ' ±' + acc + ' ม. · ห่าง ' + m + ' ม.';
@@ -328,7 +331,8 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
       var k2 = hrcRecGet_(emp.id, date);   // อ่านใหม่ในคิว — กดซ้ำ 2 ครั้งพร้อมกัน ครั้งที่ 2 จะเห็นเวลาที่ครั้งแรกบันทึกแล้ว
       var row = kind === 'in' && k2 === null ? null : hrcFindRow_(ss, rid, hrcRowHint_(rid));
       if (kind === 'in' && row && row.timeIn) return { ok: false, error: 'วันนี้ลงเวลาเข้างานไปแล้ว ' + row.timeIn + ' น.', rec: hrcRowOut_(row) };
-      if (kind === 'out' && !(row && row.timeIn)) return { ok: false, error: 'ยังไม่ได้ลงเวลาเข้างานวันนี้' };
+      if (kind === 'in' && row && row.timeOut) return { ok: false, error: 'วันนี้ลงเวลาออกงานไปแล้ว ' + row.timeOut + ' น.', rec: hrcRowOut_(row) };
+      if (kind === 'out' && !(row && row.timeIn) && hm < HRC_PICK_) return { ok: false, error: 'ยังไม่ได้ลงเวลาเข้างานวันนี้' };
       if (!row) row = { id: rid, date: date, machineId: HRC_SRC_, empId: emp.id, kind: '', editedAt: '' };
       row.name = emp.fullName; row.dept = emp.group || ''; row.dayStatus = day.work ? 'วันทำงาน' : 'วันหยุด';
       row.shift = day.work ? day.inT + '-' + day.outT : ''; row.importedAt = now;
