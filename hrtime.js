@@ -362,7 +362,7 @@
   // ตารางรายคน × วันที่ 1–31: ช่องละ เวลาเข้า / เวลาออก ของวันนั้น (ผู้ใช้ขอ 30/11/69: ต้องการเวลาเข้า-ออกแต่ละวัน ไม่ใช่จำนวนวัน)
   var REP_TOT = ['สาย (ครั้ง)', 'สายรวม (นาที)', 'ออกก่อน (ครั้ง)', 'ขาดงาน (วัน)', 'ลา (ชม.)'];
   var REP_NOTE = 'ช่องวันที่ = เวลาเข้า / เวลาออก · สีส้ม = มาสาย · สีเหลือง = ออกก่อน หรือ ลืมสแกน · สีแดง = ขาดงาน · สีฟ้า = ลา (ใบลาที่อนุมัติแล้ว) · สีชมพู = วันหยุด · คนที่ลงเวลาทั้งสแกนหน้าและสแกนนิ้ว ใช้เวลาเข้าเร็วสุด / ออกช้าสุด';
-  var LVN = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'พักร้อน', birthday: 'วันเกิด', maternity: 'ลาคลอด', paternity: 'ดูแลบุตร', ordain: 'ลาบวช', military: 'ลาทหาร', training: 'อบรม', other: 'ลาอื่น ๆ' };
+  var LVN = { sick: 'ลาป่วย', personal: 'ลากิจ', unpaid: 'กิจไม่รับค่าจ้าง', vacation: 'พักร้อน', birthday: 'วันเกิด', maternity: 'ลาคลอด', paternity: 'ดูแลบุตร', ordain: 'ลาบวช', military: 'ลาทหาร', training: 'อบรม', other: 'ลาอื่น ๆ' };
   var TONE = { late: 'FFFFE0B2', early: 'FFFFF6C2', abs: 'FFF8CBAD', lv: 'FFDDEBF7', wait: 'FFFFF6C2', we: 'FFFFF0FF' };
   function repSheets(rows, months) {
     var hrm = window.HRM || {}, idx = hrm.idx || {}, hd = hrm.data || {}, dh = (hd.settings && Array.isArray(hd.settings.dayHours) && hd.settings.dayHours.length === 7) ? hd.settings.dayHours : [0, 10, 10, 10, 10, 8, 0];

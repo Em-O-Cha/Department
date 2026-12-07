@@ -11,13 +11,13 @@
   var WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
   var C_HEAD = 'FFCCFF66', C_WEEKEND = 'FFFFCCFF', C_TITLE = 'FFD9E1F2', C_RESIGN = 'FFFF0000', C_SUM = 'FFFBE5D6';
   // ตัวย่อในช่องวันที่ (แบบที่ HR ใช้ในไฟล์เดิม: ป / ก / พ) + สีพื้นของแต่ละประเภท
-  var AB = { sick: ['ป', 'FFFCE4D6'], personal: ['ก', 'FFDDEBF7'], vacation: ['พ', 'FFE2EFDA'], birthday: ['วันเกิด', 'FFFDE9F3'], maternity: ['คลอด', 'FFEDE7F6'], paternity: ['ดูแลบุตร', 'FFEDE7F6'],
+  var AB = { sick: ['ป', 'FFFCE4D6'], personal: ['ก', 'FFDDEBF7'], unpaid: ['กิจไม่รับค่าจ้าง', 'FFFFE5CC'], vacation: ['พ', 'FFE2EFDA'], birthday: ['วันเกิด', 'FFFDE9F3'], maternity: ['คลอด', 'FFEDE7F6'], paternity: ['ดูแลบุตร', 'FFEDE7F6'],
     ordain: ['บวช', 'FFEDE7F6'], military: ['ทหาร', 'FFEDE7F6'], training: ['อบรม', 'FFEDE7F6'], other: ['อื่น', 'FFEDE7F6'], absent: ['ขาด', 'FFF8CBAD'], late: ['สาย', 'FFFFF2CC'] };
-  var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร', ordain: 'ลาบวช', military: 'ลารับราชการทหาร', training: 'ลาฝึกอบรม', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
+  var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', unpaid: 'ลากิจไม่รับค่าจ้าง', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร', ordain: 'ลาบวช', military: 'ลารับราชการทหาร', training: 'ลาฝึกอบรม', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
   var CAL = { maternity: 1, paternity: 1 };
   // คำสั้นบนหน้าจอ (ตาราง Excel ยังใช้ชื่อเต็ม) + คำอธิบายสี
-  var SHORT = { 'ลาป่วย': 'ป่วย', 'ลากิจ': 'กิจ', 'ลาพักร้อน': 'พักร้อน', 'ลาวันเกิด': 'วันเกิด', 'ลาคลอด': 'คลอด', 'ลาดูแลบุตร': 'ดูแลบุตร', 'ลาบวช': 'บวช', 'ลารับราชการทหาร': 'ทหาร', 'ลาฝึกอบรม': 'อบรม', 'ลาอื่น ๆ': 'อื่น ๆ', 'ขาดงาน': 'ขาด', 'มาสาย': 'สาย' };
-  var LEG = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', other: 'ลาอื่น ๆ / คลอด / บวช', absent: 'ขาดงาน', late: 'มาสาย' };   // นับวันปฏิทิน (รวมเสาร์อาทิตย์)
+  var SHORT = { 'ลาป่วย': 'ป่วย', 'ลากิจ': 'กิจ', 'ลากิจไม่รับค่าจ้าง': 'ไม่รับค่าจ้าง', 'ลาพักร้อน': 'พักร้อน', 'ลาวันเกิด': 'วันเกิด', 'ลาคลอด': 'คลอด', 'ลาดูแลบุตร': 'ดูแลบุตร', 'ลาบวช': 'บวช', 'ลารับราชการทหาร': 'ทหาร', 'ลาฝึกอบรม': 'อบรม', 'ลาอื่น ๆ': 'อื่น ๆ', 'ขาดงาน': 'ขาด', 'มาสาย': 'สาย' };
+  var LEG = { sick: 'ลาป่วย', personal: 'ลากิจ', unpaid: 'ลากิจไม่รับค่าจ้าง', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', other: 'ลาอื่น ๆ / คลอด / บวช', absent: 'ขาดงาน', late: 'มาสาย' };   // นับวันปฏิทิน (รวมเสาร์อาทิตย์)
 
   function H() { return window.HRM; }
   function lib() {

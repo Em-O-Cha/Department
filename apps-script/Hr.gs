@@ -30,7 +30,7 @@ var HR_TABLES_ = {
     ['action', 'การดำเนินการ'], ['files', 'ไฟล์แนบ'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
   hr_settings: { tab: 'ตั้งค่า', cols: [['id', 'รายการ'], ['value', 'ค่า']] }
 };
-var HR_LEAVE_TYPES_ = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', military: 'ลารับราชการทหาร',
+var HR_LEAVE_TYPES_ = { sick: 'ลาป่วย', personal: 'ลากิจ', unpaid: 'ลากิจไม่รับค่าจ้าง', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', military: 'ลารับราชการทหาร',
   training: 'ลาเพื่อฝึกอบรม', other: 'ลาอื่นๆ', absent: 'ขาดงาน', late: 'มาสาย' };
 // ลาคลอด / ลาดูแลบุตร (ชาย) นับทุกวันรวมวันหยุด (ผู้ใช้เลือก 20/11/69) — 1 วัน = ชม. มาตรฐาน (จ.–พฤ.) เพื่อให้ "(x วัน)" ตรงกับวันปฏิทิน
 var HR_CAL_TYPES_ = { maternity: 1, paternity: 1 };

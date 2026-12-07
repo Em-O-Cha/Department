@@ -7,7 +7,7 @@
 //   ตั้ง Webhook URL ของ OA = URL /exec ของระบบนี้ · เชิญบอทเข้ากลุ่ม แล้วพิมพ์ "ตั้งค่ากลุ่ม HR <รหัสตั้งค่า>" (รหัสดูได้ในหน้าตั้งค่า HR)
 //   Apps Script อ่าน header ลายเซ็นของ LINE ไม่ได้ → ปุ่มอนุมัติใส่ลายเซ็นของระบบเอง (HMAC) · ผูกกลุ่มต้องใช้รหัสตั้งค่า
 
-var HR_FORM_TYPES_ = ['sick', 'personal', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'];
+var HR_FORM_TYPES_ = ['sick', 'personal', 'unpaid', 'vacation', 'birthday', 'maternity', 'paternity', 'ordain', 'other'];
 var HR_FORM_URL_ = 'https://em-o-cha.github.io/Department/leave.html';
 var HR_APP_URL_ = 'https://em-o-cha.github.io/Department/';
 
@@ -174,6 +174,7 @@ function hrFormPhotos_(dept) {
   return { ok: true, photos: out };
 }
 function hrQuota_(st, e, k, year, today) {
+  if (k === 'unpaid') return null;   // ลากิจไม่รับค่าจ้าง: ไม่จำกัดสิทธิ์ (ผู้ใช้ขอ 7/12/69)
   var q = k === 'vacation' ? hrVacQuota_(st, e, year) : (st.quotaMap || {})[k];
   if (q == null || q === '') return null;
   q = Number(q) || 0;
@@ -243,7 +244,7 @@ function hrFormBalance_(dept, empId) {
 }
 // ไม่มีสิทธิ์ / เกินสิทธิ์ที่เหลือ → ไม่ให้ส่งใบลา (ผู้ใช้ขอ 5/12/69) · '' = ผ่าน
 // สิทธิ์ที่เหลือ = โควตาปีของวันเริ่มลา − อนุมัติแล้ว − รออนุมัติ · ไม่ได้ตั้งโควตา = ไม่จำกัด · ลาป่วยยังส่งได้เสมอ (ป่วยจริงลาได้ตามกฎหมาย จ่ายค่าจ้างตามสิทธิ์)
-var HR_QUOTA_FREE_ = { sick: 1 };
+var HR_QUOTA_FREE_ = { sick: 1, unpaid: 1 };   // ลากิจไม่รับค่าจ้าง = ไม่จำกัดสิทธิ์ (ผู้ใช้ขอ 7/12/69)
 function hrFormQuotaErr_(st, e, k, f, hours, all, today) {
   if (HR_QUOTA_FREE_[k]) return '';
   var yr = String(f).slice(0, 4), q = hrQuota_(st, e, k, yr, today);

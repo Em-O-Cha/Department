@@ -455,6 +455,8 @@ window.I18N_EN = {
 "เข้า": "In",
 "ลาป่วย": "Sick leave",
 "ลากิจ": "Personal leave",
+"ลากิจไม่รับค่าจ้าง": "Unpaid personal leave",
+"กิจไม่รับค่าจ้าง": "Unpaid personal",
 "ลาพักร้อน": "Vacation",
 "Dashboard ผู้บริหาร": "Executive Dashboard",
 "📍 ใช้ตำแหน่งที่ยืนอยู่ตอนนี้": "📍 Use my current location",

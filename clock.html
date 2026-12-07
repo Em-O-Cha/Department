@@ -213,7 +213,7 @@
   .tile.c1 { --tc: #3b82f6; } .tile.c2 { --tc: #10b981; } .tile.c3 { --tc: #a855f7; } .tile.c4 { --tc: #f97316; }
   .pht { border-top: 5px solid #22c55e; } .pht.out { border-top-color: #3b82f6; } .pht.none { border-top-color: #cbd5e1; }
   .lvc { --lc: #3b82f6; --ld: #1d4ed8; border-top: 5px solid var(--lc); box-shadow: 0 4px 14px rgba(15,23,42,.10); }
-  .lvc.lt-vacation { --lc: #10b981; --ld: #047857; } .lvc.lt-personal { --lc: #f97316; --ld: #c2410c; } .lvc.lt-birthday { --lc: #ec4899; --ld: #be185d; }
+  .lvc.lt-vacation { --lc: #10b981; --ld: #047857; } .lvc.lt-personal { --lc: #f97316; --ld: #c2410c; } .lvc.lt-unpaid { --lc: #fb923c; --ld: #9a3412; } .lvc.lt-birthday { --lc: #ec4899; --ld: #be185d; }
   .lvc.lt-maternity, .lvc.lt-paternity, .lvc.lt-ordain, .lvc.lt-other { --lc: #a855f7; --ld: #7c3aed; }
   .lvc .big { color: var(--ld); font-weight: 400; } .lvc .lh b { color: #1e293b; }
   .lvrec { border-top: 5px solid #6366f1; box-shadow: 0 4px 14px rgba(15,23,42,.10); }
@@ -627,7 +627,7 @@
   var ERRBOX = function (e, id) { return '<div class="msg err"><b>โหลดข้อมูลไม่ได้</b>' + esc(nice(e)) + '</div><button type="button" class="btn sec" id="' + id + '">↻ ลองใหม่</button>'; };
 
   // ---------- สิทธิ์การลา (ใช้ข้อมูลเดียวกับหน้าขอลา) ----------
-  var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
+  var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', unpaid: 'ลากิจไม่รับค่าจ้าง', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
   function leaveKey() { try { return new URL(S.d.leaveUrl).searchParams.get('k') || ''; } catch (e) { return ''; } }
   function stPill(s) { return s === 'อนุมัติ' ? '<span class="pill g">✓ อนุมัติแล้ว</span>' : s === 'ไม่อนุมัติ' ? '<span class="pill r">✕ ไม่อนุมัติ</span>' : '<span class="pill o">⏳ รออนุมัติ</span>'; }
   function dBox(iso, off) { var p = String(iso).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return '<span class="dbx' + (off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + MON[+p[1] - 1] + ' ' + String(+p[0] + 543).slice(2) + '</small></span>'; }
@@ -641,7 +641,7 @@
       // สิทธิ์การลาแสดงเป็นชั่วโมง (ผู้ใช้ขอ 4/12/69: คิดจาก 8 ชม. ไม่แสดงจำนวนวัน)
       var b = x.balance || {}, std = (b.sick && b.sick.std) || 10, cards = '', H8 = 8;
       var hh = function (v) { return fmtN(v || 0) + ' <small>ชม.</small>'; };
-      ['vacation', 'sick', 'personal', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].forEach(function (k) {
+      ['vacation', 'sick', 'personal', 'unpaid', 'birthday', 'maternity', 'paternity', 'ordain', 'other'].forEach(function (k) {
         var v = b[k]; if (!v) return;
         var main = ['vacation', 'sick', 'personal', 'birthday'].indexOf(k) >= 0;
         if (!main && !v.used && !v.pending) return;
