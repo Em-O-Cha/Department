@@ -57,5 +57,6 @@ function hrClockLog(token, empId, from, to) {
     rows.push({ at: at, empId: String(v[1] || ''), name: String(v[2] || ''), lineName: String(v[3] || ''), action: String(v[5] || ''), result: String(v[6] || ''), detail: String(v[7] || '') });
     if (rows.length >= 1000) break;
   }
+  rows.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
   return { ok: true, rows: rows, more: start > 2 };
 }
