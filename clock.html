@@ -290,6 +290,30 @@
   @keyframes ckIn { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   .done .pht { animation: cardUp .5s cubic-bezier(.3,1.35,.5,1) .5s both; }
   @keyframes cardUp { from { transform: translateY(18px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* ปฏิทินประวัติการลงเวลา (8/12/69) */
+  #hOut .hcal { padding: 12px 8px 10px; }
+  #hOut .calh, #hOut .calg { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  #hOut .calh span { text-align: center; font-size: 12.5px; font-weight: 700; color: #1e3a8a; padding-bottom: 4px; } #hOut .calh .we { color: #be123c; }
+  #hOut .cd { font: inherit; min-height: 64px; border: 0; border-radius: 10px; padding: 4px 1px 5px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; color: #1e293b; position: relative; transition: transform .12s; }
+  #hOut .cd:active { transform: scale(.94); }
+  #hOut .cd.wk { background: linear-gradient(160deg, #eff6ff, #dbeafe); } #hOut .cd.wk b { color: #1d4ed8; }
+  #hOut .cd.off { background: linear-gradient(160deg, #fff1f2, #ffe4e6); } #hOut .cd.off b { color: #be123c; }
+  #hOut .cd b { font-size: 15px; font-weight: 700; line-height: 1.2; } #hOut .cd b s { text-decoration: none; font-size: 10px; color: #b91c1c; margin-left: 1px; vertical-align: top; }
+  #hOut .cd i { font-style: normal; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; letter-spacing: -.2px; }
+  #hOut .cd i.mis { color: #dc2626; opacity: .8; }
+  #hOut .cd em { font-style: normal; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 5px; margin-top: 3px; }
+  #hOut .cd em.lv { background: #ede9fe; color: #6d28d9; } #hOut .cd em.ab { background: #fee2e2; color: #b91c1c; } #hOut .cd em.hz { color: #be123c; opacity: .75; }
+  #hOut .cd.fut { opacity: .5; } #hOut .cd.now { box-shadow: inset 0 0 0 2px #f59e0b; }
+  #hOut .cd.sel { box-shadow: 0 0 0 2px #1c40a3, 0 4px 10px rgba(28,64,163,.25); } #hOut .cd.now.sel { box-shadow: inset 0 0 0 2px #f59e0b, 0 0 0 2px #1c40a3; }
+  #hOut .cd.dim { opacity: .3; } #hOut .cd.hit { box-shadow: 0 0 0 2px #a855f7; }
+  #hOut .cd:focus-visible { outline: 2px solid #1c40a3; outline-offset: 1px; }
+  #hOut .leg { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 10px; font-size: 12.5px; color: #334155; }
+  #hOut .leg span { display: inline-flex; align-items: center; gap: 5px; } #hOut .leg u { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  #hOut .leg u.wk { background: #dbeafe; border: 1px solid #93c5fd; } #hOut .leg u.off { background: #ffe4e6; border: 1px solid #fda4af; }
+  #hOut .leg b { font-weight: 600; font-variant-numeric: tabular-nums; } #hOut .leg b.mis { color: #dc2626; }
+  #hOut .dbx.off { background: linear-gradient(160deg, #fff1f2, #ffe4e6); color: #be123c; } #hOut .dbx.off small { color: #9f1239; }
+  #hOut .dth { margin: 0 0 8px; font-size: 15px; color: #1e3a8a; }
+  @media (min-width: 560px) { #hOut .cd { min-height: 74px; } #hOut .cd i { font-size: 13.5px; } }
   #hOut .si.wig { display: inline-block; transform-origin: 50% 15%; animation: wig 1.1s ease-in-out .2s 2; }
   @keyframes wig { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(13deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
   @media (prefers-reduced-motion: reduce) {
@@ -740,30 +764,73 @@
     subShell('hist', 'ประวัติการลงเวลา', 'เวลาเข้า-ออกงานของฉัน', sel + '<div id="hOut">' + LOADING('กำลังโหลดประวัติ…') + '</div>');
     $('hYm').onchange = function () { vHist(this.value); };
     var ck = 'clk_h_' + ym, c = lsGet(ck);
+    // ปฏิทินรายเดือน (ผู้ใช้ขอ 8/12/69): ช่องละวัน แสดงเวลาเข้า-ออก · วันทำงาน = ฟ้า · วันหยุด = ชมพู · แตะวัน = ดูรายละเอียด · ส่วนหัว (สรุป 3 ช่อง) คงไว้
+    var rowHtml = function (r) {
+      var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay(), tag = [];
+      if (r.late > 0) tag.push('<span class="pill r">⏰ สาย ' + r.late + ' นาที</span>');
+      if (r.early > 0) tag.push('<span class="pill r">↩ ออกก่อน ' + r.early + ' นาที</span>');
+      if (r.leave) tag.push('<span class="pill o">🗓 ' + esc(r.leave) + '</span>');
+      if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
+      if (r.off && !r.in) tag.push('<span class="pill n">🌴 วันหยุด' + (r.holName ? ' · ' + esc(r.holName) : '') + '</span>');
+      if (r.noScan) tag.push('<span class="pill r">⚠ ' + (r.in ? 'ไม่ลงเวลาออก' : r.out ? 'ไม่ลงเวลาเข้า' : 'ไม่ลงเวลาเข้า-ออก') + '</span>');
+      if (r.fut && !tag.length) tag.push('<span class="pill n">ยังไม่ถึงวันนี้</span>');
+      var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
+      return '<div class="row"><span class="dbx' + (r.off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
+    };
     var draw = function (x) {
       if (S.view !== 'hist' || !$('hOut') || S.hYm !== ym) return;
-      var days = (x.days || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+      var today = S.d.today || ymd(new Date()), by = {}, hol = {}, holN = {};
+      (x.days || []).forEach(function (r) { by[r.date] = r; });
+      (x.hol || []).forEach(function (d) { hol[d] = 1; });
+      HOLI.forEach(function (h) { hol[h[0]] = 1; holN[h[0]] = h[1]; });
+      var wk = Array.isArray(x.wk) && x.wk.length === 7 ? x.wk : [false, true, true, true, true, true, false];
+      var y = +ym.slice(0, 4), mo = +ym.slice(5), nd = new Date(y, mo, 0).getDate(), all = [];
+      for (var i = 1; i <= nd; i++) {
+        var d = ym + '-' + ('0' + i).slice(-2), r0 = by[d] || { date: d, in: '', out: '', late: 0, early: 0 }, r = {};
+        for (var k in r0) r[k] = r0[k];
+        var wd = new Date(y, mo - 1, i).getDay();
+        r.off = !!r.holiday || !!hol[d] || !wk[wd]; r.holName = holN[d] || ''; r.fut = d > today; r.wd = wd;
+        all.push(r);
+      }
       var work = 0, late = 0, lateM = 0, miss = 0, f = S.hF || '';
-      days.forEach(function (r) { if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.noScan) miss++; });
-      var rows = days.filter(function (r) { return f === 'miss' ? r.noScan : f === 'late' ? r.late > 0 : true; }).map(function (r) {
-        var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay();
-        var tag = [];
-        if (r.late > 0) tag.push('<span class="pill r">⏰ สาย ' + r.late + ' นาที</span>');
-        if (r.early > 0) tag.push('<span class="pill r">↩ ออกก่อน ' + r.early + ' นาที</span>');
-        if (r.leave) tag.push('<span class="pill o">🗓 ' + esc(r.leave) + '</span>');
-        if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
-        if (r.holiday && !r.in) tag.push('<span class="pill n">🌴 วันหยุด</span>');
-        if (r.noScan) tag.push('<span class="pill r">⚠ ' + (r.in ? 'ไม่ลงเวลาออก' : r.out ? 'ไม่ลงเวลาเข้า' : 'ไม่ลงเวลาเข้า-ออก') + '</span>');
-        var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
-        return '<div class="row"><span class="dbx' + (r.holiday ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
-      }).join('');
+      all.forEach(function (r) { if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.noScan) miss++; });
+      var hit = function (r) { return f === 'miss' ? r.noScan : f === 'late' ? r.late > 0 : true; };
+      if (!S.hSel || S.hSel.slice(0, 7) !== ym) {
+        var last = all.filter(function (r) { return !r.fut && (r.in || r.out); }).pop();
+        S.hSel = today.slice(0, 7) === ym ? today : last ? last.date : ym + '-01';
+      }
+      var first = (new Date(y, mo - 1, 1).getDay() + 6) % 7, cells = '';
+      for (var j = 0; j < first; j++) cells += '<span class="cx"></span>';
+      all.forEach(function (r) {
+        var p = +r.date.slice(8), tm = '', cls = 'cd ' + (r.off ? 'off' : 'wk');
+        if (r.fut) cls += ' fut'; if (r.date === today) cls += ' now'; if (r.date === S.hSel && !f) cls += ' sel'; if (f && !hit(r)) cls += ' dim'; if (f && hit(r)) cls += ' hit';
+        if (r.absent) tm = '<em class="ab">ขาด</em>';
+        else if (r.leave && !r.in) tm = '<em class="lv">ลา</em>';
+        else if (r.in || r.out || r.noScan) tm = '<i class="' + (r.in ? (r.late > 0 ? 't-bad' : 't-ok') : 'mis') + '">' + (r.in ? esc(r.in) : '--:--') + '</i><i class="' + (r.out ? (r.early > 0 ? 't-bad' : 't-ok') : r.date === today ? 't-no' : 'mis') + '">' + (r.out ? esc(r.out) : '--:--') + '</i>';
+        else if (r.off && !r.fut) tm = '<em class="hz">หยุด</em>';
+        var lab = thDay(r.date) + (r.off ? ' วันหยุด' : ' วันทำงาน') + (r.in ? ' เข้า ' + r.in : '') + (r.out ? ' ออก ' + r.out : '') + (r.late > 0 ? ' สาย ' + r.late + ' นาที' : '') + (r.noScan ? ' ไม่ลงเวลา' : '') + (r.leave ? ' ' + r.leave : '') + (r.absent ? ' ขาดงาน' : '');
+        cells += '<button type="button" class="' + cls + '" data-d="' + r.date + '" aria-label="' + esc(lab) + '"' + (r.date === S.hSel && !f ? ' aria-pressed="true"' : '') + '><b>' + p + (r.noScan ? '<s aria-hidden="true">⚠</s>' : '') + '</b>' + tm + '</button>';
+      });
+      var cal = '<div class="card hcal"><div class="calh">' + ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map(function (w, i) { return '<span' + (i > 4 ? ' class="we"' : '') + '>' + w + '</span>'; }).join('') + '</div><div class="calg">' + cells + '</div>'
+        + '<div class="leg"><span><u class="wk"></u>วันทำงาน</span><span><u class="off"></u>วันหยุด</span><span><b class="t-bad">07:12</b> สาย / ออกก่อน</span><span><b class="mis">--:--</b> ไม่ลงเวลา</span></div></div>';
+      var det;
+      if (f) {
+        var rows = all.filter(function (r) { return hit(r); }).reverse().map(rowHtml).join('');
+        det = '<div class="card" id="hDet"><div class="hfil' + (f === 'late' ? ' late' : '') + '"><span>' + (f === 'late' ? '⏰ วันที่มาสาย (' + late + ' วัน)' : '⚠️ วันที่ไม่ลงเวลา (' + miss + ' วัน)') + '</span><button type="button" id="hAll">แสดงทุกวัน</button></div>'
+          + (rows || '<div class="empty">' + (f === 'miss' ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา 🎉' : 'เดือนนี้ไม่มีวันที่มาสาย 🎉') + '</div>') + '</div>';
+      } else {
+        var sr = all.filter(function (r) { return r.date === S.hSel; })[0];
+        det = '<div class="card" id="hDet"><h3 class="dth">' + esc(thDate(S.hSel)) + '</h3>' + (sr ? rowHtml(sr) : '') + '</div>';
+      }
       $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><button type="button" class="s2' + (f === 'late' ? ' on' : '') + '" id="hLate" aria-pressed="' + (f === 'late') + '"><em class="si' + (late ? ' wig' : '') + '" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span><small>' + (f === 'late' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button><button type="button" class="s3' + (f === 'miss' ? ' on' : '') + '" id="hMiss" aria-pressed="' + (f === 'miss') + '"><em class="si' + (miss ? ' wig' : '') + '" aria-hidden="true">⚠️</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span><small>' + (f === 'miss' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button></div></div>'
-        + '<div class="card">' + (f ? '<div class="hfil' + (f === 'late' ? ' late' : '') + '"><span>' + (f === 'late' ? '⏰ แสดงเฉพาะวันที่มาสาย (' + late + ' วัน)' : '⚠️ แสดงเฉพาะวันที่ไม่ลงเวลา (' + miss + ' วัน)') + '</span><button type="button" id="hAll">แสดงทุกวัน</button></div>' : '')
-        + (rows || '<div class="empty">' + (f === 'miss' ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา 🎉' : f === 'late' ? 'เดือนนี้ไม่มีวันที่มาสาย 🎉' : 'ยังไม่มีการลงเวลาในเดือนนี้') + '</div>') + '</div>';
-      var tog = function (v) { S.hF = v; draw(x); var c2 = $('hOut') && $('hOut').querySelector('.card + .card'); if (c2 && v) c2.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        + cal + det;
+      var tog = function (v) { S.hF = v; draw(x); var c2 = $('hDet'); if (c2 && v) c2.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       $('hMiss').onclick = function () { tog(f === 'miss' ? '' : 'miss'); };
       $('hLate').onclick = function () { tog(f === 'late' ? '' : 'late'); };
       if ($('hAll')) $('hAll').onclick = function () { tog(''); };
+      Array.prototype.forEach.call($('hOut').querySelectorAll('.cd'), function (b) {
+        b.onclick = function () { S.hSel = b.getAttribute('data-d'); S.hF = ''; draw(x); var c2 = $('hDet'); if (c2) { var rc = c2.getBoundingClientRect(); if (rc.bottom > innerHeight - 80) c2.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } };
+      });
     };
     if (c) draw(c);
     var apply = function (x) {

@@ -12,11 +12,12 @@ function hrClockMyTime(idToken, ym) {
     var mt = hrceMeta_(), at0 = Date.now();
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
-    var rb = b.rb(), fingers = {}, byDate = {}, worked = {}, first = purDate_(String(me.enrolledAt || '').slice(0, 10));
+    var rb = b.rb(), fingers = {}, byDate = {}, worked = {}, cfirst = '', first = purDate_(String(me.enrolledAt || '').slice(0, 10));
     (me.fingers || []).forEach(function (m) { fingers[m] = 1; });
     purRead_(rb, 'hr_time').forEach(function (r) {
       var d = String(r.date).slice(0, 10), mine = r.empId === me.empId || !!fingers[r.machineId];
       if (mine && d && (!first || d < first)) first = d;   // เริ่มนับ "ไม่ลงเวลา" ตั้งแต่วันแรกที่มีข้อมูลลงเวลาของคนนี้
+      if (d && r.dayStatus !== 'วันหยุด' && (!cfirst || d < cfirst) && (hrtTime_(r.timeIn) || hrtTime_(r.timeOut))) cfirst = d;   // วันแรกที่ระบบมีข้อมูลลงเวลา
       if (d.slice(0, 7) !== ym) return;
       if (r.dayStatus !== 'วันหยุด' && (hrtTime_(r.timeIn) || hrtTime_(r.timeOut))) worked[d] = 1;   // วันที่บริษัทมีคนลงเวลา = วันทำงาน
       if (!mine) return;
@@ -56,13 +57,19 @@ function hrClockMyTime(idToken, ym) {
       days.push({ date: d, in: '', out: '', late: 0, early: 0, noScan: true });
     }
     days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    // หน้าปฏิทิน (ผู้ใช้ขอ 8/12/69): วันทำงานของคนนี้ (จ.–อา. ตามเวลาเฉพาะคน / ของบริษัท) + วันหยุดบริษัทที่ผ่านมา (วันทำงานปกติแต่ไม่มีใครลงเวลาเลย)
+    var wk7 = [], hol = [];
+    for (var w = 0; w < 7; w++) wk7.push(sch ? !!(sch.days || [])[w] : hrs[w] > 0);
+    for (var d2 = ym + '-01', n2 = 0; d2.slice(0, 7) === ym && d2 < today && n2 < 31; d2 = hrAddDays_(d2, 1), n2++) {
+      if (cfirst && d2 > cfirst && hrs[new Date(d2 + 'T12:00:00Z').getUTCDay()] > 0 && !worked[d2]) hol.push(d2);   // ก่อนเริ่มใช้ระบบ = ไม่รู้ ไม่นับ
+    }
     // ส่งให้ Supabase (HrClockEdge.gs): ครั้งต่อไปเปิดประวัติจาก Supabase — วันหลังจากวันนี้ Edge Function เติมเองด้วยกติกาเดียวกัน (first / co / sch)
     try {
       var co = [], sw = null; for (var i = 0; i < 7; i++) co.push(hrs[i] > 0);
       if (sch) { sw = []; for (var j = 0; j < 7; j++) sw.push(!!(sch.days || [])[j]); }
-      hrcePush_({ hist: { emp_id: me.empId, ym: ym, ver: mt.ver, rv: mt.rv, lv: mt.lv, at: at0, day: today, data: { days: days, first: first || '', co: co, sch: sw } } });
+      hrcePush_({ hist: { emp_id: me.empId, ym: ym, ver: mt.ver, rv: mt.rv, lv: mt.lv, at: at0, day: today, data: { days: days, first: first || '', co: co, sch: sw, hol: hol } } });
     } catch (e) {}
-    return { ok: true, ym: ym, days: days };
+    return { ok: true, ym: ym, days: days, wk: wk7, hol: hol };
   } catch (e) { var msg = String(e.message || e); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดประวัติไม่ได้ — ลองใหม่อีกครั้ง' }; }
 }
 
