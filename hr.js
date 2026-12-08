@@ -558,8 +558,10 @@
       + box(icon('users', 18) + ' อายุงาน / อายุตัว', (h.tenureKnown ? bars(h.tenure, '#16a34a', ' คน').concat(['<small class="muted">เฉลี่ย ' + h.avgTenure + ' ปี (' + h.tenureKnown + ' คนที่มีวันเริ่มงาน)</small>']) : ['<div class="muted">ยังไม่มีวันเริ่มงาน — ใส่ได้ในทะเบียนพนักงาน</div>'])
         .concat(['<div class="xsep"></div>']).concat(h.agesKnown ? bars(h.ages, '#0891b2', ' คน') : ['<div class="muted">ยังไม่มีวันเกิด</div>']), '')
       + box(icon('book', 18) + ' การอบรมล่าสุด', Tn.list.map(function (t) { return '<div class="li"><span>' + esc(t.title) + '</span><b>' + t.n + ' คน</b><small>' + dd(t.date) + ' · ' + t.hours + ' ชม.</small></div>'; }), 'ยังไม่มีการอบรมในช่วงนี้')
-      + box(icon('users', 18) + ' เข้าใหม่ / ลาออก', h.hireList.map(function (x) { return '<div class="li"><span>' + esc(x.name) + (x.nickname ? ' (' + esc(x.nickname) + ')' : '') + jobTag(x) + '</span><b class="pos">เข้า ' + dd(x.date) + '</b><small>' + esc(x.position || '') + '</small></div>'; })
-        .concat(h.exitList.map(function (x) { return '<div class="li"><span>' + esc(x.name) + (x.nickname ? ' (' + esc(x.nickname) + ')' : '') + jobTag(x) + '</span><b class="neg">ออก ' + dd(x.date) + '</b><small>' + esc([x.position, x.reason].filter(String).join(' · ')) + '</small></div>'; })), 'ไม่มีคนเข้า-ออกในช่วงนี้')
+      // เข้าใหม่ + ลาออก รวมกัน เรียงตามวันที่ เก่า → ใหม่ (ผู้ใช้ขอ 8/12/69)
+      + box(icon('users', 18) + ' เข้าใหม่ / ลาออก', h.hireList.map(function (x) { return { d: String(x.date || '').slice(0, 10), o: 0, h: '<div class="li"><span>' + esc(x.name) + (x.nickname ? ' (' + esc(x.nickname) + ')' : '') + jobTag(x) + '</span><b class="pos">เข้า ' + dd(x.date) + '</b><small>' + esc(x.position || '') + '</small></div>' }; })
+        .concat(h.exitList.map(function (x) { return { d: String(x.date || '').slice(0, 10), o: 1, h: '<div class="li"><span>' + esc(x.name) + (x.nickname ? ' (' + esc(x.nickname) + ')' : '') + jobTag(x) + '</span><b class="neg">ออก ' + dd(x.date) + '</b><small>' + esc([x.position, x.reason].filter(String).join(' · ')) + '</small></div>' }; }))
+        .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.o - b.o; }).map(function (x) { return x.h; }), 'ไม่มีคนเข้า-ออกในช่วงนี้')
       + (r.birthdays.length ? box('🎂 วันเกิดเดือนนี้', r.birthdays.map(function (b) { return '<div class="li"><span>' + esc(b.name) + (b.nickname ? ' (' + esc(b.nickname) + ')' : '') + '</span><b>' + b.day + '</b></div>'; }), '') : '')
       + '</div>';
     return html;
