@@ -40,6 +40,11 @@
       '.hrn-card .b{padding:12px}.hrn-card .tm{font-size:28px;font-weight:700;color:#0284c7}.hrn-card .tm small{font-size:13px;color:#64748b;font-weight:400}',
       '.hrn-card .r{display:flex;gap:8px;align-items:center;margin-top:8px}.hrn-card .r em{width:28px;height:28px;border-radius:8px;background:#e0f7fa;display:flex;align-items:center;justify-content:center;font-style:normal}',
       '.hrn-card .r span{color:#64748b;font-size:11px;display:block}.hrn-card .r b{font-size:13px}',
+      // รูปในการ์ด (8/12/69): รูปตอนลงเวลาเต็มกว้าง · รูปทะเบียนวงกลมในรายชื่อ / มุมขวาของหัวการ์ดลา
+      '.hrn-card .ph{position:relative;background:#0f172a;height:200px;display:flex;align-items:center;justify-content:center}.hrn-card .ph img{height:100%;width:auto}',
+      '.hrn-card .ph span{position:absolute;left:8px;bottom:8px;background:rgba(15,23,42,.8);color:#fff;font-size:10.5px;border-radius:10px;padding:2px 8px}',
+      '.hrn-card .av{position:relative;width:44px;height:44px;flex:none}.hrn-card .av img{width:44px;height:44px;border-radius:50%;border:2px solid #7dd3fc;box-sizing:border-box;background:#e2e8f0}',
+      '.hrn-card .av i{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:#fff;border:1px solid #e2e8f0;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center}',
       '.hrn-code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:10px 12px;margin:6px 0}',
       '.hrn-code code{font-size:20px;font-weight:700;color:#15803d;letter-spacing:.5px}',
       '.hrn-oa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:12px;padding:10px 12px;font-size:14px}',
@@ -67,16 +72,19 @@
     var pct = q.limit ? q.used / q.limit : 1;
     return '<span class="' + (pct >= 1 ? 'bad' : pct >= 0.8 ? 'warn' : '') + '">ข้อความ LINE เดือนนี้ ใช้ไป ' + q.used.toLocaleString() + ' / ' + q.limit.toLocaleString() + (pct >= 1 ? ' · หมดแล้ว' : '') + '</span>';
   }
+  // รูปคนตัวอย่าง (ภาพวาดเงาคน ไม่ใช่รูปจริง)
+  var SIL = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150"><rect width="120" height="150" fill="#cbd5e1"/><circle cx="60" cy="58" r="28" fill="#94a3b8"/><path d="M14 150c4-34 24-50 46-50s42 16 46 50z" fill="#94a3b8"/></svg>');
+  function av(ic) { return '<div class="av"><img src="' + SIL + '" alt=""><i>' + ic + '</i></div>'; }
   function preview() {
     var now = new Date(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
     return '<div class="hrn-pv">'
-      + '<div class="hrn-card"><div class="h"><span class="pill">🟢 ลงเวลาเข้างาน</span><b>สมใจ ใจดี (ส้ม)</b><i>พนักงานบัญชี · ออฟฟิศ</i></div><div class="b"><div class="tm">' + hm + ' <small>น.</small></div>'
+      + '<div class="hrn-card"><div class="h"><span class="pill">🟢 ลงเวลาเข้างาน</span><b>สมใจ ใจดี (ส้ม)</b><i>พนักงานบัญชี · ออฟฟิศ</i></div><div class="ph"><img src="' + SIL + '" alt=""><span>📷 รูปตอนลงเวลา ' + hm + ' น.</span></div><div class="b"><div class="tm">' + hm + ' <small>น.</small></div>'
       + '<div class="r"><em>📅</em><div><span>วันที่</span><b>' + esc(th(new Date().toISOString().slice(0, 10))) + '</b></div></div><div class="r"><em>📍</em><div><span>ห่างจากจุดลงเวลา</span><b style="color:#0369a1">35 ม.</b></div></div></div></div>'
-      + '<div class="hrn-card"><div class="h"><span class="pill">🎂 วันเกิดพนักงาน</span><b>สุขสันต์วันเกิด 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r"><em>🎂</em><div><b>สมใจ ใจดี (ส้ม)</b><span>พนักงานบัญชี · ออฟฟิศ</span></div></div>'
+      + '<div class="hrn-card"><div class="h"><span class="pill">🎂 วันเกิดพนักงาน</span><b>สุขสันต์วันเกิด 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r">' + av('🎂') + '<div><b>สมใจ ใจดี (ส้ม)</b><span>พนักงานบัญชี · ออฟฟิศ</span></div></div>'
       + '<div style="margin-top:10px;background:#f0fdf4;color:#15803d;font-weight:700;text-align:center;border-radius:10px;padding:8px">🎉 อย่าลืมอวยพรวันเกิดกันนะคะ</div></div></div>'
-      + '<div class="hrn-card"><div class="h"><span class="pill">🏅 ครบรอบอายุงาน</span><b>ครบรอบการทำงาน 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r"><em>🏅</em><div style="flex:1"><b>มานะ ขยัน (มา)</b><span>ผลิต · เริ่มงาน 8 ธ.ค. 66</span></div><b style="background:#dcfce7;color:#15803d;border-radius:12px;padding:2px 8px;font-size:11px">ครบ 3 ปี</b></div>'
+      + '<div class="hrn-card"><div class="h"><span class="pill">🏅 ครบรอบอายุงาน</span><b>ครบรอบการทำงาน 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r">' + av('🏅') + '<div style="flex:1"><b>มานะ ขยัน (มา)</b><span>ผลิต · เริ่มงาน 8 ธ.ค. 66</span></div><b style="background:#dcfce7;color:#15803d;border-radius:12px;padding:2px 8px;font-size:11px">ครบ 3 ปี</b></div>'
       + '<div style="margin-top:10px;background:#f0fdf4;color:#15803d;font-weight:700;text-align:center;border-radius:10px;padding:8px">🎉 ร่วมแสดงความยินดีครบรอบการทำงาน</div></div></div>'
-      + '<div class="hrn-card"><div class="h"><span class="pill">✅ ครบโปรเบชั่น 3 เดือน</span><b>ครบทดลองงาน 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r"><em>✅</em><div><b>วิไล สวย (ไล)</b><span>QC · เริ่มงาน 8 ก.ย. 69</span></div></div>'
+      + '<div class="hrn-card"><div class="h"><span class="pill">✅ ครบโปรเบชั่น 3 เดือน</span><b>ครบทดลองงาน 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r">' + av('✅') + '<div><b>วิไล สวย (ไล)</b><span>QC · เริ่มงาน 8 ก.ย. 69</span></div></div>'
       + '<div style="margin-top:10px;background:#f0f9ff;color:#0369a1;font-weight:700;text-align:center;border-radius:10px;padding:8px">📋 อย่าลืมประเมินผลการทดลองงาน</div></div></div></div>';
   }
   function draw() {
@@ -96,7 +104,7 @@
       + '<div class="hrn-row"><label for="hrnHour"><b>☀️ ส่งการ์ดตอนเช้า (วันเกิด · ครบรอบอายุงาน · ครบโปรเบชั่น) เวลา</b></label><select id="hrnHour">' + hrs + '</select>'
       + '<span class="muted" style="font-size:13px">ส่งวันละครั้ง หลังเวลานี้' + (d.bdayLast ? ' · ส่งล่าสุด ' + esc(th(d.bdayLast)) : '') + '</span></div>'
       + '<div class="hrn-note">💡 ติ๊ก / เปลี่ยนเวลา = บันทึกทันที · พนักงานลงเวลา 1 ครั้ง = 1 ข้อความต่อผู้รับ 1 คน (ผู้รับ 3 คน = 3 ข้อความ) นับรวมในโควตาข้อความของ LINE OA ที่ใช้ส่ง — ถ้าโควตาใกล้หมด ให้ปิดการรับ "ลงเวลา" บางคน</div>'
-      + '<div><b style="font-size:14px">ตัวอย่างการ์ดที่ผู้รับจะเห็น</b>' + preview() + '</div>';
+      + '<div><b style="font-size:14px">ตัวอย่างการ์ดที่ผู้รับจะเห็น</b><div class="muted" style="font-size:13px;margin:2px 0 8px">📷 การ์ดลงเวลาแสดงรูปที่ถ่ายตอนลงเวลา · การ์ดอื่นแสดงรูปพนักงานจากทะเบียน (ไม่มีรูป = แสดงไอคอนแทน)</div>' + preview() + '</div>';
     bind();
   }
   function oaRow(d) {

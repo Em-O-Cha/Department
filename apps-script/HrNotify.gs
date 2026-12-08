@@ -164,12 +164,15 @@ function hrNotifyTest(token, id) {
   var to = all ? users.map(function (x) { return x.uid; }) : [u.uid];
   var info = { botName: bot.name || '', quota: hrnQuota_(tok), hook: props_().getProperty('HRN_LINE_TOKEN') ? hrnHook_(tok) : null };
   if (!to.length) return { ok: true, sent: 0, bot: info };
-  var today = purToday_(), list = hrnBirthdays_(dept, today);
-  var msgs = [hrnClockFlex_({ fullName: 'ตัวอย่าง พนักงาน', nickname: 'ทดสอบ', position: 'พนักงาน', group: 'ออฟฟิศ' }, { kind: 'in', time: Utilities.formatDate(new Date(), PUR_TZ_, 'HH:mm'), date: today, lateMin: 0, work: true }, 35, true)];
-  msgs.push(hrnBdayFlex_(list.length ? list : [{ name: 'ตัวอย่าง พนักงาน', nick: 'ทดสอบ', pos: 'พนักงาน · ออฟฟิศ', age: 30 }], today, !list.length));
+  var today = purToday_(), list = hrnAddImgs_(hrnBirthdays_(dept, today));
+  // การ์ดตัวอย่างใช้รูปจริงของพนักงาน 1 คนที่มีรูปในทะเบียน (ให้เห็นว่ารูปขึ้น) · ไม่มีใครมีรูป = การ์ดไม่มีรูป
+  var sp = hrnSamplePerson_(), sx = sp || { fullName: 'ตัวอย่าง พนักงาน', nickname: 'ทดสอบ', position: 'พนักงาน', group: 'ออฟฟิศ', img: '' };
+  var sRow = { name: sx.fullName, nick: sx.nickname, pos: [sx.position, sx.group].filter(Boolean).join(' · ') || 'พนักงาน', img: sx.img };
+  var msgs = [hrnClockFlex_(sx, { kind: 'in', time: Utilities.formatDate(new Date(), PUR_TZ_, 'HH:mm'), date: today, lateMin: 0, work: true }, 35, true, { url: sx.img, src: sx.img ? 'reg' : '' })];
+  msgs.push(hrnBdayFlex_(list.length ? list : [Object.assign({ age: 30 }, sRow)], today, !list.length));
   [12, 3].forEach(function (m) {
-    var l = hrnMilestones_(dept, today, m), st = hrnAddMon_(today, -m);
-    msgs.push(hrnMsFlex_(l.length ? l : [{ name: 'ตัวอย่าง พนักงาน', nick: 'ทดสอบ', pos: 'พนักงาน · ออฟฟิศ', start: st, type: 'รายวัน', years: m === 12 ? 1 : 0 }], today, m, !l.length));
+    var l = hrnAddImgs_(hrnMilestones_(dept, today, m)), st = hrnAddMon_(today, -m);
+    msgs.push(hrnMsFlex_(l.length ? l : [Object.assign({ start: st, type: 'รายวัน', years: m === 12 ? 1 : 0 }, sRow)], today, m, !l.length));
   });
   var r = hrnPushTo_(to, msgs);
   return r.ok ? { ok: true, sent: to.length, bot: info } : { ok: false, error: r.error, bot: info };
@@ -247,14 +250,90 @@ function hrnSend_(kind, messages) {
   } catch (e) { return { ok: false, error: String(e) }; }
 }
 // เรียกหลังลงเวลาสำเร็จ (HrClock.gs hrClockPunch)
-function hrnClock_(emp, res, meters) {
+// pid = รหัสรูปตอนลงเวลา (sb:… ใน Supabase) → แสดงในการ์ด · ไม่มีรูป / รูปอยู่ใน Drive = ใช้รูปจากทะเบียนพนักงานแทน (ผู้ใช้ขอ 8/12/69)
+function hrnClock_(emp, res, meters, pid) {
   if (!emp || !res || !res.ok) return;
-  hrnSend_(res.kind === 'in' ? 'clockIn' : 'clockOut', [hrnClockFlex_(emp, res, meters)]);
+  var kind = res.kind === 'in' ? 'clockIn' : 'clockOut';
+  if (!hrnWants_(kind)) return;
+  var ph = { url: '', src: '' };
+  try {
+    if (hrcIsSb_(pid)) ph.url = hrcSbSign_([pid], HRN_IMG_SEC_)[pid] || '';
+    if (ph.url) ph.src = 'punch';
+    else { ph.url = hrnEmpPhotos_([emp.id])[emp.id] || ''; if (ph.url) ph.src = 'reg'; }
+  } catch (e) {}
+  hrnSend_(kind, [hrnClockFlex_(emp, res, meters, false, ph)]);
 }
 // คำขอลาใหม่จากแบบฟอร์ม (HrPublic.gs hrFormSubmit)
 function hrnLeave_(rec, emp) {
-  if (!rec || !emp) return;
-  hrnSend_('leave', [hrnLeaveFlex_(rec, emp)]);
+  if (!rec || !emp || !hrnWants_('leave')) return;
+  var img = ''; try { img = hrnEmpPhotos_([emp.id])[emp.id] || ''; } catch (e) {}
+  hrnSend_('leave', [hrnLeaveFlex_(rec, emp, img)]);
+}
+function hrnWants_(kind) { try { return hrnCfg_().users.some(function (u) { return u.kinds[kind]; }); } catch (e) { return false; } }
+// ---------- รูปในการ์ด (ผู้ใช้ขอ 8/12/69: ลงเวลา = รูปตอนลงเวลา · อื่น ๆ = รูปพนักงานในทะเบียน) ----------
+// LINE แสดงรูปจากลิงก์ https เท่านั้น: รูปลงเวลา (sb:…) ขอลิงก์ชั่วคราว · รูปทะเบียน (รูปย่อในชีต) อัปโหลดขึ้น bucket ส่วนตัวเดียวกัน
+// เป็น emp/<รหัส>_<hash>.jpg ครั้งเดียว (รูปเปลี่ยน = ไฟล์ใหม่) แล้วขอลิงก์ชั่วคราว 30 วัน · ไม่ได้เชื่อม Supabase / ไม่มีรูป = การ์ดแบบเดิม
+var HRN_IMG_SEC_ = 30 * 86400;
+function hrnThumbs_(ids) {
+  var C = CacheService.getScriptCache(), ver = hrcVer_('HRC_VER'), out = {}, miss = [];
+  ids.forEach(function (id) { var h = C.get('HRCPH_' + id + '_' + ver); if (h == null) miss.push(id); else if (h !== '-') out[id] = h; });
+  if (miss.length) {
+    var all = hrPeople_(hrcBook_().ss);   // รูปย่ออยู่ในชีตเท่านั้น (ฐานข้อมูลสำเนาไม่มีรูป)
+    miss.forEach(function (id) {
+      var e = all.filter(function (x) { return x.id === id; })[0], t = e && /^data:image\//.test(String(e.photoThumb)) ? String(e.photoThumb) : '';
+      if (t) out[id] = t;
+      try { C.put('HRCPH_' + id + '_' + ver, t || '-', 21600); } catch (x) {}
+    });
+  }
+  return out;
+}
+function hrnEmpPhotos_(ids) {
+  var out = {}, cfg = hrcSbCfg_();
+  ids = (ids || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  if (!cfg || !ids.length) return out;
+  try {
+    var th = hrnThumbs_(ids), C = CacheService.getScriptCache(), paths = {}, up = [];
+    Object.keys(th).forEach(function (id) {
+      var m = String(th[id]).match(/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/); if (!m) return;
+      var hash = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, m[1]).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 12);
+      var p = 'emp/' + String(id).replace(/[^A-Za-z0-9_\-]/g, '') + '_' + hash + '.jpg';
+      paths[id] = p;
+      if (!C.get('HRNUP_' + p)) up.push({ id: id, p: p, b: m[1] });
+    });
+    if (up.length) {
+      var h = deptDbHeaders_(cfg.key); h['x-upsert'] = 'true';
+      var req = up.map(function (x) { return { url: hrcSbUrl_(cfg, x.p), method: 'post', contentType: 'image/jpeg', payload: Utilities.base64Decode(x.b), headers: h, muteHttpExceptions: true }; });
+      var rs = UrlFetchApp.fetchAll(req);
+      if (rs.some(function (r) { return r.getResponseCode() >= 300 && /bucket/i.test(r.getContentText()); })) { hrcSbBucket_(cfg); rs = UrlFetchApp.fetchAll(req); }
+      rs.forEach(function (r, i) { if (r.getResponseCode() < 300) { try { C.put('HRNUP_' + up[i].p, '1', 21600); } catch (x) {} } else delete paths[up[i].id]; });
+    }
+    var ks = Object.keys(paths), sg = hrcSbSign_(ks.map(function (id) { return 'sb:' + paths[id]; }), HRN_IMG_SEC_);
+    ks.forEach(function (id) { var u = sg['sb:' + paths[id]]; if (u) out[id] = u; });
+  } catch (e) { Logger.log('hrnEmpPhotos_ ' + e); }
+  return out;
+}
+function hrnAddImgs_(list) {
+  if (!list.length) return list;
+  var ph = hrnEmpPhotos_(list.map(function (p) { return p.id; }));
+  list.forEach(function (p) { p.img = ph[p.id] || ''; });
+  return list;
+}
+// คนตัวอย่างสำหรับปุ่มทดสอบ: พนักงานที่ทำงานอยู่และมีรูปในทะเบียน (ให้เห็นการ์ดพร้อมรูปจริง)
+function hrnSamplePerson_() {
+  try {
+    var e = hrPeople_(hrcBook_().ss).filter(function (x) { return hrActive_(x) && /^data:image\/jpeg;/.test(String(x.photoThumb)); })[0];
+    if (!e) return null;
+    var url = hrnEmpPhotos_([e.id])[e.id];
+    return url ? { id: e.id, fullName: e.fullName || '', nickname: e.nickname || '', position: e.position || '', group: e.group || '', img: url } : null;
+  } catch (x) { return null; }
+}
+// รูปวงกลมในรายชื่อ + ป้ายไอคอนมุมขวาล่าง · ไม่มีรูป = วงกลมไอคอนแบบเดิม
+function hrnAvatar_(img, ic) {
+  if (!img) return { type: 'box', layout: 'vertical', width: '44px', height: '44px', flex: 0, cornerRadius: '22px', background: HRN_GRAD_, justifyContent: 'center', alignItems: 'center', contents: [hrnT_(ic, { size: 'lg', align: 'center' })] };
+  return { type: 'box', layout: 'vertical', width: '52px', height: '52px', flex: 0, contents: [
+    { type: 'box', layout: 'vertical', width: '52px', height: '52px', cornerRadius: '26px', borderWidth: '2px', borderColor: '#7DD3FC', contents: [{ type: 'image', url: img, size: 'full', aspectMode: 'cover', aspectRatio: '1:1' }] },
+    { type: 'box', layout: 'vertical', position: 'absolute', offsetBottom: '0px', offsetEnd: '0px', width: '22px', height: '22px', cornerRadius: '11px', backgroundColor: '#FFFFFF', borderWidth: '1px', borderColor: '#E2E8F0', justifyContent: 'center', alignItems: 'center',
+      contents: [hrnT_(ic, { size: 'xxs', align: 'center' })] }] };
 }
 // วันเกิด: เรียกจาก doPost ทุกครั้ง (ถูกมาก: อ่าน cache อย่างเดียว) → ส่งวันละครั้งหลังเวลาที่ตั้ง
 function hrnTick_() {
@@ -274,9 +353,10 @@ function hrnTick_() {
     } finally { lock.releaseLock(); }
     cache.put(ck, '1', 21600);
     var dept = findDept_('HR'), list = hrnBirthdays_(dept, today);
-    if (list.length) hrnSend_('birthday', [hrnBdayFlex_(list, today)]);
     // อายุงานครบ 1 ปี / ครบโปรเบชั่น 3 เดือน วันนี้ (ผู้ใช้ขอ 8/12/69)
     var y1 = hrnMilestones_(dept, today, 12), pb = hrnMilestones_(dept, today, 3);
+    hrnAddImgs_(list.concat(y1, pb));   // รูปพนักงานจากทะเบียน (ขอทีเดียวทุกคน)
+    if (list.length) hrnSend_('birthday', [hrnBdayFlex_(list, today)]);
     if (y1.length) hrnSend_('year1', [hrnMsFlex_(y1, today, 12)]);
     if (pb.length) hrnSend_('prob', [hrnMsFlex_(pb, today, 3)]);
   } catch (e) { Logger.log('hrnTick_ ' + e); }
@@ -293,7 +373,7 @@ function hrnMilestones_(dept, today, months) {
   // months 12 = ครบรอบทุกปี (1, 2, 3… ปี — ผู้ใช้ขอ 8/12/69 "อายุงานเกินปี") · 3 = ครบโปรเบชั่นครั้งเดียว
   var yrs = function (st) { var k = +today.slice(0, 4) - +st.slice(0, 4); return months === 12 && k >= 1 && hrnAddMon_(st, 12 * k) === today ? k : 0; };
   return purRead_(ss, 'hr_emps').filter(function (e) { var st = String(e.startDate || '').slice(0, 10); return hrActive_(e) && /^\d{4}-\d{2}-\d{2}$/.test(st) && (months === 12 ? yrs(st) > 0 : hrnAddMon_(st, months) === today); })
-    .map(function (e) { var st = String(e.startDate).slice(0, 10); return { name: e.fullName || '', nick: e.nickname || '', pos: [e.position, e.group].filter(Boolean).join(' · '), start: st, type: e.empType || '', years: months === 12 ? yrs(st) : 0 }; })
+    .map(function (e) { var st = String(e.startDate).slice(0, 10); return { id: e.id, name: e.fullName || '', nick: e.nickname || '', pos: [e.position, e.group].filter(Boolean).join(' · '), start: st, type: e.empType || '', years: months === 12 ? yrs(st) : 0 }; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 function hrnMsFlex_(list, today, months, sample) {
@@ -301,7 +381,7 @@ function hrnMsFlex_(list, today, months, sample) {
   list.slice(0, 15).forEach(function (p, i) {
     if (i) rows.push({ type: 'separator', margin: 'md', color: '#E2E8F0' });
     rows.push({ type: 'box', layout: 'horizontal', spacing: 'md', margin: i ? 'md' : 'none', alignItems: 'center', contents: [
-      { type: 'box', layout: 'vertical', width: '40px', height: '40px', flex: 0, cornerRadius: '20px', background: HRN_GRAD_, justifyContent: 'center', alignItems: 'center', contents: [hrnT_(one ? '🏅' : '✅', { size: 'lg', align: 'center' })] },
+      hrnAvatar_(p.img, one ? '🏅' : '✅'),
       { type: 'box', layout: 'vertical', flex: 1, contents: [
         hrnT_(p.name + (p.nick ? ' (' + p.nick + ')' : ''), { size: 'md', weight: 'bold', color: '#0F172A' }),
         hrnT_((p.pos || 'พนักงาน') + (p.type ? ' · ' + p.type : ''), { size: 'xs', color: '#64748B' }),
@@ -321,17 +401,20 @@ function hrnMsFlex_(list, today, months, sample) {
 function hrnBirthdays_(dept, today) {
   var ss = hrReadBook_(dept), md = today.slice(5);
   return purRead_(ss, 'hr_emps').filter(function (e) { return hrActive_(e) && e.birthDate && String(e.birthDate).slice(5, 10) === md; })
-    .map(function (e) { var y = +String(e.birthDate).slice(0, 4); return { name: e.fullName || '', nick: e.nickname || '', pos: [e.position, e.group].filter(Boolean).join(' · '), age: y > 1900 ? +today.slice(0, 4) - y : null }; })
+    .map(function (e) { var y = +String(e.birthDate).slice(0, 4); return { id: e.id, name: e.fullName || '', nick: e.nickname || '', pos: [e.position, e.group].filter(Boolean).join(' · '), age: y > 1900 ? +today.slice(0, 4) - y : null }; })
     .sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
 // ---------- การ์ด (Flex) สีฟ้า → เขียว ไล่เฉด ----------
 function hrnT_(t, o) { var x = { type: 'text', text: String(t == null || t === '' ? '-' : t), wrap: true }; Object.keys(o || {}).forEach(function (k) { x[k] = o[k]; }); return x; }
-function hrnHead_(pill, title, sub) {
+function hrnHead_(pill, title, sub, img) {
   var c = [{ type: 'box', layout: 'horizontal', contents: [{ type: 'box', layout: 'vertical', flex: 0, backgroundColor: '#FFFFFF', cornerRadius: '20px', paddingStart: '12px', paddingEnd: '12px', paddingTop: '4px', paddingBottom: '4px',
     contents: [hrnT_(pill, { size: 'xs', weight: 'bold', color: '#0369A1', wrap: false })] }] },
     hrnT_(title, { size: 'xl', weight: 'bold', color: '#FFFFFF', margin: 'md' })];
   if (sub) c.push(hrnT_(sub, { size: 'sm', color: '#ECFEFF', margin: 'xs' }));
+  if (img) return { type: 'box', layout: 'horizontal', spacing: 'md', paddingAll: '18px', background: HRN_GRAD_, alignItems: 'center', contents: [
+    { type: 'box', layout: 'vertical', flex: 1, contents: c },
+    { type: 'box', layout: 'vertical', width: '64px', height: '80px', flex: 0, cornerRadius: '12px', borderWidth: '2px', borderColor: '#FFFFFF', contents: [{ type: 'image', url: img, size: 'full', aspectMode: 'cover', aspectRatio: '4:5' }] }] };
   return { type: 'box', layout: 'vertical', paddingAll: '18px', background: HRN_GRAD_, contents: c };
 }
 function hrnRow_(ic, label, val, color) {
@@ -339,7 +422,7 @@ function hrnRow_(ic, label, val, color) {
     { type: 'box', layout: 'vertical', width: '34px', height: '34px', flex: 0, cornerRadius: '10px', backgroundColor: '#E0F7FA', justifyContent: 'center', alignItems: 'center', contents: [hrnT_(ic, { size: 'md', align: 'center' })] },
     { type: 'box', layout: 'vertical', flex: 1, contents: [hrnT_(label, { size: 'xs', color: '#64748B' }), hrnT_(val, { size: 'md', weight: 'bold', color: color || '#0F172A' })] }] };
 }
-function hrnClockFlex_(emp, res, meters, sample) {
+function hrnClockFlex_(emp, res, meters, sample, ph) {
   var isIn = res.kind === 'in', name = (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : '');
   var tag = '';
   if (isIn && res.lateMin) tag = 'สาย ' + res.lateMin + ' นาที';
@@ -354,16 +437,23 @@ function hrnClockFlex_(emp, res, meters, sample) {
       hrnRow_('📅', 'วันที่', hrThDate_(res.date) + (res.work === false ? ' · วันหยุด' : '')),
       hrnRow_('📍', 'ห่างจากจุดลงเวลา', meters == null ? '-' : Number(meters).toLocaleString('en-US') + ' ม.', '#0369A1')] }];
   if (sample) body.push(hrnT_('* ข้อความตัวอย่าง (ทดสอบการแจ้งเตือน)', { size: 'xxs', color: '#94A3B8', margin: 'lg' }));
-  return { type: 'flex', altText: (isIn ? '🟢 เข้างาน' : '🔵 ออกงาน') + ' · ' + (emp.nickname || emp.fullName) + ' ' + res.time + ' น.' + (meters == null ? '' : ' · ห่าง ' + meters + ' ม.'),
-    contents: { type: 'bubble', size: 'kilo', header: hrnHead_(isIn ? '🟢 ลงเวลาเข้างาน' : '🔵 ลงเวลาออกงาน', name, [emp.position, emp.group].filter(Boolean).join(' · ')),
-      body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body }, styles: { header: { separator: false } } } };
+  // รูปตอนลงเวลาเต็มกว้าง (ไม่ตัดรูป) + ป้ายบอกว่าเป็นรูปอะไร · แตะ = เปิดรูปใหญ่
+  var hero;
+  if (ph && ph.url) hero = { type: 'box', layout: 'vertical', paddingAll: '0px', action: { type: 'uri', label: 'ดูรูป', uri: ph.url }, contents: [
+    { type: 'image', url: ph.url, size: 'full', aspectRatio: '1:1', aspectMode: 'fit', backgroundColor: '#0F172A' },
+    { type: 'box', layout: 'vertical', position: 'absolute', offsetBottom: '10px', offsetStart: '10px', backgroundColor: '#0F172ACC', cornerRadius: '12px', paddingStart: '10px', paddingEnd: '10px', paddingTop: '4px', paddingBottom: '4px',
+      contents: [hrnT_(ph.src === 'punch' ? '📷 รูปตอนลงเวลา ' + res.time + ' น.' : '🪪 รูปจากทะเบียน (ไม่มีรูปตอนลงเวลา)', { size: 'xxs', color: '#FFFFFF', wrap: false })] }] };
+  var bub = { type: 'bubble', size: 'kilo', header: hrnHead_(isIn ? '🟢 ลงเวลาเข้างาน' : '🔵 ลงเวลาออกงาน', name, [emp.position, emp.group].filter(Boolean).join(' · ')),
+    body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body }, styles: { header: { separator: false } } };
+  if (hero) bub.hero = hero;
+  return { type: 'flex', altText: (isIn ? '🟢 เข้างาน' : '🔵 ออกงาน') + ' · ' + (emp.nickname || emp.fullName) + ' ' + res.time + ' น.' + (meters == null ? '' : ' · ห่าง ' + meters + ' ม.'), contents: bub };
 }
 function hrnBdayFlex_(list, today, sample) {
   var rows = [];
   list.slice(0, 15).forEach(function (p, i) {
     if (i) rows.push({ type: 'separator', margin: 'md', color: '#E2E8F0' });
     rows.push({ type: 'box', layout: 'horizontal', spacing: 'md', margin: i ? 'md' : 'none', alignItems: 'center', contents: [
-      { type: 'box', layout: 'vertical', width: '40px', height: '40px', flex: 0, cornerRadius: '20px', background: HRN_GRAD_, justifyContent: 'center', alignItems: 'center', contents: [hrnT_('🎂', { size: 'lg', align: 'center' })] },
+      hrnAvatar_(p.img, '🎂'),
       { type: 'box', layout: 'vertical', flex: 1, contents: [
         hrnT_(p.name + (p.nick ? ' (' + p.nick + ')' : ''), { size: 'md', weight: 'bold', color: '#0F172A' }),
         hrnT_(p.pos || 'พนักงาน', { size: 'xs', color: '#64748B' })] },
@@ -377,11 +467,11 @@ function hrnBdayFlex_(list, today, sample) {
     contents: { type: 'bubble', size: 'mega', header: hrnHead_('🎂 วันเกิดพนักงาน', 'สุขสันต์วันเกิด ' + list.length + ' คน', 'วันนี้ ' + hrThDate_(today)),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body } } };
 }
-function hrnLeaveFlex_(rec, emp) {
+function hrnLeaveFlex_(rec, emp, img) {
   var dates = hrThDate_(rec.dateFrom) + (rec.dateTo && rec.dateTo !== rec.dateFrom ? ' – ' + hrThDate_(rec.dateTo) : '');
   var amt = Number(rec.minutes) ? hrHoursTxt_(Number(rec.minutes)) : (rec.days + ' วัน');
   return { type: 'flex', altText: '📝 คำขอลาใหม่ · ' + (emp.nickname || emp.fullName) + ' · ' + (HR_LEAVE_TYPES_[rec.type] || '') + ' ' + dates,
-    contents: { type: 'bubble', size: 'kilo', header: hrnHead_('📝 คำขอลาใหม่', (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : ''), [emp.position, emp.group].filter(Boolean).join(' · ')),
+    contents: { type: 'bubble', size: 'kilo', header: hrnHead_('📝 คำขอลาใหม่', (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : ''), [emp.position, emp.group].filter(Boolean).join(' · '), img),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
         hrnRow_('🗂', 'ประเภทการลา', HR_LEAVE_TYPES_[rec.type] || rec.type, '#0369A1'),
         hrnRow_('📅', 'วันที่ลา', dates + ' · ' + amt),
