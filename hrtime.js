@@ -210,9 +210,14 @@
     if (!r || (r.dayStatus === 'วันหยุด' && r.kind !== 'ok') || isAbsent(r) || isLeave(r) || undecided(r)) return x;
     x.i = !r.timeIn; x.o = !r.timeOut;
     var today = T.init && T.init.today ? String(T.init.today).slice(0, 10) : '';
-    x.wait = x.o && !x.i && r.date === today;
+    x.wait = x.o && !x.i && r.date === today && nowHM() < shiftEnd(r);   // วันนี้ยังไม่ถึงเวลาเลิกงาน = ยังไม่ผิด · เลยเวลาเลิกงานแล้ว = แดง (ผู้ใช้ขอ 8/12/69)
     x.bad = x.i || (x.o && !x.wait);
     return x;
+  }
+  function nowHM() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function shiftEnd(r) {   // เวลาเลิกงานของแถว เช่น shift "07:00-18:00" → 18:00 · ไม่มีกะ = 18:00
+    var m = String(r.shift || '').match(/(\d{1,2})[:.](\d{2})\s*$/);
+    return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '18:00';
   }
   function tcell(r, k) {
     var v = k === 'i' ? r.timeIn : r.timeOut, n = noT(r);
