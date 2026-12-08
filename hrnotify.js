@@ -223,7 +223,7 @@
       onOpen: function () { code(n0); },
       onCancel: stop, submit: function () { stop(); closeModal(); load(); return Promise.resolve(); } });
   }
-  function stop() { clearInterval(N.t); clearInterval(N.p); }
+  function stop() { clearInterval(N.t); clearInterval(N.p); N.hint = 0; }
   function code(n0) {
     stop();
     call('hrNotifyCode', state.token).then(function (r) {
@@ -244,11 +244,30 @@
       tick(); N.t = setInterval(tick, 1000);
       document.getElementById('hrnCopy').addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(cmd) : Promise.reject()).then(function () { toast('คัดลอกแล้ว'); }, function () { toast(cmd); }); });
       document.getElementById('hrnNew').addEventListener('click', function () { this.disabled = true; code(n0); });
+      // บอกสถานะสด: ระบบได้รับข้อความจาก LINE หรือยัง (ดูจากบันทึก HRN_LOG ฝั่งเซิร์ฟเวอร์)
+      var seen = {}, t0 = Date.now(), key = function (g) { return g.at + '|' + g.ev + '|' + (g.note || ''); };
+      (N.d.log || []).forEach(function (g) { seen[key(g)] = 1; });
+      var say = function (html, warn) { var el = document.getElementById('hrnNow'); if (el) { el.className = ''; el.innerHTML = '<div class="hrn-tr ' + (warn ? 'bad' : 'ok') + '">' + html + '</div>'; } };
       N.p = setInterval(function () {
         if (!document.getElementById('hrnAb')) { stop(); return; }
         call.quiet = true; var pr = call('hrNotifyInfo', state.token); call.quiet = false;
         pr.then(function (x) {
-          if (!x.ok || x.users.length <= n0) return;
+          if (!x.ok) return;
+          if (x.users.length <= n0) {
+            var fresh = (x.log || []).filter(function (g) { return !seen[key(g)]; });
+            fresh.forEach(function (g) { seen[key(g)] = 1; });
+            var g = fresh.filter(function (g) { return g.ev === 'webhook' || g.ev === 'line' || g.ev === 'reply'; })[0];
+            if (g) {
+              if (g.ev === 'webhook' && g.toNotifyBot === false) say('⚠️ ระบบได้รับคำสั่งจาก<b>บอทตัวอื่น</b> — ต้องพิมพ์ในแชทกับ <b>' + esc(bot) + '</b>', true);
+              else if (g.ev === 'reply' && !g.ok) say('⚠️ ได้รับข้อความแล้ว แต่บอทตอบกลับไม่ได้: ' + esc(g.note || ''), true);
+              else if (g.ev === 'line' && !g.handled) say('⚠️ ได้รับข้อความแล้ว แต่ใช้ไม่ได้: ' + esc(g.note || 'รูปแบบคำสั่งไม่ตรง') + ' — คัดลอกคำสั่งจากกล่องสีเขียวไปวาง', true);
+              else say('📩 บอทได้รับข้อความแล้ว — ดูคำตอบของบอทในแชท (ถ้าบอทบอกว่ารหัสไม่ถูกต้อง กด "ขอรหัสใหม่")', false);
+            } else if (Date.now() - t0 > 40000 && !N.hint) {
+              N.hint = 1;
+              say('⏳ ยังไม่ได้รับข้อความจาก LINE เลย — ตรวจว่า ① พิมพ์ใน<b>แชทส่วนตัว</b>กับบอท <b>' + esc(bot) + '</b> (ดูชื่อบนสุดของห้องแชท) ไม่ใช่ OA อื่นหรือในกลุ่ม ② กดเพิ่มเพื่อนบอทแล้ว และไม่ได้บล็อก', true);
+            }
+            return;
+          }
           stop(); N.d = x; draw();
           var u = x.users[x.users.length - 1], el = document.getElementById('hrnNow');
           if (el) { el.className = ''; el.innerHTML = '<div class="hrn-code">✅ เพิ่ม <b>' + esc(u.name) + '</b> เป็นผู้รับแจ้งเตือนแล้ว</div>'; }

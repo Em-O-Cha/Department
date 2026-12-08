@@ -49,6 +49,21 @@ function hrnHook_(tok) {
     return { set: !!ep, active: !!j.active, ours: !!(me && ep.indexOf(me) >= 0) };
   } catch (e) { return null; }
 }
+// ---------- บันทึกการทำงานล่าสุด (หาสาเหตุเมื่อบอทไม่ตอบ / ไม่ส่ง) — ไม่มี userId / Token ----------
+function hrnLog_(o) {
+  try {
+    var c = CacheService.getScriptCache(), a = []; try { a = JSON.parse(c.get('HRN_LOG') || '[]'); } catch (e) {}
+    o.at = Utilities.formatDate(new Date(), PUR_TZ_, 'yyyy-MM-dd HH:mm:ss'); a.unshift(o); c.put('HRN_LOG', JSON.stringify(a.slice(0, 30)), 21600);
+  } catch (e) {}
+}
+function hrnLogGet_() { try { return JSON.parse(CacheService.getScriptCache().get('HRN_LOG') || '[]'); } catch (e) { return []; } }
+// สถานะสำหรับตรวจปัญหา (ไม่ต้องล็อกอิน · ไม่มีข้อมูลส่วนตัว / Token)
+function hrNotifyDiag() {
+  var p = props_(), tok = hrnTok_(), bot = tok ? hrnBot_(tok, true) : {}, c = hrnCfg_(), code = hrnCode_();
+  return { ok: true, own: !!p.getProperty('HRN_LINE_TOKEN'), token: !!tok, botName: bot.name || '', botOk: !!bot.uid,
+    sameAsAcc: !!tok && tok === p.getProperty('ACC_LINE_TOKEN'), sameAsHr: !!tok && tok === p.getProperty('HR_LINE_TOKEN'),
+    hook: tok ? hrnHook_(tok) : null, users: c.users.length, codeLive: !!(code.code && code.exp > Date.now()), bdayLast: p.getProperty('HRN_BDAY_LAST') || '', log: hrnLogGet_() };
+}
 function hrnCode_() { var c = {}; try { c = JSON.parse(props_().getProperty('HR_NOTIFY_CODE') || '{}'); } catch (e) {} return c; }
 
 // ---------- หน้าตั้งค่า ----------
@@ -61,7 +76,7 @@ function hrNotifyInfo(token) {
     max: HRN_MAX_, kinds: HRN_KINDS_, bdayHour: c.bdayHour, bdayLast: props_().getProperty('HRN_BDAY_LAST') || '',
     users: c.users.map(function (u) { return { id: u.uid, name: u.name, at: u.at, kinds: u.kinds }; }),
     code: code.code && code.exp > Date.now() ? { cmd: 'รับแจ้งเตือน ' + code.code, left: Math.round((code.exp - Date.now()) / 1000) } : null,
-    quota: tok ? hrnQuota_(tok) : null };
+    quota: tok ? hrnQuota_(tok) : null, log: hrnLogGet_().slice(0, 8) };
 }
 function hrNotifyCode(token) {
   requireHr_(token);
@@ -158,7 +173,13 @@ function hrNotifyTest(token, id) {
 
 // ---------- เพิ่มผู้รับจากแชท LINE (doPost ใน Api.gs เรียกเมื่อ destination = บอทที่ใช้ส่ง) ----------
 function hrnLineEv_(ev) {
-  try { return !!(ev && ev.type === 'message' && ev.message && ev.message.type === 'text' && hrnLineText_(ev, String(ev.message.text).trim())); } catch (e) { return false; }
+  var t = ev && ev.type === 'message' && ev.message && ev.message.type === 'text' ? String(ev.message.text).trim() : '';
+  var src = (ev && ev.source && ev.source.type) || '', cmd = /^รับแจ้งเตือน/.test(t) ? 'register' : /^ยกเลิกรับแจ้งเตือน/.test(t) ? 'cancel' : '';
+  try {
+    var done = !!(t && hrnLineText_(ev, t));
+    hrnLog_({ ev: 'line', type: (ev && ev.type) + '/' + src, cmd: cmd, handled: done, note: cmd && !done ? (src !== 'user' ? 'พิมพ์ในกลุ่ม — ต้องพิมพ์ในแชทส่วนตัวกับบอท' : 'รูปแบบคำสั่งไม่ตรง (รหัส 6 ตัว)') : '' });
+    return done;
+  } catch (e) { hrnLog_({ ev: 'line', type: (ev && ev.type) + '/' + src, cmd: cmd, handled: false, note: 'ผิดพลาด: ' + String(e && e.message || e).slice(0, 120) }); return false; }
 }
 function hrnLineText_(ev, text) {
   var src = ev.source || {};
@@ -200,8 +221,9 @@ function hrnLineText_(ev, text) {
 function hrnReply_(replyToken, messages) {
   var token = hrnTok_();
   if (!token || !replyToken) return;
-  UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+  var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ replyToken: replyToken, messages: messages }) });
+  hrnLog_({ ev: 'reply', ok: r.getResponseCode() === 200, note: r.getResponseCode() === 200 ? '' : 'LINE ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 150) });
 }
 function hrnPushTo_(uids, messages) {
   var token = hrnTok_();
@@ -209,6 +231,7 @@ function hrnPushTo_(uids, messages) {
   if (!uids.length) return { ok: true, n: 0 };
   var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/multicast', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ to: uids, messages: messages.slice(0, 5) }) });
+  hrnLog_({ ev: 'push', n: uids.length, msgs: messages.length, ok: res.getResponseCode() === 200, note: res.getResponseCode() === 200 ? '' : 'LINE ' + res.getResponseCode() + ' ' + res.getContentText().slice(0, 150) });
   if (res.getResponseCode() === 200) return { ok: true, n: uids.length };
   var t = res.getContentText().slice(0, 200);
   return { ok: false, error: /monthly limit/i.test(t) ? 'โควตาข้อความ LINE ของเดือนนี้หมดแล้ว' : 'LINE ' + res.getResponseCode() + ' ' + t };
