@@ -216,6 +216,7 @@ function dbBookRead_(ss, name) {
 var DB_READING_ = false, DB_TRACK_ = null;
 function dbStampTab_(sheetId, tab) {
   if (!sheetId || !tab) return;
+  try { if (typeof hrceTabMark_ === 'function') hrceTabMark_(sheetId, tab); } catch (e) {}   // หน้าลงเวลา (Supabase): การลา / ตั้งค่าฝ่ายบุคคลเปลี่ยน
   try {
     var c = CacheService.getScriptCache(), now = String(Date.now());
     c.putAll(function () { var o = {}; o['DBW_' + sheetId + '_' + tab] = now; o['DBS_' + sheetId] = now; return o; }(), 21600);

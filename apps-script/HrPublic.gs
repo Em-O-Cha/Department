@@ -116,6 +116,7 @@ function hrSetLineToken(token, value) {
 function hrFormNewKey(token) {
   var dept = requireHr_(token);
   props_().setProperty('HR_FORM_KEY', hrRand_(12));
+  try { hrcBump_('HRC_VER'); } catch (e) {}   // ลิงก์ขอลาในหน้าลงเวลาต้องเป็นรหัสใหม่
   try { purLogWrite_(hrBook_(dept), 'เปลี่ยนลิงก์แบบฟอร์มขอลา', 'hr_settings', '', 'ลิงก์/QR เดิมใช้ไม่ได้แล้ว'); } catch (e) {}
   return hrFormInfo(token);
 }

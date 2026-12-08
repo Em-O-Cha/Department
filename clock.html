@@ -330,6 +330,17 @@
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
       .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.err || 'error'); return r.val; });
   }
+  // ---------- อ่านเร็วจาก Supabase ของฝ่ายบุคคล (ผู้ใช้ขอ 8/12/69 แผน B) ----------
+  // ที่อยู่ Edge Function มาจากระบบ (clk_edge) · กุญแจเครื่อง (clk_k, 3 วัน) ออกให้หลังตรวจ LINE แล้ว → เปิดหน้าครั้งต่อไปไม่ต้องรอ LINE
+  // ข้อมูลยังไม่ทันสมัย / ต่อไม่ได้ → ถาม Apps Script ตามเดิม · การลงเวลา / ลงทะเบียน / ทดสอบ ยังใช้ LINE token กับ Apps Script เท่านั้น
+  function edgeUrl() { var u = lsGet('clk_edge'); return typeof u === 'string' && /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/clock$/.test(u) ? u : ''; }
+  function ekey() { var k = lsGet('clk_k'); return k && k.key && k.exp * 1000 > Date.now() + 60000 ? k : null; }
+  function ekeep(r) { if (r && r.key && r.keyExp) lsSet('clk_k', { key: r.key, exp: r.keyExp }); return r; }
+  function ecall(body) {
+    var u = edgeUrl(); if (!u) return Promise.reject(new Error('noedge'));
+    var go = fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+    return Promise.race([go, new Promise(function (a, b) { setTimeout(function () { b(new Error('timeout')); }, 7000); })]).then(ekeep);
+  }
   function busy(t) { $('busyT').textContent = t; $('busy').classList.remove('hidden'); }
   function unbusy() { $('busy').classList.add('hidden'); }
   function show(html, nav) { $('vLoad').classList.add('hidden'); var m = $('vMain'); m.innerHTML = html; m.classList.remove('hidden'); setNav(nav); window.scrollTo(0, 0); }
@@ -477,7 +488,7 @@
     S.openAt = Date.now(); S.openStamp = S.goLeave ? Promise.resolve(null) : call('hrClockStamp').catch(function () { return null; });
     var getId = lid ? Promise.resolve({ liffId: lid }) : call('hrClockInfo');
     var tokOk, tokNo; S.tokP = new Promise(function (a, b) { tokOk = a; tokNo = b; }); S.tokP.catch(function () {});
-    getId.then(function (i) {
+    var liffP = getId.then(function (i) {
       if (!i || !i.liffId) throw new Error('ฝ่ายบุคคลยังไม่ได้ตั้งค่าหน้าลงเวลา');
       lsSet('clk_lid', i.liffId);   // ครั้งต่อไปไม่ต้องถามระบบ
       PF.lid = mark(); return liff.init({ liffId: i.liffId });
@@ -485,12 +496,37 @@
       PF.liff = mark();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       S.tok = liff.getIDToken(); tokOk(S.tok);
-      return call('hrClockInit', [S.tok]);
-    }).then(function (d) {
+      return S.tok;
+    });
+    liffP.catch(function (e) { tokNo(e); });
+    // คนที่ยังไม่ได้ลงทะเบียน (ข้อมูลในเครื่อง) ไม่มีข้อมูลใน Supabase → ถาม Apps Script เลย
+    var useEdge = !!edgeUrl() && !(cache && cache.registered === false), K = useEdge ? ekey() : null;
+    var gas = function (tok, push) { PF.src = push ? 'gas+' : 'gas'; return call('hrClockInit', [tok, push ? { push: 1 } : null]); };
+    var viaTok = function () {
+      return liffP.then(function (tok) {
+        if (!useEdge) return gas(tok, false);
+        return ecall({ a: 'init', t: tok }).then(function (r) { if (r && r.ok && r.d) { PF.src = 'edge'; return r.d; } return gas(tok, !!(r && r.ok && r.fallback)); }, function () { return gas(tok, false); });
+      });
+    };
+    // มีกุญแจเครื่อง = ถาม Supabase ทันที ไปพร้อมกับเปิด LINE (ไม่ต้องรอ LINE ~1–3 วินาที)
+    var initP = K ? ecall({ a: 'init', k: K.key }).then(function (r) {
+      if (r && r.ok && r.d) { PF.src = 'key'; return r.d; }
+      if (r && r.auth) lsSet('clk_k', null);
+      return viaTok();
+    }, viaTok) : viaTok();
+    liffP.then(function (tok) {
+      // บัญชี LINE ในเครื่องนี้ไม่ใช่เจ้าของกุญแจ (สลับบัญชี) → ทิ้งกุญแจ แล้วเปิดใหม่ด้วยบัญชีปัจจุบัน
+      var sub = ''; try { sub = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) {}
+      if (K && sub && K.key.split('.')[0] !== sub) { lsSet('clk_k', null); lsSet('clk_d', null); location.reload(); return; }
+      // กุญแจใกล้หมดอายุ (เหลือไม่ถึง 2 วัน) → ขอใหม่เบื้องหลัง
+      if (useEdge && K && K.exp * 1000 - Date.now() < 2 * 86400000) ecall({ a: 'key', t: tok }).catch(function () {});
+    }, function () {});
+    initP.then(function (d) {
       PF.init = mark();
       if (!d || !d.ok) throw new Error((d && d.error) || 'โหลดข้อมูลไม่สำเร็จ');
+      if (typeof d.edge === 'string') lsSet('clk_edge', d.edge || null);
       // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69): บันทึกทุกครั้งที่เปิดหน้า แม้ไม่ได้สแกน — ส่งแบบไม่รอผล
-      try { call('hrClockVisit', [S.tok, { page: S.goLeave ? 'leave' : 'clock', ms: Math.round(PF.init || 0), dev: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'อื่น ๆ' }]).catch(function () {}); } catch (e) {}
+      S.tokP.then(function (tok) { return call('hrClockVisit', [tok, { page: S.goLeave ? 'leave' : 'clock', ms: Math.round(PF.init || 0), src: PF.src || '', dev: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'อื่น ๆ' }]); }).catch(function () {});
       if (d.leaveUrl) lsSet('clk_leave', d.leaveUrl);
       if (S.goLeave && d.leaveUrl) { location.replace(d.leaveUrl); return; }
       var was = S.d;
@@ -730,11 +766,21 @@
       if ($('hAll')) $('hAll').onclick = function () { tog(''); };
     };
     if (c) draw(c);
+    var apply = function (x) {
+      if (!x || !x.ok) throw new Error((x && x.error) || 'โหลดประวัติไม่ได้');
+      var was = JSON.stringify(c || null); lsSet(ck, x); c = x;
+      if (JSON.stringify(x) !== was) draw(x);
+    };
+    // อ่านจาก Supabase ก่อน (ผู้ใช้ขอ 8/12/69 แผน B) · ข้อมูลเก่า (stale) = แสดงก่อน แล้วถาม Apps Script ต่อ · ต่อไม่ได้ = Apps Script ตามเดิม
+    var viaEdge = function () {
+      if (!edgeUrl()) return Promise.resolve(null);
+      var K = ekey(), p = K ? ecall({ a: 'hist', ym: ym, k: K.key }) : S.tokP.then(function (tok) { return ecall({ a: 'hist', ym: ym, t: tok }); });
+      return p.then(function (r) { if (r && r.auth && K) lsSet('clk_k', null); return r && r.ok && r.h ? r : null; }, function () { return null; });
+    };
     var load = function () {
-      S.tokP.then(function (tok) { return call('hrClockMyTime', [tok, ym]); }).then(function (x) {
-        if (!x || !x.ok) throw new Error((x && x.error) || 'โหลดประวัติไม่ได้');
-        var was = JSON.stringify(c || null); lsSet(ck, x); c = x;
-        if (JSON.stringify(x) !== was) draw(x);
+      viaEdge().then(function (r) {
+        if (r) { apply(r.h); if (!r.stale) return; }
+        return S.tokP.then(function (tok) { return call('hrClockMyTime', [tok, ym]); }).then(apply);
       }).catch(function (e) { if (S.view !== 'hist' || c || !$('hOut')) return; $('hOut').innerHTML = ERRBOX(e, 'hRe'); $('hRe').onclick = function () { vHist(ym); }; });
     };
     load();

@@ -157,22 +157,24 @@ function hrClockInfo() { return { ok: true, liffId: hrcLiffId_() }; }   // LIFF 
 // ทางลัดเปิดหน้า (ผู้ใช้ขอ 28/11/69: เข้าหน้าลงเวลาต้องไม่เกิน 1–2 วินาที): ข้อมูลคน + จุดลงเวลาของคนที่ลงทะเบียนแล้ว จำไว้ใน cache 6 ชม.
 // (ล้างเมื่อ HR แก้ค่าตั้ง / ลงทะเบียน / ล้างใบหน้า = HRC_VER) · เวลาเข้า-ออกวันนี้จำแยก (HRCR_ · เขียนตอนสแกน · HR แก้ / นำเข้าไฟล์ = HRC_RV ใหม่)
 function hrcVer_(k) { return props_().getProperty(k) || '0'; }
-function hrcBump_(k) { try { props_().setProperty(k || 'HRC_VER', String(Date.now())); } catch (e) {} }
+function hrcBump_(k) { try { props_().setProperty(k || 'HRC_VER', String(Date.now())); } catch (e) { return; } try { hrcePushMeta_(); } catch (e) {} }   // แจ้ง Supabase ทันที (HrClockEdge.gs)
 function hrcRecKey_(empId, date) { return 'HRCR2_' + empId + '_' + date + '_' + hrcVer_('HRC_RV'); }
 function hrcPutRec_(empId, date, rec) { try { CacheService.getScriptCache().put(hrcRecKey_(empId, date), rec ? JSON.stringify(rec) : '-', 21600); } catch (e) {} }
-function hrClockInit(idToken) {
+// opt.push = หน้าเว็บถาม Supabase แล้วได้คำตอบว่าข้อมูลยังไม่ทันสมัย → คำนวณใหม่แล้วส่งให้ Supabase (HrClockEdge.gs) · ผลมี edge = ที่อยู่ Edge Function
+function hrClockInit(idToken, opt) {
   try {
-    var u = hrcUser_(idToken), today = purToday_(), C = CacheService.getScriptCache(), pk = 'HRCP_' + u.id + '_' + hrcVer_('HRC_VER') + '_' + today;
-    var hit = C.get(pk);
+    var u = hrcUser_(idToken), today = purToday_(), C = CacheService.getScriptCache(), ver0 = hrcVer_('HRC_VER'), rv0 = hrcVer_('HRC_RV'), pk = 'HRCP_' + u.id + '_' + ver0 + '_' + today;
+    var push = !!(opt && opt.push), edge = hrceUrl_();
+    var hit = push ? null : C.get(pk);
     if (hit) try {
       var p = JSON.parse(hit), rv = C.get(hrcRecKey_(p.emp.id, today));
-      if (rv != null) { p.rec = rv === '-' ? null : JSON.parse(rv); p.now = purNow_().slice(11, 16); p.fast = true; return p; }
+      if (rv != null) { p.rec = rv === '-' ? null : JSON.parse(rv); p.now = purNow_().slice(11, 16); p.fast = true; p.edge = edge; return p; }
     } catch (e) {}
     // คนที่ยังไม่ลงทะเบียน: รายชื่อให้เลือก + บัญชี LINE ที่ลงทะเบียนแล้ว จำไว้ (ล้างเมื่อมีคนลงทะเบียน / HR แก้ค่าตั้ง = HRC_VER)
     var lk = 'HRCL_' + hrcVer_('HRC_VER') + '_' + today, lh = C.get(lk);
     if (lh) try {
       var L = JSON.parse(lh);
-      if (!L.users[u.id]) return Object.assign(L.base, { now: purNow_().slice(11, 16), registered: false, lineName: u.name, people: L.people, leaveUrl: hrcLeaveUrl_(''), fast: true });
+      if (!L.users[u.id]) return Object.assign(L.base, { now: purNow_().slice(11, 16), registered: false, lineName: u.name, people: L.people, leaveUrl: hrcLeaveUrl_(''), fast: true, edge: edge });
     } catch (e) {}
     var b = hrcBook_(), me = hrcProfile_(b, u.id), cfg = me ? me.cfg : hrcCfg_(b.rb());
     var day = hrcDay_(cfg, today, me ? me.empId : ''), base = { ok: true, today: today, now: purNow_().slice(11, 16), day: day,
@@ -184,7 +186,8 @@ function hrClockInit(idToken) {
       // เวลาวันนี้: ที่จำไว้ก่อน · ไม่มี = หาแถววันนี้แถวเดียวในชีต (เดิมอ่านทั้งแท็บลงเวลา ~5 วินาทีหลังมีคนสแกน)
       if (rec === undefined) { var rid = 'F' + today.replace(/-/g, '') + '_' + emp.id; rec = hrcRowOut_(hrcFindRow_(b.ss, rid, hrcRowHint_(rid))); hrcPutRec_(emp.id, today, rec); }
       try { C.put(pk, JSON.stringify(out), 21600); } catch (e) {}
-      return Object.assign(out, { rec: rec });
+      if (edge) try { hrcePushState_(u.id, out, rec, today, cfg, ver0, rv0); } catch (e) {}   // ครั้งต่อไปเปิดจาก Supabase ได้เลย
+      return Object.assign(out, { rec: rec, edge: edge });
     }
     var ss = b.rb();
     var used = {}, users = {}; purRead_(ss, 'hr_faces').forEach(function (f) { used[f.empId] = 1; if (f.lineUserId) users[f.lineUserId] = f.empId; });
@@ -192,7 +195,7 @@ function hrClockInit(idToken) {
     var list = purRead_(ss, 'hr_emps').filter(function (e) { return allow[e.id] && e.status !== 'ลาออก' && !used[e.id]; }).map(hrcEmpOut_)
       .sort(function (a, b) { return (a.nick || a.name).localeCompare(b.nick || b.name, 'th'); });
     try { C.put(lk, JSON.stringify({ base: base, people: list, users: users }), 21600); } catch (e) {}
-    return Object.assign(base, { registered: false, lineName: u.name, people: list, leaveUrl: hrcLeaveUrl_('') });
+    return Object.assign(base, { registered: false, lineName: u.name, people: list, leaveUrl: hrcLeaveUrl_(''), edge: edge });
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
 }
 // ลงทะเบียนใบหน้าครั้งแรก: descs = รหัสใบหน้าหลายรูปที่หน้าเว็บถ่ายจนมั่นใจ (3–8 รูป)
@@ -348,7 +351,8 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
       purWrite_(ss, 'hr_time', row); saved = true;
       if (!row._row) row._row = ss.getSheetByName(HRT_TABLE_.tab).getLastRow();   // แถวที่เพิ่งต่อท้าย (อยู่ในคิว ไม่มีใครเขียนแทรก)
       hrcPutHint_(rid, row._row);
-      if (kind === 'in') hrcLeavesAfterIn_(ss, row, now, me.fingers);
+      // มาสายของคนนี้ไม่ทำให้ประวัติของทุกคนต้องคำนวณใหม่ (ประวัติของคนนี้ใช้ punch_at แทน — HrClockEdge.gs)
+      if (kind === 'in') { HRCE_SKIP_LV_ = true; try { hrcLeavesAfterIn_(ss, row, now, me.fingers); } finally { HRCE_SKIP_LV_ = false; } }
       hrcPutRec_(emp.id, date, hrcRowOut_(row));
       rcTouchDept_('HR');
       if (oldOut) hrcTrashPhoto_(oldOut);
@@ -356,6 +360,7 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
         dist: m, score: hrcScore_(dist), rec: hrcRowOut_(row) };
     });
     if (!res.ok && pid && !saved) hrcTrashPhoto_(pid);   // ลงเวลาไม่สำเร็จ = รูปที่อัปโหลดไว้ไม่ใช้
+    if (res.ok) try { hrcePushRec_(u.id, res.date, res.rec, res.work); } catch (e) {}   // หน้าลงเวลาบน Supabase เห็นเวลาใหม่ทันที
     return res;
   } catch (e) {
     if (pid && !saved) try { hrcTrashPhoto_(pid); } catch (x) {}

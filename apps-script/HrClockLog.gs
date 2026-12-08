@@ -34,6 +34,8 @@ function hrClockVisit(idToken, info) {
     var d = [];
     if (!me) d.push('ยังไม่ได้ลงทะเบียนใบหน้า');
     if (i.ms) d.push('โหลด ' + (Math.round(Number(i.ms) / 100) / 10) + ' วินาที');
+    var SRC = { key: 'จาก Supabase (ไม่รอ LINE)', edge: 'จาก Supabase', gas: 'จาก Apps Script', 'gas+': 'จาก Apps Script (ข้อมูลใน Supabase ยังไม่ทันสมัย)' };
+    if (SRC[i.src]) d.push(SRC[i.src]);   // หน้าลงเวลาอ่านจาก Supabase ก่อน (ผู้ใช้ขอ 8/12/69 แผน B)
     if (i.dev) d.push(purClean_(i.dev, 40));
     hrcLog_({ b: b, u: u, emp: me && me.emp, action: page, ok: null, detail: d.join(' · ') });
     return { ok: true };

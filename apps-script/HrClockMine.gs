@@ -8,6 +8,8 @@ function hrClockMyTime(idToken, ym) {
     if (!/^\d{4}-\d{2}$/.test(ym)) return { ok: false, error: 'เลือกเดือนให้ถูกต้อง' };
     var today = purToday_(), lim = hrAddDays_(today, -400).slice(0, 7);
     if (ym > today.slice(0, 7) || ym < lim) return { ok: false, error: 'ดูย้อนหลังได้ไม่เกิน 12 เดือน' };
+    // เลขรุ่นก่อนอ่านข้อมูล (ส่งประวัติให้ Supabase — ถ้ามีอะไรเปลี่ยนระหว่างคำนวณ Supabase จะไม่ใช้ผลนี้)
+    var mt = hrceMeta_(), at0 = Date.now();
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
     var rb = b.rb(), fingers = {}, byDate = {}, worked = {}, first = purDate_(String(me.enrolledAt || '').slice(0, 10));
@@ -54,6 +56,12 @@ function hrClockMyTime(idToken, ym) {
       days.push({ date: d, in: '', out: '', late: 0, early: 0, noScan: true });
     }
     days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    // ส่งให้ Supabase (HrClockEdge.gs): ครั้งต่อไปเปิดประวัติจาก Supabase — วันหลังจากวันนี้ Edge Function เติมเองด้วยกติกาเดียวกัน (first / co / sch)
+    try {
+      var co = [], sw = null; for (var i = 0; i < 7; i++) co.push(hrs[i] > 0);
+      if (sch) { sw = []; for (var j = 0; j < 7; j++) sw.push(!!(sch.days || [])[j]); }
+      hrcePush_({ hist: { emp_id: me.empId, ym: ym, ver: mt.ver, rv: mt.rv, lv: mt.lv, at: at0, day: today, data: { days: days, first: first || '', co: co, sch: sw } } });
+    } catch (e) {}
     return { ok: true, ym: ym, days: days };
   } catch (e) { var msg = String(e.message || e); return { ok: false, error: /[฀-๿]/.test(msg) ? msg : 'โหลดประวัติไม่ได้ — ลองใหม่อีกครั้ง' }; }
 }
