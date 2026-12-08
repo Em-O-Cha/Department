@@ -165,6 +165,14 @@ function hrtSyncLeaves_(ss, rows, now, pool) {
   return { late: nLate, absent: nAbs, unmatched: Object.keys(unmatched) };
 }
 // HR แก้แถวลงเวลา 1 แถว (เวลาเข้า / ออก / สาย / ออกก่อน / สถานะ / หมายเหตุ) แล้วปรับแท็บการลาของวันนั้นตาม
+// นาทีสาย / ออกก่อน จากกะของแถว (เช่น "07:00-18:00") · วันหยุด / ไม่มีกะ = ไม่คิด
+function hrtRecalc_(row, late, early) {
+  var m = String(row.shift || '').match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
+  if (!m || row.dayStatus === 'วันหยุด') return;
+  var mi = function (t) { var x = String(t || '').match(/^(\d{1,2}):(\d{2})/); return x ? +x[1] * 60 + +x[2] : null; };
+  if (late) { var a = mi(row.timeIn), b = mi(m[1]); row.lateMin = a != null && b != null && a > b ? a - b : 0; }
+  if (early) { var c = mi(row.timeOut), d = mi(m[2]); row.earlyMin = c != null && d != null && d > c ? d - c : 0; }
+}
 function hrTimeEdit(token, id, x) {
   var dept = requireHr_(token);
   x = x || {};
@@ -174,8 +182,11 @@ function hrTimeEdit(token, id, x) {
     if (!row) return { ok: false, error: 'ไม่พบรายการ' };
     if (!row.empId) return { ok: false, error: 'ยังไม่ได้จับคู่รายชื่อนี้กับทะเบียน — จับคู่ก่อนแล้วค่อยแก้' };
     var now = purNow_(), before = [row.timeIn, row.timeOut, row.lateMin, row.kind || '', row.remark].join(' / ');
+    var oIn = row.timeIn || '', oOut = row.timeOut || '', oLate = Number(row.lateMin) || 0, oEarly = Number(row.earlyMin) || 0;
     row.timeIn = hrtTime_(x.timeIn); row.timeOut = hrtTime_(x.timeOut);
     row.lateMin = Math.max(0, Math.round(Number(x.lateMin) || 0)); row.earlyMin = Math.max(0, Math.round(Number(x.earlyMin) || 0));
+    // HR แก้เวลาเข้า / ออก แต่ไม่ได้แก้นาทีสาย / ออกก่อน → คิดใหม่จากกะของวันนั้น (ผู้ใช้เจอ 8/12/69: แก้เวลาเข้าเป็น 07:00 แล้วยังสาย 11 ชม.)
+    hrtRecalc_(row, row.timeIn !== oIn && row.lateMin === oLate, row.timeOut !== oOut && row.earlyMin === oEarly);
     row.kind = x.kind ? String(x.kind) : ''; row.remark = purClean_(x.remark, 120); row.editedAt = now;
     purWrite_(ss, 'hr_time', row);
     var res = hrtSyncLeaves_(ss, [row], now);
