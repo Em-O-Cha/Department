@@ -186,7 +186,8 @@ function hrdCleanDay_(day) {
   var resignNames = (Array.isArray(day.resignNames) ? day.resignNames : []).slice(0, 80).map(function (n) { return hrdClean_(n, 60); }).filter(String);
   var named = roles.reduce(function (s, r) { return s + r.resigns.length; }, 0) + resignNames.length;
   var skipSrc = (Array.isArray(day.skipSrc) ? day.skipSrc : []).slice(0, 200).map(function (x) { return hrdClean_(x, 40); }).filter(String);   // บันทึกการลาที่ HR เอาออกจากตาราง (ไม่ใส่กลับ)
-  return { roles: roles, resignNames: resignNames, skipSrc: skipSrc, resign: named || Math.max(0, Math.round(Number(day.resign) || 0)) };
+  var finger = (Array.isArray(day.finger) ? day.finger : []).slice(0, 200).map(function (x) { return hrdClean_(x, 40); }).filter(String);   // คนที่ HR ติ๊กว่าสแกนนิ้วแล้ว (ไม่ขึ้นในช่องไม่ลงเวลา, ผู้ใช้ขอ 8/12/69)
+  return { roles: roles, resignNames: resignNames, skipSrc: skipSrc, finger: finger, resign: named || Math.max(0, Math.round(Number(day.resign) || 0)) };
 }
 function hrDailySave(token, date, day) {
   var dept = requireHr_(token), d = accDate_(date);

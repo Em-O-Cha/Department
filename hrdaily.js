@@ -32,6 +32,7 @@
       if (!Array.isArray(D.day.resignNames)) D.day.resignNames = [];
       D.day.roles.forEach(function (r) { if (!Array.isArray(r.resigns)) r.resigns = []; });
       if (!Array.isArray(D.day.skipSrc)) D.day.skipSrc = [];
+      if (!Array.isArray(D.day.finger)) D.day.finger = [];   // คนที่ HR ติ๊กว่าสแกนนิ้วแล้ว (empId) — ไม่ขึ้นในช่องไม่ลงเวลา (ผู้ใช้ขอ 8/12/69)
       D.unmatched = [];
       // วันนี้ / วันต่อไป (หรือวันที่ยังไม่บันทึก): ตามรายชื่อล่าสุด + ใส่ขาด/ลา/มาสายจากระบบการลาให้เอง (รวมคำขอรออนุมัติ)
       if (r.date >= r.today || !r.day) {
@@ -118,7 +119,16 @@
     });
     // คนที่ HR ใส่ลา / ลาออกเองในหน้านี้ (ไม่มีใบลาในระบบ) ก็ไม่ขึ้นในช่องไม่ลงเวลา
     var away = function (x) { var h = matchRole(day, x); return h && (h.r.leaves.some(function (l) { return !isLate(l) && l.name === h.n; }) || (h.r.resigns || []).some(function (l) { return l.name === h.n; })); };
-    (out.nc0.list || []).forEach(function (x) { if (away(x)) return; out.nNc++; put('nc', 'ncX', x, function (n) { return n; }); });
+    // คนที่ HR ติ๊กว่า "สแกนนิ้วแล้ว" (day.finger, ผู้ใช้ขอ 8/12/69) ไม่ขึ้นในช่องไม่ลงเวลา / ยอดรวม / ภาพ LINE · cand = รายชื่อให้ติ๊กบนหน้าจอ
+    var fg = day.finger || [];
+    out.cand = [];
+    (out.nc0.list || []).forEach(function (x) {
+      if (away(x)) return;
+      var hit = matchRole(day, x), on = !!x.empId && fg.indexOf(x.empId) >= 0;
+      out.cand.push({ id: x.empId, name: hit ? hit.n : (x.nick || bare(x.full)), role: hit ? hit.r.role : '', fg: on });
+      if (on) return;
+      out.nNc++; put('nc', 'ncX', x, function (n) { return n; });
+    });
     return out;
   }
   function applyRecords(day, recs) {
@@ -204,6 +214,19 @@
       + '<td class="hdf">ลาออกทั้งหมด <b>' + n0(resignCount(day)) + '</b> คน' + (day.resignNames || []).map(function (n, i) { return '<div class="hdrn">' + (i + 1) + '.' + esc(n) + '</div>'; }).join('') + '</td></tr></tfoot></table>' + extra + groupHtml(day) + '</div>';
   }
 
+  // กล่องบนหน้าจอ (ไม่อยู่ในภาพ LINE): คนที่ขึ้นไม่ลงเวลา → แตะติ๊ก "สแกนนิ้วแล้ว" · แตะอีกครั้ง = เอาติ๊กออก (ผู้ใช้ขอ 8/12/69)
+  function fingerHtml(day) {
+    var c = (scanCols(day, D.date).cand || []).filter(function (x) { return x.id; });
+    if (!c.length) return '';
+    var n = c.filter(function (x) { return x.fg; }).length;
+    return '<div class="panel hdfg"><h4>👆 คนที่ไม่ลงเวลาด้วยใบหน้า — ใครสแกนนิ้วแล้ว แตะติ๊ก</h4>'
+      + '<p class="hdfgh">ติ๊กแล้วชื่อจะไม่ขึ้นในช่อง "ไม่ลงเวลา" ของวันนี้ (รวมในภาพที่ส่ง LINE) · แตะอีกครั้งเพื่อเอาติ๊กออก' + (n ? ' · <b>ติ๊กแล้ว ' + n + ' คน</b>' : '') + '</p>'
+      + '<div class="hdfgl">' + c.map(function (x) {
+        return '<button type="button" class="hdfgb' + (x.fg ? ' on' : '') + '" data-fg="' + esc(x.id) + '" aria-pressed="' + x.fg + '"><span class="bx">' + (x.fg ? '✓' : '') + '</span><span><b>' + esc(x.name) + '</b>'
+          + (x.role ? '<small>' + esc(x.role) + '</small>' : '') + '<small class="st">' + (x.fg ? 'สแกนนิ้วแล้ว' : 'ไม่ลงเวลา') + '</small></span></button>';
+      }).join('') + '</div></div>';
+  }
+
   // ---------- หน้า ----------
   function render() {
     var d = D.data, day = D.day, L = d.line;
@@ -230,6 +253,7 @@
           + '<div class="hdfoot"><input class="hdnote" data-note="' + i + '" placeholder="หมายเหตุ" value="' + esc(r.note || '') + '">'
           + (r.names.length ? '' : '<button class="btn btn-sm btn-line hdadd" data-addlv="' + i + '">+ เพิ่มคนลา / ลาออก</button>') + '</div></div>';
       }).join('') + '</div>'
+      + fingerHtml(day)
       + '<div class="panel pbox"><h4>' + icon('table', 18) + ' ตัวอย่างตาราง (ภาพที่จะส่ง LINE)</h4><div class="hdprev" id="hdPrev">' + tableHtml(day, D.date) + '</div></div>'
       + '<div class="a7bar"><button class="btn btn-line" id="hdSave">' + icon('check', 16) + ' บันทึก</button><button class="btn btn-primary" id="hdSend"' + (L.token && L.group ? '' : ' disabled') + '>' + icon('send', 16) + ' ดูภาพ & ส่ง LINE</button></div>';
     $('hdDate').addEventListener('change', function () {
@@ -246,6 +270,12 @@
       var k = +el.getAttribute('data-unadd'), x = D.unmatched[k], r = day.roles[+$('main').querySelector('[data-unsel="' + k + '"]').value];
       r.leaves.push({ name: x.nick || bare(x.full), type: x.type, reason: recReason(x), src: x.id }); D.unmatched.splice(k, 1); D.dirty = true; render();
       if (x.empId) call('hrDailyRoleMap', state.token, x.empId, r.role).then(function (y) { if (y.ok) { D.data.roleMap = y.roleMap; toast('จำไว้แล้ว: ครั้งต่อไป ' + (x.nick || bare(x.full)) + ' จะอยู่ในฝ่าย ' + r.role + ' เอง'); } }).catch(function () {});
+    });
+    on('[data-fg]', 'click', function (el) {
+      var id = el.getAttribute('data-fg'), k = day.finger.indexOf(id);
+      if (k >= 0) day.finger.splice(k, 1); else day.finger.push(id);
+      toast(k >= 0 ? 'เอาติ๊กออกแล้ว — กลับไปอยู่ในช่องไม่ลงเวลา' : '✓ ติ๊กสแกนนิ้วแล้ว — ไม่ขึ้นในช่องไม่ลงเวลา');
+      D.dirty = true; var y = window.scrollY; render(); window.scrollTo(0, y); save().then(function (ok) { if (ok) { var y2 = window.scrollY; render(); window.scrollTo(0, y2); } });
     });
     on('[data-unskip]', 'click', function (el) { var k = +el.getAttribute('data-unskip'); day.skipSrc.push(D.unmatched[k].id); D.unmatched.splice(k, 1); D.dirty = true; render(); });
     on('[data-cnt]', 'change', function (el) { day.roles[+el.getAttribute('data-cnt')].count = Math.max(0, Math.round(Number(el.value) || 0)); D.dirty = true; render(); });
@@ -420,7 +450,13 @@
     '.hdtab tfoot td{background:' + C_FOOT + ';font-size:15px}.hdtab tfoot .hdf1{background:' + C_ROLE + ';font-size:17px}',
     '.hdtab th.hdlth{background:#FFE0B2}.hdtab th.hdnch{background:#E5E7EB}.hdtab th small{display:block;font-size:12px;font-weight:400}',
     '.hdtab .hdlt{color:#C2410C;min-width:120px}.hdtab .hdlt div,.hdtab .hdnc div{white-space:nowrap}.hdtab .hdnc{color:#374151;min-width:110px}',
-    '.hdx{margin-top:8px;font-size:14px}.hdx b{font-weight:700}'
+    '.hdx{margin-top:8px;font-size:14px}.hdx b{font-weight:700}',
+    '.hdfg{border:2px solid #cbd5e1;margin-bottom:12px}.hdfg h4{margin:0 0 4px}.hdfgh{margin:0 0 10px;font-size:14px;color:#475569}.hdfgh b{color:#15803d}',
+    '.hdfgl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}',
+    '.hdfgb{display:flex;gap:10px;align-items:center;text-align:left;min-height:48px;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:12px;background:#fff;font:inherit;cursor:pointer;color:#1f2937}',
+    '.hdfgb .bx{flex:none;width:24px;height:24px;border:2px solid #94a3b8;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}',
+    '.hdfgb b{display:block;font-size:15px}.hdfgb small{display:block;font-size:12.5px;color:#64748b}.hdfgb small.st{color:#6b7280}',
+    '.hdfgb.on{border-color:#16a34a;background:#f0fdf4}.hdfgb.on .bx{background:#16a34a;border-color:#16a34a}.hdfgb.on small.st{color:#15803d;font-weight:700}.hdfgb:focus-visible{outline:2px solid var(--c);outline-offset:2px}'
   ].join('\n');
   document.head.appendChild(css);
 })();
