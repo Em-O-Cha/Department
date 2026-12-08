@@ -40,13 +40,17 @@ function hrnShared_(dest) {
   try { return purIsMyBot_(dest) || mntIsMyBot_(dest) || sheIsMyBot_(dest) || accIsMyBot_(dest) || prdIsMyBot_(dest); } catch (e) { return true; }
 }
 // webhook ของบอทชี้มาที่เว็บแอปนี้ไหม
+// ระบบอื่นที่รับ Webhook ของ OA แล้วส่งต่อคำสั่ง "รับแจ้งเตือน" มาให้ (ท้ายรหัส Deployment → ชื่อ)
+var HRN_FWD_ = { '3KLPUPLh': 'ระบบแชทลูกค้า (ยกเลิกออเดอร์)', 'v0i__oDQ': 'ระบบสรุปยอดขายทุกเช้า' };
 function hrnHook_(tok) {
   try {
     var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/channel/webhook/endpoint', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) return null;
     var j = JSON.parse(r.getContentText()), ep = String(j.endpoint || ''), me = '';
     try { me = (String(ScriptApp.getService().getUrl() || '').match(/\/s\/([^\/]+)\//) || [])[1] || ''; } catch (e) {}
-    return { set: !!ep, active: !!j.active, ours: !!(me && ep.indexOf(me) >= 0) };
+    var dm = ep.match(/\/s\/([^\/]+)\//), host = (ep.match(/^https?:\/\/([^\/]+)/) || [])[1] || '';
+    return { set: !!ep, active: !!j.active, ours: !!(me && ep.indexOf(me) >= 0), where: dm ? 'gas…' + dm[1].slice(-8) : host,
+      via: dm ? HRN_FWD_[dm[1].slice(-8)] || '' : '' };
   } catch (e) { return null; }
 }
 // ---------- บันทึกการทำงานล่าสุด (หาสาเหตุเมื่อบอทไม่ตอบ / ไม่ส่ง) — ไม่มี userId / Token ----------

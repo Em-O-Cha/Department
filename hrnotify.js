@@ -114,7 +114,10 @@
   }
   function hookTxt(k) {
     if (!k) return '';
-    return k.ours ? 'บอทส่งข้อความเข้าระบบนี้โดยตรง' : (k.set && k.active ? 'บอทเชื่อมกับระบบอื่น (ระบบสรุปยอดทุกเช้าส่งต่อคำสั่งเพิ่มผู้รับให้)' : '⚠️ บอทยังไม่ได้เปิด Webhook — ผู้รับพิมพ์รหัสแล้วระบบจะไม่เห็น');
+    if (k.ours) return '✓ บอทส่งข้อความเข้าระบบนี้โดยตรง';
+    if (!k.set || !k.active) return '⚠️ บอทยังไม่ได้เปิด Webhook — ผู้รับพิมพ์รหัสแล้วระบบจะไม่เห็น';
+    return k.via ? '✓ บอทเชื่อมกับ' + k.via + ' ซึ่งส่งต่อคำสั่งเพิ่มผู้รับมาให้แล้ว'
+      : '⚠️ บอทเชื่อมกับระบบอื่นที่ยังไม่ส่งต่อคำสั่ง — ผู้รับพิมพ์รหัสแล้วระบบจะไม่เห็น (แจ้งผู้ดูแลระบบ)';
   }
   function quotaTxt(q) { return !q ? '' : q.limit == null ? 'โควตาข้อความ: ไม่จำกัด' : 'ข้อความเดือนนี้ใช้ไป ' + q.used.toLocaleString() + ' / ' + q.limit.toLocaleString() + (q.used >= q.limit ? ' (หมดแล้ว)' : ''); }
   function trBox(ok, lines) { return '<div class="hrn-tr ' + (ok ? 'ok' : 'bad') + '">' + lines.filter(Boolean).map(esc).join('<br>') + '</div>'; }
