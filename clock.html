@@ -781,6 +781,16 @@
       if (S.view !== 'hist' || !$('hOut') || S.hYm !== ym) return;
       var today = S.d.today || ymd(new Date()), by = {}, hol = {}, holN = {};
       (x.days || []).forEach(function (r) { by[r.date] = r; });
+      // เวลาวันนี้ที่เพิ่งลง (ผู้ใช้ขอ 8/12/69: ลงเวลาแล้วปฏิทินต้องขึ้นทันที ไม่ต้องรอข้อมูลจากเซิร์ฟเวอร์ ~10 วินาที)
+      var rc = S.d && S.d.rec, td = S.d && S.d.today;
+      if (rc && td && td.slice(0, 7) === ym && (rc.timeIn || rc.timeOut)) {
+        var o0 = by[td] || { date: td, in: '', out: '', late: 0, early: 0 }, o = {};
+        for (var k0 in o0) o[k0] = o0[k0];
+        if (rc.timeIn && (!o.in || rc.timeIn < o.in)) { o.in = rc.timeIn; o.late = Number(rc.lateMin) || 0; }
+        if (rc.timeOut && (!o.out || rc.timeOut > o.out)) { o.out = rc.timeOut; o.early = Number(rc.earlyMin) || 0; }
+        if (o.in && o.out) o.noScan = false;
+        by[td] = o;
+      }
       (x.hol || []).forEach(function (d) { hol[d] = 1; });
       HOLI.forEach(function (h) { hol[h[0]] = 1; holN[h[0]] = h[1]; });
       var wk = Array.isArray(x.wk) && x.wk.length === 7 ? x.wk : [false, true, true, true, true, true, false];
