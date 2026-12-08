@@ -207,7 +207,7 @@
       return gr.rows.map(function (r, i) {
         var first = i === 0, rs = ' rowspan="' + n + '"', cancel = r.status === 'cancel';
         var sub = subs.filter(function (x) { return x.start === i; })[0], srs = sub ? ' rowspan="' + sub.n + '"' : '';
-        return '<tr class="' + (cancel ? 'cpx' : '') + (opt.edit ? ' cped' : '') + (opt.hi && opt.hi === r.id ? ' cphi' : '') + (opt.edit && lowHit(r) ? ' cplowhi' : '') + '"' + (opt.edit ? ' data-cpl="' + esc(r.id) + '" tabindex="0"' : '') + '>'
+        return '<tr class="' + (cancel ? 'cpx' : '') + (opt.edit ? ' cped' : '') + (opt.hi && (Array.isArray(opt.hi) ? opt.hi.indexOf(r.id) >= 0 : opt.hi === r.id) ? ' cphi' : '') + (opt.edit && lowHit(r) ? ' cplowhi' : '') + '"' + (opt.edit ? ' data-cpl="' + esc(r.id) + '" tabindex="0"' : '') + '>'
           + (first ? '<td' + rs + '>' + dayOf(gr.date) + '</td><td' + rs + '>' + slash(gr.date) + '</td>' : '')
           + (sameP ? (first ? '<td' + rs + ' class="cpp">' + pname(r) + '</td>' : '') : '<td class="cpp">' + pname(r) + '</td>')
           + '<td class="cpo">' + esc(r.poNo) + '</td><td class="cpwh">' + esc(r.wh || (r.place ? '-' : '?')) + '</td><td class="cpq">' + nq(r.qty) + (r.pcs ? '<small class="cppcs">= ' + n0(r.pcs) + ' ' + esc(r.pcsUnit) + '</small>' : '') + '</td><td>' + esc(r.unitTh || r.unit || 'ลัง') + '</td>'
@@ -219,7 +219,7 @@
       + '<tbody>' + body + '</tbody><tfoot><tr><td colspan="4"></td><td class="cpy">Total</td><td class="cpy">' + nq(total) + '</td><td class="cpy">' + unitOf(rows.filter(function (r) { return r.status !== 'cancel'; })) + '</td><td colspan="' + (opt.noNote ? 2 : 3) + '"></td></tr></tfoot></table></div>';
   }
   function pname(r) { return r.product ? esc(r.product) : '<span class="cpq0">รหัส ' + esc(r.itemCode) + '</span>'; }
-  function histText(h) { var t = String(h).split(' | ').pop().replace(/^[\d-]+: /, ''); return /^เลื่อนส่ง/.test(t) ? '📅 ' + t : /^(เพิ่ม|ลด)จำนวน/.test(t) ? (/^เพิ่ม/.test(t) ? '➕ ' : '➖ ') + t : 'เปลี่ยน: ' + t; }
+  function histText(h) { var t = String(h).split(' | ').pop().replace(/^[\d-]+: /, ''); return /^เลื่อนส่ง/.test(t) ? '📅 ' + t : /^แยกส่ง/.test(t) ? '✂️ ' + t : /^(เพิ่ม|ลด)จำนวน/.test(t) ? (/^เพิ่ม/.test(t) ? '➕ ' : '➖ ') + t : 'เปลี่ยน: ' + t; }
   function stateTag(r) {
     if (r.state === 'new') return '<span class="cptag new">ใหม่</span>';
     if (r.state === 'dup') return '<span class="cptag same">ซ้ำในไฟล์</span>';
@@ -559,6 +559,7 @@
   // ข้อความการเปลี่ยนแปลง 1 ครั้ง: เลื่อนวันส่ง และ / หรือ เพิ่ม-ลดจำนวน (จำนวนแสดงเป็นลังเมื่อตั้งชิ้นต่อลังไว้)
   function qtyTxt(m, q) { var c = caseRows([{ itemCode: m.itemCode, product: m.product, qty: q, unit: m.unit }])[0]; return nq(c.qty) + ' ' + esc(c.unitTh || c.unit || 'ลัง'); }
   function chgParts(m) {
+    if (m.kind === 'split') return ['✂️ แยกส่ง ' + qtyTxt(m, m.qty) + ' ไปวันที่ ' + slash(m.toDate) + ' · วันที่ ' + slash(m.fromDate) + ' เหลือ ' + qtyTxt(m, m.toQty)];
     var a = [];
     if (m.fromDate && m.toDate && m.fromDate !== m.toDate) a.push('📅 ' + slash(m.fromDate) + ' → ' + slash(m.toDate));
     if (m.fromQty !== '' && m.fromQty != null && m.toQty !== '' && m.toQty != null && Number(m.fromQty) !== Number(m.toQty)) a.push((Number(m.toQty) > Number(m.fromQty) ? '➕ เพิ่มจำนวน ' : '➖ ลดจำนวน ') + qtyTxt(m, m.fromQty) + ' → ' + qtyTxt(m, m.toQty));
@@ -566,7 +567,7 @@
   }
   function editLine(id) {
     var r = C.data.lines.filter(function (x) { return x.id === id; })[0]; if (!r) return;
-    var mv = (C.data.moves || []).filter(function (m) { return m.lineId === id; });
+    var mv = (C.data.moves || []).filter(function (m) { return m.lineId === id || m.parentId === id; });
     var cv = caseRows([r])[0], per = cv.perCase || 0, uTh = esc(cv.unitTh || cv.unit || 'ลัง');
     var toRaw = function (v) { return per ? Math.round(v * per) : v; };   // ช่องจำนวนเป็นลัง → เก็บเป็นชิ้นตาม PO
     openModal({ color: state.dept.color, icon: 'edit', title: 'PO ' + r.poNo, sub: (r.product || '') + ' · ' + nq(cv.qty) + ' ' + (cv.unit || 'ลัง') + (cv.pcs ? ' (' + n0(cv.pcs) + ' ' + cv.pcsUnit + ')' : '') + (r.place ? ' · ' + r.place : ''),
@@ -576,6 +577,7 @@
         + '<label class="cpnl">เหตุผลที่เปลี่ยน <span class="req">*</span><input id="cpWhy" maxlength="200" list="cpWhyL" placeholder="เช่น ลูกค้าขอเลื่อน / ลูกค้าขอเพิ่มจำนวน"></label>'
         + '<datalist id="cpWhyL"><option value="ลูกค้า (CP Ram) ขอเลื่อน"><option value="ลูกค้า (CP Ram) ขอเพิ่มจำนวน"><option value="ลูกค้า (CP Ram) ขอลดจำนวน"><option value="สินค้ายังผลิตไม่ทัน"><option value="สินค้าไม่พอส่ง"><option value="คลังลูกค้าเต็ม"><option value="รถขนส่งไม่ว่าง"></datalist>'
         + (C.data.line ? '<label class="cpchk"><input type="checkbox" id="cpNotify" checked> ส่ง LINE แจ้งการเปลี่ยนแปลงเข้ากลุ่มด้วย</label>' : '') + '</div>'
+        + (r.status !== 'cancel' && Number(r.qty) > 0 ? '<button type="button" class="btn btn-line cpsplitb" id="cpSplitBtn">✂️ แยกส่งบางส่วนไปอีกวัน</button>' : '')
         + '<div class="cpst3">' + Object.keys(STATUS).map(function (k) { return '<label><input type="radio" name="cpS" value="' + k + '"' + ((r.status || '') === k ? ' checked' : '') + '><span>' + STATUS[k] + '</span></label>'; }).join('') + '</div>'
         + '<label class="cpnl">หมายเหตุ<textarea id="cpNote" rows="2" maxlength="200">' + esc(r.note || '') + '</textarea></label>'
         + (mv.length ? '<div class="cpmh2">ประวัติเลื่อนส่ง / เปลี่ยนจำนวน</div>' + mv.map(function (m) {
@@ -591,6 +593,14 @@
           if (was && a.length) $('cpWhy').focus();
         };
         d.addEventListener('change', upd); q.addEventListener('input', upd); q.addEventListener('change', upd);
+        var sb = $('cpSplitBtn');
+        if (sb) sb.addEventListener('click', function () {
+          var dirty = d.value !== r.deliveryDate || Math.abs(Number(String(q.value).replace(/,/g, '')) - Number(cv.qty)) > 1e-9 || $('cpNote').value.trim() !== String(r.note || '').trim()
+            || ((($('mBody').querySelector('input[name=cpS]:checked') || {}).value || '') !== (r.status || ''));
+          var go = function () { closeModal(); splitLine(id); };
+          if (!dirty) return go();
+          ask({ title: 'ยังไม่ได้บันทึกที่แก้ไว้', text: 'ไปหน้าแยกส่งเลยไหม? สิ่งที่แก้ในหน้านี้จะไม่ถูกบันทึก', ok: 'ไปแยกส่ง (ไม่บันทึก)', cancel: 'กลับไปแก้ต่อ' }).then(function (y) { if (y) go(); });
+        });
       },
       check: function () {
         var d = $('cpDate').value, qs = $('cpQty').value.trim(), qv = Number(qs.replace(/,/g, ''));
@@ -617,10 +627,52 @@
         });
       } });
   }
+  // แยกส่ง (ผู้ใช้ขอ 8/12/69): แบ่งจำนวนบางส่วนไปส่งอีกวัน — แถวใหม่ PO / สินค้า / คลัง / สถานที่ส่งเดิม → ตาราง ภาพ LINE และไฟล์ PDF / Excel
+  function splitLine(id) {
+    var r = C.data.lines.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+    var cv = caseRows([r])[0], per = cv.perCase || 0, uTh = esc(cv.unitTh || cv.unit || 'ลัง');
+    var toRaw = function (v) { return per ? Math.round(v * per) : Math.round(v * 10000) / 10000; };
+    var qOf = function (raw) { return qtyTxt(r, raw) + (per ? ' <small>(' + n0(raw) + ' ' + esc(cv.pcsUnit) + ')</small>' : ''); };
+    var where = [r.wh && r.wh !== '-' ? 'คลัง ' + r.wh : '', r.place].filter(Boolean).join(' · ');
+    var val = function () {
+      var qs = String($('cpSQ').value).trim(), qv = Number(qs.replace(/,/g, '')), d = $('cpSD').value, raw = qv > 0 ? toRaw(qv) : 0;
+      return { d: d, raw: raw, rest: Math.round((Number(r.qty) - raw) * 10000) / 10000,
+        err: !d ? 'เลือกวันที่แยกส่ง' : d === r.deliveryDate ? 'วันที่แยกส่งต้องไม่ใช่วันเดิม (' + slash(r.deliveryDate) + ')' : !(qv > 0) ? 'ใส่จำนวนที่แยกส่ง' : raw >= Number(r.qty) - 1e-9 ? 'จำนวนที่แยกต้องน้อยกว่า ' + nq(cv.qty) + ' ' + uTh.replace(/<[^>]+>/g, '') + ' — ถ้าส่งทั้งหมดวันอื่นให้แก้ "วันที่ส่ง" แทน' : '' };
+    };
+    openModal({ color: state.dept.color, icon: 'edit', title: '✂️ แยกส่ง PO ' + r.poNo, sub: (r.product || '') + ' · ตอนนี้ ' + nq(cv.qty) + ' ' + (cv.unit || 'ลัง') + ' ส่ง ' + slash(r.deliveryDate),
+      body: '<div class="cp2"><label class="cpnl">วันที่แยกไปส่ง <span class="req">*</span><input type="date" id="cpSD"></label>'
+        + '<label class="cpnl">จำนวนที่แยกไป <span class="req">*</span><span class="cpqin"><input id="cpSQ" inputmode="decimal" placeholder="เช่น ' + esc(String(Math.floor(cv.qty / 2) || 1)) + '"><em>' + uTh + '</em></span><small class="cpqp" id="cpSQP"></small></label></div>'
+        + '<div class="cpsplit" id="cpSSum" aria-live="polite"></div>'
+        + (where ? '<p class="cpsw">📍 คลัง / สถานที่ส่งเหมือนเดิม: <b>' + esc(where) + '</b></p>' : '')
+        + '<label class="cpnl">เหตุผลที่แยกส่ง <span class="req">*</span><input id="cpSW" maxlength="200" list="cpSWL" placeholder="เช่น ลูกค้าขอแบ่งส่ง"></label>'
+        + '<datalist id="cpSWL"><option value="ลูกค้า (CP Ram) ขอแบ่งส่ง"><option value="สินค้าผลิตไม่ทัน ส่งบางส่วนก่อน"><option value="สินค้าไม่พอส่ง"><option value="คลังลูกค้าเต็ม"><option value="รถขนส่งไม่พอ"></datalist>'
+        + (C.data.line ? '<label class="cpchk"><input type="checkbox" id="cpSN" checked> ส่ง LINE แจ้งการแยกส่งเข้ากลุ่มด้วย (ดูภาพก่อนส่ง)</label>' : ''),
+      ok: 'บันทึกการแยกส่ง',
+      onOpen: function () {
+        var upd = function () {
+          var v = val(), box = $('cpSSum');
+          if ($('cpSQP')) $('cpSQP').textContent = per && v.raw ? '= ' + n0(v.raw) + ' ' + cv.pcsUnit : '';
+          box.innerHTML = '<div class="cpsr"><span>รอบที่ 1 · ' + esc(slash(r.deliveryDate)) + ' (วันเดิม)</span><b>' + (v.raw && !v.err ? qOf(v.rest) : qOf(r.qty)) + '</b></div>'
+            + '<div class="cpsr n"><span>รอบที่ 2 · ' + (v.d && v.d !== r.deliveryDate ? esc(slash(v.d)) : 'เลือกวันที่') + ' (แยกส่ง)</span><b>' + (v.raw && !v.err ? qOf(v.raw) : '—') + '</b></div>'
+            + (v.err && ($('cpSQ').value || $('cpSD').value) ? '<div class="cpserr">⚠ ' + esc(v.err) + '</div>' : '');
+        };
+        ['cpSD', 'cpSQ'].forEach(function (k) { $(k).addEventListener('input', upd); $(k).addEventListener('change', upd); });
+        upd(); $('cpSD').focus();
+      },
+      check: function () { var v = val(); return v.err || (!$('cpSW').value.trim() ? 'ใส่เหตุผลที่แยกส่ง' : ''); },
+      submit: function () {
+        var v = val(), why = $('cpSW').value.trim(), notify = $('cpSN') && $('cpSN').checked;
+        return call('cpSplitLine', state.token, id, v.d, v.raw, why).then(function (x) {
+          if (!x.ok) return x.error;
+          closeModal(); toast('แยกส่งแล้ว — เพิ่มรายการวันที่ ' + slash(v.d) + ' และอัปเดตไฟล์ PDF / Excel แล้ว');
+          return load().then(function () { C.month = String(r.deliveryDate).slice(0, 7); C.listPage(); if (notify) sendMove(x.moveId, true); });
+        });
+      } });
+  }
   // กล่องประวัติเลื่อนส่งล่าสุด (หน้าตารางส่งสินค้า) — ส่ง LINE ย้อนหลังได้
   function movesPanel(d) {
     var mv = (d.moves || []).slice(0, 5); if (!mv.length) return '';
-    return '<div class="panel pbox cpline"><h4>📅 ประวัติเลื่อนส่ง / เปลี่ยนจำนวนล่าสุด</h4>' + mv.map(function (m) {
+    return '<div class="panel pbox cpline"><h4>📅 ประวัติเลื่อนส่ง / เปลี่ยนจำนวน / แยกส่งล่าสุด</h4>' + mv.map(function (m) {
       return '<div class="cprow cpimp"><span><b>PO ' + esc(m.poNo) + ' · ' + chgParts(m).join(' · ') + '</b><small>' + esc(m.product || '') + ' · ' + qtyTxt(m, m.qty) + ' · ' + esc(m.reason) + '</small></span>'
         + (m.sentAt ? '<span class="cptag done">ส่ง LINE แล้ว</span>' : '<span class="cptag">ยังไม่ส่ง</span>')
         + (d.line ? '<button class="btn btn-sm ' + (m.sentAt ? 'btn-line' : 'btn-primary') + '" data-cpmv="' + esc(m.id) + '">' + icon('send', 15) + (m.sentAt ? ' ส่งอีกครั้ง' : ' ส่ง LINE') + '</button>' : '') + '</div>';
@@ -629,28 +681,34 @@
   // ส่ง LINE แจ้งเลื่อนส่ง: การ์ดแจ้งเลื่อน + ภาพตารางทั้งเดือนที่เลื่อนไป — ดูตัวอย่างก่อนส่ง (ผู้ใช้ขอ 24/11/69)
   function sendMove(id, afterSave) {
     var m = (C.data.moves || []).filter(function (x) { return x.id === id; })[0]; if (!m) return;
-    var ym = String(m.toDate || m.fromDate).slice(0, 7), p = ym.split('-'), chg = chgParts(m).join(' · ').replace(/<[^>]+>/g, '');
-    var lines = C.data.lines.filter(function (l) { return String(l.deliveryDate).slice(0, 7) === ym; });
-    var mName = MONTHS[+p[1] - 1] + ' ' + (+p[0] + 543), img = null;
-    openModal({ color: state.dept.color, icon: 'send', wide: true, title: afterSave ? 'ส่ง LINE แจ้งการเปลี่ยนแปลงเลยไหม?' : 'ส่ง LINE แจ้งการเปลี่ยนแปลง?',
+    var sp = m.kind === 'split', chg = chgParts(m).join(' · ').replace(/<[^>]+>/g, '');
+    var yms = uniq([String(m.toDate || m.fromDate).slice(0, 7)].concat(sp ? [String(m.fromDate).slice(0, 7)] : [])).sort();
+    var mName = yms.map(monthTh).join(' และ '), imgs = [];
+    openModal({ color: state.dept.color, icon: 'send', wide: true, title: (afterSave ? 'ส่ง LINE แจ้ง' + (sp ? 'แยกส่ง' : 'การเปลี่ยนแปลง') + 'เลยไหม?' : 'ส่ง LINE แจ้ง' + (sp ? 'แยกส่ง' : 'การเปลี่ยนแปลง') + '?'),
       sub: 'PO ' + m.poNo + ' · ' + chg + (m.reason ? ' · ' + m.reason : ''),
       body: (m.sentAt ? '<div class="a7chk warn"><i>!</i><span>เคยส่งแล้วเมื่อ ' + esc(slash(String(m.sentAt).slice(0, 10)) + ' ' + String(m.sentAt).slice(11, 16) + ' น.') + ' — กดส่งอีกครั้งจะส่งซ้ำเข้ากลุ่ม</span></div>' : '')
-        + '<p class="cpsendh">จะส่ง 2 ข้อความ: <b>การ์ดแจ้งการเปลี่ยนแปลง</b> และ <b>ภาพตารางส่งสินค้าทั้งเดือน ' + esc(mName) + '</b> (แถวที่เปลี่ยนเป็นสีเหลือง)</p>'
+        + '<p class="cpsendh">จะส่ง ' + (yms.length + 1) + ' ข้อความ: <b>การ์ดแจ้ง' + (sp ? 'แยกส่ง' : 'การเปลี่ยนแปลง') + '</b> และ <b>ภาพตารางส่งสินค้าทั้งเดือน ' + esc(mName) + '</b> (แถวที่เปลี่ยนเป็นสีเหลือง)</p>'
         + '<div id="cpPrev" class="cpprev"><span class="spinner dark"></span> กำลังสร้างภาพตัวอย่าง…</div>',
       ok: 'ส่ง LINE', cancel: afterSave ? 'ไว้ทีหลัง' : 'ยกเลิก',
       onOpen: function () {
         var okb = $('mOk'); okb.disabled = true;
-        lineImage(lines, { title: 'ตารางส่งสินค้า CP Ram เดือน' + mName, sub: 'หลังเปลี่ยน PO ' + m.poNo + ' (' + chg + ')', hi: m.lineId })
-          .catch(function () { return null; }).then(function (r) {
-            img = r; var box = $('cpPrev'); if (!box) return;
-            box.innerHTML = r ? '<img src="data:image/png;base64,' + r.png + '" alt="ภาพตารางส่งสินค้าทั้งเดือนที่จะส่งเข้า LINE">' : '<div class="a7chk warn"><i>!</i><span>สร้างภาพตารางไม่ได้ — จะส่งเฉพาะการ์ดแจ้งการเปลี่ยนแปลง</span></div>';
-            okb.disabled = false; okb.focus();
+        yms.reduce(function (pr, ym) {
+          return pr.then(function () {
+            var lines = C.data.lines.filter(function (l) { return String(l.deliveryDate).slice(0, 7) === ym; });
+            return lineImage(lines, { title: 'ตารางส่งสินค้า CP Ram เดือน' + monthTh(ym), sub: (sp ? 'หลังแยกส่ง PO ' : 'หลังเปลี่ยน PO ') + m.poNo + ' (' + chg + ')', hi: sp ? [m.lineId, m.parentId] : m.lineId })
+              .catch(function () { return null; }).then(function (r) { if (r) imgs.push({ png: r.png, ratio: r.ratio, ym: ym }); });
           });
+        }, Promise.resolve()).then(function () {
+          var box = $('cpPrev'); if (!box) return;
+          box.innerHTML = imgs.length ? imgs.map(function (x) { return '<div class="cpprevm">' + (imgs.length > 1 ? '<h5>เดือน' + esc(monthTh(x.ym)) + '</h5>' : '') + '<img src="data:image/png;base64,' + x.png + '" alt="ภาพตารางส่งสินค้าเดือน' + esc(monthTh(x.ym)) + 'ที่จะส่งเข้า LINE"></div>'; }).join('')
+            : '<div class="a7chk warn"><i>!</i><span>สร้างภาพตารางไม่ได้ — จะส่งเฉพาะการ์ดแจ้ง' + (sp ? 'แยกส่ง' : 'การเปลี่ยนแปลง') + '</span></div>';
+          okb.disabled = false; okb.focus();
+        });
       },
       submit: function () {
-        return call('cpSendMoveLine', state.token, id, img ? img.png : '', img ? img.ratio : '').then(function (r) {
+        return call('cpSendMoveLine', state.token, id, imgs, '').then(function (r) {
           if (!r.ok) return r.error || 'ส่งไม่สำเร็จ';
-          closeModal(); m.sentAt = r.sentAt; toast('ส่ง LINE แจ้งการเปลี่ยนแปลงแล้ว'); C.data = null; C.listPage();
+          closeModal(); m.sentAt = r.sentAt; toast(sp ? 'ส่ง LINE แจ้งแยกส่งแล้ว' : 'ส่ง LINE แจ้งการเปลี่ยนแปลงแล้ว'); C.data = null; C.listPage();
         });
       } });
   }
@@ -681,6 +739,7 @@
     '.cpfl{display:inline-flex;gap:6px;flex:none}.cpfl .btn{width:auto;text-decoration:none}.cph4{flex-wrap:wrap}.cph4 .btn,.cph4 .cpfl{margin-left:auto;width:auto}',
     '.cpnl input{display:block;width:100%;margin-top:5px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-weight:400}.cpnl{margin-bottom:12px}.cpnl .req{color:#dc2626}',
     '.cpmove{border:1.5px solid #fdba74;background:#fff7ed;border-radius:12px;padding:12px;margin-bottom:12px}.cpmh{color:#9a3412;margin-bottom:8px}.cpchk{display:flex;gap:8px;align-items:center;font-weight:600;color:#9a3412}.cpchk input{width:18px;height:18px}',
+    '.cpsplitb{width:100%;margin:-2px 0 12px;min-height:44px}.cpsplit{border:1.5px solid #fdba74;background:#fff7ed;border-radius:12px;padding:10px 12px;margin-bottom:10px}.cpsr{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:4px 0;color:#9a3412;font-size:14px}.cpsr b{color:#c2410c;font-size:16px;text-align:right}.cpsr b small{display:block;font-size:12px;font-weight:400;color:var(--muted)}.cpsr.n{color:#1d4ed8;border-top:1px dashed #fdba74;margin-top:4px;padding-top:8px}.cpsr.n b{color:#1d4ed8}.cpserr{color:#b91c1c;font-size:13.5px;margin-top:6px;font-weight:600}.cpsw{margin:0 0 12px;font-size:14px;color:#334155}',
     '.cpmh2{font-weight:700;margin:6px 0 4px}.cpmrow{padding:6px 0;border-top:1px solid var(--line);font-size:14px}.cpmrow small{display:block;color:var(--muted)}',
     '#cpMapSave{margin-top:10px}.cpchips{margin:4px 0 12px}',
     '.cppcs{display:block;font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap}.cptab .cpwh{white-space:nowrap}.a7fixrow .cppc{flex:0 1 190px}',

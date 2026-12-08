@@ -13,7 +13,8 @@ var CP_TABLES_ = {
     ['itemCode', 'รหัสสินค้า CP Ram'], ['product', 'สินค้า'], ['deliveryDate', 'วันที่ส่ง'], ['qty', 'จำนวน'], ['unit', 'หน่วย'],
     ['price', 'ราคา/หน่วย'], ['amount', 'จำนวนเงิน'], ['vat', 'VAT 7%'], ['net', 'รวมสุทธิ'], ['shipTo', 'ส่งที่ (ตามใบสั่ง)'],
     ['wh', 'คลัง'], ['place', 'สถานที่ส่ง'], ['termDays', 'เครดิต (วัน)'], ['dueDate', 'รอบเงินเข้า'], ['status', 'สถานะ'], ['note', 'หมายเหตุ'],
-    ['history', 'ประวัติการเปลี่ยนแปลง'], ['fileName', 'ไฟล์'], ['importId', 'รหัสการนำเข้าล่าสุด'], ['createdAt', 'บันทึกเมื่อ'], ['updatedAt', 'แก้ไขเมื่อ']] },
+    ['history', 'ประวัติการเปลี่ยนแปลง'], ['fileName', 'ไฟล์'], ['importId', 'รหัสการนำเข้าล่าสุด'], ['createdAt', 'บันทึกเมื่อ'], ['updatedAt', 'แก้ไขเมื่อ'],
+    ['splitOf', 'แยกส่งจากรายการ']] },   // แยกส่ง (ผู้ใช้ขอ 8/12/69): แถวใหม่ของ PO รายการเดิม ส่งอีกวัน — รหัสรายการเดิม
   cp_imports: { tab: 'นำเข้า PO', cols: [
     ['id', 'รหัส'], ['fileName', 'ชื่อไฟล์'], ['poCount', 'จำนวนใบสั่ง'], ['added', 'เพิ่มใหม่'], ['changed', 'อัปเดต'], ['skipped', 'ข้าม (มีแล้ว)'],
     ['qty', 'รวมจำนวน'], ['amount', 'มูลค่ารวม (ไม่รวม VAT)'], ['sentAt', 'ส่ง LINE เมื่อ'], ['imgUrl', 'ภาพตาราง (LINE)'], ['pdfUrl', 'ไฟล์ PDF'], ['xlsxUrl', 'ไฟล์ Excel'], ['sheetUrl', 'ไฟล์รายงาน (Google Sheet)'], ['createdAt', 'นำเข้าเมื่อ']] }
@@ -22,7 +23,8 @@ var CP_TABLES_ = {
 CP_TABLES_.cp_moves = { tab: 'ประวัติเลื่อนส่ง', cols: [
   ['id', 'รหัส'], ['lineId', 'รหัสรายการ'], ['poNo', 'เลขที่ใบสั่งซื้อ (PO)'], ['lineNo', 'ลำดับ'], ['product', 'สินค้า'], ['qty', 'จำนวน'], ['unit', 'หน่วย'],
   ['place', 'สถานที่ส่ง'], ['fromDate', 'วันส่งเดิม'], ['toDate', 'วันส่งใหม่'], ['reason', 'เหตุผล'], ['createdAt', 'บันทึกเมื่อ'], ['sentAt', 'ส่ง LINE เมื่อ'], ['imgUrl', 'ภาพตาราง (LINE)'],
-  ['fromQty', 'จำนวนเดิม'], ['toQty', 'จำนวนใหม่']] };   // เพิ่ม / ลดจำนวน (ผู้ใช้ขอ 24/11/69) — จำนวนตามหน่วยใน PO
+  ['fromQty', 'จำนวนเดิม'], ['toQty', 'จำนวนใหม่'],
+  ['kind', 'ประเภท'], ['parentId', 'รายการเดิม (แยกส่ง)']] };   // kind split = แยกส่ง: lineId = แถวใหม่ · qty = จำนวนที่แยกไป · fromQty → toQty = รายการเดิมก่อน / หลังแยก   // เพิ่ม / ลดจำนวน (ผู้ใช้ขอ 24/11/69) — จำนวนตามหน่วยใน PO
 var CP_PRODUCTS_DEFAULT_ = [{ code: '72400524', name: 'น้ำพริกหนังไก่กรอบ' }];
 var CP_SHIPS_DEFAULT_ = [{ key: 'WD01 LLKC', wh: '-', place: 'ลาดหลุมแก้ว' }];
 var CP_STATUS_ = { '': 'รอส่ง', done: 'ส่งสินค้าแล้ว', cancel: 'ยกเลิก' };
@@ -145,7 +147,9 @@ function cpUnitTh_(u) { return { CAS: 'ลัง', CTN: 'ลัง', CT: 'ลั
 
 // จัดรายการ + ตรวจกับของเดิม
 function cpPrepare_(map, pos, savedList) {
-  var saved = {}; savedList.forEach(function (x) { saved[cpKey_(x)] = x; });
+  // แถวที่แยกส่ง (splitOf) ไม่ใช่รายการใน PO โดยตรง — จำนวนใน PO = รายการเดิม + ทุกแถวที่แยกออกไป
+  var saved = {}, spl = {};
+  savedList.forEach(function (x) { if (x.splitOf) spl[x.splitOf] = (spl[x.splitOf] || 0) + (Number(x.qty) || 0); else saved[cpKey_(x)] = x; });
   var rows = [], unProd = {}, unShip = {}, checks = [], seen = {};
   pos.forEach(function (p) {
     var ship = cpMatchShip_(map, p.shipTo), sum = 0;
@@ -163,7 +167,9 @@ function cpPrepare_(map, pos, savedList) {
       else {
         var diff = [];
         if (old.deliveryDate !== r.deliveryDate) diff.push({ f: 'วันที่ส่ง', from: old.deliveryDate, to: r.deliveryDate });
-        if (Number(old.qty) !== r.qty) diff.push({ f: 'จำนวน', from: old.qty, to: r.qty });
+        var sq = spl[old.id] || 0, tot = Math.round((Number(old.qty) + sq) * 10000) / 10000;
+        if (sq) r.splitQty = sq;
+        if (tot !== r.qty) diff.push({ f: 'จำนวน', from: tot, to: r.qty });
         if (Number(old.price) !== r.price) diff.push({ f: 'ราคา', from: old.price, to: r.price });
         if (String(old.itemCode).replace(/^'/, '') !== r.itemCode) diff.push({ f: 'รหัสสินค้า', from: String(old.itemCode).replace(/^'/, ''), to: r.itemCode });
         r.state = diff.length ? 'changed' : 'same'; r.diff = diff; r.oldId = old.id;
@@ -266,7 +272,11 @@ function cpSave(token, pos, fileName) {
       if (old.deliveryDate) months[String(old.deliveryDate).slice(0, 7)] = 1;
       months[x.deliveryDate.slice(0, 7)] = 1;
       var h = x.diff.map(function (d) { return d.f + ' ' + cpHistVal_(d.from) + ' → ' + cpHistVal_(d.to); }).join(', ');
-      purWrite_(ss, 'cp_lines', Object.assign(old, fields(x), { history: (old.history ? old.history + ' | ' : '') + now.slice(0, 10) + ': ' + h, importId: impId, updatedAt: now }));
+      var f = fields(x), rest = x.splitQty ? Math.round((x.qty - x.splitQty) * 10000) / 10000 : 0;
+      // รายการที่แยกส่งไว้: แถวเดิมเหลือ = จำนวนใน PO − ที่แยกไป (แถวที่แยกไม่เปลี่ยน)
+      if (x.splitQty && rest > 0) { f.qty = rest; f.amount = cpR2_(rest * x.price); f.vat = cpR2_(f.amount * 0.07); f.net = cpR2_(f.amount * 1.07); h += ' (แยกส่งไว้ ' + x.splitQty.toLocaleString() + ' → เหลือรอบนี้ ' + rest.toLocaleString() + ')'; }
+      else if (x.splitQty) h += ' (⚠ น้อยกว่าที่แยกส่งไว้ ' + x.splitQty.toLocaleString() + ' — ตรวจแถวที่แยกส่ง)';
+      purWrite_(ss, 'cp_lines', Object.assign(old, f, { history: (old.history ? old.history + ' | ' : '') + now.slice(0, 10) + ': ' + h, importId: impId, updatedAt: now }));
     });
     var qty = 0, amt = 0; add.concat(chg).forEach(function (x) { qty += x.qty; amt += x.amount; });
     purWrite_(ss, 'cp_imports', { id: impId, fileName: accClean_(fileName, 120), poCount: list.length, added: add.length, changed: chg.length,
@@ -279,7 +289,7 @@ function cpSave(token, pos, fileName) {
 // วันที่ของหมายเหตุ "อัพเดท" = วันที่ PO เปลี่ยนครั้งล่าสุด (จากประวัติ) หรือวันที่เพิ่ม PO เข้าระบบ (createdAt) — ผู้ใช้ขอ 24/11/69
 // หมายเหตุ "อัพเดท" ในแท็บรายเดือน / PDF / Excel: วันที่ PO เปลี่ยนครั้งล่าสุด หรือวันที่นำเข้า PO (ผู้ใช้ขอ 24/11/69 — เอาออกเฉพาะภาพที่ส่ง LINE)
 function cpUpd_(r) { var m = String(r.history || '').split(' | ').pop().match(/^(\d{4}-\d{2}-\d{2}):/), c = String(r.createdAt || '').replace(/^'/, '').slice(0, 10); return m ? m[1] : /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : ''; }
-function cpHistLast_(h) { var t = String(h).split(' | ').pop().replace(/^[\d-]+: /, ''); return /^(เลื่อนส่ง|เพิ่มจำนวน|ลดจำนวน)/.test(t) ? t : 'เปลี่ยน: ' + t; }
+function cpHistLast_(h) { var t = String(h).split(' | ').pop().replace(/^[\d-]+: /, ''); return /^(เลื่อนส่ง|เพิ่มจำนวน|ลดจำนวน|แยกส่ง)/.test(t) ? t : 'เปลี่ยน: ' + t; }
 function cpHistVal_(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? cpSlash_(v) : String(v); }
 function cpSaveMap(token, json) {
   var dept = requireAcc_(token); cpRegister_();
@@ -338,8 +348,49 @@ function cpUpdateLine(token, id, status, note, newDate, reason, newQty) {
     }
     row.status = String(status || ''); row.note = accClean_(note, 200); row.updatedAt = now;
     purWrite_(ss, 'cp_lines', row);
-    cpRebuildMonths_(ss, months.filter(function (m, i) { return months.indexOf(m) === i; }));
+    var ms = months.filter(function (m, i) { return months.indexOf(m) === i; });
+    cpRebuildMonths_(ss, ms);
+    if (move) try { cpRefreshFiles_(dept, main, ss, ms); } catch (e) {}   // ไฟล์ PDF / Excel ที่ดาวน์โหลดต้องตรงกับข้อมูลใหม่
     return { ok: true, moveId: move ? move.id : '', deliveryDate: row.deliveryDate, dueDate: row.dueDate, history: row.history, qty: row.qty, amount: row.amount };
+  });
+}
+// แยกส่ง (ผู้ใช้ขอ 8/12/69): แบ่งจำนวนบางส่วนของรายการไปส่งอีกวัน — แถวใหม่ PO / สินค้า / คลัง / สถานที่ส่ง / ราคาเดิม
+// qty = จำนวนที่แยกไป ตามหน่วยใน PO (ชิ้น เมื่อสินค้าตั้งชิ้นต่อลังไว้) ต้องน้อยกว่าจำนวนของรายการ · รายการเดิมลดลงเท่ากัน
+function cpSplitLine(token, id, date, qty, reason) {
+  var dept = requireAcc_(token); cpRegister_();
+  var nd = accDate_(date), why = accClean_(reason, 200), q = Math.round(Number(qty) * 10000) / 10000;
+  if (!nd) return { ok: false, error: 'เลือกวันที่แยกส่ง' };
+  if (!(q > 0)) return { ok: false, error: 'ใส่จำนวนที่แยกส่งมากกว่า 0' };
+  if (!why) return { ok: false, error: 'ใส่เหตุผลที่แยกส่ง' };
+  return purLocked_(function () {
+    var main = purBook_(dept), ss = cpBook_(main); cpHolInit_(main);
+    if (!ss) return { ok: false, error: 'ยังไม่ได้เชื่อมชีต CP Ram' };
+    var row = purRead_(ss, 'cp_lines').filter(function (x) { return x.id === id; })[0];
+    if (!row) return { ok: false, error: 'ไม่พบรายการ' };
+    if (row.status === 'cancel') return { ok: false, error: 'รายการนี้ยกเลิกแล้ว แยกส่งไม่ได้' };
+    var oq = Number(row.qty) || 0, old = String(row.deliveryDate || '').replace(/^'/, '');
+    if (q >= oq - 1e-9) return { ok: false, error: 'จำนวนที่แยกต้องน้อยกว่าจำนวนเดิม — ถ้าส่งทั้งหมดในวันอื่นให้แก้ "วันที่ส่ง" แทน' };
+    var now = purNow_(), price = Number(row.price) || 0, rest = Math.round((oq - q) * 10000) / 10000;
+    var qtxt = function (v) { var c = cpCase_([Object.assign({}, row, { qty: v })])[0]; return (Math.round(c.qty * 100) / 100).toLocaleString() + ' ' + cpUnitTh_(c.unitTh || c.unit || 'ลัง'); };
+    var money = function (o, v) { o.qty = v; o.amount = cpR2_(v * price); o.vat = cpR2_(o.amount * 0.07); o.net = cpR2_(o.amount * 1.07); return o; };
+    var nr = money(Object.assign({}, row), q);
+    delete nr._row;
+    Object.keys(nr).forEach(function (k) { if (typeof nr[k] === 'string') nr[k] = nr[k].replace(/^'/, ''); });
+    nr.id = purId_('CP'); nr.splitOf = row.splitOf || row.id; nr.deliveryDate = nd; nr.dueDate = cpDue_(nd); nr.status = ''; nr.note = '';
+    nr.history = now.slice(0, 10) + ': แยกส่งจากวันที่ ' + cpSlash_(old) + ' จำนวน ' + qtxt(q) + ' (' + why + ')'; nr.createdAt = now; nr.updatedAt = now;
+    money(row, rest);
+    row.history = (row.history ? row.history + ' | ' : '') + now.slice(0, 10) + ': แยกส่ง ' + qtxt(q) + ' ไปวันที่ ' + cpSlash_(nd) + ' · รอบนี้เหลือ ' + qtxt(rest) + ' (' + why + ')';
+    row.updatedAt = now;
+    purWrite_(ss, 'cp_lines', row);
+    purWrite_(ss, 'cp_lines', nr);
+    var move = { id: purId_('CPM'), kind: 'split', lineId: nr.id, parentId: row.id, poNo: String(row.poNo).replace(/^'/, ''), lineNo: row.lineNo, product: row.product, qty: q, unit: row.unit,
+      place: row.place, fromDate: old, toDate: nd, fromQty: oq, toQty: rest, reason: why, createdAt: now, sentAt: '' };
+    purWrite_(ss, 'cp_moves', move);
+    purLogWrite_(main, 'แยกส่ง CP Ram', 'cp_moves', move.id, 'PO ' + move.poNo + ' · แยก ' + qtxt(q) + ' ' + cpSlash_(old) + ' → ' + cpSlash_(nd) + ' · ' + why);
+    var ms = [old.slice(0, 7), nd.slice(0, 7)].filter(function (m, i, a) { return m && a.indexOf(m) === i; });
+    cpRebuildMonths_(ss, ms);
+    try { cpRefreshFiles_(dept, main, ss, ms); } catch (e) {}
+    return { ok: true, moveId: move.id, newId: nr.id, months: ms };
   });
 }
 function cpRebuild(token, ym) {
@@ -686,6 +737,7 @@ function cpMoveFlex_(mv, hasImg) {
   var title = dMove && qMove ? 'แจ้งเลื่อนส่ง / เปลี่ยนจำนวน CP Ram' : qMove ? (up ? 'แจ้งเพิ่มจำนวนสินค้า CP Ram' : 'แจ้งลดจำนวนสินค้า CP Ram') : 'แจ้งเลื่อนส่งสินค้า CP Ram';
   var kick = dMove && qMove ? 'ORDER CHANGED · CP RAM' : qMove ? 'QUANTITY CHANGED · CP RAM' : 'DELIVERY RESCHEDULED · CP RAM';
   var body = [row('ลูกค้า', 'CPRAM (ซีพีแรม)'), row('ใบสั่งซื้อ (PO)', mv.poNo), row('สินค้า', mv.product || '-')];
+  if (mv.kind === 'split') return cpSplitFlex_(mv, hasImg, T, row, day, qtxt, body);
   if (!qMove) body.push(row('จำนวน', qtxt(mv.qty)));
   if (!dMove) body.push(row('วันที่ส่ง', day(mv.toDate || mv.fromDate)));
   if (mv.place) body.push(row('สถานที่ส่ง', mv.place));
@@ -714,6 +766,31 @@ function cpMoveFlex_(mv, hasImg) {
   return { type: 'flex', altText: title.replace(' CP Ram', '') + ' CP Ram · PO ' + mv.poNo + ' · ' + alt,
     contents: { type: 'bubble', size: 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '14px', backgroundColor: '#FFFFFF', contents: inner } } };
 }
+// การ์ดแจ้งแยกส่ง (ผู้ใช้ขอ 8/12/69): ส่งเดิม (ขีดฆ่า) → รอบที่ 1 วันเดิมเหลือ + รอบที่ 2 วันใหม่ที่แยกไป
+function cpSplitFlex_(mv, hasImg, T, row, day, qtxt, body) {
+  if (mv.place) body.push(row('สถานที่ส่ง', mv.place + ' (เหมือนเดิม)'));
+  body.push(row('หมายเหตุ', 'Update ' + accDot_(purToday_()), { color: '#C2410C' }));
+  var line = function (lab, d, q, o) { return { type: 'box', layout: 'horizontal', margin: o.m || 'md', contents: [
+    { type: 'box', layout: 'vertical', flex: 6, contents: [T(lab, { size: 'xs', color: o.lc || '#9A3412', weight: 'bold' }), T(d, Object.assign({ size: 'sm', color: '#0F172A', weight: 'bold' }, o.t || {}))] },
+    T(q, Object.assign({ size: 'md', color: '#C2410C', weight: 'bold', flex: 5, align: 'end', gravity: 'center' }, o.q || {}))] }; };
+  var strike = { color: '#94A3B8', decoration: 'line-through', weight: 'regular' };
+  body.push({ type: 'box', layout: 'vertical', margin: 'xl', backgroundColor: '#FFF7ED', cornerRadius: '16px', paddingAll: '14px', borderColor: '#FDBA74', borderWidth: '1px', contents: [
+    line('ส่งเดิม', day(mv.fromDate), qtxt(mv.fromQty), { m: 'none', lc: '#94A3B8', t: strike, q: Object.assign({ size: 'sm' }, strike) }),
+    { type: 'separator', margin: 'lg', color: '#FED7AA' },
+    line('รอบที่ 1 · วันเดิม', day(mv.fromDate), qtxt(mv.toQty), { m: 'lg' }),
+    line('รอบที่ 2 · แยกส่ง', day(mv.toDate), qtxt(mv.qty), { m: 'lg', lc: '#1D4ED8', q: { color: '#1D4ED8' } })] });
+  if (mv.reason) body.push(T('เหตุผล: ' + mv.reason, { size: 'sm', color: '#334155', margin: 'lg' }));
+  if (hasImg) body.push(T('📊 ตารางส่งสินค้า (หลังแยกส่ง) อยู่ในภาพถัดไป', { size: 'xs', color: '#64748B', margin: 'lg' }));
+  var inner = [
+    { type: 'box', layout: 'vertical', backgroundColor: '#C2410C', cornerRadius: '18px', paddingAll: '18px', contents: [
+      T('SPLIT DELIVERY · CP RAM', { size: 'xxs', color: '#FED7AA', weight: 'bold' }),
+      T('แจ้งแยกส่งสินค้า CP Ram', { size: 'xl', color: '#FFFFFF', weight: 'bold', margin: 'sm' }),
+      T('บริษัท สปังกี้ ฟู้ด จำกัด · ฝ่ายบัญชี', { size: 'xs', color: '#FFEDD5', margin: 'xs' })] },
+    { type: 'box', layout: 'vertical', paddingStart: '6px', paddingEnd: '6px', paddingTop: '6px', paddingBottom: '4px', contents: body }];
+  return { type: 'flex', altText: 'แจ้งแยกส่ง CP Ram · PO ' + mv.poNo + ' · ' + qtxt(mv.qty) + ' ไปส่ง ' + accDot_(mv.toDate) + ' · วันเดิม ' + accDot_(mv.fromDate) + ' เหลือ ' + qtxt(mv.toQty),
+    contents: { type: 'bubble', size: 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '14px', backgroundColor: '#FFFFFF', contents: inner } } };
+}
+// png = ภาพเดียว หรือรายการ [{png, ratio, ym}] (แยกส่งข้ามเดือน = ภาพทั้ง 2 เดือน)
 function cpSendMoveLine(token, moveId, png, ratio) {
   var dept = requireAcc_(token); cpRegister_();
   return purLocked_(function () {
@@ -723,13 +800,17 @@ function cpSendMoveLine(token, moveId, png, ratio) {
     if (!mv) return { ok: false, error: 'ไม่พบประวัติการเลื่อนส่งนี้' };
     Object.keys(mv).forEach(function (k) { if (typeof mv[k] === 'string') mv[k] = mv[k].replace(/^'/, ''); });
     // ภาพตารางทั้งเดือนที่เลื่อนไป (ผู้ใช้ขอ 24/11/69) — สร้างในหน้าเว็บ เก็บเป็น PNG สาธารณะในโฟลเดอร์ "รายงาน CP Ram"
-    var img = '';
     (String(mv.imgUrl || '').match(/[-\w]{25,}/g) || []).forEach(function (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) {} });
-    try { img = cpSaveImage_(dept, { id: 'เลื่อนส่ง ' + moveId, imgUrl: mv.imgUrl }, png); } catch (e) { img = ''; }
-    if (img) mv.imgUrl = img;
-    var msgs = [cpMoveFlex_(mv, !!img)];
-    if (img) msgs.push({ type: 'flex', altText: 'ตารางส่งสินค้า CP Ram (หลังเลื่อนส่ง)', contents: { type: 'bubble', size: 'giga', hero: { type: 'image', url: img, size: 'full',
-      aspectRatio: /^\d{2,5}:\d{2,5}$/.test(String(ratio)) ? String(ratio) : '20:9', aspectMode: 'fit', backgroundColor: '#FFFFFF', action: { type: 'uri', uri: img } } } });
+    var list = Array.isArray(png) ? png.slice(0, 3) : png ? [{ png: png, ratio: ratio }] : [], imgs = [];
+    list.forEach(function (it, i) {
+      var url = ''; try { url = cpSaveImage_(dept, { id: (mv.kind === 'split' ? 'แยกส่ง ' : 'เลื่อนส่ง ') + moveId }, it && it.png, list.length > 1 ? String(i + 1) : ''); } catch (e) { url = ''; }
+      if (url) imgs.push({ url: url, ratio: /^\d{2,5}:\d{2,5}$/.test(String(it.ratio)) ? String(it.ratio) : '20:9' });
+    });
+    mv.imgUrl = imgs.map(function (x) { return x.url; }).join(' ');
+    var msgs = [cpMoveFlex_(mv, imgs.length > 0)].concat(imgs.map(function (x) {
+      return { type: 'flex', altText: 'ตารางส่งสินค้า CP Ram (' + (mv.kind === 'split' ? 'หลังแยกส่ง' : 'หลังเลื่อนส่ง') + ')', contents: { type: 'bubble', size: 'giga', hero: { type: 'image', url: x.url, size: 'full',
+        aspectRatio: x.ratio, aspectMode: 'fit', backgroundColor: '#FFFFFF', action: { type: 'uri', uri: x.url } } } };
+    }));
     var r = accLinePush_(msgs);
     if (!r.ok) return r;
     mv.sentAt = purNow_();
