@@ -93,6 +93,17 @@ function hrNotifySetToken(token, newTok) {
     var r = hrNotifyInfo(token); r.cleared = cleared; return r;
   });
 }
+// ทดสอบ Token ก่อนบันทึก (ไม่บันทึก ไม่ส่งข้อความ)
+function hrNotifyCheckToken(token, newTok) {
+  requireHr_(token);
+  hrRate_('hrntok', 30, 3600);
+  newTok = String(newTok || '').replace(/\s+/g, '');
+  if (newTok.length < 100) return { ok: false, error: 'Token สั้นเกินไป — คัดลอก Channel access token (long-lived) ให้ครบ' };
+  var bot = hrnBot_(newTok, true);
+  if (!bot.uid) return { ok: false, error: 'Token ใช้ไม่ได้ (LINE ไม่รับ) — ตรวจว่าคัดลอกครบ และยังไม่ถูกออกใหม่' };
+  var cur = hrnTok_() ? hrnBot_(hrnTok_()) : {};
+  return { ok: true, botName: bot.name, same: bot.uid === cur.uid, quota: hrnQuota_(newTok), hook: hrnHook_(newTok) };
+}
 // บันทึกประเภทที่แต่ละคนรับ + เวลาส่งวันเกิด (ไม่เพิ่ม / ลบคนที่นี่)
 function hrNotifySave(token, p) {
   var dept = requireHr_(token);
@@ -122,13 +133,21 @@ function hrNotifyRemove(token, id) {
 function hrNotifyTest(token, id) {
   var dept = requireHr_(token);
   hrRate_('hrntest', 20, 3600);
-  var u = hrnCfg_().users.filter(function (x) { return x.uid === id; })[0];
-  if (!u) return { ok: false, error: 'ไม่พบผู้รับคนนี้' };
+  // id '*' = ทดสอบทั้งหมด: ตรวจการเชื่อมต่อ OA + ส่งการ์ดตัวอย่างถึงผู้รับทุกคน (ยังไม่มีผู้รับ = ตรวจอย่างเดียว)
+  var tok = hrnTok_();
+  if (!tok) return { ok: false, error: 'ยังไม่ได้เลือก LINE OA ที่ใช้ส่ง' };
+  var bot = hrnBot_(tok, true), all = id === '*', users = hrnCfg_().users;
+  if (!bot.uid) return { ok: false, error: 'เชื่อมต่อ LINE OA ไม่ได้ — Token อาจหมดอายุหรือถูกออกใหม่ กด "เปลี่ยน LINE OA" แล้วใส่ Token ใหม่' };
+  var u = all ? null : users.filter(function (x) { return x.uid === id; })[0];
+  if (!all && !u) return { ok: false, error: 'ไม่พบผู้รับคนนี้' };
+  var to = all ? users.map(function (x) { return x.uid; }) : [u.uid];
+  var info = { botName: bot.name || '', quota: hrnQuota_(tok), hook: props_().getProperty('HRN_LINE_TOKEN') ? hrnHook_(tok) : null };
+  if (!to.length) return { ok: true, sent: 0, bot: info };
   var today = purToday_(), list = hrnBirthdays_(dept, today);
   var msgs = [hrnClockFlex_({ fullName: 'ตัวอย่าง พนักงาน', nickname: 'ทดสอบ', position: 'พนักงาน', group: 'ออฟฟิศ' }, { kind: 'in', time: Utilities.formatDate(new Date(), PUR_TZ_, 'HH:mm'), date: today, lateMin: 0, work: true }, 35, true)];
   msgs.push(hrnBdayFlex_(list.length ? list : [{ name: 'ตัวอย่าง พนักงาน', nick: 'ทดสอบ', pos: 'พนักงาน · ออฟฟิศ', age: 30 }], today, !list.length));
-  var r = hrnPushTo_([u.uid], msgs);
-  return r.ok ? { ok: true } : { ok: false, error: r.error };
+  var r = hrnPushTo_(to, msgs);
+  return r.ok ? { ok: true, sent: to.length, bot: info } : { ok: false, error: r.error, bot: info };
 }
 
 // ---------- เพิ่มผู้รับจากแชท LINE (doPost ใน Api.gs เรียกเมื่อ destination = บอทที่ใช้ส่ง) ----------

@@ -44,6 +44,7 @@
       '.hrn-code code{font-size:20px;font-weight:700;color:#15803d;letter-spacing:.5px}',
       '.hrn-oa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:12px;padding:10px 12px;font-size:14px}',
       '.hrn-oa .tg{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-left:6px;background:#fff;border:1px solid #7dd3fc;color:#075985}',
+      '.hrn-oa .hk:empty{display:none}.hrn-tr{border-radius:10px;padding:8px 12px;font-size:13.5px;line-height:1.6}.hrn-tr.ok{background:#f0fdf4;border:1px solid #86efac;color:#166534}.hrn-tr.bad{background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c}',
       '.hrn-oa .hk{flex-basis:100%;font-size:13px;line-height:1.5}.hrn-oa .hk.ok{color:#15803d}.hrn-oa .hk.w{color:#9a3412}',
       '.hrn-in{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:10px;padding:0 12px;font-size:16px;box-sizing:border-box}',
       '.hrn-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:14.5px;line-height:1.6}'
@@ -104,7 +105,27 @@
         + (d.hook.url ? '<div class="hrn-code" style="margin-top:6px"><code style="font-size:12px;word-break:break-all">' + esc(d.hook.url) + '</code></div>' : '') + '</div>';
     }
     return '<div class="hrn-oa"><div>📣 <b>LINE OA ที่ใช้ส่ง:</b> ' + (d.token ? esc(d.botName || 'LINE OA') + '<span class="tg">' + (d.own ? 'ใส่ Token เอง' : 'บอทฝ่ายบุคคล') + '</span>' : '<span style="color:#9a3412">ยังไม่ได้เลือก</span>') + '</div>'
-      + '<button type="button" class="btn btn-sm btn-line" id="hrnOa">เปลี่ยน LINE OA</button>' + h + '</div>';
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (d.token ? '<button type="button" class="btn btn-sm btn-primary" id="hrnTest">🧪 ทดสอบส่ง</button>' : '') + '<button type="button" class="btn btn-sm btn-line" id="hrnOa">เปลี่ยน LINE OA</button></div>' + h
+      + '<div class="hk" id="hrnTr" role="status" aria-live="polite"></div></div>';
+  }
+  function hookTxt(k) {
+    if (!k) return '';
+    return k.ours ? 'บอทส่งข้อความเข้าระบบนี้โดยตรง' : (k.set && k.active ? 'บอทเชื่อมกับระบบอื่น (ระบบสรุปยอดทุกเช้าส่งต่อคำสั่งเพิ่มผู้รับให้)' : '⚠️ บอทยังไม่ได้เปิด Webhook — ผู้รับพิมพ์รหัสแล้วระบบจะไม่เห็น');
+  }
+  function quotaTxt(q) { return !q ? '' : q.limit == null ? 'โควตาข้อความ: ไม่จำกัด' : 'ข้อความเดือนนี้ใช้ไป ' + q.used.toLocaleString() + ' / ' + q.limit.toLocaleString() + (q.used >= q.limit ? ' (หมดแล้ว)' : ''); }
+  function trBox(ok, lines) { return '<div class="hrn-tr ' + (ok ? 'ok' : 'bad') + '">' + lines.filter(Boolean).map(esc).join('<br>') + '</div>'; }
+  // ทดสอบ: ตรวจการเชื่อมต่อ OA + ส่งการ์ดตัวอย่างถึงผู้รับทุกคน
+  function testAll(btn) {
+    var out = N.box.querySelector('#hrnTr'), t = btn.textContent;
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> กำลังทดสอบ…'; out.innerHTML = '';
+    call('hrNotifyTest', state.token, '*').then(function (r) {
+      btn.disabled = false; btn.textContent = t;
+      var b = r.bot || {};
+      if (!r.ok) { out.innerHTML = trBox(false, ['✕ ทดสอบไม่ผ่าน: ' + (r.error || 'ส่งไม่สำเร็จ'), b.botName ? 'LINE OA: ' + b.botName : '', quotaTxt(b.quota)]); return; }
+      out.innerHTML = trBox(true, ['✓ เชื่อมต่อ LINE OA "' + (b.botName || 'LINE OA') + '" ได้',
+        r.sent ? '✓ ส่งการ์ดตัวอย่าง (ลงเวลา + วันเกิด) ถึงผู้รับ ' + r.sent + ' คนแล้ว — ดูในแชท LINE ของผู้รับ' : 'ยังไม่มีผู้รับ — กด "＋ เพิ่มผู้รับ" ก่อน แล้วกดทดสอบอีกครั้งเพื่อส่งการ์ดตัวอย่าง',
+        quotaTxt(b.quota), hookTxt(b.hook)]);
+    }).catch(function (e) { btn.disabled = false; btn.textContent = t; onServerError(e); });
   }
   // เปลี่ยน OA ที่ใช้ส่ง (Token เก็บที่เซิร์ฟเวอร์ ไม่ส่งกลับมาหน้าเว็บ)
   function oaDlg() {
@@ -114,6 +135,7 @@
         + '<div>ตอนนี้ใช้: <b>' + esc(d.token ? (d.botName || 'LINE OA') : 'ยังไม่ได้เลือก') + '</b>' + (d.token ? ' (' + (d.own ? 'ใส่ Token เอง' : 'บอทฝ่ายบุคคล') + ')' : '') + '</div>'
         + '<label for="hrnTok"><b>Channel access token ของ OA ที่ต้องการใช้ส่ง *</b></label>'
         + '<input id="hrnTok" class="hrn-in" type="password" autocomplete="off" placeholder="วาง Token (long-lived) จาก LINE Developers → Messaging API">'
+        + '<div><button type="button" class="btn btn-sm btn-line" id="hrnTokTest">🧪 ทดสอบ Token (ยังไม่บันทึก)</button><div id="hrnTokR" style="margin-top:8px" role="status" aria-live="polite"></div></div>'
         + '<div class="hrn-note">ใช้ OA ที่มีเครดิตข้อความเหลือได้ (เช่น OA Spunkyfood ที่ส่งสรุปทุกเช้า) · ระบบจะตรวจกับ LINE ก่อนบันทึก และไม่แสดง Token กลับมาอีก'
         + (d.users.length ? '<br><b style="color:#b91c1c">ถ้าเป็น OA อื่น ผู้รับเดิม ' + d.users.length + ' คนจะถูกล้าง</b> — LINE แยกบัญชีผู้ใช้ตาม OA ต้องให้ผู้รับเพิ่มเพื่อน OA ใหม่และพิมพ์รหัสอีกครั้ง' : '') + '</div>'
         + (d.own ? '<div><button type="button" class="btn btn-sm btn-line" id="hrnOaBack">กลับไปใช้บอทฝ่ายบุคคล</button></div>' : '') + '</div>',
@@ -121,6 +143,17 @@
         var bk = document.getElementById('hrnOaBack');
         if (bk) bk.addEventListener('click', function () { Promise.resolve(setTok('', bk)).then(function (err) { var m = document.getElementById('mErr'); if (err && m) m.textContent = err; }); });
         var i = document.getElementById('hrnTok'); if (i) i.focus();
+        var tb = document.getElementById('hrnTokTest'), tr = document.getElementById('hrnTokR');
+        if (tb) tb.addEventListener('click', function () {
+          var v = (i.value || '').replace(/\s+/g, '');
+          if (!v) { i.focus(); tr.innerHTML = trBox(false, ['วาง Token ก่อนกดทดสอบ']); return; }
+          var t = tb.textContent; tb.disabled = true; tb.innerHTML = '<span class="spinner dark"></span> กำลังตรวจ…'; tr.innerHTML = '';
+          call('hrNotifyCheckToken', state.token, v).then(function (r) {
+            tb.disabled = false; tb.textContent = t;
+            tr.innerHTML = r.ok ? trBox(true, ['✓ Token ใช้ได้ · LINE OA "' + r.botName + '"' + (r.same ? ' (ตัวเดียวกับที่ใช้อยู่ — ผู้รับเดิมยังอยู่)' : ''), quotaTxt(r.quota), hookTxt(r.hook), 'กด "ตรวจสอบ & ใช้ OA นี้" เพื่อบันทึก'])
+              : trBox(false, ['✕ ' + (r.error || 'Token ใช้ไม่ได้')]);
+          }).catch(function (e) { tb.disabled = false; tb.textContent = t; onServerError(e); });
+        });
       },
       submit: function () {
         var v = (document.getElementById('hrnTok').value || '').replace(/\s+/g, '');
@@ -145,6 +178,7 @@
   function bind() {
     var b = N.box;
     var oa = b.querySelector('#hrnOa'); if (oa) oa.addEventListener('click', oaDlg);
+    var ts = b.querySelector('#hrnTest'); if (ts) ts.addEventListener('click', function () { testAll(ts); });
     var add = b.querySelector('#hrnAdd'); if (add) add.addEventListener('click', addDlg);
     Array.prototype.forEach.call(b.querySelectorAll('[data-hk]'), function (el) { el.addEventListener('change', saveNow); });
     var hr = b.querySelector('#hrnHour'); if (hr) hr.addEventListener('change', saveNow);
