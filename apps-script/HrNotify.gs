@@ -1,5 +1,7 @@
 // ==================== แจ้งเตือน LINE ถึงบุคคล (ฝ่ายบุคคล) — ผู้ใช้ขอ 8/12/69 ====================
 // ส่งจาก LINE OA ฝ่ายบุคคล (HR_LINE_TOKEN) ตรงถึงผู้รับไม่เกิน 3 คน (ไม่ใช่กลุ่ม)
+// หรือ OA อื่นที่ HR ใส่ Token เอง (HRN_LINE_TOKEN — เช่น OA ที่มีเครดิตข้อความ) · คำสั่งเพิ่มผู้รับแยกด้วย destination ใน doPost (Api.gs)
+// OA ที่ webhook ชี้ไประบบอื่น: ระบบนั้นส่งต่อคำสั่ง "รับแจ้งเตือน" / "ยกเลิกรับแจ้งเตือน" มาที่เว็บแอปนี้ (เช่น line-bot-report)
 // ประเภท: ลงเวลาเข้างาน / ออกงาน (ชื่อ · เวลา · ห่างจากจุดลงเวลา) · วันเกิดพนักงานวันนี้ · คำขอลาใหม่ — เพิ่มประเภทใหม่ที่ HRN_KINDS_
 // ผู้รับ: HR กด "เพิ่มผู้รับ" ในหน้าตั้งค่า → ได้รหัส (5 นาที) → คนนั้นพิมพ์ "รับแจ้งเตือน <รหัส>" ในแชทส่วนตัวกับบอทฝ่ายบุคคล
 // Script Property HR_NOTIFY = { users: [{ uid, name, at, kinds: {clockIn: true, …} }], bdayHour: '08' } · HR_NOTIFY_CODE = { code, exp }
@@ -22,14 +24,38 @@ function hrnCfg_() {
   return c;
 }
 function hrnSave_(c) { props_().setProperty('HR_NOTIFY', JSON.stringify({ users: c.users.slice(0, HRN_MAX_), bdayHour: c.bdayHour })); }
+function hrnTok_() { var p = props_(); return p.getProperty('HRN_LINE_TOKEN') || p.getProperty('HR_LINE_TOKEN') || ''; }
+// เหตุการณ์จากบอทที่ใช้ส่งแจ้งเตือน (ใช้ userId ของบอทจาก /v2/bot/info)
+function hrnIsMyBot_(dest) {
+  if (!dest) return false;
+  var t = hrnTok_(); if (!t) return false;
+  return hrnBot_(t).uid === dest;
+}
+// บอทนี้ใช้กับงานอื่นในเว็บแอปนี้ด้วยไหม (ใช่ = ส่งเหตุการณ์อื่นต่อให้ระบบเดิม)
+function hrnShared_(dest) {
+  var p = props_(), own = p.getProperty('HRN_LINE_TOKEN');
+  if (!own || own === p.getProperty('HR_LINE_TOKEN')) return true;
+  try { return purIsMyBot_(dest) || mntIsMyBot_(dest) || sheIsMyBot_(dest) || accIsMyBot_(dest) || prdIsMyBot_(dest); } catch (e) { return true; }
+}
+// webhook ของบอทชี้มาที่เว็บแอปนี้ไหม
+function hrnHook_(tok) {
+  try {
+    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/channel/webhook/endpoint', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return null;
+    var j = JSON.parse(r.getContentText()), ep = String(j.endpoint || ''), me = '';
+    try { me = (String(ScriptApp.getService().getUrl() || '').match(/\/s\/([^\/]+)\//) || [])[1] || ''; } catch (e) {}
+    return { set: !!ep, active: !!j.active, ours: !!(me && ep.indexOf(me) >= 0) };
+  } catch (e) { return null; }
+}
 function hrnCode_() { var c = {}; try { c = JSON.parse(props_().getProperty('HR_NOTIFY_CODE') || '{}'); } catch (e) {} return c; }
 
 // ---------- หน้าตั้งค่า ----------
 function hrNotifyInfo(token) {
   requireHr_(token);
-  var c = hrnCfg_(), code = hrnCode_(), tok = props_().getProperty('HR_LINE_TOKEN');
+  var c = hrnCfg_(), code = hrnCode_(), tok = hrnTok_(), own = !!props_().getProperty('HRN_LINE_TOKEN');
   var bot = tok ? hrnBot_(tok) : {};
-  return { ok: true, token: !!tok, botName: bot.name || '', addFriend: bot.basicId ? 'https://line.me/R/ti/p/' + encodeURIComponent(bot.basicId) : '',
+  var hk = own && tok ? hrnHook_(tok) : null; if (hk && !hk.ours) try { hk.url = ScriptApp.getService().getUrl(); } catch (e) {}
+  return { ok: true, token: !!tok, own: own, hook: hk, botName: bot.name || '', addFriend: bot.basicId ? 'https://line.me/R/ti/p/' + encodeURIComponent(bot.basicId) : '',
     max: HRN_MAX_, kinds: HRN_KINDS_, bdayHour: c.bdayHour, bdayLast: props_().getProperty('HRN_BDAY_LAST') || '',
     users: c.users.map(function (u) { return { id: u.uid, name: u.name, at: u.at, kinds: u.kinds }; }),
     code: code.code && code.exp > Date.now() ? { cmd: 'รับแจ้งเตือน ' + code.code, left: Math.round((code.exp - Date.now()) / 1000) } : null,
@@ -39,10 +65,33 @@ function hrNotifyCode(token) {
   requireHr_(token);
   var c = hrnCfg_();
   if (c.users.length >= HRN_MAX_) return { ok: false, error: 'มีผู้รับครบ ' + HRN_MAX_ + ' คนแล้ว — ลบคนเดิมก่อนเพิ่มคนใหม่' };
-  if (!props_().getProperty('HR_LINE_TOKEN')) return { ok: false, error: 'ยังไม่ได้ใส่ Token ของ LINE OA ฝ่ายบุคคล (ตั้งค่า → แจ้งเตือนการลา)' };
+  if (!hrnTok_()) return { ok: false, error: 'ยังไม่ได้เลือก LINE OA ที่ใช้ส่ง — กด "เปลี่ยน LINE OA" แล้วใส่ Token ก่อน' };
   var code = hrSetupCode_().slice(0, 6), exp = Date.now() + 300000;
   props_().setProperty('HR_NOTIFY_CODE', JSON.stringify({ code: code, exp: exp }));
   return { ok: true, cmd: 'รับแจ้งเตือน ' + code, left: 300 };
+}
+// เปลี่ยน LINE OA ที่ใช้ส่งแจ้งเตือน (newTok '' = กลับไปใช้บอทฝ่ายบุคคล) · OA เปลี่ยน → ล้างผู้รับเดิม (LINE แยกบัญชีผู้ใช้ตาม OA)
+function hrNotifySetToken(token, newTok) {
+  var dept = requireHr_(token);
+  newTok = String(newTok || '').replace(/\s+/g, '');
+  var p = props_(), oldBot = hrnTok_() ? hrnBot_(hrnTok_()) : {}, bot = {};
+  if (newTok) {
+    if (newTok.length < 100) return { ok: false, error: 'Token สั้นเกินไป — คัดลอก Channel access token (long-lived) จาก LINE Developers ให้ครบ' };
+    bot = hrnBot_(newTok, true);
+    if (!bot.uid) return { ok: false, error: 'Token ใช้ไม่ได้ (LINE ไม่รับ) — ตรวจว่าคัดลอกครบ และยังไม่ถูกออกใหม่' };
+  } else {
+    if (!p.getProperty('HRN_LINE_TOKEN')) return hrNotifyInfo(token);
+    var hr = p.getProperty('HR_LINE_TOKEN');
+    bot = hr ? hrnBot_(hr) : {};
+  }
+  return purLocked_(function () {
+    if (newTok) p.setProperty('HRN_LINE_TOKEN', newTok); else p.deleteProperty('HRN_LINE_TOKEN');
+    var c = hrnCfg_(), cleared = 0;
+    if (bot.uid !== oldBot.uid && c.users.length) { cleared = c.users.length; c.users = []; hrnSave_(c); }
+    p.deleteProperty('HR_NOTIFY_CODE');
+    try { purLogWrite_(hrBook_(dept), 'เปลี่ยน LINE OA ที่ใช้ส่งแจ้งเตือนส่วนตัว', 'hr_settings', '', (bot.name || '-') + (newTok ? '' : ' (บอทฝ่ายบุคคล)') + (cleared ? ' · ล้างผู้รับเดิม ' + cleared + ' คน' : '')); } catch (e) {}
+    var r = hrNotifyInfo(token); r.cleared = cleared; return r;
+  });
 }
 // บันทึกประเภทที่แต่ละคนรับ + เวลาส่งวันเกิด (ไม่เพิ่ม / ลบคนที่นี่)
 function hrNotifySave(token, p) {
@@ -82,7 +131,10 @@ function hrNotifyTest(token, id) {
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 }
 
-// ---------- เพิ่มผู้รับจากแชท LINE (เรียกจาก hrLineWebhook_) ----------
+// ---------- เพิ่มผู้รับจากแชท LINE (doPost ใน Api.gs เรียกเมื่อ destination = บอทที่ใช้ส่ง) ----------
+function hrnLineEv_(ev) {
+  try { return !!(ev && ev.type === 'message' && ev.message && ev.message.type === 'text' && hrnLineText_(ev, String(ev.message.text).trim())); } catch (e) { return false; }
+}
 function hrnLineText_(ev, text) {
   var src = ev.source || {};
   if (src.type !== 'user' || !src.userId) return false;
@@ -102,7 +154,7 @@ function hrnLineText_(ev, text) {
       try { purLogWrite_(hrBook_(findDept_('HR')), 'เพิ่มผู้รับแจ้งเตือน LINE', 'hr_settings', '', name); } catch (e) {}
       return { name: name };
     });
-    hrLineReply_(ev.replyToken, [{ type: 'text', text: res.err ? '⚠️ ' + res.err : '✅ ' + res.name + ' จะได้รับแจ้งเตือนจากฝ่ายบุคคลทางแชทนี้แล้ว\n• ' + HRN_KINDS_.filter(function (k) { return k.def; }).map(function (k) { return k.label; }).join('\n• ') + '\n(ฝ่ายบุคคลเลือกประเภทที่รับได้ในหน้าตั้งค่า · พิมพ์ "ยกเลิกรับแจ้งเตือน" เพื่อหยุดรับ)' }]);
+    hrnReply_(ev.replyToken, [{ type: 'text', text: res.err ? '⚠️ ' + res.err : '✅ ' + res.name + ' จะได้รับแจ้งเตือนจากฝ่ายบุคคลทางแชทนี้แล้ว\n• ' + HRN_KINDS_.filter(function (k) { return k.def; }).map(function (k) { return k.label; }).join('\n• ') + '\n(ฝ่ายบุคคลเลือกประเภทที่รับได้ในหน้าตั้งค่า · พิมพ์ "ยกเลิกรับแจ้งเตือน" เพื่อหยุดรับ)' }]);
     return true;
   }
   if (/^ยกเลิกรับแจ้งเตือน$/.test(text)) {
@@ -113,16 +165,22 @@ function hrnLineText_(ev, text) {
       try { purLogWrite_(hrBook_(findDept_('HR')), 'ผู้รับยกเลิกรับแจ้งเตือน LINE เอง', 'hr_settings', '', g.name); } catch (e) {}
       return g.name;
     });
-    hrLineReply_(ev.replyToken, [{ type: 'text', text: name ? '✅ หยุดส่งแจ้งเตือนให้ ' + name + ' แล้ว' : 'บัญชีนี้ไม่ได้รับแจ้งเตือนอยู่' }]);
+    hrnReply_(ev.replyToken, [{ type: 'text', text: name ? '✅ หยุดส่งแจ้งเตือนให้ ' + name + ' แล้ว' : 'บัญชีนี้ไม่ได้รับแจ้งเตือนอยู่' }]);
     return true;
   }
   return false;
 }
 
 // ---------- ส่ง ----------
+function hrnReply_(replyToken, messages) {
+  var token = hrnTok_();
+  if (!token || !replyToken) return;
+  UrlFetchApp.fetch('https://api.line.me/v2/bot/message/reply', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ replyToken: replyToken, messages: messages }) });
+}
 function hrnPushTo_(uids, messages) {
-  var token = props_().getProperty('HR_LINE_TOKEN');
-  if (!token) return { ok: false, error: 'ยังไม่ได้ใส่ HR_LINE_TOKEN' };
+  var token = hrnTok_();
+  if (!token) return { ok: false, error: 'ยังไม่ได้เลือก LINE OA ที่ใช้ส่ง' };
   if (!uids.length) return { ok: true, n: 0 };
   var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/multicast', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ to: uids, messages: messages.slice(0, 5) }) });
@@ -238,13 +296,13 @@ function hrnLeaveFlex_(rec, emp) {
 }
 
 // ---------- ข้อมูลบอท / โควตา ----------
-function hrnBot_(tok) {
-  var ck = 'hrn_bot_' + lineTokKey_(tok), c = CacheService.getScriptCache(), v = c.get(ck);
+function hrnBot_(tok, fresh) {
+  var ck = 'hrn_bot2_' + lineTokKey_(tok), c = CacheService.getScriptCache(), v = fresh ? null : c.get(ck);
   if (v) try { return JSON.parse(v); } catch (e) {}
   try {
     var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/info', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) return {};
-    var j = JSON.parse(r.getContentText()), o = { name: j.displayName || '', basicId: j.basicId || '' };
+    var j = JSON.parse(r.getContentText()), o = { name: j.displayName || '', basicId: j.basicId || '', uid: j.userId || '' };
     c.put(ck, JSON.stringify(o), 21600);
     return o;
   } catch (e) { return {}; }
@@ -260,7 +318,7 @@ function hrnQuota_(tok) {
 }
 function hrnProfileName_(uid) {
   try {
-    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/profile/' + encodeURIComponent(uid), { headers: { Authorization: 'Bearer ' + props_().getProperty('HR_LINE_TOKEN') }, muteHttpExceptions: true });
+    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/profile/' + encodeURIComponent(uid), { headers: { Authorization: 'Bearer ' + hrnTok_() }, muteHttpExceptions: true });
     if (r.getResponseCode() === 200) return JSON.parse(r.getContentText()).displayName || 'LINE';
   } catch (e) {}
   return 'LINE';

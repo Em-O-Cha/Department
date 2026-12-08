@@ -423,7 +423,7 @@ function hrLineWebhook_(events) {
       // บอทถูกนำออกจากกลุ่มที่ผูกไว้ → ยกเลิกการผูก (หน้าตั้งค่าจะขึ้นว่ายังไม่ผูกกลุ่ม)
       if (ev.type === 'leave' && gid && gid === props_().getProperty('HR_LINE_GROUP')) { props_().deleteProperty('HR_LINE_GROUP'); return; }
       // แชทส่วนตัวกับบอท: "รับแจ้งเตือน <รหัส>" / "ยกเลิกรับแจ้งเตือน" (HrNotify.gs)
-      if (ev.type === 'message' && ev.message && ev.message.type === 'text' && !gid && hrnLineText_(ev, String(ev.message.text).trim())) return;
+      if (ev.type === 'message' && ev.message && ev.message.type === 'text' && !gid && !props_().getProperty('HRN_LINE_TOKEN') && hrnLineText_(ev, String(ev.message.text).trim())) return;
       if (ev.type === 'message' && ev.message && ev.message.type === 'text' && gid) {
         var ma = String(ev.message.text).trim().match(/^ขอสิทธิ์อนุมัติ\s*([A-Z0-9]{8})$/i);
         if (ma) {

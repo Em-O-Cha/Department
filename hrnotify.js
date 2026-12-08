@@ -42,6 +42,10 @@
       '.hrn-card .r span{color:#64748b;font-size:11px;display:block}.hrn-card .r b{font-size:13px}',
       '.hrn-code{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:10px 12px;margin:6px 0}',
       '.hrn-code code{font-size:20px;font-weight:700;color:#15803d;letter-spacing:.5px}',
+      '.hrn-oa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1px solid #bae6fd;background:#f0f9ff;border-radius:12px;padding:10px 12px;font-size:14px}',
+      '.hrn-oa .tg{display:inline-block;font-size:12px;border-radius:999px;padding:2px 10px;margin-left:6px;background:#fff;border:1px solid #7dd3fc;color:#075985}',
+      '.hrn-oa .hk{flex-basis:100%;font-size:13px;line-height:1.5}.hrn-oa .hk.ok{color:#15803d}.hrn-oa .hk.w{color:#9a3412}',
+      '.hrn-in{width:100%;min-height:48px;border:1px solid #cbd5e1;border-radius:10px;padding:0 12px;font-size:16px;box-sizing:border-box}',
       '.hrn-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;font-size:14.5px;line-height:1.6}'
     ].join('');
     document.head.appendChild(s);
@@ -49,7 +53,7 @@
   N.mount = function (box) {
     css(); N.box = box;
     box.classList.add('hrn');
-    box.innerHTML = '<div class="hrn-hd"><h4>🔔 แจ้งเตือน LINE ส่วนตัว</h4><p>ส่งจาก LINE OA ฝ่ายบุคคล ตรงถึงผู้รับไม่เกิน 3 คน</p></div><div class="hrn-bd"><div><span class="spinner dark"></span> กำลังโหลด…</div></div>';
+    box.innerHTML = '<div class="hrn-hd"><h4>🔔 แจ้งเตือน LINE ส่วนตัว</h4><p>ส่งทาง LINE OA ตรงถึงผู้รับไม่เกิน 3 คน</p></div><div class="hrn-bd"><div><span class="spinner dark"></span> กำลังโหลด…</div></div>';
     load();
   };
   function load(after) {
@@ -72,7 +76,7 @@
   }
   function draw() {
     var d = N.d, b = N.box && N.box.querySelector('.hrn-bd'); if (!b) return;
-    if (!d.token) { b.innerHTML = '<div class="hrn-note" style="background:#fff7ed;color:#9a3412">⚠️ ยังไม่ได้ใส่ Token ของ LINE OA ฝ่ายบุคคล — ใส่ได้ที่กล่อง "ลิงก์แบบฟอร์มขอลา / LINE" ด้านล่าง แล้วกลับมาเพิ่มผู้รับ</div>' + preview(); return; }
+    if (!d.token) { b.innerHTML = oaRow(d) + preview(); bind(); return; }
     var users = d.users.map(function (u) {
       var ks = d.kinds.map(function (k) {
         return '<label class="hrn-k"><input type="checkbox" data-hk="' + esc(k.k) + '" data-hu="' + esc(u.id) + '"' + (u.kinds[k.k] ? ' checked' : '') + '><span>' + (IC[k.k] || '🔔') + ' ' + esc(k.label) + '<small>' + esc(k.sub) + '</small></span></label>';
@@ -82,16 +86,65 @@
     }).join('');
     if (d.users.length < d.max) users += '<button type="button" class="hrn-add" id="hrnAdd">＋ เพิ่มผู้รับ<small>เพิ่มได้อีก ' + (d.max - d.users.length) + ' คน (สูงสุด ' + d.max + ' คน)</small></button>';
     var hrs = ''; for (var h = 5; h <= 20; h++) { var hh = ('0' + h).slice(-2); hrs += '<option value="' + hh + '"' + (hh === d.bdayHour ? ' selected' : '') + '>' + hh + ':00 น.</option>'; }
-    b.innerHTML = '<div class="hrn-meta"><span>บอท: ' + esc(d.botName || 'LINE OA ฝ่ายบุคคล') + '</span>' + quotaTag(d.quota) + '<span>ผู้รับ ' + d.users.length + ' / ' + d.max + ' คน</span></div>'
+    b.innerHTML = oaRow(d) + '<div class="hrn-meta">' + quotaTag(d.quota) + '<span>ผู้รับ ' + d.users.length + ' / ' + d.max + ' คน</span></div>'
       + '<div class="hrn-users">' + users + '</div>'
       + '<div class="hrn-row"><label for="hrnHour"><b>🎂 ส่งการ์ดวันเกิดเวลา</b></label><select id="hrnHour">' + hrs + '</select>'
       + '<span class="muted" style="font-size:13px">ส่งวันละครั้ง หลังเวลานี้' + (d.bdayLast ? ' · ส่งล่าสุด ' + esc(th(d.bdayLast)) : '') + '</span></div>'
-      + '<div class="hrn-note">💡 ติ๊ก / เปลี่ยนเวลา = บันทึกทันที · พนักงานลงเวลา 1 ครั้ง = 1 ข้อความต่อผู้รับ 1 คน (ผู้รับ 3 คน = 3 ข้อความ) นับรวมในโควตาข้อความของ LINE OA ฝ่ายบุคคล — ถ้าโควตาใกล้หมด ให้ปิดการรับ "ลงเวลา" บางคน</div>'
+      + '<div class="hrn-note">💡 ติ๊ก / เปลี่ยนเวลา = บันทึกทันที · พนักงานลงเวลา 1 ครั้ง = 1 ข้อความต่อผู้รับ 1 คน (ผู้รับ 3 คน = 3 ข้อความ) นับรวมในโควตาข้อความของ LINE OA ที่ใช้ส่ง — ถ้าโควตาใกล้หมด ให้ปิดการรับ "ลงเวลา" บางคน</div>'
       + '<div><b style="font-size:14px">ตัวอย่างการ์ดที่ผู้รับจะเห็น</b>' + preview() + '</div>';
     bind();
   }
+  function oaRow(d) {
+    var h = '';
+    if (!d.token) h = '<div class="hk w">⚠️ ยังไม่ได้เลือก LINE OA — กด "เปลี่ยน LINE OA" แล้วใส่ Token ก่อนเพิ่มผู้รับ</div>';
+    else if (d.own && d.hook) {
+      if (d.hook.ours) h = '<div class="hk ok">✓ บอทนี้ส่งข้อความเข้าระบบนี้โดยตรง — เพิ่มผู้รับได้เลย</div>';
+      else if (d.hook.set && d.hook.active) h = '<div class="hk">ℹ️ บอทนี้เชื่อมกับระบบอื่นอยู่ (เช่น ระบบสรุปยอดทุกเช้า ซึ่งส่งต่อคำสั่งเพิ่มผู้รับมาให้แล้ว) — ถ้าผู้รับพิมพ์รหัสแล้วบอทไม่ตอบ แจ้งผู้ดูแลระบบ</div>';
+      else h = '<div class="hk w">⚠️ บอทนี้ยังไม่ได้เปิดรับข้อความ (Webhook) — ผู้รับพิมพ์รหัสแล้วระบบจะไม่เห็น: ใน LINE Developers ของ OA นี้ ใส่ Webhook URL ด้านล่าง แล้วเปิด "Use webhook"'
+        + (d.hook.url ? '<div class="hrn-code" style="margin-top:6px"><code style="font-size:12px;word-break:break-all">' + esc(d.hook.url) + '</code></div>' : '') + '</div>';
+    }
+    return '<div class="hrn-oa"><div>📣 <b>LINE OA ที่ใช้ส่ง:</b> ' + (d.token ? esc(d.botName || 'LINE OA') + '<span class="tg">' + (d.own ? 'ใส่ Token เอง' : 'บอทฝ่ายบุคคล') + '</span>' : '<span style="color:#9a3412">ยังไม่ได้เลือก</span>') + '</div>'
+      + '<button type="button" class="btn btn-sm btn-line" id="hrnOa">เปลี่ยน LINE OA</button>' + h + '</div>';
+  }
+  // เปลี่ยน OA ที่ใช้ส่ง (Token เก็บที่เซิร์ฟเวอร์ ไม่ส่งกลับมาหน้าเว็บ)
+  function oaDlg() {
+    var d = N.d;
+    openModal({ color: state.dept.color, icon: 'send', wide: true, title: 'เปลี่ยน LINE OA ที่ใช้ส่งแจ้งเตือน', ok: 'ตรวจสอบ & ใช้ OA นี้', cancel: 'ยกเลิก',
+      body: '<div style="display:flex;flex-direction:column;gap:12px;font-size:14.5px;line-height:1.6">'
+        + '<div>ตอนนี้ใช้: <b>' + esc(d.token ? (d.botName || 'LINE OA') : 'ยังไม่ได้เลือก') + '</b>' + (d.token ? ' (' + (d.own ? 'ใส่ Token เอง' : 'บอทฝ่ายบุคคล') + ')' : '') + '</div>'
+        + '<label for="hrnTok"><b>Channel access token ของ OA ที่ต้องการใช้ส่ง *</b></label>'
+        + '<input id="hrnTok" class="hrn-in" type="password" autocomplete="off" placeholder="วาง Token (long-lived) จาก LINE Developers → Messaging API">'
+        + '<div class="hrn-note">ใช้ OA ที่มีเครดิตข้อความเหลือได้ (เช่น OA Spunkyfood ที่ส่งสรุปทุกเช้า) · ระบบจะตรวจกับ LINE ก่อนบันทึก และไม่แสดง Token กลับมาอีก'
+        + (d.users.length ? '<br><b style="color:#b91c1c">ถ้าเป็น OA อื่น ผู้รับเดิม ' + d.users.length + ' คนจะถูกล้าง</b> — LINE แยกบัญชีผู้ใช้ตาม OA ต้องให้ผู้รับเพิ่มเพื่อน OA ใหม่และพิมพ์รหัสอีกครั้ง' : '') + '</div>'
+        + (d.own ? '<div><button type="button" class="btn btn-sm btn-line" id="hrnOaBack">กลับไปใช้บอทฝ่ายบุคคล</button></div>' : '') + '</div>',
+      onOpen: function () {
+        var bk = document.getElementById('hrnOaBack');
+        if (bk) bk.addEventListener('click', function () { Promise.resolve(setTok('', bk)).then(function (err) { var m = document.getElementById('mErr'); if (err && m) m.textContent = err; }); });
+        var i = document.getElementById('hrnTok'); if (i) i.focus();
+      },
+      submit: function () {
+        var v = (document.getElementById('hrnTok').value || '').replace(/\s+/g, '');
+        if (!v) { document.getElementById('hrnTok').focus(); return 'วาง Token ก่อน'; }
+        return setTok(v);
+      } });
+  }
+  function setTok(v, btn) {
+    var go = function () {
+      if (btn) btn.disabled = true;
+      return call('hrNotifySetToken', state.token, v).then(function (r) {
+        if (btn) btn.disabled = false;
+        if (!r.ok) return r.error || 'บันทึกไม่สำเร็จ';
+        closeModal(); N.d = r; draw();
+        toast((v ? 'ใช้ ' + (r.botName || 'OA ใหม่') + ' ส่งแจ้งเตือนแล้ว' : 'กลับไปใช้บอทฝ่ายบุคคลแล้ว') + (r.cleared ? ' · ล้างผู้รับเดิม ' + r.cleared + ' คน — เพิ่มผู้รับใหม่ได้เลย' : ''));
+      }).catch(function (e) { if (btn) btn.disabled = false; onServerError(e); });
+    };
+    if (!N.d.users.length) return go();
+    return ask({ title: 'เปลี่ยน LINE OA?', text: 'ถ้าเป็น OA คนละตัวกับตอนนี้ ผู้รับเดิม ' + N.d.users.length + ' คนจะถูกล้าง และต้องเพิ่มใหม่ (ถ้าเป็น OA เดิม ผู้รับยังอยู่)', ok: 'เปลี่ยน', cancel: 'ยกเลิก', tone: 'danger' })
+      .then(function (yes) { return yes ? go() : undefined; });
+  }
   function bind() {
     var b = N.box;
+    var oa = b.querySelector('#hrnOa'); if (oa) oa.addEventListener('click', oaDlg);
     var add = b.querySelector('#hrnAdd'); if (add) add.addEventListener('click', addDlg);
     Array.prototype.forEach.call(b.querySelectorAll('[data-hk]'), function (el) { el.addEventListener('change', saveNow); });
     var hr = b.querySelector('#hrnHour'); if (hr) hr.addEventListener('change', saveNow);
@@ -138,7 +191,7 @@
     call('hrNotifyCode', state.token).then(function (r) {
       var g = document.getElementById('hrnAb'); if (!g) return;
       if (!r.ok) { g.innerHTML = '<div class="hrn-note" style="color:#b91c1c">' + esc(r.error) + '</div>'; return; }
-      var cmd = r.cmd, end = Date.now() + r.left * 1000, bot = N.d.botName || 'LINE OA ฝ่ายบุคคล';
+      var cmd = r.cmd, end = Date.now() + r.left * 1000, bot = N.d.botName || 'LINE OA';
       g.innerHTML = '<ol class="hrn-steps">'
         + '<li>ผู้รับเพิ่มเพื่อนบอท <b>' + esc(bot) + '</b> (ถ้ายังไม่เคยเพิ่ม)' + (N.d.addFriend ? '<div style="margin-top:6px"><a class="btn btn-sm btn-line" href="' + esc(N.d.addFriend) + '" target="_blank" rel="noopener">เปิดลิงก์เพิ่มเพื่อน ↗</a></div>' : '') + '</li>'
         + '<li>พิมพ์ข้อความนี้ใน<b>แชทส่วนตัว</b>กับบอท (ไม่ใช่ในกลุ่ม)<div class="hrn-code"><code>' + esc(cmd) + '</code><button type="button" class="btn btn-sm btn-line" id="hrnCopy">คัดลอก</button></div><small id="hrnLeft" class="muted"></small></li>'
