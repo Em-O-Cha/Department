@@ -1434,9 +1434,11 @@
       + '<h4>รหัสแบบฟอร์ม (แสดงมุมขวาบนของรายงาน · เว้นว่าง = ไม่แสดง)</h4><div class="pform">' + F('sFmR', 'ทะเบียนประวัติพนักงาน', s.fmRegister, 'text', ' placeholder="เช่น FM-HR-01-01 Rev.00 วันที่ประกาศใช้ 01/01/2026"')
       + F('sFmP', 'ประวัติพนักงานรายบุคคล', s.fmProfile) + F('sFmL', 'สรุปการลา', s.fmLeave) + F('sFmC', 'บัตรบันทึกการลา', s.fmCard) + '</div>'
       + '<button class="btn btn-primary" id="sSave">' + icon('check', 16) + ' บันทึกการตั้งค่า</button></div>'
+      + '<div class="panel" id="hrnBox" style="margin-top:14px"></div>'
       + '<div class="panel" id="formBox" style="margin-top:14px"><span class="spinner dark"></span> กำลังโหลดลิงก์แบบฟอร์มขอลา…</div>'
       + '<div class="panel" id="clockBox" style="margin-top:14px"><span class="spinner dark"></span> กำลังโหลดการตั้งค่าลงเวลาด้วยใบหน้า…</div>';
     formSettings(); clockSettings();
+    if (window.HRNOTIFY) HRNOTIFY.mount($('hrnBox')); else $('hrnBox').style.display = 'none';   // แจ้งเตือน LINE ส่วนตัว (hrnotify.js)
     $('sSave').addEventListener('click', function () {
       var qq = {}; ['sick', 'personal', 'birthday', 'ordain', 'maternity', 'paternity'].forEach(function (k) { if (v('q_' + k) !== '') qq[k] = Number(v('q_' + k)); });
       var qd = Object.assign({}, s.quotaDays || {}); if (v('qVacDef') === '') delete qd.vacation; else qd.vacation = Number(v('qVacDef'));

@@ -1,0 +1,267 @@
+// ==================== แจ้งเตือน LINE ถึงบุคคล (ฝ่ายบุคคล) — ผู้ใช้ขอ 8/12/69 ====================
+// ส่งจาก LINE OA ฝ่ายบุคคล (HR_LINE_TOKEN) ตรงถึงผู้รับไม่เกิน 3 คน (ไม่ใช่กลุ่ม)
+// ประเภท: ลงเวลาเข้างาน / ออกงาน (ชื่อ · เวลา · ห่างจากจุดลงเวลา) · วันเกิดพนักงานวันนี้ · คำขอลาใหม่ — เพิ่มประเภทใหม่ที่ HRN_KINDS_
+// ผู้รับ: HR กด "เพิ่มผู้รับ" ในหน้าตั้งค่า → ได้รหัส (5 นาที) → คนนั้นพิมพ์ "รับแจ้งเตือน <รหัส>" ในแชทส่วนตัวกับบอทฝ่ายบุคคล
+// Script Property HR_NOTIFY = { users: [{ uid, name, at, kinds: {clockIn: true, …} }], bdayHour: '08' } · HR_NOTIFY_CODE = { code, exp }
+// วันเกิด: ไม่มีตัวตั้งเวลา (ต้องขอสิทธิ์ใหม่) → ส่งตอนมีการใช้งานระบบครั้งแรกหลังเวลาที่ตั้ง (hrnTick_ ใน doPost · ลงเวลาตอนเช้ามีทุกวัน) วันละครั้ง
+var HRN_MAX_ = 3;
+var HRN_KINDS_ = [
+  { k: 'clockIn', label: 'ลงเวลาเข้างาน', sub: 'ชื่อ · เวลา · ห่างจากจุดลงเวลากี่เมตร', def: true },
+  { k: 'clockOut', label: 'ลงเวลาออกงาน', sub: 'ชื่อ · เวลา · ห่างจากจุดลงเวลากี่เมตร', def: true },
+  { k: 'birthday', label: 'วันเกิดพนักงาน (วันนี้)', sub: 'ส่งวันละครั้ง ตามเวลาที่ตั้ง · ไม่มีคนเกิด = ไม่ส่ง', def: true },
+  { k: 'leave', label: 'คำขอลาใหม่', sub: 'ชื่อ · ประเภทการลา · วันที่ลา (การอนุมัติยังทำที่หน้าลา / กลุ่ม LINE เดิม)', def: false }
+];
+var HRN_GRAD_ = { type: 'linearGradient', angle: '120deg', startColor: '#0EA5E9', centerColor: '#06B6D4', centerPosition: '45%', endColor: '#22C55E' };
+
+function hrnCfg_() {
+  var c = {};
+  try { c = JSON.parse(props_().getProperty('HR_NOTIFY') || '{}') || {}; } catch (e) {}
+  if (!Array.isArray(c.users)) c.users = [];
+  if (!/^\d{2}$/.test(String(c.bdayHour || ''))) c.bdayHour = '08';
+  c.users.forEach(function (u) { u.kinds = u.kinds || {}; HRN_KINDS_.forEach(function (k) { if (u.kinds[k.k] == null) u.kinds[k.k] = k.def; }); });
+  return c;
+}
+function hrnSave_(c) { props_().setProperty('HR_NOTIFY', JSON.stringify({ users: c.users.slice(0, HRN_MAX_), bdayHour: c.bdayHour })); }
+function hrnCode_() { var c = {}; try { c = JSON.parse(props_().getProperty('HR_NOTIFY_CODE') || '{}'); } catch (e) {} return c; }
+
+// ---------- หน้าตั้งค่า ----------
+function hrNotifyInfo(token) {
+  requireHr_(token);
+  var c = hrnCfg_(), code = hrnCode_(), tok = props_().getProperty('HR_LINE_TOKEN');
+  var bot = tok ? hrnBot_(tok) : {};
+  return { ok: true, token: !!tok, botName: bot.name || '', addFriend: bot.basicId ? 'https://line.me/R/ti/p/' + encodeURIComponent(bot.basicId) : '',
+    max: HRN_MAX_, kinds: HRN_KINDS_, bdayHour: c.bdayHour, bdayLast: props_().getProperty('HRN_BDAY_LAST') || '',
+    users: c.users.map(function (u) { return { id: u.uid, name: u.name, at: u.at, kinds: u.kinds }; }),
+    code: code.code && code.exp > Date.now() ? { cmd: 'รับแจ้งเตือน ' + code.code, left: Math.round((code.exp - Date.now()) / 1000) } : null,
+    quota: tok ? hrnQuota_(tok) : null };
+}
+function hrNotifyCode(token) {
+  requireHr_(token);
+  var c = hrnCfg_();
+  if (c.users.length >= HRN_MAX_) return { ok: false, error: 'มีผู้รับครบ ' + HRN_MAX_ + ' คนแล้ว — ลบคนเดิมก่อนเพิ่มคนใหม่' };
+  if (!props_().getProperty('HR_LINE_TOKEN')) return { ok: false, error: 'ยังไม่ได้ใส่ Token ของ LINE OA ฝ่ายบุคคล (ตั้งค่า → แจ้งเตือนการลา)' };
+  var code = hrSetupCode_().slice(0, 6), exp = Date.now() + 300000;
+  props_().setProperty('HR_NOTIFY_CODE', JSON.stringify({ code: code, exp: exp }));
+  return { ok: true, cmd: 'รับแจ้งเตือน ' + code, left: 300 };
+}
+// บันทึกประเภทที่แต่ละคนรับ + เวลาส่งวันเกิด (ไม่เพิ่ม / ลบคนที่นี่)
+function hrNotifySave(token, p) {
+  var dept = requireHr_(token);
+  p = p || {};
+  return purLocked_(function () {
+    var c = hrnCfg_(), map = {};
+    (p.users || []).forEach(function (u) { if (u && u.id) map[u.id] = u.kinds || {}; });
+    c.users.forEach(function (u) { var k = map[u.uid]; if (!k) return; HRN_KINDS_.forEach(function (x) { if (k[x.k] != null) u.kinds[x.k] = !!k[x.k]; }); });
+    if (/^\d{2}$/.test(String(p.bdayHour || '')) && +p.bdayHour >= 5 && +p.bdayHour <= 20) c.bdayHour = String(p.bdayHour);
+    hrnSave_(c);
+    try { purLogWrite_(hrBook_(dept), 'ตั้งค่าแจ้งเตือน LINE ถึงบุคคล', 'hr_settings', '', c.users.map(function (u) { return u.name + ': ' + HRN_KINDS_.filter(function (x) { return u.kinds[x.k]; }).map(function (x) { return x.label; }).join(', '); }).join(' | ') + ' · วันเกิดส่ง ' + c.bdayHour + ':00'); } catch (e) {}
+    return hrNotifyInfo(token);
+  });
+}
+function hrNotifyRemove(token, id) {
+  var dept = requireHr_(token);
+  return purLocked_(function () {
+    var c = hrnCfg_(), gone = c.users.filter(function (u) { return u.uid === id; })[0];
+    if (!gone) return { ok: false, error: 'ไม่พบผู้รับคนนี้' };
+    c.users = c.users.filter(function (u) { return u.uid !== id; });
+    hrnSave_(c);
+    try { purLogWrite_(hrBook_(dept), 'ลบผู้รับแจ้งเตือน LINE', 'hr_settings', '', gone.name); } catch (e) {}
+    return hrNotifyInfo(token);
+  });
+}
+// ส่งตัวอย่างให้ผู้รับคนเดียว (การ์ดลงเวลาตัวอย่าง + วันเกิดวันนี้ หรือการ์ดตัวอย่างถ้าวันนี้ไม่มีคนเกิด)
+function hrNotifyTest(token, id) {
+  var dept = requireHr_(token);
+  hrRate_('hrntest', 20, 3600);
+  var u = hrnCfg_().users.filter(function (x) { return x.uid === id; })[0];
+  if (!u) return { ok: false, error: 'ไม่พบผู้รับคนนี้' };
+  var today = purToday_(), list = hrnBirthdays_(dept, today);
+  var msgs = [hrnClockFlex_({ fullName: 'ตัวอย่าง พนักงาน', nickname: 'ทดสอบ', position: 'พนักงาน', group: 'ออฟฟิศ' }, { kind: 'in', time: Utilities.formatDate(new Date(), PUR_TZ_, 'HH:mm'), date: today, lateMin: 0, work: true }, 35, true)];
+  msgs.push(hrnBdayFlex_(list.length ? list : [{ name: 'ตัวอย่าง พนักงาน', nick: 'ทดสอบ', pos: 'พนักงาน · ออฟฟิศ', age: 30 }], today, !list.length));
+  var r = hrnPushTo_([u.uid], msgs);
+  return r.ok ? { ok: true } : { ok: false, error: r.error };
+}
+
+// ---------- เพิ่มผู้รับจากแชท LINE (เรียกจาก hrLineWebhook_) ----------
+function hrnLineText_(ev, text) {
+  var src = ev.source || {};
+  if (src.type !== 'user' || !src.userId) return false;
+  var m = text.match(/^รับแจ้งเตือน\s*([A-Z0-9]{6})$/i);
+  if (m) {
+    hrRate_('hrnadd', 10, 3600);
+    var res = purLocked_(function () {
+      var c = hrnCfg_(), code = hrnCode_(), p = props_();
+      if (!code.code || code.code !== m[1].toUpperCase() || Date.now() > code.exp) return { err: 'รหัสไม่ถูกต้อง หรือหมดอายุแล้ว (รหัสใช้ได้ 5 นาที) — ให้ฝ่ายบุคคลกด "ขอรหัสใหม่" แล้วพิมพ์อีกครั้ง' };
+      p.deleteProperty('HR_NOTIFY_CODE');   // ใช้ครั้งเดียว
+      if (c.users.some(function (u) { return u.uid === src.userId; })) return { err: 'บัญชีนี้รับแจ้งเตือนอยู่แล้ว' };
+      if (c.users.length >= HRN_MAX_) return { err: 'มีผู้รับครบ ' + HRN_MAX_ + ' คนแล้ว' };
+      var name = hrnProfileName_(src.userId), kinds = {};
+      HRN_KINDS_.forEach(function (k) { kinds[k.k] = k.def; });
+      c.users.push({ uid: src.userId, name: name, at: purNow_(), kinds: kinds });
+      hrnSave_(c);
+      try { purLogWrite_(hrBook_(findDept_('HR')), 'เพิ่มผู้รับแจ้งเตือน LINE', 'hr_settings', '', name); } catch (e) {}
+      return { name: name };
+    });
+    hrLineReply_(ev.replyToken, [{ type: 'text', text: res.err ? '⚠️ ' + res.err : '✅ ' + res.name + ' จะได้รับแจ้งเตือนจากฝ่ายบุคคลทางแชทนี้แล้ว\n• ' + HRN_KINDS_.filter(function (k) { return k.def; }).map(function (k) { return k.label; }).join('\n• ') + '\n(ฝ่ายบุคคลเลือกประเภทที่รับได้ในหน้าตั้งค่า · พิมพ์ "ยกเลิกรับแจ้งเตือน" เพื่อหยุดรับ)' }]);
+    return true;
+  }
+  if (/^ยกเลิกรับแจ้งเตือน$/.test(text)) {
+    var name = purLocked_(function () {
+      var c = hrnCfg_(), g = c.users.filter(function (u) { return u.uid === src.userId; })[0];
+      if (!g) return '';
+      c.users = c.users.filter(function (u) { return u.uid !== src.userId; }); hrnSave_(c);
+      try { purLogWrite_(hrBook_(findDept_('HR')), 'ผู้รับยกเลิกรับแจ้งเตือน LINE เอง', 'hr_settings', '', g.name); } catch (e) {}
+      return g.name;
+    });
+    hrLineReply_(ev.replyToken, [{ type: 'text', text: name ? '✅ หยุดส่งแจ้งเตือนให้ ' + name + ' แล้ว' : 'บัญชีนี้ไม่ได้รับแจ้งเตือนอยู่' }]);
+    return true;
+  }
+  return false;
+}
+
+// ---------- ส่ง ----------
+function hrnPushTo_(uids, messages) {
+  var token = props_().getProperty('HR_LINE_TOKEN');
+  if (!token) return { ok: false, error: 'ยังไม่ได้ใส่ HR_LINE_TOKEN' };
+  if (!uids.length) return { ok: true, n: 0 };
+  var res = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/multicast', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + token }, payload: JSON.stringify({ to: uids, messages: messages.slice(0, 5) }) });
+  if (res.getResponseCode() === 200) return { ok: true, n: uids.length };
+  var t = res.getContentText().slice(0, 200);
+  return { ok: false, error: /monthly limit/i.test(t) ? 'โควตาข้อความ LINE ของเดือนนี้หมดแล้ว' : 'LINE ' + res.getResponseCode() + ' ' + t };
+}
+function hrnSend_(kind, messages) {
+  try {
+    var uids = hrnCfg_().users.filter(function (u) { return u.kinds[kind]; }).map(function (u) { return u.uid; });
+    return uids.length ? hrnPushTo_(uids, messages) : { ok: true, n: 0 };
+  } catch (e) { return { ok: false, error: String(e) }; }
+}
+// เรียกหลังลงเวลาสำเร็จ (HrClock.gs hrClockPunch)
+function hrnClock_(emp, res, meters) {
+  if (!emp || !res || !res.ok) return;
+  hrnSend_(res.kind === 'in' ? 'clockIn' : 'clockOut', [hrnClockFlex_(emp, res, meters)]);
+}
+// คำขอลาใหม่จากแบบฟอร์ม (HrPublic.gs hrFormSubmit)
+function hrnLeave_(rec, emp) {
+  if (!rec || !emp) return;
+  hrnSend_('leave', [hrnLeaveFlex_(rec, emp)]);
+}
+// วันเกิด: เรียกจาก doPost ทุกครั้ง (ถูกมาก: อ่าน cache อย่างเดียว) → ส่งวันละครั้งหลังเวลาที่ตั้ง
+function hrnTick_() {
+  try {
+    var now = new Date(), today = Utilities.formatDate(now, PUR_TZ_, 'yyyy-MM-dd'), cache = CacheService.getScriptCache(), ck = 'HRN_BD_' + today;
+    if (cache.get(ck) || cache.get('HRN_BD_CHK')) return;
+    cache.put('HRN_BD_CHK', '1', 120);   // ยังไม่ถึงเวลา / ไม่มีผู้รับ → ตรวจใหม่ทุก 2 นาที (ไม่อ่านค่าทุกคำสั่ง)
+    var c = hrnCfg_(), p = props_();
+    if (p.getProperty('HRN_BDAY_LAST') === today) { cache.put(ck, '1', 21600); return; }
+    if (!c.users.some(function (u) { return u.kinds.birthday; })) return;
+    if (Utilities.formatDate(now, PUR_TZ_, 'HH') < c.bdayHour) return;
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(200)) return;
+    try {
+      if (p.getProperty('HRN_BDAY_LAST') === today) return;
+      p.setProperty('HRN_BDAY_LAST', today);   // จดก่อนส่ง — ส่งไม่สำเร็จก็ไม่ส่งซ้ำทั้งวัน (กันส่งรัว)
+    } finally { lock.releaseLock(); }
+    cache.put(ck, '1', 21600);
+    var list = hrnBirthdays_(findDept_('HR'), today);
+    if (list.length) hrnSend_('birthday', [hrnBdayFlex_(list, today)]);
+  } catch (e) { Logger.log('hrnTick_ ' + e); }
+}
+function hrnBirthdays_(dept, today) {
+  var ss = hrReadBook_(dept), md = today.slice(5);
+  return purRead_(ss, 'hr_emps').filter(function (e) { return hrActive_(e) && e.birthDate && String(e.birthDate).slice(5, 10) === md; })
+    .map(function (e) { var y = +String(e.birthDate).slice(0, 4); return { name: e.fullName || '', nick: e.nickname || '', pos: [e.position, e.group].filter(Boolean).join(' · '), age: y > 1900 ? +today.slice(0, 4) - y : null }; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+}
+
+// ---------- การ์ด (Flex) สีฟ้า → เขียว ไล่เฉด ----------
+function hrnT_(t, o) { var x = { type: 'text', text: String(t == null || t === '' ? '-' : t), wrap: true }; Object.keys(o || {}).forEach(function (k) { x[k] = o[k]; }); return x; }
+function hrnHead_(pill, title, sub) {
+  var c = [{ type: 'box', layout: 'horizontal', contents: [{ type: 'box', layout: 'vertical', flex: 0, backgroundColor: '#FFFFFF', cornerRadius: '20px', paddingStart: '12px', paddingEnd: '12px', paddingTop: '4px', paddingBottom: '4px',
+    contents: [hrnT_(pill, { size: 'xs', weight: 'bold', color: '#0369A1', wrap: false })] }] },
+    hrnT_(title, { size: 'xl', weight: 'bold', color: '#FFFFFF', margin: 'md' })];
+  if (sub) c.push(hrnT_(sub, { size: 'sm', color: '#ECFEFF', margin: 'xs' }));
+  return { type: 'box', layout: 'vertical', paddingAll: '18px', background: HRN_GRAD_, contents: c };
+}
+function hrnRow_(ic, label, val, color) {
+  return { type: 'box', layout: 'horizontal', spacing: 'md', alignItems: 'center', contents: [
+    { type: 'box', layout: 'vertical', width: '34px', height: '34px', flex: 0, cornerRadius: '10px', backgroundColor: '#E0F7FA', justifyContent: 'center', alignItems: 'center', contents: [hrnT_(ic, { size: 'md', align: 'center' })] },
+    { type: 'box', layout: 'vertical', flex: 1, contents: [hrnT_(label, { size: 'xs', color: '#64748B' }), hrnT_(val, { size: 'md', weight: 'bold', color: color || '#0F172A' })] }] };
+}
+function hrnClockFlex_(emp, res, meters, sample) {
+  var isIn = res.kind === 'in', name = (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : '');
+  var tag = '';
+  if (isIn && res.lateMin) tag = 'สาย ' + res.lateMin + ' นาที';
+  else if (!isIn && res.earlyMin) tag = 'ออกก่อน ' + res.earlyMin + ' นาที';
+  var body = [
+    { type: 'box', layout: 'horizontal', alignItems: 'flex-end', contents: [
+      hrnT_(res.time, { size: '3xl', weight: 'bold', color: isIn ? '#0284C7' : '#16A34A', flex: 0, wrap: false }),
+      hrnT_('น.', { size: 'md', color: '#64748B', margin: 'sm', flex: 0 }),
+      tag ? hrnT_(tag, { size: 'xs', weight: 'bold', color: '#DC2626', align: 'end', flex: 1 }) : { type: 'filler' }] },
+    { type: 'separator', margin: 'lg', color: '#E2E8F0' },
+    { type: 'box', layout: 'vertical', spacing: 'md', margin: 'lg', contents: [
+      hrnRow_('📅', 'วันที่', hrThDate_(res.date) + (res.work === false ? ' · วันหยุด' : '')),
+      hrnRow_('📍', 'ห่างจากจุดลงเวลา', meters == null ? '-' : Number(meters).toLocaleString('en-US') + ' ม.', '#0369A1')] }];
+  if (sample) body.push(hrnT_('* ข้อความตัวอย่าง (ทดสอบการแจ้งเตือน)', { size: 'xxs', color: '#94A3B8', margin: 'lg' }));
+  return { type: 'flex', altText: (isIn ? '🟢 เข้างาน' : '🔵 ออกงาน') + ' · ' + (emp.nickname || emp.fullName) + ' ' + res.time + ' น.' + (meters == null ? '' : ' · ห่าง ' + meters + ' ม.'),
+    contents: { type: 'bubble', size: 'kilo', header: hrnHead_(isIn ? '🟢 ลงเวลาเข้างาน' : '🔵 ลงเวลาออกงาน', name, [emp.position, emp.group].filter(Boolean).join(' · ')),
+      body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body }, styles: { header: { separator: false } } } };
+}
+function hrnBdayFlex_(list, today, sample) {
+  var rows = [];
+  list.slice(0, 15).forEach(function (p, i) {
+    if (i) rows.push({ type: 'separator', margin: 'md', color: '#E2E8F0' });
+    rows.push({ type: 'box', layout: 'horizontal', spacing: 'md', margin: i ? 'md' : 'none', alignItems: 'center', contents: [
+      { type: 'box', layout: 'vertical', width: '40px', height: '40px', flex: 0, cornerRadius: '20px', background: HRN_GRAD_, justifyContent: 'center', alignItems: 'center', contents: [hrnT_('🎂', { size: 'lg', align: 'center' })] },
+      { type: 'box', layout: 'vertical', flex: 1, contents: [
+        hrnT_(p.name + (p.nick ? ' (' + p.nick + ')' : ''), { size: 'md', weight: 'bold', color: '#0F172A' }),
+        hrnT_(p.pos || 'พนักงาน', { size: 'xs', color: '#64748B' })] },
+      p.age ? { type: 'box', layout: 'vertical', flex: 0, backgroundColor: '#DCFCE7', cornerRadius: '12px', paddingStart: '10px', paddingEnd: '10px', paddingTop: '4px', paddingBottom: '4px',
+        contents: [hrnT_('ครบ ' + p.age + ' ปี', { size: 'xs', weight: 'bold', color: '#15803D', wrap: false })] } : { type: 'filler' }] });
+  });
+  if (list.length > 15) rows.push(hrnT_('และอีก ' + (list.length - 15) + ' คน', { size: 'xs', color: '#64748B', margin: 'md' }));
+  var body = rows.concat([{ type: 'box', layout: 'vertical', margin: 'lg', paddingAll: '12px', cornerRadius: '12px', backgroundColor: '#F0FDF4', contents: [hrnT_('🎉 อย่าลืมอวยพรวันเกิดกันนะคะ', { size: 'sm', color: '#15803D', align: 'center', weight: 'bold' })] }]);
+  if (sample) body.push(hrnT_('* วันนี้ไม่มีพนักงานเกิด — นี่คือการ์ดตัวอย่าง', { size: 'xxs', color: '#94A3B8', margin: 'md' }));
+  return { type: 'flex', altText: '🎂 วันเกิดพนักงานวันนี้ (' + hrThDate_(today) + '): ' + list.map(function (p) { return p.nick || p.name; }).join(', '),
+    contents: { type: 'bubble', size: 'mega', header: hrnHead_('🎂 วันเกิดพนักงาน', 'สุขสันต์วันเกิด ' + list.length + ' คน', 'วันนี้ ' + hrThDate_(today)),
+      body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body } } };
+}
+function hrnLeaveFlex_(rec, emp) {
+  var dates = hrThDate_(rec.dateFrom) + (rec.dateTo && rec.dateTo !== rec.dateFrom ? ' – ' + hrThDate_(rec.dateTo) : '');
+  var amt = Number(rec.minutes) ? hrHoursTxt_(Number(rec.minutes)) : (rec.days + ' วัน');
+  return { type: 'flex', altText: '📝 คำขอลาใหม่ · ' + (emp.nickname || emp.fullName) + ' · ' + (HR_LEAVE_TYPES_[rec.type] || '') + ' ' + dates,
+    contents: { type: 'bubble', size: 'kilo', header: hrnHead_('📝 คำขอลาใหม่', (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : ''), [emp.position, emp.group].filter(Boolean).join(' · ')),
+      body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
+        hrnRow_('🗂', 'ประเภทการลา', HR_LEAVE_TYPES_[rec.type] || rec.type, '#0369A1'),
+        hrnRow_('📅', 'วันที่ลา', dates + ' · ' + amt),
+        hrnRow_('💬', 'เหตุผล', rec.reason || '-')] } } };
+}
+
+// ---------- ข้อมูลบอท / โควตา ----------
+function hrnBot_(tok) {
+  var ck = 'hrn_bot_' + lineTokKey_(tok), c = CacheService.getScriptCache(), v = c.get(ck);
+  if (v) try { return JSON.parse(v); } catch (e) {}
+  try {
+    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/info', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return {};
+    var j = JSON.parse(r.getContentText()), o = { name: j.displayName || '', basicId: j.basicId || '' };
+    c.put(ck, JSON.stringify(o), 21600);
+    return o;
+  } catch (e) { return {}; }
+}
+function hrnQuota_(tok) {
+  try {
+    var h = { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true };
+    var rs = UrlFetchApp.fetchAll([Object.assign({ url: 'https://api.line.me/v2/bot/message/quota' }, h), Object.assign({ url: 'https://api.line.me/v2/bot/message/quota/consumption' }, h)]);
+    if (rs[0].getResponseCode() !== 200 || rs[1].getResponseCode() !== 200) return null;
+    var q = JSON.parse(rs[0].getContentText()), u = JSON.parse(rs[1].getContentText());
+    return { limit: q.type === 'limited' ? q.value : null, used: u.totalUsage || 0 };
+  } catch (e) { return null; }
+}
+function hrnProfileName_(uid) {
+  try {
+    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/profile/' + encodeURIComponent(uid), { headers: { Authorization: 'Bearer ' + props_().getProperty('HR_LINE_TOKEN') }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) return JSON.parse(r.getContentText()).displayName || 'LINE';
+  } catch (e) {}
+  return 'LINE';
+}

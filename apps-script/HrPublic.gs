@@ -322,6 +322,7 @@ function hrFormSubmit(key, r) {
   rcTouchDept_('HR');   // ใบลาใหม่จากแบบฟอร์ม → หน้าฝ่ายบุคคลเห็นทันที
   var notified = false;
   try { notified = hrLinePush_([hrLeaveFlex_(res.rec, res.emp, res.bal, false)]).ok; } catch (err) {}
+  try { hrnLeave_(res.rec, res.emp); } catch (err) {}   // แจ้งผู้รับส่วนตัวที่เลือกรับ "คำขอลาใหม่" (HrNotify.gs)
   return { ok: true, id: res.id, sig: hrSign_('up|' + res.id), days: res.rec.days, hours: res.rec.hours, notified: notified };
 }
 // แนบรูปใบรับรองแพทย์ ฯลฯ ให้คำขอที่เพิ่งส่ง (ไม่เกิน 3 ไฟล์ · ภายใน 3 ชม. · ยังรออนุมัติ)
@@ -421,6 +422,8 @@ function hrLineWebhook_(events) {
       }
       // บอทถูกนำออกจากกลุ่มที่ผูกไว้ → ยกเลิกการผูก (หน้าตั้งค่าจะขึ้นว่ายังไม่ผูกกลุ่ม)
       if (ev.type === 'leave' && gid && gid === props_().getProperty('HR_LINE_GROUP')) { props_().deleteProperty('HR_LINE_GROUP'); return; }
+      // แชทส่วนตัวกับบอท: "รับแจ้งเตือน <รหัส>" / "ยกเลิกรับแจ้งเตือน" (HrNotify.gs)
+      if (ev.type === 'message' && ev.message && ev.message.type === 'text' && !gid && hrnLineText_(ev, String(ev.message.text).trim())) return;
       if (ev.type === 'message' && ev.message && ev.message.type === 'text' && gid) {
         var ma = String(ev.message.text).trim().match(/^ขอสิทธิ์อนุมัติ\s*([A-Z0-9]{8})$/i);
         if (ma) {

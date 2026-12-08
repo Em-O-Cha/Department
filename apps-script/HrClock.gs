@@ -291,6 +291,7 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
     if (C.acc != null) d.push('GPS ±' + C.acc + ' ม.');
     hrcLog_({ b: C.b, u: C.u, emp: C.emp, action: act, ok: !!res.ok, detail: d.join(' · ') });
   }
+  if (res.ok) try { hrnClock_(C.emp, res, C.m); } catch (e) {}   // แจ้ง LINE ถึงผู้รับที่ตั้งไว้ (HrNotify.gs, ผู้ใช้ขอ 8/12/69)
   return res;
 }
 // ผู้ใช้ขอ 7/12/69: ตั้งแต่ 11:00 น. คนที่ยังไม่ได้เช็คอิน เลือกเช็คเอาท์ได้เลย (ลืมเช็คอินตอนเช้า) → แถวมีแต่เวลาออก ไม่นับสาย · เช็คเอาท์แล้วเช็คอินทีหลังไม่ได้
