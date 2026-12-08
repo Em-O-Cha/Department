@@ -134,7 +134,10 @@ function hrdNoClock_(ss, d, recs) {
     var wd = purToDate_(d).getDay(), hrs = hrDayHours_(hrSettings_(ss));
     var on = cfg.emps.filter(function (id) { var s = hrcSchedOf_(cfg, id); return s ? !!(s.days || [])[wd] : hrs[wd] > 0; });
     if (!on.length) return { on: true, holiday: true, list: [], late: late };
-    return { on: true, today: d === purToday_(), late: late, list: on.filter(function (id) { var e = people[id]; return e && hrActive_(e) && !done[id] && !away[id]; }).map(function (id) { return who(id); }) };
+    // วันนี้: ยังไม่ถึงเวลาเข้างานของคนนั้น (เช่น มิ้ว เข้า 10:00) = ยังไม่นับว่าไม่ลงเวลา (ผู้ใช้ขอ 8/12/69)
+    var isToday = d === purToday_(), now = purNow_().slice(11, 16);
+    var notYet = function (id) { if (!isToday) return false; var t = hrcDay_(cfg, d, id).inT; return !!t && t > now; };
+    return { on: true, today: isToday, late: late, list: on.filter(function (id) { var e = people[id]; return e && hrActive_(e) && !done[id] && !away[id] && !notYet(id); }).map(function (id) { return who(id); }) };
   } catch (e) { return { on: false, list: [], late: [], error: String(e.message || e) }; }
 }
 // คนที่ไม่มีชื่อในตาราง (เช่น พนักงานไลน์ผลิตที่อยู่ในฝ่ายงานแบบกรอกจำนวน): HR เลือกฝ่ายงานครั้งแรกแล้วระบบจำไว้ (ผู้ใช้ถาม 20/11/69)
