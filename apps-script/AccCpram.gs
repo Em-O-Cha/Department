@@ -819,3 +819,70 @@ function cpSendMoveLine(token, moveId, png, ratio) {
     return { ok: true, sentAt: mv.sentAt };
   });
 }
+
+// ส่ง LINE รวมรอบเดียว (ผู้ใช้ขอ 8/12/69): เลื่อนส่ง / เปลี่ยนจำนวน / แยกส่ง หลายรายการ → การ์ดสรุป 1 ใบ (ยาวเกิน 12 รายการแบ่งเป็นหลายใบ) + ภาพตารางทั้งเดือนของทุกเดือนที่เปลี่ยน
+function cpMvQty_(mv, q) {
+  var c = cpCase_([Object.assign({}, mv, { qty: q })])[0];
+  return (Math.round((Number(c.qty) || 0) * 100) / 100).toLocaleString() + ' ' + cpUnitTh_(c.unitTh || c.unit || 'ลัง') + (c.pcs ? ' (' + c.pcs.toLocaleString() + ' ' + c.pcsUnit + ')' : '');
+}
+function cpMoveText_(mv) {
+  if (mv.kind === 'split') return ['✂️ แยกส่ง ' + cpMvQty_(mv, mv.qty) + ' ไปวันที่ ' + accDot_(mv.toDate), 'วันเดิม ' + accDot_(mv.fromDate) + ' เหลือ ' + cpMvQty_(mv, mv.toQty)];
+  var out = [], dMove = mv.toDate && mv.fromDate && mv.toDate !== mv.fromDate, qMove = mv.toQty !== '' && mv.toQty != null && mv.fromQty !== '' && mv.fromQty != null && Number(mv.toQty) !== Number(mv.fromQty);
+  if (dMove) out.push('📅 เลื่อนส่ง ' + accDot_(mv.fromDate) + ' → ' + accDot_(mv.toDate));
+  if (qMove) out.push((Number(mv.toQty) > Number(mv.fromQty) ? '⬆️ เพิ่มจำนวน ' : '⬇️ ลดจำนวน ') + cpMvQty_(mv, mv.fromQty) + ' → ' + cpMvQty_(mv, mv.toQty));
+  if (!out.length) out.push('วันที่ส่ง ' + accDot_(mv.toDate || mv.fromDate));
+  return out;
+}
+function cpMovesFlex_(mvs, part, parts, total, months) {
+  var T = function (text, o) { var x = { type: 'text', text: String(text), wrap: true }; Object.keys(o || {}).forEach(function (k) { x[k] = o[k]; }); return x; };
+  var cnt = { move: 0, qty: 0, split: 0 };
+  var body = mvs.map(function (mv, i) {
+    var tx = cpMoveText_(mv), sp = mv.kind === 'split';
+    var c = [T((part * 12 + i + 1 - 12) + '. PO ' + mv.poNo, { size: 'sm', weight: 'bold', color: '#0F172A' }),
+      T(mv.product || '-', { size: 'xs', color: '#475569', margin: 'xs' })];
+    tx.forEach(function (t, k) { c.push(T(t, { size: k ? 'xs' : 'sm', weight: k ? 'regular' : 'bold', color: sp ? (k ? '#1E40AF' : '#1D4ED8') : '#C2410C', margin: k ? 'xs' : 'sm' })); });
+    var meta = [mv.place ? '📍 ' + mv.place + (sp ? ' (เหมือนเดิม)' : '') : '', mv.reason ? 'เหตุผล: ' + mv.reason : ''].filter(String).join(' · ');
+    if (meta) c.push(T(meta, { size: 'xs', color: '#64748B', margin: 'xs' }));
+    return { type: 'box', layout: 'vertical', margin: i ? 'md' : 'none', backgroundColor: sp ? '#EFF6FF' : '#FFF7ED', cornerRadius: '12px', paddingAll: '12px', borderWidth: '1px', borderColor: sp ? '#BFDBFE' : '#FED7AA', contents: c };
+  });
+  if (part === parts && months) body.push(T('📊 ตารางส่งสินค้าทั้งเดือน ' + months + ' (หลังเปลี่ยน · แถวที่เปลี่ยนเป็นสีเหลือง) อยู่ในภาพถัดไป', { size: 'xs', color: '#64748B', margin: 'lg' }));
+  var head = { type: 'box', layout: 'vertical', backgroundColor: '#C2410C', cornerRadius: '18px', paddingAll: '18px', contents: [
+    T('ORDER UPDATES · CP RAM', { size: 'xxs', color: '#FED7AA', weight: 'bold' }),
+    T('แจ้งการเปลี่ยนแปลงออเดอร์ CP Ram', { size: 'xl', color: '#FFFFFF', weight: 'bold', margin: 'sm' }),
+    T(total + ' รายการ' + (parts > 1 ? ' · หน้า ' + part + '/' + parts : '') + ' · Update ' + accDot_(purToday_()), { size: 'sm', color: '#FFEDD5', weight: 'bold', margin: 'sm' }),
+    T('ลูกค้า CPRAM (ซีพีแรม) · บริษัท สปังกี้ ฟู้ด จำกัด · ฝ่ายบัญชี', { size: 'xxs', color: '#FFEDD5', margin: 'xs' })] };
+  return { type: 'flex', altText: 'แจ้งการเปลี่ยนแปลงออเดอร์ CP Ram ' + total + ' รายการ' + (parts > 1 ? ' (' + part + '/' + parts + ')' : '') + ' · PO ' + mvs.map(function (m) { return m.poNo; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 6).join(', '),
+    contents: { type: 'bubble', size: 'giga', body: { type: 'box', layout: 'vertical', paddingAll: '14px', backgroundColor: '#FFFFFF', contents: [head,
+      { type: 'box', layout: 'vertical', paddingTop: '12px', paddingStart: '2px', paddingEnd: '2px', contents: body }] } } };
+}
+function cpSendMovesLine(token, ids, png) {
+  var dept = requireAcc_(token); cpRegister_();
+  ids = (Array.isArray(ids) ? ids : []).map(String).filter(String).slice(0, 48);
+  if (!ids.length) return { ok: false, error: 'ยังไม่ได้เลือกรายการ' };
+  return purLocked_(function () {
+    var main = purBook_(dept), ss = cpBook_(main); cpHolInit_(main);
+    if (!ss) return { ok: false, error: 'ยังไม่ได้เชื่อมชีต CP Ram' };
+    var mvs = purRead_(ss, 'cp_moves').filter(function (x) { return ids.indexOf(String(x.id).replace(/^'/, '')) >= 0; });
+    if (!mvs.length) return { ok: false, error: 'ไม่พบรายการที่เลือก (อาจถูกลบไปแล้ว)' };
+    mvs.forEach(function (mv) { Object.keys(mv).forEach(function (k) { if (typeof mv[k] === 'string') mv[k] = mv[k].replace(/^'/, ''); }); });
+    mvs.sort(function (a, b) { return String(a.createdAt).localeCompare(String(b.createdAt)); });
+    var stamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMdd-HHmm');
+    var list = Array.isArray(png) ? png.slice(0, 6) : [], imgs = [];
+    list.forEach(function (it, i) {
+      var url = ''; try { url = cpSaveImage_(dept, { id: 'ส่งรวม ' + stamp }, it && it.png, list.length > 1 ? String(i + 1) : ''); } catch (e) { url = ''; }
+      if (url) imgs.push({ url: url, ratio: /^\d{2,5}:\d{2,5}$/.test(String(it.ratio)) ? String(it.ratio) : '20:9', ym: /^\d{4}-\d{2}$/.test(String(it.ym)) ? it.ym : '' });
+    });
+    var months = imgs.map(function (x) { return x.ym ? CP_MONTHS_[+x.ym.slice(5, 7) - 1] : ''; }).filter(String).join(', ');
+    var parts = Math.ceil(mvs.length / 12), msgs = [];
+    for (var p = 1; p <= parts; p++) msgs.push(cpMovesFlex_(mvs.slice((p - 1) * 12, p * 12), p, parts, mvs.length, imgs.length ? months || 'ที่เปลี่ยน' : ''));
+    msgs = msgs.concat(imgs.map(function (x) {
+      return { type: 'flex', altText: 'ตารางส่งสินค้า CP Ram' + (x.ym ? ' เดือน' + CP_MONTHS_[+x.ym.slice(5, 7) - 1] : '') + ' (หลังเปลี่ยนแปลง)', contents: { type: 'bubble', size: 'giga', hero: { type: 'image', url: x.url, size: 'full',
+        aspectRatio: x.ratio, aspectMode: 'fit', backgroundColor: '#FFFFFF', action: { type: 'uri', uri: x.url } } } };
+    }));
+    for (var k = 0; k < msgs.length; k += 5) { var r = accLinePush_(msgs.slice(k, k + 5)); if (!r.ok) return k ? { ok: false, error: 'ส่งได้บางส่วน: ' + r.error } : r; }
+    var now = purNow_();
+    mvs.forEach(function (mv) { mv.sentAt = now; purWrite_(ss, 'cp_moves', mv); });
+    purLogWrite_(main, 'ส่ง LINE รวมการเปลี่ยนแปลง CP Ram', 'cp_moves', mvs.map(function (m) { return m.id; }).join(','), mvs.length + ' รายการ · PO ' + mvs.map(function (m) { return m.poNo; }).join(', '));
+    return { ok: true, sentAt: now, count: mvs.length, ids: mvs.map(function (m) { return m.id; }) };
+  });
+}
