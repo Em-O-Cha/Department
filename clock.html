@@ -812,7 +812,7 @@
         cells += '<button type="button" class="' + cls + '" data-d="' + r.date + '" aria-label="' + esc(lab) + '"' + (r.date === S.hSel && !f ? ' aria-pressed="true"' : '') + '><b>' + p + (r.noScan ? '<s aria-hidden="true">⚠</s>' : '') + '</b>' + tm + '</button>';
       });
       var cal = '<div class="card hcal"><div class="calh">' + ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map(function (w, i) { return '<span' + (i > 4 ? ' class="we"' : '') + '>' + w + '</span>'; }).join('') + '</div><div class="calg">' + cells + '</div>'
-        + '<div class="leg"><span><u class="wk"></u>วันทำงาน</span><span><u class="off"></u>วันหยุด</span><span><b class="t-bad">07:12</b> สาย / ออกก่อน</span><span><b class="mis">--:--</b> ไม่ลงเวลา</span></div></div>';
+        + '<div class="leg"><span><u class="wk"></u>วันทำงาน</span><span><u class="off"></u>วันหยุด</span><span><b class="mis">--:--</b> ไม่ลงเวลา</span></div></div>';
       var det;
       if (f) {
         var rows = all.filter(function (r) { return hit(r); }).reverse().map(rowHtml).join('');
