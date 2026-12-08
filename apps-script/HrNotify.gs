@@ -62,11 +62,31 @@ function hrnLog_(o) {
 }
 function hrnLogGet_() { try { return JSON.parse(CacheService.getScriptCache().get('HRN_LOG') || '[]'); } catch (e) { return []; } }
 // สถานะสำหรับตรวจปัญหา (ไม่ต้องล็อกอิน · ไม่มีข้อมูลส่วนตัว / Token)
-function hrNotifyDiag() {
+function hrNotifyDiag(v) {
+  if (v === 'v') return hrnValidate_();
   var p = props_(), tok = hrnTok_(), bot = tok ? hrnBot_(tok, true) : {}, c = hrnCfg_(), code = hrnCode_();
   return { ok: true, own: !!p.getProperty('HRN_LINE_TOKEN'), token: !!tok, botName: bot.name || '', botOk: !!bot.uid,
     sameAsAcc: !!tok && tok === p.getProperty('ACC_LINE_TOKEN'), sameAsHr: !!tok && tok === p.getProperty('HR_LINE_TOKEN'),
     hook: tok ? hrnHook_(tok) : null, users: c.users.length, codeLive: !!(code.code && code.exp > Date.now()), bdayLast: p.getProperty('HRN_BDAY_LAST') || '', log: hrnLogGet_() };
+}
+// ตรวจรูปแบบการ์ดกับ LINE (ไม่ส่งจริง ไม่เสียโควตา) ด้วยรูปตัวอย่างสาธารณะ — ใช้ตรวจหลังแก้การ์ด
+function hrnValidate_() {
+  var tok = hrnTok_(); if (!tok) return { ok: false, error: 'no token' };
+  var img = 'https://em-o-cha.github.io/Department/stockcard-logo.png', today = purToday_();
+  var emp = { id: 'X', fullName: 'ตัวอย่าง', nickname: 'ท', position: 'พนักงาน', group: 'ออฟฟิศ' };
+  var row = { id: 'X', name: 'ตัวอย่าง', nick: 'ท', pos: 'พนักงาน', img: img, age: 30, start: today, type: 'รายวัน', years: 1 };
+  var res = { kind: 'in', time: '07:00', date: today, lateMin: 3, work: true };
+  var sets = { clockPunch: [hrnClockFlex_(emp, res, 20, false, { url: img, src: 'punch' })], clockReg: [hrnClockFlex_(emp, res, 20, false, { url: img, src: 'reg' })],
+    clockNone: [hrnClockFlex_(emp, res, 20, false, null)], bday: [hrnBdayFlex_([row, Object.assign({}, row, { img: '' })], today)],
+    year1: [hrnMsFlex_([row], today, 12)], prob: [hrnMsFlex_([row], today, 3)],
+    leave: [hrnLeaveFlex_({ type: 'sick', dateFrom: today, dateTo: today, days: 1, reason: 'x' }, emp, img)] };
+  var out = {};
+  Object.keys(sets).forEach(function (k) {
+    var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/validate/push', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + tok }, payload: JSON.stringify({ messages: sets[k] }) });
+    out[k] = r.getResponseCode() === 200 ? 'ok' : r.getContentText().slice(0, 400);
+  });
+  return { ok: true, v: out };
 }
 function hrnCode_() { var c = {}; try { c = JSON.parse(props_().getProperty('HR_NOTIFY_CODE') || '{}'); } catch (e) {} return c; }
 
