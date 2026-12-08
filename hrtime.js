@@ -198,12 +198,28 @@
   };
 
   // ---------- หน้า ----------
-  var FILTERS = [['all', 'ทั้งหมด'], ['late', 'มาสาย'], ['absent', 'ขาดงาน'], ['miss', 'ลืมสแกน'], ['early', 'ออกก่อน'], ['nomap', 'ยังไม่จับคู่']];
+  var FILTERS = [['all', 'ทั้งหมด'], ['late', 'มาสาย'], ['absent', 'ขาดงาน'], ['miss', 'ไม่ลงเวลา'], ['early', 'ออกก่อน'], ['nomap', 'ยังไม่จับคู่']];
   var KINDS = [['', 'ตามไฟล์เครื่องสแกน'], ['ok', 'มาทำงาน'], ['absent', 'ขาดงาน'], ['sick', 'ลาป่วย'], ['personal', 'ลากิจ'], ['vacation', 'ลาพักร้อน'], ['other', 'ลาอื่นๆ']];
   function kindLabel(k) { var x = KINDS.filter(function (a) { return a[0] === k; })[0]; return x ? x[1] : ''; }
   function isAbsent(r) { return r.kind ? r.kind === 'absent' : /ขาดงาน/.test(r.remark); }
   function isLeave(r) { return ['sick', 'personal', 'vacation', 'other'].indexOf(r.kind) >= 0; }
-  function isMiss(r) { return /ไม่สแกน/.test(r.remark); }
+  function isMiss(r) { return /ไม่สแกน/.test(r.remark) || noT(r).bad; }
+  // ไม่มีเวลาเข้า / ออก ในวันทำงาน (ผู้ใช้ขอ 8/12/69: ทำสัญลักษณ์ที่แถวให้เห็นชัด) · วันนี้ยังไม่ลงออก = รอ (สีเทา) ไม่ใช่ผิด
+  function noT(r) {
+    var x = { i: false, o: false, bad: false, wait: false };
+    if (!r || (r.dayStatus === 'วันหยุด' && r.kind !== 'ok') || isAbsent(r) || isLeave(r) || undecided(r)) return x;
+    x.i = !r.timeIn; x.o = !r.timeOut;
+    var today = T.init && T.init.today ? String(T.init.today).slice(0, 10) : '';
+    x.wait = x.o && !x.i && r.date === today;
+    x.bad = x.i || (x.o && !x.wait);
+    return x;
+  }
+  function tcell(r, k) {
+    var v = k === 'i' ? r.timeIn : r.timeOut, n = noT(r);
+    if (v) return esc(v);
+    if (n[k]) return k === 'o' && n.wait ? '<span class="htnt wait" title="วันนี้ยังไม่ลงเวลาออก">⏳ ยังไม่ลง</span>' : '<span class="htnt" title="ไม่มีเวลา' + (k === 'i' ? 'เข้า' : 'ออก') + '">⚠ ไม่มี</span>';
+    return '–';
+  }
   // ใบหน้าผ่านแบบเฉียดเส้น (ผู้ใช้ขอ 1/12/69): ผ่าน ≥ 70% แต่ต่ำกว่า 76% (หรือรายการเก่าที่ผ่านด้วยเกณฑ์เดิม) → ธงแดงให้ HR เทียบรูปด้วยตา
   var FLAG_SC = 66;   // ผู้ใช้ขอ 7/12/69: ธงแดงเมื่อหน้าตรงไม่เกิน 65% (ผ่านได้ตั้งแต่ 55%)
   function faceParts(r) { return (r.parts || [r]).filter(function (p) { return p.machineId === 'ใบหน้า'; }); }
@@ -231,7 +247,10 @@
     else if (undecided(r)) a.push(pill('wait', '⏳ ไม่มีสแกน · รอ HR เลือก ขาด / ลา'));
     if (Number(r.lateMin) > 0 && !isLeave(r) && r.kind !== 'absent') a.push(pill('late', '⏰ สาย ' + mm(r.lateMin)));
     if (Number(r.earlyMin) > 0 && !isLeave(r) && r.kind !== 'absent') a.push(pill('warn', '↩ ออกก่อน ' + mm(r.earlyMin)));
-    if (isMiss(r) && !r.kind) a.push(pill('warn', '⚠ ' + esc((r.remark.match(/ไม่สแกน\S*/) || ['ลืมสแกน'])[0])));
+    var nt = noT(r);
+    if (nt.bad) a.push(pill('bad', '⚠ ไม่ลงเวลา' + (nt.i && nt.o ? 'เข้า-ออก' : nt.i ? 'เข้า' : 'ออก')));
+    else if (nt.wait) a.push(pill('off', '⏳ ยังไม่ลงเวลาออก'));
+    else if (isMiss(r) && !r.kind) a.push(pill('warn', '⚠ ' + esc((r.remark.match(/ไม่สแกน\S*/) || ['ลืมสแกน'])[0])));
     var rest = String(r.remark || '').replace(/มาสาย|ขาดงาน|ไม่สแกน\S*|ออกก่อน/g, '').replace(/^[\s,·/]+|[\s,·/]+$/g, '');
     if (rest) a.push('<span class="htrm">' + esc(rest) + '</span>');
     if (r.editedAt) a.push(pill('edit', '✎ HR แก้แล้ว'));
@@ -239,12 +258,14 @@
   }
   function who(r) { var p = r.empId && person(r.empId); return p ? '<b>' + esc(p.name) + '</b>' + (p.nick ? ' <small>(' + esc(p.nick) + ')</small>' : '') + (p.job ? ' <small class="htjob">Job</small>' : '') : '<b>' + esc(r.name) + '</b> <small class="htnomap">ยังไม่จับคู่</small>'; }
   function mid(r) { if (r.parts) return r.parts.map(function (p) { return '<span class="htsrc">' + esc(srcTag(p)) + '</span>'; }).join(' '); return r.machineId === 'ใบหน้า' ? '<span class="htface" title="ลงเวลาด้วยใบหน้าผ่าน LINE">📷 ใบหน้า</span>' : esc(r.machineId); }
-  function rowCls(r) { return r.dayStatus === 'วันหยุด' && !r.kind ? 'off' : isAbsent(r) ? 'abs' : isLeave(r) ? 'lv' : r.lateMin > 0 ? 'late' : isMiss(r) || r.earlyMin > 0 ? 'mis' : ''; }
+  function rowCls(r) { return (r.dayStatus === 'วันหยุด' && !r.kind ? 'off' : isAbsent(r) ? 'abs' : isLeave(r) ? 'lv' : r.lateMin > 0 ? 'late' : isMiss(r) || r.earlyMin > 0 ? 'mis' : '') + (noT(r).bad ? ' nt' : ''); }
   // กล่องสิ่งที่ HR ต้องทำ (เด่นด้านบนตาราง) · UX 28/11/69: เดิมเป็นตัวเทาเล็กท้ายตาราง
   function notices(all) {
     var nm = all.filter(function (r) { return !r.empId; }).map(function (r) { return r.machineId; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length, ud = all.filter(undecided).length, h = '';
     if (nm) h += '<div class="htnote warn"><span>🔗 มี <b>' + nm + ' คน</b> ยังไม่จับคู่กับทะเบียน — มาสายของคนกลุ่มนี้ยังไม่ลงหน้าการลา</span><button class="btn btn-sm" id="htRemap">จับคู่รายชื่อ</button></div>';
     if (ud) h += '<div class="htnote wait"><span>⏳ <b>' + ud + ' คน</b> ไม่มีเวลาสแกนวันนี้ (ไฟล์เขียนว่าขาดงาน) — ระบบยังไม่ลงให้ แตะแถวเพื่อเลือก ขาดงาน / ลา / มาทำงาน</span>' + (T.f !== 'absent' ? '<button class="btn btn-sm" data-f="absent">ดูเฉพาะรายการนี้</button>' : '') + '</div>';
+    var nt = all.filter(function (r) { return noT(r).bad; }).length;
+    if (nt) h += '<div class="htnote nt"><span>⚠ <b>' + nt + ' คน</b> ไม่ลงเวลาเข้า หรือ ไม่ลงเวลาออก (แถวที่มีแถบแดงด้านซ้าย) — แตะแถวเพื่อแก้เวลา หรือเลือก ขาดงาน / ลา</span>' + (T.f !== 'miss' ? '<button class="btn btn-sm" data-f="miss">ดูเฉพาะรายการนี้</button>' : '<button class="btn btn-sm" data-f="all">ดูทั้งหมด</button>') + '</div>';
     var fl = all.filter(function (r) { return faceLow(r).length; }).length;
     if (fl) h += '<div class="htnote flag"><span>🚩 <b>' + fl + ' รายการ</b> สแกนหน้าผ่านแบบคะแนนเฉียดเส้น (ไม่เกิน ' + (FLAG_SC - 1) + '%) — แตะแถวเพื่อเทียบรูปตอนสแกนกับรูปตอนลงทะเบียน</span>' + (T.f !== 'flag' ? '<button class="btn btn-sm" data-f="flag">ดูเฉพาะรายการนี้</button>' : '<button class="btn btn-sm" data-f="all">ดูทั้งหมด</button>') + '</div>';
     return h;
@@ -294,13 +315,13 @@
       + '<p class="hthint">แตะแถวเพื่อแก้ไข หรือเลือก ขาดงาน / ลา / มาทำงาน</p>'
       + '<div class="panel httab htdesk"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>เข้า</th><th>ออก</th><th>เวลาทำงาน</th><th>OT</th><th>สถานะ / หมายเหตุ</th><th class="htec"><span class="sr">แก้ไข</span></th></tr></thead><tbody>'
       + (shown.map(function (r) {
-        return '<tr class="' + rowCls(r) + ' click" data-tid="' + esc(r.id) + '" title="แตะเพื่อแก้ไข"><td>' + mid(r) + '</td><td>' + who(r) + '</td><td>' + esc(r.dept) + '</td><td>' + esc(r.timeIn || '–') + '</td><td>' + esc(r.timeOut || '–') + '</td><td>' + esc(r.workTime || '') + '</td>'
+        return '<tr class="' + rowCls(r) + ' click" data-tid="' + esc(r.id) + '" title="แตะเพื่อแก้ไข"><td>' + mid(r) + '</td><td>' + who(r) + '</td><td>' + esc(r.dept) + '</td><td>' + tcell(r, 'i') + '</td><td>' + tcell(r, 'o') + '</td><td>' + esc(r.workTime || '') + '</td>'
           + '<td>' + esc([r.otBefore, r.otAfter].filter(String).join(' / ')) + '</td><td>' + pills(r) + '</td><td class="htec">' + (r.empId ? '✎' : '🔗') + '</td></tr>';
       }).join('') || '<tr><td colspan="9" class="muted">ไม่มีรายการในตัวกรองนี้</td></tr>') + '</tbody></table></div>'
       + '<div class="htcards">' + (shown.map(function (r) {
         return '<button class="htc ' + rowCls(r) + '" data-tid="' + esc(r.id) + '"><div class="htch"><span>' + who(r) + '</span><span class="htce" aria-hidden="true">' + (r.empId ? '✎' : '🔗') + '</span></div>'
           + '<div class="htcm">' + (r.machineId === 'ใบหน้า' || r.parts ? mid(r) : 'รหัส ' + esc(r.machineId)) + (r.dept ? ' · ' + esc(r.dept) : '') + '</div>'
-          + '<div class="htct"><span>เข้า <b>' + esc(r.timeIn || '–') + '</b></span><span>ออก <b>' + esc(r.timeOut || '–') + '</b></span>' + (r.workTime ? '<span>ทำงาน <b>' + esc(r.workTime) + '</b></span>' : '') + ([r.otBefore, r.otAfter].filter(String).length ? '<span>OT <b>' + esc([r.otBefore, r.otAfter].filter(String).join(' / ')) + '</b></span>' : '') + '</div>'
+          + '<div class="htct"><span>เข้า <b>' + tcell(r, 'i') + '</b></span><span>ออก <b>' + tcell(r, 'o') + '</b></span>' + (r.workTime ? '<span>ทำงาน <b>' + esc(r.workTime) + '</b></span>' : '') + ([r.otBefore, r.otAfter].filter(String).length ? '<span>OT <b>' + esc([r.otBefore, r.otAfter].filter(String).join(' / ')) + '</b></span>' : '') + '</div>'
           + (pills(r) ? '<div class="htcp">' + pills(r) + '</div>' : '') + '</button>';
       }).join('') || '<div class="panel muted">ไม่มีรายการในตัวกรองนี้</div>') + '</div>';
     $('main').innerHTML = head + body;
@@ -695,6 +716,7 @@
     '.htmap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.htmr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 10px;border-top:1px solid var(--line)}.htmr:first-child{border-top:0}.htmr.need{background:#fffbeb}.htpk{flex:1 1 300px;max-width:380px;min-width:220px}.htq{width:100%;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.htq:focus{outline:none;border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}.htmr.need .htq{border-color:#f59e0b}.htdd{margin-top:4px;max-height:260px;overflow:auto;border:1.5px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.08)}.htop{display:block;width:100%;text-align:left;border:0;border-top:1px solid #f1f5f9;background:#fff;padding:10px 12px;min-height:42px;font:inherit;cursor:pointer;color:inherit}.htop:first-child{border-top:0}.htop:hover,.htop.kb{background:#eff6ff}.htop.on{font-weight:700;color:var(--c)}.htop.none{color:#64748b;font-size:14px}.htnone{padding:10px 12px;color:#64748b;font-size:14px}@media(max-width:560px){.htpk{max-width:none;min-width:0;flex-basis:100%}}',
     '.htrepb{margin-top:12px;display:flex;justify-content:flex-start}.htrepb .btn{min-height:44px}',
     '.htsrc{display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;margin:1px 0}.htmg{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}.htmg b{display:block;margin-bottom:2px}',
+    '.httab tr.nt td:first-child{box-shadow:inset 5px 0 0 #dc2626}.httab tr.nt td{background:#fef2f2}.htcards .htc.nt{border-left-width:6px;border-left-color:#dc2626;background:#fff5f5}.htnt{display:inline-block;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap}.htnt.wait{background:#e2e8f0;color:#475569;font-weight:600}.htnote.nt{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',
     '.htp.flag{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.htnote.flag{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}'
     + '.htcmp{background:#fef2f2;border:2px solid #f87171;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#7f1d1d}.htcmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}'
     + '.htcmpf{margin:0;background:#fff;border-radius:10px;padding:6px;text-align:center}.htcmpf .htfimg{min-height:120px;display:grid;place-items:center}.htcmpf img{width:100%;max-height:260px;object-fit:contain;border-radius:8px}.htcmpf figcaption{font-size:12.5px;color:#475569;margin-top:4px}.htnoimg{color:#94a3b8;font-size:13px}'
