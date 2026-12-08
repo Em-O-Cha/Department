@@ -11,6 +11,8 @@ var HRN_KINDS_ = [
   { k: 'clockIn', label: 'ลงเวลาเข้างาน', sub: 'ชื่อ · เวลา · ห่างจากจุดลงเวลากี่เมตร', def: true },
   { k: 'clockOut', label: 'ลงเวลาออกงาน', sub: 'ชื่อ · เวลา · ห่างจากจุดลงเวลากี่เมตร', def: true },
   { k: 'birthday', label: 'วันเกิดพนักงาน (วันนี้)', sub: 'ส่งวันละครั้ง ตามเวลาที่ตั้ง · ไม่มีคนเกิด = ไม่ส่ง', def: true },
+  { k: 'year1', label: 'ครบรอบอายุงาน 1, 2, 3… ปี (วันนี้)', sub: 'ส่งพร้อมการ์ดตอนเช้า · ไม่มีคนครบ = ไม่ส่ง', def: true },
+  { k: 'prob', label: 'พนักงานครบโปรเบชั่น 3 เดือน (วันนี้)', sub: 'ส่งพร้อมการ์ดตอนเช้า · เตือนให้ประเมินผลทดลองงาน', def: true },
   { k: 'leave', label: 'คำขอลาใหม่', sub: 'ชื่อ · ประเภทการลา · วันที่ลา (การอนุมัติยังทำที่หน้าลา / กลุ่ม LINE เดิม)', def: false }
 ];
 var HRN_GRAD_ = { type: 'linearGradient', angle: '120deg', startColor: '#0EA5E9', centerColor: '#06B6D4', centerPosition: '45%', endColor: '#22C55E' };
@@ -146,6 +148,10 @@ function hrNotifyTest(token, id) {
   var today = purToday_(), list = hrnBirthdays_(dept, today);
   var msgs = [hrnClockFlex_({ fullName: 'ตัวอย่าง พนักงาน', nickname: 'ทดสอบ', position: 'พนักงาน', group: 'ออฟฟิศ' }, { kind: 'in', time: Utilities.formatDate(new Date(), PUR_TZ_, 'HH:mm'), date: today, lateMin: 0, work: true }, 35, true)];
   msgs.push(hrnBdayFlex_(list.length ? list : [{ name: 'ตัวอย่าง พนักงาน', nick: 'ทดสอบ', pos: 'พนักงาน · ออฟฟิศ', age: 30 }], today, !list.length));
+  [12, 3].forEach(function (m) {
+    var l = hrnMilestones_(dept, today, m), st = hrnAddMon_(today, -m);
+    msgs.push(hrnMsFlex_(l.length ? l : [{ name: 'ตัวอย่าง พนักงาน', nick: 'ทดสอบ', pos: 'พนักงาน · ออฟฟิศ', start: st, type: 'รายวัน', years: m === 12 ? 1 : 0 }], today, m, !l.length));
+  });
   var r = hrnPushTo_(to, msgs);
   return r.ok ? { ok: true, sent: to.length, bot: info } : { ok: false, error: r.error, bot: info };
 }
@@ -231,7 +237,7 @@ function hrnTick_() {
     cache.put('HRN_BD_CHK', '1', 120);   // ยังไม่ถึงเวลา / ไม่มีผู้รับ → ตรวจใหม่ทุก 2 นาที (ไม่อ่านค่าทุกคำสั่ง)
     var c = hrnCfg_(), p = props_();
     if (p.getProperty('HRN_BDAY_LAST') === today) { cache.put(ck, '1', 21600); return; }
-    if (!c.users.some(function (u) { return u.kinds.birthday; })) return;
+    if (!c.users.some(function (u) { return u.kinds.birthday || u.kinds.year1 || u.kinds.prob; })) return;
     if (Utilities.formatDate(now, PUR_TZ_, 'HH') < c.bdayHour) return;
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(200)) return;
@@ -240,9 +246,50 @@ function hrnTick_() {
       p.setProperty('HRN_BDAY_LAST', today);   // จดก่อนส่ง — ส่งไม่สำเร็จก็ไม่ส่งซ้ำทั้งวัน (กันส่งรัว)
     } finally { lock.releaseLock(); }
     cache.put(ck, '1', 21600);
-    var list = hrnBirthdays_(findDept_('HR'), today);
+    var dept = findDept_('HR'), list = hrnBirthdays_(dept, today);
     if (list.length) hrnSend_('birthday', [hrnBdayFlex_(list, today)]);
+    // อายุงานครบ 1 ปี / ครบโปรเบชั่น 3 เดือน วันนี้ (ผู้ใช้ขอ 8/12/69)
+    var y1 = hrnMilestones_(dept, today, 12), pb = hrnMilestones_(dept, today, 3);
+    if (y1.length) hrnSend_('year1', [hrnMsFlex_(y1, today, 12)]);
+    if (pb.length) hrnSend_('prob', [hrnMsFlex_(pb, today, 3)]);
   } catch (e) { Logger.log('hrnTick_ ' + e); }
+}
+// วันเริ่มงาน + n เดือน (วันเกินสิ้นเดือน = วันสุดท้ายของเดือน) = วันนี้
+function hrnAddMon_(iso, n) {
+  var y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + n, d = +iso.slice(8, 10);
+  y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  var last = new Date(y, m + 1, 0).getDate(), pad = function (x) { return ('0' + x).slice(-2); };
+  return y + '-' + pad(m + 1) + '-' + pad(Math.min(d, last));
+}
+function hrnMilestones_(dept, today, months) {
+  var ss = hrReadBook_(dept);
+  // months 12 = ครบรอบทุกปี (1, 2, 3… ปี — ผู้ใช้ขอ 8/12/69 "อายุงานเกินปี") · 3 = ครบโปรเบชั่นครั้งเดียว
+  var yrs = function (st) { var k = +today.slice(0, 4) - +st.slice(0, 4); return months === 12 && k >= 1 && hrnAddMon_(st, 12 * k) === today ? k : 0; };
+  return purRead_(ss, 'hr_emps').filter(function (e) { var st = String(e.startDate || '').slice(0, 10); return hrActive_(e) && /^\d{4}-\d{2}-\d{2}$/.test(st) && (months === 12 ? yrs(st) > 0 : hrnAddMon_(st, months) === today); })
+    .map(function (e) { var st = String(e.startDate).slice(0, 10); return { name: e.fullName || '', nick: e.nickname || '', pos: [e.position, e.group].filter(Boolean).join(' · '), start: st, type: e.empType || '', years: months === 12 ? yrs(st) : 0 }; })
+    .sort(function (a, b) { return a.name.localeCompare(b.name); });
+}
+function hrnMsFlex_(list, today, months, sample) {
+  var one = months === 12, rows = [];
+  list.slice(0, 15).forEach(function (p, i) {
+    if (i) rows.push({ type: 'separator', margin: 'md', color: '#E2E8F0' });
+    rows.push({ type: 'box', layout: 'horizontal', spacing: 'md', margin: i ? 'md' : 'none', alignItems: 'center', contents: [
+      { type: 'box', layout: 'vertical', width: '40px', height: '40px', flex: 0, cornerRadius: '20px', background: HRN_GRAD_, justifyContent: 'center', alignItems: 'center', contents: [hrnT_(one ? '🏅' : '✅', { size: 'lg', align: 'center' })] },
+      { type: 'box', layout: 'vertical', flex: 1, contents: [
+        hrnT_(p.name + (p.nick ? ' (' + p.nick + ')' : ''), { size: 'md', weight: 'bold', color: '#0F172A' }),
+        hrnT_((p.pos || 'พนักงาน') + (p.type ? ' · ' + p.type : ''), { size: 'xs', color: '#64748B' }),
+        hrnT_('เริ่มงาน ' + hrThDate_(p.start), { size: 'xs', color: '#0369A1', weight: 'bold' })] },
+      one && p.years ? { type: 'box', layout: 'vertical', flex: 0, backgroundColor: '#DCFCE7', cornerRadius: '12px', paddingStart: '10px', paddingEnd: '10px', paddingTop: '4px', paddingBottom: '4px',
+        contents: [hrnT_('ครบ ' + p.years + ' ปี', { size: 'xs', weight: 'bold', color: '#15803D', wrap: false })] } : { type: 'filler' }] });
+  });
+  if (list.length > 15) rows.push(hrnT_('และอีก ' + (list.length - 15) + ' คน', { size: 'xs', color: '#64748B', margin: 'md' }));
+  var note = one ? '🎉 ร่วมแสดงความยินดีครบรอบการทำงาน' : '📋 อย่าลืมประเมินผลการทดลองงาน';
+  var body = rows.concat([{ type: 'box', layout: 'vertical', margin: 'lg', paddingAll: '12px', cornerRadius: '12px', backgroundColor: one ? '#F0FDF4' : '#F0F9FF', contents: [hrnT_(note, { size: 'sm', color: one ? '#15803D' : '#0369A1', align: 'center', weight: 'bold' })] }]);
+  if (sample) body.push(hrnT_('* วันนี้ไม่มีพนักงาน' + (one ? 'ครบรอบอายุงาน' : 'ครบโปรเบชั่น') + ' — นี่คือการ์ดตัวอย่าง', { size: 'xxs', color: '#94A3B8', margin: 'md' }));
+  var what = one ? 'ครบรอบอายุงาน' : 'ครบโปรเบชั่น 3 เดือน';
+  return { type: 'flex', altText: (one ? '🏅 ' : '✅ ') + 'พนักงาน' + what + 'วันนี้ (' + hrThDate_(today) + '): ' + list.map(function (p) { return p.nick || p.name; }).join(', '),
+    contents: { type: 'bubble', size: 'mega', header: hrnHead_((one ? '🏅 ' : '✅ ') + what, (one ? 'ครบรอบการทำงาน ' : 'ครบทดลองงาน ') + list.length + ' คน', 'วันนี้ ' + hrThDate_(today)),
+      body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body } } };
 }
 function hrnBirthdays_(dept, today) {
   var ss = hrReadBook_(dept), md = today.slice(5);

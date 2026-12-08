@@ -4,7 +4,7 @@
 // เปลี่ยนติ๊ก / เวลา = บันทึกทันที (ไม่ต้องกดบันทึก)
 (function () {
   var N = window.HRNOTIFY = { d: null, box: null };
-  var IC = { clockIn: '🟢', clockOut: '🔵', birthday: '🎂', leave: '📝' };
+  var IC = { clockIn: '🟢', clockOut: '🔵', birthday: '🎂', year1: '🏅', prob: '✅', leave: '📝' };
   function th(iso) { return window.thDay ? window.thDay(iso) : iso; }
   function css() {
     if (document.getElementById('hrnCss')) return;
@@ -73,7 +73,11 @@
       + '<div class="hrn-card"><div class="h"><span class="pill">🟢 ลงเวลาเข้างาน</span><b>สมใจ ใจดี (ส้ม)</b><i>พนักงานบัญชี · ออฟฟิศ</i></div><div class="b"><div class="tm">' + hm + ' <small>น.</small></div>'
       + '<div class="r"><em>📅</em><div><span>วันที่</span><b>' + esc(th(new Date().toISOString().slice(0, 10))) + '</b></div></div><div class="r"><em>📍</em><div><span>ห่างจากจุดลงเวลา</span><b style="color:#0369a1">35 ม.</b></div></div></div></div>'
       + '<div class="hrn-card"><div class="h"><span class="pill">🎂 วันเกิดพนักงาน</span><b>สุขสันต์วันเกิด 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r"><em>🎂</em><div><b>สมใจ ใจดี (ส้ม)</b><span>พนักงานบัญชี · ออฟฟิศ</span></div></div>'
-      + '<div style="margin-top:10px;background:#f0fdf4;color:#15803d;font-weight:700;text-align:center;border-radius:10px;padding:8px">🎉 อย่าลืมอวยพรวันเกิดกันนะคะ</div></div></div></div>';
+      + '<div style="margin-top:10px;background:#f0fdf4;color:#15803d;font-weight:700;text-align:center;border-radius:10px;padding:8px">🎉 อย่าลืมอวยพรวันเกิดกันนะคะ</div></div></div>'
+      + '<div class="hrn-card"><div class="h"><span class="pill">🏅 ครบรอบอายุงาน</span><b>ครบรอบการทำงาน 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r"><em>🏅</em><div style="flex:1"><b>มานะ ขยัน (มา)</b><span>ผลิต · เริ่มงาน 8 ธ.ค. 66</span></div><b style="background:#dcfce7;color:#15803d;border-radius:12px;padding:2px 8px;font-size:11px">ครบ 3 ปี</b></div>'
+      + '<div style="margin-top:10px;background:#f0fdf4;color:#15803d;font-weight:700;text-align:center;border-radius:10px;padding:8px">🎉 ร่วมแสดงความยินดีครบรอบการทำงาน</div></div></div>'
+      + '<div class="hrn-card"><div class="h"><span class="pill">✅ ครบโปรเบชั่น 3 เดือน</span><b>ครบทดลองงาน 1 คน</b><i>วันนี้</i></div><div class="b"><div class="r"><em>✅</em><div><b>วิไล สวย (ไล)</b><span>QC · เริ่มงาน 8 ก.ย. 69</span></div></div>'
+      + '<div style="margin-top:10px;background:#f0f9ff;color:#0369a1;font-weight:700;text-align:center;border-radius:10px;padding:8px">📋 อย่าลืมประเมินผลการทดลองงาน</div></div></div></div>';
   }
   function draw() {
     var d = N.d, b = N.box && N.box.querySelector('.hrn-bd'); if (!b) return;
@@ -89,7 +93,7 @@
     var hrs = ''; for (var h = 5; h <= 20; h++) { var hh = ('0' + h).slice(-2); hrs += '<option value="' + hh + '"' + (hh === d.bdayHour ? ' selected' : '') + '>' + hh + ':00 น.</option>'; }
     b.innerHTML = oaRow(d) + '<div class="hrn-meta">' + quotaTag(d.quota) + '<span>ผู้รับ ' + d.users.length + ' / ' + d.max + ' คน</span></div>'
       + '<div class="hrn-users">' + users + '</div>'
-      + '<div class="hrn-row"><label for="hrnHour"><b>🎂 ส่งการ์ดวันเกิดเวลา</b></label><select id="hrnHour">' + hrs + '</select>'
+      + '<div class="hrn-row"><label for="hrnHour"><b>☀️ ส่งการ์ดตอนเช้า (วันเกิด · ครบรอบอายุงาน · ครบโปรเบชั่น) เวลา</b></label><select id="hrnHour">' + hrs + '</select>'
       + '<span class="muted" style="font-size:13px">ส่งวันละครั้ง หลังเวลานี้' + (d.bdayLast ? ' · ส่งล่าสุด ' + esc(th(d.bdayLast)) : '') + '</span></div>'
       + '<div class="hrn-note">💡 ติ๊ก / เปลี่ยนเวลา = บันทึกทันที · พนักงานลงเวลา 1 ครั้ง = 1 ข้อความต่อผู้รับ 1 คน (ผู้รับ 3 คน = 3 ข้อความ) นับรวมในโควตาข้อความของ LINE OA ที่ใช้ส่ง — ถ้าโควตาใกล้หมด ให้ปิดการรับ "ลงเวลา" บางคน</div>'
       + '<div><b style="font-size:14px">ตัวอย่างการ์ดที่ผู้รับจะเห็น</b>' + preview() + '</div>';
@@ -123,7 +127,7 @@
       var b = r.bot || {};
       if (!r.ok) { out.innerHTML = trBox(false, ['✕ ทดสอบไม่ผ่าน: ' + (r.error || 'ส่งไม่สำเร็จ'), b.botName ? 'LINE OA: ' + b.botName : '', quotaTxt(b.quota)]); return; }
       out.innerHTML = trBox(true, ['✓ เชื่อมต่อ LINE OA "' + (b.botName || 'LINE OA') + '" ได้',
-        r.sent ? '✓ ส่งการ์ดตัวอย่าง (ลงเวลา + วันเกิด) ถึงผู้รับ ' + r.sent + ' คนแล้ว — ดูในแชท LINE ของผู้รับ' : 'ยังไม่มีผู้รับ — กด "＋ เพิ่มผู้รับ" ก่อน แล้วกดทดสอบอีกครั้งเพื่อส่งการ์ดตัวอย่าง',
+        r.sent ? '✓ ส่งการ์ดตัวอย่าง 4 ใบ (ลงเวลา · วันเกิด · ครบรอบอายุงาน · ครบโปรเบชั่น) ถึงผู้รับ ' + r.sent + ' คนแล้ว — ดูในแชท LINE ของผู้รับ' : 'ยังไม่มีผู้รับ — กด "＋ เพิ่มผู้รับ" ก่อน แล้วกดทดสอบอีกครั้งเพื่อส่งการ์ดตัวอย่าง',
         quotaTxt(b.quota), hookTxt(b.hook)]);
     }).catch(function (e) { btn.disabled = false; btn.textContent = t; onServerError(e); });
   }
