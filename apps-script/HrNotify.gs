@@ -449,18 +449,18 @@ function hrnClockFlex_(emp, res, meters, sample, ph) {
   else if (!isIn && res.earlyMin) tag = 'ออกก่อน ' + res.earlyMin + ' นาที';
   var body = [
     { type: 'box', layout: 'horizontal', alignItems: 'flex-end', contents: [
-      hrnT_(res.time, { size: '3xl', weight: 'bold', color: isIn ? '#0284C7' : '#16A34A', flex: 0, wrap: false }),
-      hrnT_('น.', { size: 'md', color: '#64748B', margin: 'sm', flex: 0 }),
+      hrnT_(res.time, { size: 'xxl', color: isIn ? '#0284C7' : '#16A34A', flex: 0, wrap: false }),
+      hrnT_('น.', { size: 'sm', color: '#64748B', margin: 'sm', flex: 0 }),
       tag ? hrnT_(tag, { size: 'xs', weight: 'bold', color: '#DC2626', align: 'end', flex: 1 }) : { type: 'filler' }] },
     { type: 'separator', margin: 'lg', color: '#E2E8F0' },
     { type: 'box', layout: 'vertical', spacing: 'md', margin: 'lg', contents: [
       hrnRow_('📅', 'วันที่', hrThDate_(res.date) + (res.work === false ? ' · วันหยุด' : '')),
       hrnRow_('📍', 'ห่างจากจุดลงเวลา', meters == null ? '-' : Number(meters).toLocaleString('en-US') + ' ม.', '#0369A1')] }];
   if (sample) body.push(hrnT_('* ข้อความตัวอย่าง (ทดสอบการแจ้งเตือน)', { size: 'xxs', color: '#94A3B8', margin: 'lg' }));
-  // รูปตอนลงเวลาเต็มกว้าง (ไม่ตัดรูป) + ป้ายบอกว่าเป็นรูปอะไร · แตะ = เปิดรูปใหญ่
+  // รูปตอนลงเวลาเต็มกรอบ (cover 3:4) + ป้ายบอกว่าเป็นรูปอะไร · แตะ = เปิดรูปใหญ่
   var hero;
   if (ph && ph.url) hero = { type: 'box', layout: 'vertical', paddingAll: '0px', action: { type: 'uri', label: 'ดูรูป', uri: ph.url }, contents: [
-    { type: 'image', url: ph.url, size: 'full', aspectRatio: '1:1', aspectMode: 'fit', backgroundColor: '#0F172A' },
+    { type: 'image', url: ph.url, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', backgroundColor: '#0F172A' },
     { type: 'box', layout: 'vertical', position: 'absolute', offsetBottom: '10px', offsetStart: '10px', backgroundColor: '#0F172ACC', cornerRadius: '12px', paddingStart: '10px', paddingEnd: '10px', paddingTop: '4px', paddingBottom: '4px',
       contents: [hrnT_(ph.src === 'punch' ? '📷 รูปตอนลงเวลา ' + res.time + ' น.' : '🪪 รูปจากทะเบียน (ไม่มีรูปตอนลงเวลา)', { size: 'xxs', color: '#FFFFFF', wrap: false })] }] };
   var bub = { type: 'bubble', size: 'kilo', header: hrnHead_(isIn ? '🟢 ลงเวลาเข้างาน' : '🔵 ลงเวลาออกงาน', name, [emp.position, emp.group].filter(Boolean).join(' · ')),
