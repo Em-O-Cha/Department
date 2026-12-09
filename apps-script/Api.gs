@@ -17,6 +17,8 @@ function apiFunctions_() {
     adminSetDeptLinks: adminSetDeptLinks, adminDbStatus: adminDbStatus, adminSetDb: adminSetDb, adminBackupStatus: adminBackupStatus, adminBackupShare: adminBackupShare,
     // แบบสอบถามความพึงพอใจ (Survey.gs) — surveyInfo / surveySubmit เปิดสาธารณะ, ผลดูได้เฉพาะผู้ดูแล
     surveyInfo: surveyInfo, surveySubmit: surveySubmit, adminSurveyList: adminSurveyList, adminSurveySet: adminSurveySet, adminSurveyDelete: adminSurveyDelete,
+    // ลงทะเบียนรับสติ๊กเกอร์ LINE พนักงาน (StkStaff.gs) — stkStaff* สาธารณะ, itStk* เฉพาะการ์ด IT
+    stkStaffInfo: stkStaffInfo, stkStaffSubmit: stkStaffSubmit, itStkList: itStkList, itStkMark: itStkMark, itStkSet: itStkSet, itStkDelete: itStkDelete,
     // จัดซื้อ & สต๊อก (Purchasing.gs)
     purLoad: purLoad, purMoves: purMoves, purReport: purReport, purStockReport: purStockReport, purPriceReport: purPriceReport,
     purSaveVendor: purSaveVendor, purImportVendors: purImportVendors, purSaveMaterial: purSaveMaterial, purSavePrice: purSavePrice, purDeletePrice: purDeletePrice, purPriceHistory: purPriceHistory,

@@ -43,7 +43,7 @@ var RC_WRITE_HINT_ = /(Save|Delete|Set|Upload|Update|Import|Send|Decide|Remove|A
 function rcIsRead_(fn) { return !RC_WRITE_HINT_.test(fn) && !!(RC_READ_[fn] || RC_NOWRITE_.test(fn)); }
 function rcTouch_(fn, args) {
   if (rcIsRead_(fn)) return;
-  if (/^(survey|adminSurvey)/.test(fn)) return;   // แบบสอบถาม (Survey.gs) ไม่แตะข้อมูลของฝ่ายใด
+  if (/^(survey|adminSurvey|stkStaff|itStk)/.test(fn)) return;   // แบบสอบถาม (Survey.gs) ไม่แตะข้อมูลของฝ่ายใด
   var t = args && args[0];
   if (typeof t !== 'string' || t.length < 16) return;
   var key = sessionKey_(t);
