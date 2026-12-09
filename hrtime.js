@@ -210,10 +210,11 @@
     if (!r || (r.dayStatus === 'วันหยุด' && r.kind !== 'ok') || isAbsent(r) || isLeave(r) || undecided(r)) return x;
     x.i = !r.timeIn; x.o = !r.timeOut;
     var today = T.init && T.init.today ? String(T.init.today).slice(0, 10) : '';
-    x.wait = x.o && !x.i && r.date === today && nowHM() < shiftEnd(r);   // วันนี้ยังไม่ถึงเวลาเลิกงาน = ยังไม่ผิด · เลยเวลาเลิกงานแล้ว = แดง (ผู้ใช้ขอ 8/12/69)
+    x.wait = x.o && !x.i && r.date === today && nowHM() < OUT_CUT;   // วันนี้ก่อน 20:15 น. ยังไม่ลงออก = ไม่แสดงอะไร · เลย 20:15 แล้ว = แดง (ผู้ใช้ขอ 9/12/69)
     x.bad = x.i || (x.o && !x.wait);
     return x;
   }
+  var OUT_CUT = '20:15';   // เวลาที่เริ่มถือว่า "ไม่ลงเวลาออก" ของวันนี้
   function nowHM() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function shiftEnd(r) {   // เวลาเลิกงานของแถว เช่น shift "07:00-18:00" → 18:00 · ไม่มีกะ = 18:00
     var m = String(r.shift || '').match(/(\d{1,2})[:.](\d{2})\s*$/);
@@ -222,7 +223,7 @@
   function tcell(r, k) {
     var v = k === 'i' ? r.timeIn : r.timeOut, n = noT(r);
     if (v) return esc(v);
-    if (n[k]) return k === 'o' && n.wait ? '<span class="htnt wait" title="วันนี้ยังไม่ลงเวลาออก">⏳ ยังไม่ลง</span>' : '<span class="htnt" title="ไม่มีเวลา' + (k === 'i' ? 'เข้า' : 'ออก') + '">⚠ ไม่มี</span>';
+    if (n[k]) return k === 'o' && n.wait ? '–' : '<span class="htnt" title="ไม่มีเวลา' + (k === 'i' ? 'เข้า' : 'ออก') + '">⚠ ไม่มี</span>';
     return '–';
   }
   // ใบหน้าผ่านแบบเฉียดเส้น (ผู้ใช้ขอ 1/12/69): ผ่าน ≥ 70% แต่ต่ำกว่า 76% (หรือรายการเก่าที่ผ่านด้วยเกณฑ์เดิม) → ธงแดงให้ HR เทียบรูปด้วยตา
@@ -254,7 +255,6 @@
     if (Number(r.earlyMin) > 0 && !isLeave(r) && r.kind !== 'absent') a.push(pill('warn', '↩ ออกก่อน ' + mm(r.earlyMin)));
     var nt = noT(r);
     if (nt.bad) a.push(pill('bad', '⚠ ไม่ลงเวลา' + (nt.i && nt.o ? 'เข้า-ออก' : nt.i ? 'เข้า' : 'ออก')));
-    else if (nt.wait) a.push(pill('off', '⏳ ยังไม่ลงเวลาออก'));
     else if (isMiss(r) && !r.kind) a.push(pill('warn', '⚠ ' + esc((r.remark.match(/ไม่สแกน\S*/) || ['ลืมสแกน'])[0])));
     var rest = String(r.remark || '').replace(/มาสาย|ขาดงาน|ไม่สแกน\S*|ออกก่อน/g, '').replace(/^[\s,·/]+|[\s,·/]+$/g, '');
     if (rest) a.push('<span class="htrm">' + esc(rest) + '</span>');
