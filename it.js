@@ -73,7 +73,7 @@
   function stkExport() {
     if (!K.d) return null;
     var rows = K.d.rows.map(function (r, i) { return [i + 1, r.name, r.nick, r.dept, r.lineId, r.at, r.sent ? 'ส่งแล้ว' : 'ยังไม่ส่ง', r.sentAt, r.sentBy]; });
-    return { sheets: [{ name: 'สติ๊กเกอร์ LINE พนักงาน', rows: [['ลำดับ', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'แผนก', 'LINE ID', 'ลงทะเบียนเมื่อ', 'สถานะ', 'ส่งเมื่อ', 'ส่งโดย']].concat(rows) }] };
+    return { sheets: [{ name: 'สติ๊กเกอร์ LINE พนักงาน', rows: [['ลำดับ', 'ชื่อ-นามสกุล (เดิม)', 'ชื่อเล่น', 'แผนก', 'LINE ID', 'ลงทะเบียนเมื่อ', 'สถานะ', 'ส่งเมื่อ', 'ส่งโดย']].concat(rows) }] };
   }
   function stkPage() {
     var url = stkUrl();
@@ -132,15 +132,15 @@
       + '<div class="kpi" style="--k:#16a34a"><b>' + sent + '</b><span>✓ ส่งสติ๊กเกอร์แล้ว</span></div>'
       + '<div class="kpi" style="--k:#ea580c"><b>' + wait + '</b><span>⏳ ยังไม่ได้ส่ง</span></div></div>'
       + '<div class="stkbar"><div class="pchips">' + chip('wait', '⏳ ยังไม่ส่ง', wait) + chip('sent', '✓ ส่งแล้ว', sent) + chip('all', 'ทั้งหมด', all.length) + '</div>'
-      + '<input type="search" id="stkQ" placeholder="ค้นหาชื่อ / ชื่อเล่น / แผนก / LINE ID" value="' + esc(K.q) + '" aria-label="ค้นหา">'
+      + '<input type="search" id="stkQ" placeholder="ค้นหาชื่อเล่น / แผนก / LINE ID" value="' + esc(K.q) + '" aria-label="ค้นหา">'
       + '<label class="stkby">ชื่อผู้ส่ง <input type="text" id="stkBy" maxlength="40" placeholder="เช่น ต้อย" value="' + esc(stkBy()) + '"></label></div>'
       + (list.length ? '<div class="stklist">' + list.map(function (r) {
         return '<div class="stkrow' + (r.sent ? ' sent' : '') + '">'
-          + '<button type="button" class="stkchk" data-id="' + esc(r.id) + '" role="checkbox" aria-checked="' + r.sent + '" aria-label="ส่งสติ๊กเกอร์ให้ ' + esc(r.name) + ' แล้ว"><span class="bx">' + (r.sent ? '✓' : '') + '</span><span>' + (r.sent ? 'ส่งแล้ว' : 'ติ๊กเมื่อส่ง') + '</span></button>'
-          + '<div class="stkinfo"><b>' + esc(r.name) + (r.nick ? ' <em>(' + esc(r.nick) + ')</em>' : '') + '</b>'
+          + '<button type="button" class="stkchk" data-id="' + esc(r.id) + '" role="checkbox" aria-checked="' + r.sent + '" aria-label="ส่งสติ๊กเกอร์ให้ ' + esc(r.nick || r.name) + ' แล้ว"><span class="bx">' + (r.sent ? '✓' : '') + '</span><span>' + (r.sent ? 'ส่งแล้ว' : 'ติ๊กเมื่อส่ง') + '</span></button>'
+          + '<div class="stkinfo"><b>' + esc(r.nick || r.name) + (r.nick && r.name ? ' <em>(' + esc(r.name) + ')</em>' : '') + '</b>'
           + '<div class="stkline"><span class="lid">LINE ID: <b>' + esc(r.lineId) + '</b></span><button type="button" class="btn btn-sm btn-line" data-cp="' + esc(r.lineId) + '">คัดลอก</button></div>'
           + '<small>' + (r.dept ? esc(r.dept) + ' · ' : '') + 'ลงทะเบียน ' + esc(thDay(r.at, true)) + (r.sent ? ' · <span class="ok">✓ ส่ง ' + esc(thDay(r.sentAt, true)) + (r.sentBy ? ' โดย ' + esc(r.sentBy) : '') + '</span>' : '') + '</small></div>'
-          + '<button type="button" class="itbtn del" data-del="' + esc(r.id) + '" title="ลบรายชื่อ" aria-label="ลบ ' + esc(r.name) + '">' + icon('trash', 16) + '</button></div>';
+          + '<button type="button" class="itbtn del" data-del="' + esc(r.id) + '" title="ลบรายชื่อ" aria-label="ลบ ' + esc(r.nick || r.name) + '">' + icon('trash', 16) + '</button></div>';
       }).join('') + '</div>'
       : '<div class="panel itempty">' + (all.length ? 'ไม่พบรายชื่อในตัวกรองนี้' + (K.f === 'wait' ? ' — ส่งครบทุกคนแล้ว 🎉' : '') : 'ยังไม่มีพนักงานลงทะเบียน — คัดลอกลิงก์ด้านบนส่งในกลุ่ม LINE พนักงาน') + '</div>')
       + (d.sheetUrl ? '<p class="muted" style="font-size:13px;margin-top:10px">ข้อมูลเก็บในชีต <a href="' + esc(d.sheetUrl) + '" target="_blank" rel="noopener">ลงทะเบียนรับสติ๊กเกอร์ LINE (พนักงาน) ↗</a></p>' : '');
@@ -154,7 +154,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#stkOut .stkchk'), function (b) { b.onclick = function () { stkMark(b); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#stkOut [data-del]'), function (b) { b.onclick = function () { stkDel(b.getAttribute('data-del')); }; });
   }
-  function stkFind(id) { return K.d.rows.filter(function (r) { return r.id === id; })[0]; }
+  function stkFind(id) { var r = K.d.rows.filter(function (r) { return r.id === id; })[0]; if (r) r.who = r.nick || r.name; return r; }
   function stkMark(b) {
     var id = b.getAttribute('data-id'), r = stkFind(id); if (!r) return;
     var go = function () {
@@ -164,15 +164,15 @@
       call('itStkMark', state.token, id, !r.sent, by).then(function (x) {
         if (!x.ok) throw new Error(x.error);
         r.sent = x.sent; r.sentAt = x.sentAt; r.sentBy = x.sentBy; K.sig = '';
-        stkDraw(true); toast(x.sent ? '✓ บันทึกว่าส่งให้ ' + r.name + ' แล้ว' : 'ยกเลิกสถานะส่งแล้วของ ' + r.name);
+        stkDraw(true); toast(x.sent ? '✓ บันทึกว่าส่งให้ ' + r.who + ' แล้ว' : 'ยกเลิกสถานะส่งแล้วของ ' + r.who);
       }).catch(function (e) { b.disabled = false; toast('บันทึกไม่สำเร็จ: ' + e.message); stkLoad(true); });
     };
     if (!r.sent) return go();
-    ask({ title: 'ยกเลิก "ส่งแล้ว"?', text: r.name + ' จะกลับไปอยู่ในรายการ "ยังไม่ส่ง" และวันที่ส่งจะถูกล้าง', ok: 'ยกเลิกสถานะส่งแล้ว', cancel: 'ไม่ยกเลิก' }).then(function (ok) { if (ok) go(); });
+    ask({ title: 'ยกเลิก "ส่งแล้ว"?', text: r.who + ' จะกลับไปอยู่ในรายการ "ยังไม่ส่ง" และวันที่ส่งจะถูกล้าง', ok: 'ยกเลิกสถานะส่งแล้ว', cancel: 'ไม่ยกเลิก' }).then(function (ok) { if (ok) go(); });
   }
   function stkDel(id) {
     var r = stkFind(id); if (!r) return;
-    ask({ title: 'ลบรายชื่อนี้?', text: r.name + ' (LINE ID ' + r.lineId + ') จะถูกลบออกจากรายชื่อ ลบแล้วกู้คืนไม่ได้', ok: 'ลบรายชื่อ', cancel: 'ยกเลิก', tone: 'danger' }).then(function (ok) {
+    ask({ title: 'ลบรายชื่อนี้?', text: r.who + ' (LINE ID ' + r.lineId + ') จะถูกลบออกจากรายชื่อ ลบแล้วกู้คืนไม่ได้', ok: 'ลบรายชื่อ', cancel: 'ยกเลิก', tone: 'danger' }).then(function (ok) {
       if (!ok) return;
       call('itStkDelete', state.token, id).then(function (x) {
         if (!x.ok) throw new Error(x.error);

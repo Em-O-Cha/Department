@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c40a3">
 <title>ลงทะเบียนรับสติ๊กเกอร์ LINE · Spunkyfood</title>
-<meta name="description" content="พนักงาน Spunkyfood ใส่ชื่อและ LINE ID เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
+<meta name="description" content="พนักงาน Spunkyfood ใส่ชื่อเล่นและ LINE ID เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
 <meta property="og:type" content="website">
 <meta property="og:title" content="🎁 ลงทะเบียนรับสติ๊กเกอร์ LINE · Spunkyfood">
-<meta property="og:description" content="พนักงานทุกคน ใส่ชื่อและ LINE ID เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
+<meta property="og:description" content="พนักงานทุกคน ใส่ชื่อเล่นและ LINE ID เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
 <meta property="og:url" content="https://em-o-cha.github.io/Department/staff-sticker.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -107,7 +107,7 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
   <div>
     <div class="ov">SPUNKY FOOD</div>
     <h1>ลงทะเบียนรับสติ๊กเกอร์ LINE</h1>
-    <p>สำหรับพนักงานทุกคน · ใส่ชื่อและ LINE ID ใช้เวลาไม่ถึง 1 นาที</p>
+    <p>สำหรับพนักงานทุกคน · ใส่ชื่อเล่นและ LINE ID ใช้เวลาไม่ถึง 1 นาที</p>
   </div>
 </div></header>
 <main class="wrap"><div class="card" id="app"><div class="load"><span class="spin dk"></span> กำลังเปิดหน้าลงทะเบียน…</div></div></main>
@@ -142,8 +142,7 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
   function form() {
     var a = S.a;
     $('app').innerHTML = '<div class="formerr" id="fErr" role="alert"></div>'
-      + '<div class="fld" id="f_name"><label for="iName">ชื่อ-นามสกุล <span class="req">*</span></label><input type="text" id="iName" autocomplete="name" maxlength="100" value="' + esc(a.name) + '" placeholder="เช่น สมหญิง ใจดี"><div class="err">' + ic('alert') + '<span>กรุณาใส่ชื่อ-นามสกุล</span></div></div>'
-      + '<div class="fld"><label for="iNick">ชื่อเล่น <span class="opt">(ไม่บังคับ)</span></label><input type="text" id="iNick" autocomplete="nickname" maxlength="40" value="' + esc(a.nick) + '" placeholder="เช่น ส้ม"></div>'
+      + '<div class="fld" id="f_nick"><label for="iNick">ชื่อเล่น <span class="req">*</span></label><input type="text" id="iNick" autocomplete="nickname" maxlength="40" value="' + esc(a.nick) + '" placeholder="เช่น ส้ม"><div class="err">' + ic('alert') + '<span>กรุณาใส่ชื่อเล่น</span></div></div>'
       + (S.depts.length ? '<div class="fld"><div class="lb" id="lbDept">แผนก <span class="opt">(ไม่บังคับ)</span></div><div class="chips" role="radiogroup" aria-labelledby="lbDept">'
         + S.depts.map(function (d) { return '<button type="button" class="chip" role="radio" aria-pressed="' + (a.dept === d) + '" aria-checked="' + (a.dept === d) + '" data-d="' + esc(d) + '">' + esc(d) + '</button>'; }).join('') + '</div></div>' : '')
       + '<div class="fld" id="f_lineId"><label for="iLine">LINE ID <span class="req">*</span></label><input type="text" id="iLine" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" value="' + esc(a.lineId) + '" placeholder="เช่น somying.j">'
@@ -156,7 +155,7 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
       + '</ol></details></div>'
       + '<div class="hp" aria-hidden="true"><input type="text" id="iWeb" tabindex="-1" autocomplete="off"></div>'
       + '<button type="button" class="btn" id="go">' + ic('gift') + '<span>ลงทะเบียนรับสติ๊กเกอร์</span></button>';
-    ['iName', 'iNick', 'iLine'].forEach(function (id) {
+    ['iNick', 'iLine'].forEach(function (id) {
       $(id).addEventListener('input', function () { var f = this.closest('.fld'); if (f) f.classList.remove('bad'); $('fErr').classList.remove('on'); });
     });
     $('iLine').addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
@@ -178,11 +177,11 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
   }
   function send() {
     var a = S.a;
-    a.name = $('iName').value.trim().replace(/\s+/g, ' ');
-    a.nick = $('iNick').value.trim();
+    a.name = '';
+    a.nick = $('iNick').value.trim().replace(/\s+/g, ' ');
     a.lineId = $('iLine').value.replace(/\s+/g, '');
     $('iLine').value = a.lineId;
-    if (a.name.length < 2) return bad('name');
+    if (!a.nick) return bad('nick');
     if (!a.lineId) return bad('lineId', 'กรุณาใส่ LINE ID');
     if (/[ก-๙]/.test(a.lineId)) return bad('lineId', 'LINE ID เป็นภาษาอังกฤษ / ตัวเลข ไม่ใช่ชื่อภาษาไทยที่แสดงใน LINE — ดูวิธีหาด้านล่าง');
     if (!/^@?[A-Za-z0-9._-]{2,30}$/.test(a.lineId)) return bad('lineId', 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่มีช่องว่าง)');
@@ -191,7 +190,7 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
     call('stkStaffSubmit', [{ name: a.name, nick: a.nick, dept: a.dept, lineId: a.lineId, website: $('iWeb').value }]).then(function (r) {
       if (!r.ok) {
         if (r.closed) return closed(r.error);
-        if (r.field === 'name' || r.field === 'lineId') { reset(); return bad(r.field, r.error); }
+        if (r.field === 'nick' || r.field === 'lineId') { reset(); return bad(r.field, r.error); }
         throw new Error(r.error);
       }
       S.me = { name: a.name, nick: a.nick, dept: a.dept, lineId: a.lineId, sent: r.sent };
@@ -210,7 +209,7 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
       + '<h2>' + (updated ? 'อัปเดตข้อมูลแล้ว' : 'ลงทะเบียนเรียบร้อย') + '</h2>'
       + (m.sent ? '<div class="tag ok">' + ic('check') + 'ส่งสติ๊กเกอร์ให้คุณแล้ว</div>' : '<div class="tag wait">' + ic('clock') + 'รอรับสติ๊กเกอร์ทาง LINE</div>')
       + '<p>ฝ่าย IT จะส่งสติ๊กเกอร์ไปที่ LINE ID ของคุณ<br>อย่าลืมเปิด “อนุญาตให้เพิ่มเพื่อนด้วยไอดี” ไว้นะคะ</p>'
-      + '<div class="sum"><div><span>ชื่อ</span><b>' + esc(m.name) + (m.nick ? ' (' + esc(m.nick) + ')' : '') + '</b></div>'
+      + '<div class="sum"><div><span>ชื่อเล่น</span><b>' + esc(m.nick || m.name) + '</b></div>'
       + (m.dept ? '<div><span>แผนก</span><b>' + esc(m.dept) + '</b></div>' : '')
       + '<div><span>LINE ID</span><b>' + esc(m.lineId) + '</b></div></div>'
       + '<button type="button" class="btn ol" id="edit">แก้ไขข้อมูล</button></div>';

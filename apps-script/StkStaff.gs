@@ -1,5 +1,5 @@
 // ==================== ลงทะเบียนรับสติ๊กเกอร์ LINE (พนักงาน) — ผู้ใช้ขอ 9/12/69 ====================
-// หน้าลงทะเบียน: Department/staff-sticker.html (ลิงก์ / QR สาธารณะ ไม่ต้องเข้าระบบ) → ชื่อ-นามสกุล, ชื่อเล่น, แผนก, LINE ID
+// หน้าลงทะเบียน: Department/staff-sticker.html (ลิงก์ / QR สาธารณะ ไม่ต้องเข้าระบบ) → ชื่อเล่น, แผนก, LINE ID (ชื่อ-นามสกุลไม่ใช้แล้ว)
 // รายชื่อ + ติ๊ก "ส่งสติ๊กเกอร์แล้ว" อยู่ในการ์ดฝ่าย IT (it.js หน้า it_stk)
 // เก็บในชีต "ลงทะเบียนรับสติ๊กเกอร์ LINE (พนักงาน)" ใน Drive ของบัญชีสคริปต์ (สร้างเอง, id ใน Script Property STK_STAFF_SHEET)
 // LINE ID เดิม (ไม่สนตัวพิมพ์เล็ก-ใหญ่) ลงซ้ำ = แก้ชื่อในแถวเดิม (สถานะส่งแล้วคงไว้)
@@ -58,7 +58,7 @@ function stkStaffSubmit(a) {
   if (n >= STK_MAX_HOUR_) return { ok: false, error: 'มีคนลงทะเบียนจำนวนมากในตอนนี้ ลองใหม่อีกครั้งในอีกสักครู่' };
   var name = svClean_(a.name, 100).replace(/\s+/g, ' '), nick = svClean_(a.nick, 40), dept = svClean_(a.dept, 60);
   var lid = stkLineId_(a.lineId);
-  if (name.length < 2) return { ok: false, field: 'name', error: 'กรุณาใส่ชื่อ-นามสกุล' };
+  if (!nick) return { ok: false, field: 'nick', error: 'กรุณาใส่ชื่อเล่น' };   // ผู้ใช้ขอ 9/12/69: ใช้แค่ชื่อเล่น ไม่ต้องมีชื่อ-นามสกุล
   if (!/^@?[A-Za-z0-9._-]{2,30}$/.test(lid)) return { ok: false, field: 'lineId', error: 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่มีช่องว่าง / ภาษาไทย)' };
   var key = lid.replace(/^@/, '').toLowerCase(), updated = false, sent = false;
   var lock = LockService.getScriptLock();
