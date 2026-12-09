@@ -446,9 +446,9 @@ function hrnRow_(ic, label, val, color) {
 function hrnNameLines_(full, nick) {
   var w = String(full || '').trim().split(/\s+/).filter(Boolean), len = function (t) { return String(t).replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length; };
   var nk = nick ? '(' + nick + ')' : '';
-  if (w.length < 2) return [w.join(' '), nk].filter(Boolean).join(nk && len(w.join(' ') + nk) > 14 ? '\n' : ' ');
+  if (w.length < 2) return [w.join(' '), nk].filter(Boolean).join(nk && len(w.join(' ') + nk) > 17 ? '\n' : ' ');
   var first = w.slice(0, -1).join(' '), last = w[w.length - 1];
-  return first + '\n' + last + (nk ? (len(last + ' ' + nk) <= 14 ? ' ' : '\n') + nk : '');
+  return first + '\n' + last + (nk ? (len(last + ' ' + nk) <= 17 ? ' ' : '\n') + nk : '');
 }
 function hrnClockFlex_(emp, res, meters, sample, ph) {
   var isIn = res.kind === 'in', name = hrnNameLines_(emp.fullName, emp.nickname);
@@ -471,7 +471,7 @@ function hrnClockFlex_(emp, res, meters, sample, ph) {
     { type: 'image', url: ph.url, size: 'full', aspectRatio: '3:4', aspectMode: 'cover', backgroundColor: '#0F172A' },
     { type: 'box', layout: 'vertical', position: 'absolute', offsetBottom: '10px', offsetStart: '10px', backgroundColor: '#0F172ACC', cornerRadius: '12px', paddingStart: '10px', paddingEnd: '10px', paddingTop: '4px', paddingBottom: '4px',
       contents: [hrnT_(ph.src === 'punch' ? '📷 รูปตอนลงเวลา ' + res.time + ' น.' : '🪪 รูปจากทะเบียน (ไม่มีรูปตอนลงเวลา)', { size: 'xxs', color: '#FFFFFF', wrap: false })] }] };
-  var bub = { type: 'bubble', size: 'kilo', header: hrnHead_(isIn ? '🟢 ลงเวลาเข้างาน' : '🔵 ลงเวลาออกงาน', name, [emp.position, emp.group].filter(Boolean).join(' · ')),
+  var bub = { type: 'bubble', size: 'mega', header: hrnHead_(isIn ? '🟢 ลงเวลาเข้างาน' : '🔵 ลงเวลาออกงาน', name, [emp.position, emp.group].filter(Boolean).join(' · ')),
     body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body }, styles: { header: { separator: false } } };
   if (hero) bub.hero = hero;
   return { type: 'flex', altText: (isIn ? '🟢 เข้างาน' : '🔵 ออกงาน') + ' · ' + (emp.nickname || emp.fullName) + ' ' + res.time + ' น.' + (meters == null ? '' : ' · ห่าง ' + meters + ' ม.'), contents: bub };
@@ -499,7 +499,7 @@ function hrnLeaveFlex_(rec, emp, img) {
   var dates = hrThDate_(rec.dateFrom) + (rec.dateTo && rec.dateTo !== rec.dateFrom ? ' – ' + hrThDate_(rec.dateTo) : '');
   var amt = Number(rec.minutes) ? hrHoursTxt_(Number(rec.minutes)) : (rec.days + ' วัน');
   return { type: 'flex', altText: '📝 คำขอลาใหม่ · ' + (emp.nickname || emp.fullName) + ' · ' + (HR_LEAVE_TYPES_[rec.type] || '') + ' ' + dates,
-    contents: { type: 'bubble', size: 'kilo', header: hrnHead_('📝 คำขอลาใหม่', (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : ''), [emp.position, emp.group].filter(Boolean).join(' · '), img),
+    contents: { type: 'bubble', size: 'mega', header: hrnHead_('📝 คำขอลาใหม่', (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : ''), [emp.position, emp.group].filter(Boolean).join(' · '), img),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: [
         hrnRow_('🗂', 'ประเภทการลา', HR_LEAVE_TYPES_[rec.type] || rec.type, '#0369A1'),
         hrnRow_('📅', 'วันที่ลา', dates + ' · ' + amt),
