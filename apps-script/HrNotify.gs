@@ -442,8 +442,16 @@ function hrnRow_(ic, label, val, color) {
     { type: 'box', layout: 'vertical', width: '34px', height: '34px', flex: 0, cornerRadius: '10px', backgroundColor: '#E0F7FA', justifyContent: 'center', alignItems: 'center', contents: [hrnT_(ic, { size: 'md', align: 'center' })] },
     { type: 'box', layout: 'vertical', flex: 1, contents: [hrnT_(label, { size: 'xs', color: '#64748B' }), hrnT_(val, { size: 'md', weight: 'bold', color: color || '#0F172A' })] }] };
 }
+// ⚡ (9/12/69) ชื่อบนหัวการ์ดลงเวลา: บรรทัด 1 = ชื่อ · บรรทัด 2 = นามสกุล (+ ชื่อเล่น ถ้าพอ) · ชื่อเล่นยาวไป = บรรทัด 3
+function hrnNameLines_(full, nick) {
+  var w = String(full || '').trim().split(/\s+/).filter(Boolean), len = function (t) { return String(t).replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length; };
+  var nk = nick ? '(' + nick + ')' : '';
+  if (w.length < 2) return [w.join(' '), nk].filter(Boolean).join(nk && len(w.join(' ') + nk) > 14 ? '\n' : ' ');
+  var first = w.slice(0, -1).join(' '), last = w[w.length - 1];
+  return first + '\n' + last + (nk ? (len(last + ' ' + nk) <= 14 ? ' ' : '\n') + nk : '');
+}
 function hrnClockFlex_(emp, res, meters, sample, ph) {
-  var isIn = res.kind === 'in', name = (emp.fullName || '') + (emp.nickname ? ' (' + emp.nickname + ')' : '');
+  var isIn = res.kind === 'in', name = hrnNameLines_(emp.fullName, emp.nickname);
   var tag = '';
   if (isIn && res.lateMin) tag = 'สาย ' + res.lateMin + ' นาที';
   else if (!isIn && res.earlyMin) tag = 'ออกก่อน ' + res.earlyMin + ' นาที';

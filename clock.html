@@ -1064,8 +1064,9 @@
       }).catch(function () { setTimeout(tick, 150); });
     })();
   }
+  // ⚡ (9/12/69) ผู้ใช้ขอเอาขั้นหันซ้าย/หันขวาออก — ถ่ายรูปได้เลย (liveCheck เก็บไว้เผื่อเปิดใช้อีก)
   function shutter(run, title, sub, btn, onShot) {
-    liveCheck(run, title, function (how) { shutter2(run, title, sub, btn, function (x) { x.live = how; onShot(x); }); });
+    shutter2(run, title, sub, btn, function (x) { x.live = 'photo'; onShot(x); });
   }
   function shutter2(run, title, sub, btn, onShot) {
     var ok = false, busyShot = false;
