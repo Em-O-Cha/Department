@@ -39,7 +39,56 @@ function hrTimeList(token, from, to) {
   var ss = hrReadBook_(dept, function () { hrPrepTime_(); PUR_TABLES_.hr_faces = HRF_TABLE_; });
   // facePh = { empId: รหัสรูปตอนลงทะเบียนใบหน้า } — หน้า HR โชว์คู่กับรูปตอนสแกนเมื่อคะแนนเฉียดเส้น (ผู้ใช้ขอ 1/12/69)
   var facePh = {}; try { purRead_(ss, 'hr_faces').forEach(function (f) { if (f.empId && f.photo) facePh[f.empId] = f.photo; }); } catch (e) {}
-  return { ok: true, map: hrtMap_(ss), facePh: facePh, rows: purRead_(ss, 'hr_time').filter(function (r) { return r.date >= from && r.date <= to; }).map(hrtOut_) };
+  var rows = purRead_(ss, 'hr_time').filter(function (r) { return r.date >= from && r.date <= to; }).map(hrtOut_), ns = {};
+  try { ns = hrtNoScan_(ss, from, to, rows); } catch (e) { ns = { error: String(e.message || e) }; }
+  return { ok: true, map: hrtMap_(ss), facePh: facePh, rows: rows, noScan: ns };
+}
+// คนที่ลงทะเบียนลงเวลาแล้ว แต่ไม่มีชื่อในตารางลงเวลาของวันนั้น (ผู้ใช้ขอ 9/12/69)
+// ลงทะเบียน = ลงทะเบียนใบหน้าแล้ว หรือ ถูกติ๊กให้ใช้ลงเวลาด้วยใบหน้า · คนที่จับคู่เครื่องสแกนนิ้ว นับเฉพาะวันที่นำเข้าไฟล์นิ้วแล้ว
+// ไม่นับ: วันหยุด (ตามเวลาทำงานของคนนั้น / บริษัท) · วันที่ทั้งบริษัทไม่มีใครลงเวลาเลย · ลา (ยกเว้นมาสาย) · ยังไม่เริ่มงาน / ลาออกแล้ว · วันในอนาคต
+// วันนี้: ส่งเวลาเข้างาน (inT) ไปด้วย หน้าเว็บซ่อนคนที่ยังไม่ถึงเวลาเข้างานเอง
+// ผล = { 'yyyy-MM-dd': [{ empId, name, nick, job, face (ลงทะเบียนใบหน้าแล้ว), finger, inT }] }
+function hrtNoScan_(ss, from, to, rows) {
+  var today = purToday_(); if (to > today) to = today;
+  if (from > to) return {};
+  var cfg = hrcCfg_(ss), tm = hrtMap_(ss), hrs = hrDayHours_(hrSettings_(ss)), people = {}, face = {}, reg = {}, finger = {};
+  hrPeople_(ss).forEach(function (e) { people[e.id] = e; });
+  purRead_(ss, 'hr_faces').forEach(function (f) { if (f.empId) { face[f.empId] = 1; reg[f.empId] = 1; } });
+  (cfg.emps || []).forEach(function (id) { reg[id] = 1; });
+  Object.keys(tm).forEach(function (m) { if (tm[m]) finger[tm[m]] = 1; });
+  var done = {}, anyDay = {}, fingerDay = {};
+  rows.forEach(function (r) {
+    var id = r.empId || tm[r.machineId];
+    if (r.machineId !== 'ใบหน้า') fingerDay[r.date] = 1;
+    if (r.timeIn || r.timeOut) anyDay[r.date] = 1;
+    if (id) done[id + '|' + r.date] = 1;   // มีแถวในตาราง (ถึงไม่มีเวลา ก็ขึ้นในตารางให้ HR เห็นอยู่แล้ว)
+  });
+  var away = {};
+  purRead_(ss, 'hr_leaves').forEach(function (l) {
+    if (l.status === 'ไม่อนุมัติ' || l.type === 'late' || !l.empId) return;
+    var a = purDate_(l.dateFrom), b = purDate_(l.dateTo) || a;
+    if (!a || b < from || a > to) return;
+    (away[l.empId] = away[l.empId] || []).push([a, b]);
+  });
+  var onLeave = function (id, d) { return (away[id] || []).some(function (x) { return x[0] <= d && x[1] >= d; }); };
+  var ids = Object.keys(reg).concat(Object.keys(finger).filter(function (id) { return !reg[id]; })), out = {};
+  for (var d = from; d <= to; d = Utilities.formatDate(new Date(purToDate_(d).getTime() + 36 * 3600000), 'Asia/Bangkok', 'yyyy-MM-dd')) {
+    if (!anyDay[d] && d !== today) continue;   // ทั้งบริษัทไม่มีใครลงเวลา = วันหยุด
+    var wd = purToDate_(d).getDay(), list = [];
+    ids.forEach(function (id) {
+      var e = people[id]; if (!e || done[id + '|' + d]) return;
+      if (!reg[id] && !fingerDay[d]) return;   // คนใช้นิ้วอย่างเดียว: วันที่ยังไม่นำเข้าไฟล์นิ้ว ไม่นับ
+      var sd = purDate_(e.startDate), ed = purDate_(e.endDate);
+      if (sd && sd > d) return;
+      if (ed ? ed <= d : !hrActive_(e)) return;
+      var s = hrcSchedOf_(cfg, id), day = hrcDay_(cfg, d, id);
+      if (s ? !day.work : !(hrs[wd] > 0)) return;
+      if (onLeave(id, d)) return;
+      list.push({ empId: String(id), name: String(e.fullName || ''), nick: String(e.nickname || ''), job: !!e.isJob, face: !!face[id], finger: !!finger[id], inT: d === today ? (day.inT || '') : '' });
+    });
+    if (list.length) out[d] = list.sort(function (a, b) { return (a.nick || a.name).localeCompare(b.nick || b.name, 'th'); });
+  }
+  return out;
 }
 // rows = แถวที่หน้าเว็บอ่านจากไฟล์ · map = { รหัสที่เครื่อง: empId | '' } ที่ HR จับคู่ / แก้
 function hrTimeSave(token, rows, map) {
