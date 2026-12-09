@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1c40a3">
 <title>ลงทะเบียนรับสติ๊กเกอร์ LINE · Spunkyfood</title>
-<meta name="description" content="พนักงาน Spunkyfood ใส่ชื่อเล่นและ LINE ID เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
+<meta name="description" content="พนักงาน Spunkyfood ใส่ชื่อเล่นและ LINE ID หรือเบอร์โทร เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
 <meta property="og:type" content="website">
 <meta property="og:title" content="🎁 ลงทะเบียนรับสติ๊กเกอร์ LINE · Spunkyfood">
-<meta property="og:description" content="พนักงานทุกคน ใส่ชื่อเล่นและ LINE ID เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
+<meta property="og:description" content="พนักงานทุกคน ใส่ชื่อเล่นและ LINE ID หรือเบอร์โทร เพื่อรับสติ๊กเกอร์ LINE · ใช้เวลาไม่ถึง 1 นาที">
 <meta property="og:url" content="https://em-o-cha.github.io/Department/staff-sticker.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -109,7 +109,7 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
   <div>
     <div class="ov">SPUNKY FOOD</div>
     <h1>ลงทะเบียนรับสติ๊กเกอร์ LINE</h1>
-    <p>สำหรับพนักงานทุกคน · ใส่ชื่อเล่นและ LINE ID ใช้เวลาไม่ถึง 1 นาที</p>
+    <p>สำหรับพนักงานทุกคน · ใส่ชื่อเล่นและ LINE ID หรือเบอร์โทร ใช้เวลาไม่ถึง 1 นาที</p>
   </div>
 </div></header>
 <main class="wrap"><div class="card" id="app"><div class="load"><span class="spin dk"></span> กำลังเปิดหน้าลงทะเบียน…</div></div></main>
@@ -147,13 +147,14 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
       + '<div class="fld" id="f_nick"><label for="iNick">ชื่อเล่น <span class="req">*</span></label><input type="text" id="iNick" autocomplete="nickname" maxlength="40" value="' + esc(a.nick) + '" placeholder="เช่น ส้ม"><div class="err">' + ic('alert') + '<span>กรุณาใส่ชื่อเล่น</span></div></div>'
       + (S.depts.length ? '<div class="fld"><div class="lb" id="lbDept">แผนก <span class="opt">(ไม่บังคับ)</span></div><div class="chips" role="radiogroup" aria-labelledby="lbDept">'
         + S.depts.map(function (d) { return '<button type="button" class="chip" role="radio" aria-pressed="' + (a.dept === d) + '" aria-checked="' + (a.dept === d) + '" data-d="' + esc(d) + '">' + esc(d) + '</button>'; }).join('') + '</div></div>' : '')
-      + '<div class="fld" id="f_lineId"><label for="iLine">LINE ID <span class="req">*</span></label><input type="text" id="iLine" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" value="' + esc(a.lineId) + '" placeholder="เช่น somying.j">'
-      + '<div class="err">' + ic('alert') + '<span id="lineErr">กรุณาใส่ LINE ID</span></div>'
-      + '<div class="hint">ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่ใช่ชื่อที่แสดงใน LINE)</div>'
-      + '<details class="help"><summary>' + ic('help') + 'หา LINE ID ของฉันได้ที่ไหน?</summary><ol>'
+      + '<div class="fld" id="f_lineId"><label for="iLine">LINE ID หรือ เบอร์โทร <span class="req">*</span></label><input type="text" id="iLine" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" value="' + esc(a.lineId) + '" placeholder="เช่น somying.j หรือ 0812345678">'
+      + '<div class="err">' + ic('alert') + '<span id="lineErr">กรุณาใส่ LINE ID หรือเบอร์โทร</span></div>'
+      + '<div class="hint">ใส่อย่างใดอย่างหนึ่ง: LINE ID (a-z 0-9 . _ - ไม่ใช่ชื่อที่แสดงใน LINE) หรือเบอร์โทร 10 หลักที่ผูกกับ LINE</div>'
+      + '<details class="help"><summary>' + ic('help') + 'หา LINE ID / เปิดให้เพิ่มเพื่อนได้ที่ไหน?</summary><ol>'
       + '<li>เปิดแอป LINE → แท็บ <b>หน้าหลัก</b> → แตะ <b>⚙ ตั้งค่า</b> (มุมขวาบน)</li>'
       + '<li>แตะ <b>โปรไฟล์</b> → ดูที่ช่อง <b>ไอดี</b> (ถ้ายังว่าง แตะเพื่อตั้งไอดีได้เลย)</li>'
       + '<li>ในหน้าโปรไฟล์เดียวกัน เปิด <b>อนุญาตให้เพิ่มเพื่อนด้วยไอดี</b> ไว้ด้วย เพื่อให้ส่งสติ๊กเกอร์ถึงคุณได้</li>'
+      + '<li>ถ้าใช้เบอร์โทร: ⚙ ตั้งค่า → <b>เพื่อน</b> → เปิด <b>อนุญาตให้ผู้อื่นเพิ่มเพื่อน</b> (ให้เพิ่มเพื่อนด้วยเบอร์โทรได้)</li>'
       + '</ol></details></div>'
       + '<div class="hp" aria-hidden="true"><input type="text" id="iWeb" tabindex="-1" autocomplete="off"></div>'
       + '<button type="button" class="btn" id="go">' + ic('gift') + '<span>ลงทะเบียนรับสติ๊กเกอร์</span></button>';
@@ -171,6 +172,13 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
     });
     $('go').addEventListener('click', send);
   }
+  // เบอร์โทรไทย → 0812345678 (รับ 081-234-5678 / +66812345678); ไม่ใช่เบอร์ = ''
+  function phoneOf(v) {
+    var d = String(v || '').replace(/[\s().-]/g, '');
+    if (/^\+?66\d{8,9}$/.test(d)) d = '0' + d.replace(/^\+?66/, '');
+    return /^0\d{8,9}$/.test(d) ? d : '';
+  }
+  function isPhone(v) { return /^0\d{8,9}$/.test(String(v || '')); }
   function bad(id, msg) {
     var f = $('f_' + id); f.classList.remove('bad'); void f.offsetWidth; f.classList.add('bad');
     if (msg && id === 'lineId') $('lineErr').textContent = msg;
@@ -184,9 +192,12 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
     a.lineId = $('iLine').value.replace(/\s+/g, '');
     $('iLine').value = a.lineId;
     if (!a.nick) return bad('nick');
-    if (!a.lineId) return bad('lineId', 'กรุณาใส่ LINE ID');
-    if (/[ก-๙]/.test(a.lineId)) return bad('lineId', 'LINE ID เป็นภาษาอังกฤษ / ตัวเลข ไม่ใช่ชื่อภาษาไทยที่แสดงใน LINE — ดูวิธีหาด้านล่าง');
-    if (!/^@?[A-Za-z0-9._-]{2,30}$/.test(a.lineId)) return bad('lineId', 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่มีช่องว่าง)');
+    if (!a.lineId) return bad('lineId', 'กรุณาใส่ LINE ID หรือเบอร์โทร');
+    var ph = phoneOf(a.lineId);
+    if (ph) { a.lineId = ph; $('iLine').value = ph; }
+    else if (/^[0-9+()-]+$/.test(a.lineId)) return bad('lineId', 'เบอร์โทรไม่ถูกต้อง — ใส่ 10 หลัก เช่น 0812345678');
+    else if (/[ก-๙]/.test(a.lineId)) return bad('lineId', 'LINE ID เป็นภาษาอังกฤษ / ตัวเลข ไม่ใช่ชื่อภาษาไทยที่แสดงใน LINE — หรือใส่เบอร์โทรแทนได้');
+    else if (!/^@?[A-Za-z0-9._-]{2,30}$/.test(a.lineId)) return bad('lineId', 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่มีช่องว่าง) — หรือใส่เบอร์โทรแทนได้');
     var b = $('go');
     b.disabled = true; b.innerHTML = '<span class="spin"></span><span>กำลังลงทะเบียน…</span>';
     call('stkStaffSubmit', [{ name: a.name, nick: a.nick, dept: a.dept, lineId: a.lineId, website: $('iWeb').value }]).then(function (r) {
@@ -210,10 +221,10 @@ input[type=text]:focus { border-color: var(--primary); outline: 2px solid var(--
     $('app').innerHTML = '<div class="done"><div class="big">' + ic('check') + '</div>'
       + '<h2>' + (updated ? 'อัปเดตข้อมูลแล้ว' : 'ลงทะเบียนเรียบร้อย') + '</h2>'
       + (m.sent ? '<div class="tag ok">' + ic('check') + 'ส่งสติ๊กเกอร์ให้คุณแล้ว</div>' : '<div class="tag wait">' + ic('clock') + 'รอรับสติ๊กเกอร์ทาง LINE</div>')
-      + '<p>ฝ่าย IT จะส่งสติ๊กเกอร์ไปที่ LINE ID ของคุณ<br>อย่าลืมเปิด “อนุญาตให้เพิ่มเพื่อนด้วยไอดี” ไว้นะคะ</p>'
+      + (isPhone(m.lineId) ? '<p>ฝ่าย IT จะเพิ่มเพื่อนด้วยเบอร์โทรของคุณแล้วส่งสติ๊กเกอร์ให้<br>อย่าลืมเปิด “อนุญาตให้ผู้อื่นเพิ่มเพื่อน” ไว้นะคะ</p>' : '<p>ฝ่าย IT จะส่งสติ๊กเกอร์ไปที่ LINE ID ของคุณ<br>อย่าลืมเปิด “อนุญาตให้เพิ่มเพื่อนด้วยไอดี” ไว้นะคะ</p>')
       + '<div class="sum"><div><span>ชื่อเล่น</span><b>' + esc(m.nick || m.name) + '</b></div>'
       + (m.dept ? '<div><span>แผนก</span><b>' + esc(m.dept) + '</b></div>' : '')
-      + '<div><span>LINE ID</span><b>' + esc(m.lineId) + '</b></div></div>'
+      + '<div><span>' + (isPhone(m.lineId) ? 'เบอร์โทร' : 'LINE ID') + '</span><b>' + esc(m.lineId) + '</b></div></div>'
       + '<button type="button" class="btn ol" id="edit">แก้ไขข้อมูล</button></div>';
     $('edit').addEventListener('click', form);
     window.scrollTo({ top: 0, behavior: 'smooth' });

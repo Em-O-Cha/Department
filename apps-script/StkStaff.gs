@@ -1,11 +1,11 @@
 // ==================== ลงทะเบียนรับสติ๊กเกอร์ LINE (พนักงาน) — ผู้ใช้ขอ 9/12/69 ====================
-// หน้าลงทะเบียน: Department/staff-sticker.html (ลิงก์ / QR สาธารณะ ไม่ต้องเข้าระบบ) → ชื่อเล่น, แผนก, LINE ID (ชื่อ-นามสกุลไม่ใช้แล้ว)
+// หน้าลงทะเบียน: Department/staff-sticker.html (ลิงก์ / QR สาธารณะ ไม่ต้องเข้าระบบ) → ชื่อเล่น, แผนก, LINE ID หรือเบอร์โทร (ชื่อ-นามสกุลไม่ใช้แล้ว)
 // รายชื่อ + ติ๊ก "ส่งสติ๊กเกอร์แล้ว" อยู่ในการ์ดฝ่าย IT (it.js หน้า it_stk)
 // เก็บในชีต "ลงทะเบียนรับสติ๊กเกอร์ LINE (พนักงาน)" ใน Drive ของบัญชีสคริปต์ (สร้างเอง, id ใน Script Property STK_STAFF_SHEET)
 // LINE ID เดิม (ไม่สนตัวพิมพ์เล็ก-ใหญ่) ลงซ้ำ = แก้ชื่อในแถวเดิม (สถานะส่งแล้วคงไว้)
 
 var STK_TAB_ = 'รายชื่อ';
-var STK_HEAD_ = ['id', 'ลงทะเบียนเมื่อ', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'แผนก', 'LINE ID', 'ส่งสติ๊กเกอร์แล้ว', 'ส่งเมื่อ', 'ส่งโดย', 'หมายเหตุ'];
+var STK_HEAD_ = ['id', 'ลงทะเบียนเมื่อ', 'ชื่อ-นามสกุล', 'ชื่อเล่น', 'แผนก', 'LINE ID / เบอร์โทร', 'ส่งสติ๊กเกอร์แล้ว', 'ส่งเมื่อ', 'ส่งโดย', 'หมายเหตุ'];
 var STK_MAX_HOUR_ = 300;
 
 function stkCfg_() {
@@ -59,7 +59,10 @@ function stkStaffSubmit(a) {
   var name = svClean_(a.name, 100).replace(/\s+/g, ' '), nick = svClean_(a.nick, 40), dept = svClean_(a.dept, 60);
   var lid = stkLineId_(a.lineId);
   if (!nick) return { ok: false, field: 'nick', error: 'กรุณาใส่ชื่อเล่น' };   // ผู้ใช้ขอ 9/12/69: ใช้แค่ชื่อเล่น ไม่ต้องมีชื่อ-นามสกุล
-  if (!/^@?[A-Za-z0-9._-]{2,30}$/.test(lid)) return { ok: false, field: 'lineId', error: 'LINE ID ใช้ได้เฉพาะ a-z 0-9 . _ - (ไม่มีช่องว่าง / ภาษาไทย)' };
+  var ph = lid.replace(/[().-]/g, '');   // เบอร์โทรแทน LINE ID ได้ (ผู้ใช้ขอ 9/12/69) → เก็บเป็น 0812345678
+  if (/^\+?66\d{8,9}$/.test(ph)) ph = '0' + ph.replace(/^\+?66/, '');
+  if (/^0\d{8,9}$/.test(ph)) lid = ph;
+  else if (!/^@?[A-Za-z0-9._-]{2,30}$/.test(lid)) return { ok: false, field: 'lineId', error: 'ใส่ LINE ID (a-z 0-9 . _ - ไม่มีช่องว่าง / ภาษาไทย) หรือเบอร์โทร 10 หลัก' };
   var key = lid.replace(/^@/, '').toLowerCase(), updated = false, sent = false;
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
