@@ -324,10 +324,10 @@
     ps.sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
     T.hfm = ps; T.hfDay = d;
     var since = d < '2026-12-10' ? ' · สาเหตุจากมือถือเริ่มบันทึกวันที่ 10 ธ.ค. 69' : '';
-    if (!ps.length) return '<div class="htnote hf none">✓ ' + (today ? 'วันนี้' : 'วันที่ ' + th(d)) + 'ไม่มีใครลงเวลาไม่สำเร็จ<small> (สแกนหน้าไม่ผ่าน / ระบบหรือมือถือมีปัญหา / GPS)' + since + '</small></div>';
+    if (!ps.length) return '<div class="htnote hf none">✓ ' + (today ? 'วันนี้' : 'วันที่ ' + th(d)) + 'ไม่มีใครมีปัญหาตอนลงเวลา<small> (สแกนหน้าไม่ผ่าน / ระบบหรือมือถือมีปัญหา / GPS)' + since + '</small></div>';
     var wait = ps.filter(function (x) { return !x.done; }).length, cnt = {};
     ps.forEach(function (x) { if (!x.done) x.p.fails.forEach(function (f) { var c = failCat(f); cnt[c[1]] = (cnt[c[1]] || 0) + 1; }); });
-    return '<div class="htnote hf' + (wait ? '' : ' ok') + '"><div class="hfh">⚠️ <b>ลงเวลาไม่สำเร็จ' + (today ? 'วันนี้' : ' วันที่ ' + th(d)) + ' ' + ps.length + ' คน</b>'
+    return '<div class="htnote hf' + (wait ? '' : ' ok') + '"><div class="hfh">⚠️ <b>มีปัญหาตอนลงเวลา' + (today ? 'วันนี้' : ' วันที่ ' + th(d)) + ' ' + ps.length + ' คน</b>'
       + (wait ? ' · <span class="hfw">ยังลงเวลาไม่ได้ ' + wait + ' คน</span>' : ' · ลงเวลาได้แล้วทุกคน') + '<div class="hfsub">รวมทุกสาเหตุ: สแกนหน้าไม่ผ่าน · ระบบ / มือถือมีปัญหา (ยืนยัน LINE ไม่ได้ เน็ตหลุด เปิดกล้องไม่ได้) · GPS · เปิดหน้าแล้วลงเวลาไม่ได้' + since + '</div></div>'
       + ps.map(function (x) {
         var p = x.p, pe = p.empId && person(p.empId), nm = pe ? pe.name : (p.name || (p.lineName ? 'LINE: ' + p.lineName : 'ไม่ทราบชื่อ')), nick = pe ? pe.nick : '';
@@ -335,7 +335,7 @@
         return '<div class="hfp' + (x.done ? ' done' : '') + '"><div class="hfn"><b>' + esc(nick || nm) + '</b>' + (nick ? ' <small>' + esc(nm) + '</small>' : '') + (!p.empId ? ' <small>(ยังไม่ได้ลงทะเบียนใบหน้า)</small>' : '')
           + ' <span class="hft ' + (x.done ? 'g' : 'r') + '">' + (x.done ? '✓ ลงเวลาได้แล้ว' : x.needIn ? '✕ ยังไม่ได้ลงเวลาเข้า' : '✕ ยังไม่ได้ลงเวลาออก') + '</span>'
           + (x.inT || x.outT ? ' <span class="hfc g">' + [x.inT ? 'เข้า ' + esc(x.inT) : '', x.outT ? 'ออก ' + esc(x.outT) : ''].filter(String).join(' · ') + ' น.' + (x.byHr ? ' · HR บันทึกให้' : '') + '</span>' : '')
-          + (p.fails.length > 1 ? ' <span class="hfc">ไม่สำเร็จ ' + p.fails.length + ' ครั้ง</span>' : '') + '</div>'
+          + (p.fails.length > 1 ? ' <span class="hfc">ติดปัญหา ' + p.fails.length + ' ครั้ง</span>' : '') + '</div>'
           + (x.opens.length ? '<div class="hfl"><span class="hfk o">🕐 เปิดหน้าลงเวลา</span> <b>เปิดหน้าลงเวลาแล้ว ' + x.opens.slice(-4).map(esc).join(', ') + ' น. แต่ยังไม่ได้ลงเวลา</b> <small>ยังไม่ได้กดสแกน หรือหน้าค้างก่อนกด</small></div>' : '')
           + fl.map(function (f) { var c = failCat(f); return '<div class="hfl"><span class="hfk ' + c[2] + '">' + c[0] + ' ' + c[1] + '</span> <span class="hftm">' + esc(f.t) + ' น.' + (f.kind === 'open' ? '' : ' · ' + failKind(f.kind)) + '</span> <b>' + esc(f.why) + '</b>' + (f.more ? ' <small>' + esc(f.more) + '</small>' : '') + '</div>'; }).join('')
           + (p.fails.length > 3 ? '<div class="hfl"><small>และอีก ' + (p.fails.length - 3) + ' ครั้งก่อนหน้า</small></div>' : '')
@@ -356,7 +356,7 @@
       if (!same && T.day === d && $('htFail')) $('htFail').innerHTML = failHtml(d);
     }, function () { T.failBusy = false; });
   }
-  // HR ลงเวลาให้คนที่ลงเวลาไม่สำเร็จ (ผู้ใช้ขอ 10/12/69) → hrTimeManual · บันทึกแล้วกล่องขึ้นเวลาเข้า / ออก
+  // HR ลงเวลาให้คนที่ติดปัญหาตอนลงเวลา (ผู้ใช้ขอ 10/12/69) → hrTimeManual · บันทึกแล้วกล่องขึ้นเวลาเข้า / ออก
   function manualDialog(x) {
     if (!x) return;
     var p = x.p, d = T.hfDay, pe = p.empId && person(p.empId), nm = pe ? (pe.nick ? pe.nick + ' · ' : '') + pe.name : (p.name || (p.lineName ? 'LINE: ' + p.lineName : 'ไม่ทราบชื่อ'));
@@ -372,7 +372,7 @@
         + '<label><input type="radio" name="hmKind" value="out"' + (kind === 'out' ? ' checked' : '') + '> ↦ ออกงาน</label></div></div>'
         + '<div class="pf"><label for="hmTime">เวลา *</label><input id="hmTime" type="time" value="' + esc(defT) + '"></div>'
         + '<div class="pf full"><label for="hmNote">หมายเหตุ (ไม่บังคับ)</label><input id="hmNote" maxlength="100" placeholder="เช่น มือถือมีปัญหา ยืนยันกับหัวหน้าแล้ว"></div></div>'
-        + '<p class="muted" style="margin:6px 0 0;font-size:13px">เวลาเริ่มต้น = เวลาที่สแกนไม่สำเร็จครั้งล่าสุด · ระบบคิดมาสาย / ออกก่อนจากเวลานี้ และบันทึกในประวัติว่า HR ลงให้</p>',
+        + '<p class="muted" style="margin:6px 0 0;font-size:13px">เวลาเริ่มต้น = เวลาที่ติดปัญหาครั้งล่าสุด · ระบบคิดมาสาย / ออกก่อนจากเวลานี้ และบันทึกในประวัติว่า HR ลงให้</p>',
       ok: 'บันทึกเวลา',
       check: function () {
         if (!p.empId && !$('hmEmp').value) return 'เลือกชื่อพนักงานก่อน';

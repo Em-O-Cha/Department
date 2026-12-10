@@ -13,7 +13,7 @@ var HRN_KINDS_ = [
   { k: 'birthday', label: 'วันเกิดพนักงาน (วันนี้)', sub: 'ส่งวันละครั้ง ตามเวลาที่ตั้ง · ไม่มีคนเกิด = ไม่ส่ง', def: true },
   { k: 'year1', label: 'ครบรอบอายุงาน 1, 2, 3… ปี (วันนี้)', sub: 'ส่งพร้อมการ์ดตอนเช้า · ไม่มีคนครบ = ไม่ส่ง', def: true },
   { k: 'prob', label: 'พนักงานครบโปรเบชั่น 3 เดือน (วันนี้)', sub: 'ส่งพร้อมการ์ดตอนเช้า · เตือนให้ประเมินผลทดลองงาน', def: true },
-  { k: 'clockFail', label: 'ลงเวลาไม่สำเร็จ (สแกนหน้าไม่ผ่าน / ระบบมีปัญหา)', sub: 'ชื่อ · เวลา · สาเหตุ (ยืนยัน LINE ไม่ได้ / เน็ตหลุด / กล้อง / GPS / หน้าไม่ตรง …) · คนเดียวกันไม่เกิน 1 ครั้ง / 10 นาที', def: true },
+  { k: 'clockFail', label: 'มีปัญหาตอนลงเวลา (สแกนหน้าไม่ผ่าน / ระบบมีปัญหา)', sub: 'ชื่อ · เวลา · สาเหตุ (ยืนยัน LINE ไม่ได้ / เน็ตหลุด / กล้อง / GPS / หน้าไม่ตรง …) · คนเดียวกันไม่เกิน 1 ครั้ง / 10 นาที', def: true },
   { k: 'leave', label: 'คำขอลาใหม่', sub: 'ชื่อ · ประเภทการลา · วันที่ลา (การอนุมัติยังทำที่หน้าลา / กลุ่ม LINE เดิม)', def: false }
 ];
 var HRN_GRAD_ = { type: 'linearGradient', angle: '120deg', startColor: '#0EA5E9', centerColor: '#06B6D4', centerPosition: '45%', endColor: '#22C55E' };
@@ -512,8 +512,8 @@ function hrnFailFlex_(emp, f, img, sample) {
   rows.push({ type: 'box', layout: 'vertical', paddingAll: '12px', cornerRadius: '12px', backgroundColor: '#F0F9FF', contents: [
     hrnT_('ถ้าลงเวลาเองไม่ได้ ฝ่ายบุคคลบันทึกเวลาให้ได้ที่หน้า "ลงเวลาเข้า-ออก"', { size: 'xs', color: '#0369A1' })] });
   if (sample) rows.push(hrnT_('* ข้อความตัวอย่าง (ทดสอบการแจ้งเตือน)', { size: 'xxs', color: '#94A3B8' }));
-  return { type: 'flex', altText: '⚠️ ลงเวลาไม่สำเร็จ · ' + (emp.nickname || emp.fullName) + ' ' + now + ' น. · ' + f.why,
-    contents: { type: 'bubble', size: 'mega', header: hrnHead_('⚠️ ลงเวลาไม่สำเร็จ', hrnNameLines_(emp.fullName, emp.nickname), [emp.position, emp.group].filter(Boolean).join(' · '), img),
+  return { type: 'flex', altText: '⚠️ มีปัญหาตอนลงเวลา · ' + (emp.nickname || emp.fullName) + ' ' + now + ' น. · ' + f.why,
+    contents: { type: 'bubble', size: 'mega', header: hrnHead_('⚠️ มีปัญหาตอนลงเวลา', hrnNameLines_(emp.fullName, emp.nickname), [emp.position, emp.group].filter(Boolean).join(' · '), img),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: rows } } };
 }
 function hrnLeaveFlex_(rec, emp, img) {
