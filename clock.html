@@ -379,11 +379,12 @@
   // ส่งได้แม้ยืนยันบัญชี LINE ไม่ได้ (ใช้กุญแจเครื่อง / รหัสพนักงานที่จำไว้ในเครื่อง) · ไม่รอผล
   var LINE_MSG = 'ยืนยันบัญชี LINE ไม่ได้ — ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ในแอป LINE ใหม่ (อย่าเปิดผ่าน Safari / Chrome) · ถ้ายังไม่ได้ ให้อัปเดตแอป LINE เป็นรุ่นล่าสุด';
   function devName() { var u = navigator.userAgent; return /iPhone|iPad/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'อื่น ๆ'; }
-  function failSend(stage, kind, msg, t0) {
+  function failSend(stage, kind, msg, t0, keep) {
     try {
       var K = ekey(), info = { kind: kind || '', stage: stage, msg: String(msg || '').slice(0, 200), hint: stage === 'cancel' || stage === 'face' ? S.lastHint || '' : '',
         emp: (S.d && S.d.emp && S.d.emp.id) || '', ms: t0 ? Date.now() - t0 : 0, dev: devName() };
-      call('hrClockFail', [S.tok || '', K ? K.key : '', info]).catch(function () {});
+      if (keep) fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'hrClockFail', args: [S.tok || '', K ? K.key : '', info] }) }).catch(function () {});
+      else call('hrClockFail', [S.tok || '', K ? K.key : '', info]).catch(function () {});
     } catch (e) {}
   }
   function stErr(stage, e) { var x = new Error(stage === 'line' ? LINE_MSG : (e && e.message) || ''); x.stage = stage; return x; }
@@ -533,18 +534,31 @@
       PF.liff = mark();
       if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return new Promise(function () {}); }
       S.tok = liff.getIDToken(); tokOk(S.tok);
+      if (S.tok && S.lineBad && S.view === 'home' && $('go') && $('vCam').classList.contains('hidden') && $('busy').classList.contains('hidden')) home();   // LINE ยืนยันได้แล้ว → เอากล่องแดงออก
       return S.tok;
     });
     liffP.catch(function (e) { tokNo(e); });
     // เปิดหน้าแล้วยืนยันบัญชี LINE ไม่ได้ (ล้มเหลว หรือ 15 วินาทียังไม่ได้) → บอกพนักงานทันที + บันทึกให้ฝ่ายบุคคล (ผู้ใช้ขอ 10/12/69)
     if (!S.goLeave) {
-      var lineBad = function (why) {
-        if (S.tok || S.lineBad) return; S.lineBad = 1;
-        failSend('open', '', why, S.openAt);
-        if (S.view === 'home' && $('go') && $('vCam').classList.contains('hidden') && $('busy').classList.contains('hidden')) home();
+      // 10/12/69 (เคสมิ้ว): LINE ยืนยันช้าเกิน 15 วินาทีขณะกำลังสแกน แล้วลงเวลาสำเร็จ แต่ระบบแจ้ง "ไม่สำเร็จ" ไปแล้ว
+      // → 15 วินาที = แสดงกล่องแดงบอกพนักงาน (เมื่ออยู่หน้าหลัก) · ยังไม่แจ้งฝ่ายบุคคล
+      //   แจ้งเมื่อ LINE ล้มเหลวจริง / ครบ 60 วินาทียังไม่ได้ / ออกจากหน้าไปก่อนยืนยันได้ — และไม่แจ้งถ้ากำลังสแกนอยู่ (ถ้าลงไม่ได้ การสแกนจะแจ้งเอง)
+      var scanning = function () { return !$('vCam').classList.contains('hidden') || !$('busy').classList.contains('hidden'); };
+      var report = function (why, keep) {
+        if (S.tok || S.openRep || S.scanned || scanning()) return; S.openRep = 1;
+        failSend('open', '', why || ('ผ่านไป ' + Math.round((Date.now() - S.openAt) / 1000) + ' วินาที ยังยืนยันบัญชี LINE ไม่ได้'), S.openAt, keep);
       };
-      liffP.catch(function (e) { lineBad(String((e && e.message) || 'LINE ล้มเหลว').slice(0, 120)); });
-      setTimeout(function () { lineBad('ผ่านไป 15 วินาที ยังยืนยันบัญชี LINE ไม่ได้'); }, 15000);
+      var lineBad = function (why, now) {
+        if (S.tok) return;
+        if (!S.lineBad) { S.lineBad = 1; if (S.view === 'home' && $('go') && !scanning()) home(); }
+        if (now) report(why);
+      };
+      liffP.catch(function (e) { lineBad(String((e && e.message) || 'LINE ล้มเหลว').slice(0, 120), true); });
+      setTimeout(function () { lineBad(''); }, 15000);
+      setTimeout(function () { lineBad('', true); }, 60000);
+      var bye = function () { if (S.lineBad) report('', true); };
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') bye(); });
+      window.addEventListener('pagehide', bye);
     }
     // คนที่ยังไม่ได้ลงทะเบียน (ข้อมูลในเครื่อง) ไม่มีข้อมูลใน Supabase → ถาม Apps Script เลย
     var useEdge = !!edgeUrl() && !(cache && cache.registered === false), K = useEdge ? ekey() : null;
@@ -1125,6 +1139,7 @@
     loop();
   }
   function scan(kind) {
+    S.scanned = 1;   // เริ่มสแกนแล้ว: ถ้า LINE ยืนยันไม่ได้ การสแกนจะแจ้งสาเหตุเอง (ไม่แจ้งซ้ำว่า "เปิดหน้าแล้วยืนยัน LINE ไม่ได้")
     var run = ++S.run;
     // รอตำแหน่งที่ผ่าน (ถ้ายังไม่ได้ตอนกด) ไปพร้อมกับการสแกนหน้า · ไม่ผ่านแน่ / เกิน 25 วินาที = แจ้งเหตุผล
     var posP = new Promise(function (ok, no) {
