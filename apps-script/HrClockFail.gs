@@ -66,12 +66,27 @@ function hrClockFail(idToken, key, info) {
     if (i.dev) d.push(purClean_(i.dev, 40));
     if (how === 'key') d.push('ยืนยันตัวตนด้วยกุญแจเครื่อง');
     else if (how === 'device') d.push('⚠ ยืนยันตัวตนไม่ได้ — ชื่อจากข้อมูลที่จำไว้ในมือถือ');
+    // 10/12/69 (เคสมิ้ว): ลงเวลาเข้า 10:15 แล้วเปิดหน้าอีกครั้ง 10:16 → LINE ยืนยันช้า → เคยแจ้ง "ลงเวลาไม่สำเร็จ" ทั้งที่ลงแล้ว
+    // ลงเวลาวันนี้ไปแล้ว = บันทึกประวัติไว้ แต่ไม่ส่ง LINE (เปิดหน้า / เข้างาน: มีเวลาเข้าหรือออกแล้ว · ออกงาน: มีเวลาออกแล้ว)
+    var done = emp ? hrcfDone_(b, emp.id, i.kind, stage) : '';
+    if (done) d.push(done + ' — ไม่แจ้ง LINE');
     hrcLog_({ b: b, u: u, emp: emp, action: act, ok: false, detail: d.join(' · ') });
     var sent = false;
-    if (emp && !(stage === 'cancel' && !hint))   // 10/12/69: เปิดหน้าแล้วยืนยัน LINE ไม่ได้ ก็แจ้งด้วย (ลงเวลาไม่ได้เพราะระบบ)
+    if (emp && !done && !(stage === 'cancel' && !hint))   // 10/12/69: เปิดหน้าแล้วยืนยัน LINE ไม่ได้ ก็แจ้งด้วย (ลงเวลาไม่ได้เพราะระบบ)
     sent = hrcfNotify_(emp, { kind: i.kind, why: why, msg: msg, hint: hint, how: how });
     return { ok: true, sent: sent };
   } catch (x) { return { ok: false }; }
+}
+// เวลาวันนี้ของคนนี้ (จำไว้ใน cache ก่อน · ไม่มี = อ่านแถวเดียวในชีต) → ข้อความ "ลงเวลาเข้างานแล้ว HH:MM น." หรือ '' = ยังไม่ได้ลง
+function hrcfDone_(b, empId, kind, stage) {
+  try {
+    var date = purToday_(), rec = hrcRecGet_(empId, date);
+    if (rec === undefined) { var rid = 'F' + date.replace(/-/g, '') + '_' + empId; rec = hrcRowOut_(hrcFindRow_(b.ss, rid, hrcRowHint_(rid))); hrcPutRec_(empId, date, rec); }
+    if (!rec) return '';
+    if (rec.timeOut) return 'ลงเวลาออกงานแล้ว ' + rec.timeOut + ' น.';
+    if (kind !== 'out' && rec.timeIn) return 'ลงเวลาเข้างานแล้ว ' + rec.timeIn + ' น.';
+    return '';
+  } catch (e) { return ''; }
 }
 // เรียกจาก hrClockPunch ด้วย (ระบบไม่รับ: หน้าไม่ตรง / นอกพื้นที่ / GPS ไม่แม่น …) — ไม่แจ้งกรณีลงเวลาไปแล้ว
 function hrcfNotify_(emp, f) {
