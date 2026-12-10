@@ -135,16 +135,16 @@
   // (หลังมีคนสแกนหน้า ตารางลงเวลาเปลี่ยน → ครั้งแรกเซิร์ฟเวอร์ต้องอ่านชีตใหม่ + อัปเดตสำเนา Supabase ราว 5–8 วินาที) · ล้างเมื่อออกจากระบบ
   var LSK = 'hrt_c_v1';
   function lsGet() { try { return JSON.parse(localStorage.getItem(LSK) || 'null'); } catch (e) { return null; } }
-  function lsPut() { try { localStorage.setItem(LSK, JSON.stringify({ ym: T.ym, rows: T.rows, facePh: T.facePh || {}, noScan: T.noScan || {}, init: T.init, at: Date.now() })); } catch (e) { try { localStorage.removeItem(LSK); } catch (e2) {} } }
+  function lsPut() { try { localStorage.setItem(LSK, JSON.stringify({ ym: T.ym, rows: T.rows, facePh: T.facePh || {}, noScan: T.noScan || {}, why: T.why || {}, whyList: T.whyList || null, init: T.init, at: Date.now() })); } catch (e) { try { localStorage.removeItem(LSK); } catch (e2) {} } }
   function applyList(r, ym) {
-    T.rows = r.rows; if (T.init) T.init.map = r.map; T.facePh = r.facePh || {}; T.noScan = r.noScan || {};
+    T.rows = r.rows; if (T.init) T.init.map = r.map; T.facePh = r.facePh || {}; T.noScan = r.noScan || {}; T.why = r.why || {}; if (r.whyList) T.whyList = r.whyList;
     var days = uniqDays(); if (days.indexOf(T.day) < 0) T.day = days[days.length - 1] || '';
     lsPut();
   }
   function loadMonth(ym, pre) {
     var c = lsGet(), quick = c && c.ym === ym && c.rows && T.init;
     T.ym = ym;
-    if (quick) { T.rows = c.rows; T.facePh = c.facePh || {}; T.noScan = c.noScan || {}; var dd = uniqDays(); if (dd.indexOf(T.day) < 0) T.day = dd[dd.length - 1] || ''; T.stale = true; render(); }
+    if (quick) { T.rows = c.rows; T.facePh = c.facePh || {}; T.noScan = c.noScan || {}; T.why = c.why || {}; if (c.whyList) T.whyList = c.whyList; var dd = uniqDays(); if (dd.indexOf(T.day) < 0) T.day = dd[dd.length - 1] || ''; T.stale = true; render(); }
     else { T.rows = null; render(); }
     if (quick) call.quiet = true;
     var pr = pre || call('hrTimeList', state.token, ym + '-01', endOf(ym)); call.quiet = false;
@@ -152,7 +152,7 @@
       T.stale = false;
       if (!r.ok) { if (!quick) toast(r.error); return; }
       if (T.ym !== ym) return;
-      var same = quick && JSON.stringify(r.rows) === JSON.stringify(T.rows) && JSON.stringify(r.noScan || {}) === JSON.stringify(T.noScan || {});
+      var same = quick && JSON.stringify(r.rows) === JSON.stringify(T.rows) && JSON.stringify(r.noScan || {}) === JSON.stringify(T.noScan || {}) && JSON.stringify(r.why || {}) === JSON.stringify(T.why || {});
       applyList(r, ym);
       if (window.HRM && HRM.synced) HRM.synced();
       if (same) return;
@@ -169,11 +169,11 @@
     pr.then(function (r) {
       T.busy = false;
       if (r && r.ok && state.page === 'h_time' && window.HRM && HRM.synced) HRM.synced();
-      if (!r || !r.ok || T.ym !== ym || state.page !== 'h_time' || JSON.stringify(r.rows) === JSON.stringify(T.rows) && JSON.stringify(r.noScan || {}) === JSON.stringify(T.noScan || {})) return;
+      if (!r || !r.ok || T.ym !== ym || state.page !== 'h_time' || JSON.stringify(r.rows) === JSON.stringify(T.rows) && JSON.stringify(r.noScan || {}) === JSON.stringify(T.noScan || {}) && JSON.stringify(r.why || {}) === JSON.stringify(T.why || {})) return;
       if (window.HRM && HRM.synced) HRM.synced();
       if (window.HRM && HRM.busy && HRM.busy()) return;
       var follow = T.day === (uniqDays().slice(-1)[0] || '');   // ดูวันล่าสุดอยู่ → ตามไปวันใหม่ถ้ามี
-      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {}; T.noScan = r.noScan || {}; lsPut();
+      T.rows = r.rows; T.init.map = r.map; T.facePh = r.facePh || {}; T.noScan = r.noScan || {}; T.why = r.why || {}; if (r.whyList) T.whyList = r.whyList; lsPut();
       var days = uniqDays(); if (days.indexOf(T.day) < 0 || follow) T.day = days[days.length - 1] || '';
       var y = window.scrollY; render(); if (HRM.synced) HRM.synced(); window.scrollTo(0, y);
     }, function () { T.busy = false; });
@@ -244,6 +244,11 @@
     return f === 'all' || (f === 'late' && r.lateMin > 0) || (f === 'absent' && isAbsent(r)) || (f === 'miss' && isMiss(r)) || (f === 'early' && r.earlyMin > 0) || (f === 'nomap' && !r.empId);
   }
   // ป้ายสถานะ (สี + ไอคอน + คำ · ไม่ใช้สีอย่างเดียว) · UX 28/11/69
+  // เหตุผลมาสาย (ผู้ใช้ขอ 10/12/69: ใส่ในหน้าแก้ลงเวลาได้เหมือนหน้าเช็คพนักงานรายวัน) — เก็บที่เดียวกับหน้าเช็คพนักงานรายวัน (hr_daily day.why)
+  var WHY_L = ['ฝนตกหนักทำให้รถติด', 'เกิดอุบัติเหตุบนท้องถนนทำให้รถติด', 'รถติดไม่ทราบสาเหตุ', 'เกิดอุบัติเหตุระหว่างมาทำงาน', 'รถเสีย-รถพัง ระหว่างมาทำงาน'];
+  function whyListL() { return (T.whyList && T.whyList.l || WHY_L).slice(); }
+  function whyOk(v) { return !!v && whyListL().indexOf(v) >= 0; }
+  function lateWhy(r) { var w = T.why && T.why[r.date], o = w && r.empId && w[r.empId]; return (o && o.l) || ''; }
   function pill(cls, t) { return '<span class="htp ' + cls + '">' + t + '</span>'; }
   function undecided(r) { return !r.kind && /ขาดงาน/.test(r.remark); }
   function pills(r) {
@@ -252,7 +257,7 @@
     if (r.kind) a.push(r.kind === 'ok' ? pill('ok', '✓ มาทำงาน') : r.kind === 'absent' ? pill('bad', '✕ ขาดงาน') : pill('lv', '🗓 ' + esc(kindLabel(r.kind))));
     else if (r.dayStatus === 'วันหยุด') a.push(pill('off', 'วันหยุด'));
     else if (undecided(r)) a.push(pill('wait', '⏳ ไม่มีสแกน · รอ HR เลือก ขาด / ลา'));
-    if (Number(r.lateMin) > 0 && !isLeave(r) && r.kind !== 'absent') a.push(pill('late', '⏰ สาย ' + mm(r.lateMin)));
+    if (Number(r.lateMin) > 0 && !isLeave(r) && r.kind !== 'absent') { var lw = lateWhy(r); a.push(pill('late', '⏰ สาย ' + mm(r.lateMin) + (lw ? ' · ' + esc(lw) : ''))); if (lw && whyOk(lw)) a.push(pill('ok', '✓ ไม่นับสาย')); }
     if (Number(r.earlyMin) > 0 && !isLeave(r) && r.kind !== 'absent') a.push(pill('warn', '↩ ออกก่อน ' + mm(r.earlyMin)));
     var nt = noT(r);
     if (nt.bad) a.push(pill('bad', '⚠ ไม่ลงเวลา' + (nt.i && nt.o ? 'เข้า-ออก' : nt.i ? 'เข้า' : 'ออก')));
@@ -679,7 +684,10 @@
         + '<div class="pform">' + '<div class="pf"><label for="teKind">สถานะวันนี้</label><select id="teKind">' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + ((r.kind || '') === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>'
         + fld('teIn', 'เวลาเข้า', r.timeIn, 'time') + fld('teOut', 'เวลาออก', r.timeOut, 'time')
         + fld('teLate', 'สาย (นาที)', r.lateMin || 0, 'number', ' min="0" inputmode="numeric"') + fld('teEarly', 'ออกก่อน (นาที)', r.earlyMin || 0, 'number', ' min="0" inputmode="numeric"')
-        + '<div class="pf full"><label for="teNote">หมายเหตุ</label><input id="teNote" maxlength="120" value="' + esc(r.remark || '') + '"></div></div>'
+        + '<div class="pf full"><label for="teNote">หมายเหตุ</label><input id="teNote" maxlength="120" value="' + esc(r.remark || '') + '"></div>'
+        + '<div class="pf full htwy" id="teWhyBox"><label for="teWhy">⏰ เหตุผลที่มาสาย</label><input id="teWhy" maxlength="120" value="' + esc(lateWhy(r)) + '" placeholder="เลือกจากรายการ หรือพิมพ์เอง">'
+        + '<div class="htwc" id="teWhyC"></div><div class="htwn" id="teWhyN"></div>'
+        + '<div class="htwa"><button type="button" class="btn btn-sm" id="teWhyAdd">＋ เพิ่มเหตุผลในรายการ</button><button type="button" class="btn btn-sm" id="teWhyEd">✎ แก้ / ลบรายการเหตุผล</button></div><div id="teWhyF"></div></div></div>'
         + '<p class="muted" style="margin:6px 0 0;font-size:13px">บันทึกแล้วระบบปรับหน้าการลา / ขาด / มาสายของวันนี้ให้ตาม (เลือกขาดงาน / ลา = ลงหน้าการลาเลย · มาทำงาน = ไม่ลง) · นำเข้าไฟล์วันนี้ซ้ำจะไม่ทับที่ HR แก้</p>',
       ok: 'บันทึก',
       onOpen: function () {
@@ -698,15 +706,64 @@
             }).catch(function (e) { db.disabled = false; db.innerHTML = icon('trash', 15) + ' ลบรายการลงเวลานี้'; onServerError(e); });
           });
         });
-        $('teKind').addEventListener('change', function () { if (['absent', 'sick', 'personal', 'vacation', 'other'].indexOf(this.value) >= 0) { $('teLate').value = 0; $('teEarly').value = 0; } });
+        $('teKind').addEventListener('change', function () { if (['absent', 'sick', 'personal', 'vacation', 'other'].indexOf(this.value) >= 0) { $('teLate').value = 0; $('teEarly').value = 0; } whyShow(); });
+        // เหตุผลมาสาย: แสดงเมื่อสาย > 0 นาที · แตะชิป = ใส่เหตุผล · เหตุผลจากรายการ = ไม่นับสายในตารางพนักงานลาหยุด
+        var wi = $('teWhy');
+        function whyShow() { $('teWhyBox').style.display = Number($('teLate').value) > 0 ? '' : 'none'; }
+        function whyDraw() {
+          var v = wi.value.trim();
+          $('teWhyC').innerHTML = whyListL().map(function (c) { var on = c === v; return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '" data-wv="' + esc(c) + '">' + (on ? '✓ ' : '') + esc(c) + '</button>'; }).join('');
+          $('teWhyN').innerHTML = !v ? 'เลือกเหตุผลจากรายการ = มาสายมีเหตุจำเป็น <b>ไม่นับสาย</b>ในตารางพนักงานลาหยุด · พิมพ์เหตุผลอื่นเอง = ยังนับสาย'
+            : whyOk(v) ? '<span class="htwok">✓ ไม่นับสาย</span> เหตุผลจากรายการ — ไม่นับสายในตารางพนักงานลาหยุด' : '<span class="htwno">ยังนับสาย</span> เหตุผลที่พิมพ์เอง (ไม่อยู่ในรายการ)';
+        }
+        $('teWhyC').addEventListener('click', function (e) { var b = e.target.closest('button[data-wv]'); if (!b) return; var c = b.getAttribute('data-wv'); wi.value = wi.value.trim() === c ? '' : c; whyDraw(); });
+        wi.addEventListener('input', whyDraw);
+        $('teLate').addEventListener('input', whyShow);
+        function saveList(list, done) {
+          var w = { l: list, n: (T.whyList && T.whyList.n) || ['ลืมสแกน', 'มือถือมีปัญหา', 'ทำงานนอกสถานที่', 'สแกนไม่ผ่าน'] };
+          return call('hrDailySaveWhy', state.token, w).then(function (res) {
+            if (!res.ok) return toast(res.error || 'บันทึกรายการไม่ได้');
+            T.whyList = res.why; lsPut(); $('teWhyF').innerHTML = ''; if (done) done(); whyDraw(); toast('บันทึกรายการเหตุผลแล้ว');
+          }).catch(onServerError);
+        }
+        function inlineForm(edit) {
+          var f = $('teWhyF');
+          f.innerHTML = '<div class="htwf">' + (edit
+            ? '<label for="teWhyL">เหตุผล 1 บรรทัดต่อ 1 ข้อ (ลบบรรทัด = ลบออกจากรายการ)</label><textarea id="teWhyL" rows="6">' + esc(whyListL().join('\n')) + '</textarea>'
+            : '<label for="teWhyNew">เหตุผลใหม่ (เพิ่มแล้วเลือกใช้ได้ทุกคน)</label><input id="teWhyNew" maxlength="80" placeholder="เช่น น้ำท่วมทางมาทำงาน">')
+            + '<div class="htwe" id="teWhyErr"></div><div class="htwa"><button type="button" class="btn btn-sm btn-primary" id="teWhyOk">บันทึกรายการ</button><button type="button" class="btn btn-sm" id="teWhyX">ยกเลิก</button></div></div>';
+          var inp = $(edit ? 'teWhyL' : 'teWhyNew'); inp.focus();
+          $('teWhyX').onclick = function () { f.innerHTML = ''; };
+          $('teWhyOk').onclick = function () {
+            var cur = whyListL(), err = '', list, nv = '';
+            if (edit) { list = inp.value.split('\n').map(function (x) { return x.trim(); }).filter(String); if (!list.length) err = 'ต้องมีอย่างน้อย 1 เหตุผล'; }
+            else { nv = inp.value.trim(); if (!nv) err = 'พิมพ์เหตุผลก่อน'; else if (cur.indexOf(nv) >= 0) err = 'มีเหตุผลนี้ในรายการแล้ว'; list = cur.concat([nv]); }
+            if (err) { $('teWhyErr').textContent = err; inp.focus(); return; }
+            var b = this; b.disabled = true; b.innerHTML = '<span class="spinner"></span> กำลังบันทึก…';
+            saveList(list, nv ? function () { wi.value = nv; } : null).then(function () { if (document.body.contains(b)) { b.disabled = false; b.textContent = 'บันทึกรายการ'; } });
+          };
+          inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !edit) { e.preventDefault(); $('teWhyOk').click(); } });
+        }
+        $('teWhyAdd').onclick = function () { inlineForm(false); };
+        $('teWhyEd').onclick = function () { inlineForm(true); };
+        whyShow(); whyDraw();
       },
       submit: function () {
         var x = { kind: $('teKind').value, timeIn: $('teIn').value, timeOut: $('teOut').value, lateMin: $('teLate').value, earlyMin: $('teEarly').value, remark: $('teNote').value.trim() };
-        return call('hrTimeEdit', state.token, r.id, x).then(function (res) {
+        var same = x.kind === (r.kind || '') && x.timeIn === (r.timeIn || '') && x.timeOut === (r.timeOut || '') && Number(x.lateMin || 0) === Number(r.lateMin || 0) && Number(x.earlyMin || 0) === Number(r.earlyMin || 0) && x.remark === String(r.remark || '').trim();
+        var wv = Number(x.lateMin) > 0 ? $('teWhy').value.trim() : lateWhy(r), wChg = wv !== lateWhy(r);
+        // แก้แค่เหตุผล → ไม่ต้องแก้รายการลงเวลา (ไม่ขึ้น "HR แก้แล้ว")
+        var p1 = same ? Promise.resolve({ ok: true, row: r }) : call('hrTimeEdit', state.token, r.id, x);
+        return p1.then(function (res) {
           if (!res.ok) return res.error;
           var i = T.rows.indexOf(r); if (i >= 0) T.rows[i] = res.row;
-          closeModal(); toast('บันทึกแล้ว'); render();
-          if (window.HRM && window.HRM.dirtyLeaves) window.HRM.dirtyLeaves();
+          var p2 = wChg ? call('hrDailySetWhy', state.token, r.date, r.empId, 'l', wv) : Promise.resolve(null);
+          return p2.then(function (w) {
+            if (w && !w.ok) return w.error || 'บันทึกเหตุผลไม่ได้';
+            if (w) { T.why = T.why || {}; T.why[r.date] = w.why; }
+            lsPut(); closeModal(); toast(same && !wChg ? 'ไม่มีอะไรเปลี่ยน' : 'บันทึกแล้ว'); render();
+            if (!same && window.HRM && window.HRM.dirtyLeaves) window.HRM.dirtyLeaves();
+          });
         });
       } });
   }
@@ -844,6 +901,11 @@
     '.htsum{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:8px}.htsum div{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.htsum b{display:block;font-size:20px}.htsum span{font-size:13px;color:#475569}.htsum .late b{color:#c2410c}.htsum .abs b{color:#dc2626}',
     '.htmap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}.htmr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:7px 10px;border-top:1px solid var(--line)}.htmr:first-child{border-top:0}.htmr.need{background:#fffbeb}.htpk{flex:1 1 300px;max-width:380px;min-width:220px}.htq{width:100%;min-height:42px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff}.htq:focus{outline:none;border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent)}.htmr.need .htq{border-color:#f59e0b}.htdd{margin-top:4px;max-height:260px;overflow:auto;border:1.5px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.08)}.htop{display:block;width:100%;text-align:left;border:0;border-top:1px solid #f1f5f9;background:#fff;padding:10px 12px;min-height:42px;font:inherit;cursor:pointer;color:inherit}.htop:first-child{border-top:0}.htop:hover,.htop.kb{background:#eff6ff}.htop.on{font-weight:700;color:var(--c)}.htop.none{color:#64748b;font-size:14px}.htnone{padding:10px 12px;color:#64748b;font-size:14px}@media(max-width:560px){.htpk{max-width:none;min-width:0;flex-basis:100%}}',
     '.htrepb{margin-top:12px;display:flex;justify-content:flex-start}.htrepb .btn{min-height:44px}',
+    '.htwy{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px}.htwy>label{color:#9a3412;font-weight:700}',
+    '.htwc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.htwc button{min-height:40px;padding:4px 12px;border:1px solid #e2e8f0;border-radius:999px;background:#fff;font:inherit;font-size:14px;color:#334155;cursor:pointer}.htwc button.on{background:#ffedd5;border-color:#fb923c;color:#9a3412;font-weight:700}',
+    '.htwn{margin-top:8px;font-size:13.5px;color:#475569;line-height:1.5}.htwok{display:inline-block;background:#dcfce7;color:#166534;border-radius:999px;padding:1px 9px;font-weight:700}.htwno{display:inline-block;background:#f1f5f9;color:#334155;border-radius:999px;padding:1px 9px;font-weight:700}',
+    '.htwa{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.htwa .btn{min-height:40px}.htwf{margin-top:8px;background:#fff;border:1px dashed #fdba74;border-radius:10px;padding:10px}.htwf label{display:block;font-size:13.5px;margin-bottom:4px}',
+    '.htwf input,.htwf textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px}.htwe{color:#b91c1c;font-size:13.5px;margin-top:4px}.htwe:empty{display:none}',
     '.htsrc{display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;margin:1px 0}.htmg{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}.htmg b{display:block;margin-bottom:2px}',
     '.httab tr.nt td:first-child{box-shadow:inset 5px 0 0 #dc2626}.httab tr.nt td{background:#fef2f2}.htcards .htc.nt{border-left-width:6px;border-left-color:#dc2626;background:#fff5f5}.htnt{display:inline-block;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap}.htnt.wait{background:#e2e8f0;color:#475569;font-weight:600}.htnote.nt{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',
     '.htp.flag{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.htnote.flag{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',

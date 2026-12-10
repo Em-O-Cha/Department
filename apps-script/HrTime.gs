@@ -36,7 +36,7 @@ function hrTimeInit(token) {
 function hrTimeList(token, from, to) {
   var dept = requireHr_(token);
   if (!purDate_(from) || !purDate_(to) || from > to) return { ok: false, error: 'เลือกช่วงวันที่ให้ถูกต้อง' };
-  var ss = hrReadBook_(dept, function () { hrPrepTime_(); PUR_TABLES_.hr_faces = HRF_TABLE_; });
+  var ss = hrReadBook_(dept, function () { hrPrepTime_(); hrPrepDaily_(); PUR_TABLES_.hr_faces = HRF_TABLE_; });
   // facePh = { empId: รหัสรูปตอนลงทะเบียนใบหน้า } — หน้า HR โชว์คู่กับรูปตอนสแกนเมื่อคะแนนเฉียดเส้น (ผู้ใช้ขอ 1/12/69)
   var facePh = {}; try { purRead_(ss, 'hr_faces').forEach(function (f) { if (f.empId && f.photo) facePh[f.empId] = f.photo; }); } catch (e) {}
   var rows = purRead_(ss, 'hr_time').filter(function (r) { return r.date >= from && r.date <= to; }).map(hrtOut_), ns = {};
@@ -51,7 +51,9 @@ function hrTimeList(token, from, to) {
     });
   } catch (e) {}
   try { ns = hrtNoScan_(ss, from, to, rows); } catch (e) { ns = { error: String(e.message || e) }; }
-  return { ok: true, map: hrtMap_(ss), facePh: facePh, rows: rows, noScan: ns };
+  // เหตุผลมาสายจากหน้าเช็คพนักงานรายวัน (เก็บที่เดียวกัน) + รายการเหตุผลให้กดเลือก (ผู้ใช้ขอ 10/12/69)
+  var why = {}, whyList = null; try { why = hrdWhyRange_(ss, from, to); whyList = hrdWhyList_(ss); } catch (e) {}
+  return { ok: true, map: hrtMap_(ss), facePh: facePh, rows: rows, noScan: ns, why: why, whyList: whyList };
 }
 // คนที่ลงทะเบียนลงเวลาแล้ว แต่ไม่มีชื่อในตารางลงเวลาของวันนั้น (ผู้ใช้ขอ 9/12/69)
 // ลงทะเบียน = ลงทะเบียนใบหน้าแล้ว หรือ ถูกติ๊กให้ใช้ลงเวลาด้วยใบหน้า · คนที่จับคู่เครื่องสแกนนิ้ว นับเฉพาะวันที่นำเข้าไฟล์นิ้วแล้ว

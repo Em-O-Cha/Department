@@ -22,7 +22,9 @@
   function apply(r) {
       D.lastSig = JSON.stringify(r); D.at = Date.now();   // เวลาของข้อมูลล่าสุด → ช่องไม่ลงเวลา "(ถึง HH:mm น.)" (ผู้ใช้ขอ 4/12/69)
       D.data = r; D.date = r.date; D.dirty = false;
-      D.day = r.day ? r.day : {
+      // แถวที่มีแค่เหตุผลมาสาย (ใส่จากหน้าลงเวลาเข้า-ออก) = ยังไม่ได้บันทึกเช็คพนักงานวันนั้น
+      var has = !!(r.day && Array.isArray(r.day.roles) && r.day.roles.length), why0 = r.day && r.day.why;
+      D.day = has ? r.day : {
         resign: 0, resignNames: [],
         roles: r.roles.map(function (x) {
           var names = splitNames(x.names);
@@ -33,16 +35,18 @@
       D.day.roles.forEach(function (r) { if (!Array.isArray(r.resigns)) r.resigns = []; });
       if (!Array.isArray(D.day.skipSrc)) D.day.skipSrc = [];
       if (!Array.isArray(D.day.finger)) D.day.finger = [];
-      if (!D.day.why || typeof D.day.why !== 'object' || Array.isArray(D.day.why)) D.day.why = {};   // เหตุผลมาสาย / ไม่ลงเวลา {key: {l, n}} (ผู้ใช้ขอ 10/12/69)   // คนที่ HR ติ๊กว่าสแกนนิ้วแล้ว (empId) — ไม่ขึ้นในช่องไม่ลงเวลา (ผู้ใช้ขอ 8/12/69)
+      if (!has && why0) D.day.why = why0;
+      if (!D.day.why || typeof D.day.why !== 'object' || Array.isArray(D.day.why)) D.day.why = {};
+      D.day.whySrv = 1;   // เหตุผลบันทึกทีละคน (hrDailySetWhy) — ปุ่มบันทึกไม่ทับเหตุผลที่ใส่จากหน้าลงเวลาเข้า-ออก   // เหตุผลมาสาย / ไม่ลงเวลา {key: {l, n}} (ผู้ใช้ขอ 10/12/69)   // คนที่ HR ติ๊กว่าสแกนนิ้วแล้ว (empId) — ไม่ขึ้นในช่องไม่ลงเวลา (ผู้ใช้ขอ 8/12/69)
       D.unmatched = [];
       // วันนี้ / วันต่อไป (หรือวันที่ยังไม่บันทึก): ตามรายชื่อล่าสุด + ใส่ขาด/ลา/มาสายจากระบบการลาให้เอง (รวมคำขอรออนุมัติ)
-      if (r.date >= r.today || !r.day) {
+      if (r.date >= r.today || !has) {
         var before = JSON.stringify(D.day.roles);
-        if (r.day) D.day.roles = syncRoles(D.day.roles, r.roles);
+        if (has) D.day.roles = syncRoles(D.day.roles, r.roles);
         applyRecords(D.day, r.records || []);
         if (JSON.stringify(D.day.roles) !== before) {
           D.dirty = true;
-          if (r.day) { D.snap = JSON.stringify(D.day); render(); return save().then(function (ok) { if (ok) render(); }); }
+          if (has) { D.snap = JSON.stringify(D.day); render(); return save().then(function (ok) { if (ok) render(); }); }
         }
       }
       D.snap = JSON.stringify(D.day);   // สภาพหลังระบบใส่ข้อมูลให้ — ถ้า HR แก้อะไรต่อ จะไม่ตรงกับอันนี้ (รีเฟรชอัตโนมัติจะไม่ทับ)
@@ -50,7 +54,7 @@
   }
   // รีเฟรชอัตโนมัติทุก 5 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): เงียบ ๆ · ไม่ทับสิ่งที่ HR กำลังแก้ / ยังไม่ได้บันทึก
   D.refresh = function () {
-    if (!D.data || D.busy || state.page !== 'h_day') return;
+    if (!D.data || D.busy || D.wBusy || (D.wQ && Object.keys(D.wQ).length) || state.page !== 'h_day') return;
     var mine = function () { return !D.dirty || JSON.stringify(D.day) === D.snap; };
     if (!mine()) return;
     D.busy = true; call.quiet = true;
@@ -251,14 +255,21 @@
   function setWhy(k, f, v) {
     var day = D.day; v = String(v || '').trim().slice(0, 120);
     var o = day.why[k] || {}; if ((o[f] || '') === v) return;
+    if (!D.wQ || !Object.keys(D.wQ).length) D.wClean = !D.dirty || JSON.stringify(D.day) === D.snap;   // ก่อนแก้: ไม่มีอย่างอื่นค้างบันทึก
     if (v) o[f] = v; else delete o[f];
     if (o.l || o.n) day.why[k] = o; else delete day.why[k];
-    D.dirty = true;
     Array.prototype.forEach.call(document.querySelectorAll('[data-why][data-wf="' + f + '"]'), function (el) { if (el.getAttribute('data-why') === k && el !== document.activeElement) el.value = v; });
+    // บันทึกเฉพาะเหตุผลของคนนี้ (ที่เดียวกับหน้าลงเวลาเข้า-ออก, 10/12/69) — ไม่ต้องบันทึกทั้งวัน
+    D.wQ = D.wQ || {}; D.wQ[k + '|' + f] = { k: k, f: f, v: v };
     clearTimeout(D.wT); D.wT = setTimeout(function () {
-      save().then(function (ok) {
+      var q = D.wQ; D.wQ = {}; var wasClean = D.wClean; D.wBusy = (D.wBusy || 0) + 1;
+      Object.keys(q).reduce(function (p, key) {
+        var x = q[key];
+        return p.then(function (ok) { return call('hrDailySetWhy', state.token, D.date, x.k, x.f, x.v).then(function (r) { if (!r.ok) { toast(r.error || 'บันทึกเหตุผลไม่ได้'); return false; } return ok; }); });
+      }, Promise.resolve(true)).catch(function (e) { onServerError(e); return false; }).then(function (ok) {
+        D.wBusy--;
         if (!ok) return;
-        D.snap = JSON.stringify(D.day);
+        if (wasClean) D.snap = JSON.stringify(D.day);
         var a = document.activeElement; if (a && a.matches && a.matches('input[data-why]')) return;   // กำลังพิมพ์ช่องอื่น — ไม่วาดใหม่
         var y = window.scrollY; render(); window.scrollTo(0, y); toast('บันทึกเหตุผลแล้ว');
       });
@@ -274,7 +285,7 @@
       + '<div class="panel hdhead"><div class="hdrow"><label class="hdlb"><span>วันที่</span><input type="date" id="hdDate" value="' + D.date + '"></label>'
       + '<div class="hdstat"><div><small>ทั้งหมด</small><b>' + n0(total) + '</b><small>คน</small></div><div class="lv"><small>ลา</small><b>' + lv + '</b><small>คน</small></div></div></div>'
       + '<div class="hdtags">'
-      + (sent ? '<span class="hdtag ok">ส่ง LINE แล้ว ' + esc(String(d.sentAt).slice(11, 16)) + '</span>' : d.day ? '<span class="hdtag">บันทึกแล้ว · ยังไม่ส่ง LINE</span>' : '<span class="hdtag">ยังไม่บันทึก</span>')
+      + (sent ? '<span class="hdtag ok">ส่ง LINE แล้ว ' + esc(String(d.sentAt).slice(11, 16)) + '</span>' : d.day && d.day.roles && d.day.roles.length ? '<span class="hdtag">บันทึกแล้ว · ยังไม่ส่ง LINE</span>' : '<span class="hdtag">ยังไม่บันทึก</span>')
       + (L.token && L.group ? '<span class="hdtag">' + (L.own ? 'ส่งเข้ากลุ่ม LINE ของฝ่ายบุคคล' : 'ส่งเข้ากลุ่มเดียวกับฝ่ายบัญชี / ฝ่ายผลิต') + '</span>' : '') + '</div>'
       + '<div class="hdbtns"><button class="btn btn-sm btn-line" id="hdRoles">' + icon('gear', 15) + ' แก้ฝ่ายงาน / รายชื่อ</button>'
       + (L.token ? '<button class="btn btn-sm btn-line" id="hdGroup">' + icon('send', 15) + ' ' + (L.group ? 'เปลี่ยนกลุ่ม LINE' : 'ผูกกลุ่ม LINE') + '</button>' : '') + '</div></div>'

@@ -99,11 +99,13 @@ function hrDailyLoad(token, date) {
     .sort(function (a, b) { return b.d.localeCompare(a.d); });
   var row = all.filter(function (x) { return x.d === d; })[0], day = null;
   if (row) { try { day = JSON.parse(row.data || 'null'); } catch (e) { day = null; } }
-  var prev = all.filter(function (x) { return x.d < d; })[0], lastCounts = {};
+  // แถวที่มีแค่เหตุผลมาสาย (ใส่จากหน้าลงเวลาเข้า-ออก ก่อนบันทึกเช็คพนักงานวันนั้น) ไม่นับเป็นวันที่บันทึกแล้ว
+  var hasRoles = function (x) { try { var o = JSON.parse(x.data || '{}'); return !!(o.roles && o.roles.length); } catch (e) { return false; } };
+  var prev = all.filter(function (x) { return x.d < d && hasRoles(x); })[0], lastCounts = {};
   if (prev) { try { (JSON.parse(prev.data || '{}').roles || []).forEach(function (r) { if (!r.names || !r.names.length) lastCounts[r.role] = hrdNet_(r); }); } catch (e) {} }
   var recs = hrdRecords_(ss, d);
   return { ok: true, today: purToday_(), date: d, roles: hrdRoles_(ss), day: day, sentAt: row ? row.sentAt : '', lastCounts: lastCounts,
-    days: all.slice(0, 14).map(function (x) { return { date: x.d, total: x.total, leaveCount: x.leaveCount, sentAt: x.sentAt }; }),
+    days: all.filter(hasRoles).slice(0, 14).map(function (x) { return { date: x.d, total: x.total, leaveCount: x.leaveCount, sentAt: x.sentAt }; }),
     leaveTypes: HRD_LEAVE_TYPES_, line: hrdLineInfo_(), records: recs, roleMap: hrdRoleMap_(ss), noClock: hrdNoClock_(ss, d, recs), why: hrdWhyList_(ss) };
 }
 // ช่อง "ไม่ลงเวลา" ในตารางเช็คพนักงาน (ผู้ใช้ขอ 4/12/69): คนที่ HR ติ๊กให้ใช้ลงเวลาด้วยใบหน้า (clockCfg.emps) ที่ยังทำงานอยู่
@@ -195,10 +197,12 @@ function hrdCleanDay_(day) {
 function hrDailySave(token, date, day) {
   var dept = requireHr_(token), d = accDate_(date);
   if (!d) return { ok: false, error: 'วันที่ไม่ถูกต้อง' };
-  var c = hrdCleanDay_(day);
+  var c = hrdCleanDay_(day), keepWhy = !!(day && day.whySrv);
   if (!c.roles.length) return { ok: false, error: 'ไม่มีข้อมูล' };
   return purLocked_(function () {
     var ss = hrdBook_(dept), row = purRead_(ss, 'hr_daily').filter(function (x) { return x.id === 'D' + d; })[0] || { id: 'D' + d };
+    // เหตุผลมาสาย / ไม่ลงเวลา บันทึกทีละคนด้วย hrDailySetWhy (หน้าเช็คพนักงาน + หน้าลงเวลาเข้า-ออก) → ใช้ค่าที่อยู่ในระบบ ไม่ทับด้วยของหน้าเว็บ
+    if (keepWhy) { try { c.why = (JSON.parse(row.data || '{}').why) || {}; } catch (e) { c.why = {}; } }
     row.day = cpSlash_(d);
     row.data = JSON.stringify(c);
     row.total = c.roles.reduce(function (s, r) { return s + hrdNet_(r); }, 0);
@@ -312,4 +316,37 @@ function hrDailyLateOkList(token, ym) {
   if (!/^\d{4}-\d{2}$/.test(m)) return { ok: false, error: 'เดือนไม่ถูกต้อง' };
   var ss = hrReadBook_(dept, function () { hrPrepDaily_(); });
   return { ok: true, ym: m, days: hrdLateOk_(ss, m) };
+}
+
+// ใส่ / ลบเหตุผลของคนเดียว (ผู้ใช้ขอ 10/12/69: หน้าลงเวลาเข้า-ออก ใส่เหตุผลมาสายได้เหมือนหน้าเช็คพนักงานรายวัน — เก็บที่เดียวกัน)
+// key = รหัสพนักงาน (หรือ "n:ชื่อ") · f = 'l' มาสาย / 'n' ไม่ลงเวลา · ยังไม่มีแถวของวันนั้น = สร้างแถวที่มีแค่เหตุผล (roles ว่าง)
+function hrDailySetWhy(token, date, key, f, text) {
+  var dept = requireHr_(token), d = accDate_(date), k = hrdClean_(key, 70), v = hrdClean_(text, 120);
+  if (!d) return { ok: false, error: 'วันที่ไม่ถูกต้อง' };
+  if (!k || (f !== 'l' && f !== 'n')) return { ok: false, error: 'ข้อมูลไม่ครบ' };
+  return purLocked_(function () {
+    var ss = hrdBook_(dept), row = purRead_(ss, 'hr_daily').filter(function (x) { return x.id === 'D' + d; })[0], day = null;
+    if (row) { try { day = JSON.parse(row.data || 'null'); } catch (e) { day = null; } }
+    if (!row) row = { id: 'D' + d, day: cpSlash_(d) };
+    if (!day || typeof day !== 'object') day = { roles: [] };
+    var w = day.why && typeof day.why === 'object' && !Array.isArray(day.why) ? day.why : {}, o = w[k] || {};
+    if ((o[f] || '') === v) return { ok: true, why: w, same: true };
+    if (v) o[f] = v; else delete o[f];
+    if (o.l || o.n) w[k] = o; else delete w[k];
+    day.why = w; row.data = JSON.stringify(day); row.updatedAt = purNow_();
+    purWrite_(ss, 'hr_daily', row);
+    purLogWrite_(ss, (f === 'l' ? 'เหตุผลมาสาย' : 'เหตุผลไม่ลงเวลา') + (v ? '' : ' (ลบ)'), 'hr_daily', d, k + (v ? ' · ' + v : ''));
+    return { ok: true, why: w };
+  });
+}
+// เหตุผลของช่วงวันที่ → { date: { key: {l, n} } } (หน้าลงเวลาเข้า-ออก)
+function hrdWhyRange_(ss, from, to) {
+  var out = {};
+  purRead_(ss, 'hr_daily').forEach(function (x) {
+    var id = String(x.id || ''); if (!/^D\d{4}-\d{2}-\d{2}$/.test(id)) return;
+    var dd = id.slice(1); if (dd < from || dd > to) return;
+    var day = null; try { day = JSON.parse(x.data || 'null'); } catch (e) { day = null; }
+    if (day && day.why && typeof day.why === 'object' && Object.keys(day.why).length) out[dd] = day.why;
+  });
+  return out;
 }
