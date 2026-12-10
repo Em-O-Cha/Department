@@ -187,7 +187,10 @@ function hrdCleanDay_(day) {
   var named = roles.reduce(function (s, r) { return s + r.resigns.length; }, 0) + resignNames.length;
   var skipSrc = (Array.isArray(day.skipSrc) ? day.skipSrc : []).slice(0, 200).map(function (x) { return hrdClean_(x, 40); }).filter(String);   // บันทึกการลาที่ HR เอาออกจากตาราง (ไม่ใส่กลับ)
   var finger = (Array.isArray(day.finger) ? day.finger : []).slice(0, 200).map(function (x) { return hrdClean_(x, 40); }).filter(String);   // คนที่ HR ติ๊กว่าสแกนนิ้วแล้ว (ไม่ขึ้นในช่องไม่ลงเวลา, ผู้ใช้ขอ 8/12/69)
-  return { roles: roles, resignNames: resignNames, skipSrc: skipSrc, finger: finger, resign: named || Math.max(0, Math.round(Number(day.resign) || 0)) };
+  // เหตุผลมาสาย / ไม่ลงเวลา ต่อคน {empId หรือ 'n:ชื่อ': {l, n}} (ผู้ใช้ขอ 10/12/69)
+  var why = {}, wk = day.why && typeof day.why === 'object' ? Object.keys(day.why).slice(0, 200) : [];
+  wk.forEach(function (k) { var o = day.why[k] || {}, l = hrdClean_(o.l, 120), n = hrdClean_(o.n, 120), kk = hrdClean_(k, 70); if (kk && (l || n)) { why[kk] = {}; if (l) why[kk].l = l; if (n) why[kk].n = n; } });
+  return { roles: roles, resignNames: resignNames, skipSrc: skipSrc, finger: finger, why: why, resign: named || Math.max(0, Math.round(Number(day.resign) || 0)) };
 }
 function hrDailySave(token, date, day) {
   var dept = requireHr_(token), d = accDate_(date);
