@@ -41,6 +41,7 @@ function hrClockMyTime(idToken, ym) {
       var m = byDate[d] ? hrtMergeDay_(byDate[d]) : null, o = { date: d, in: '', out: '', late: 0, early: 0 };
       if (m) {
         o.in = m.timeIn || ''; o.out = m.timeOut || ''; o.late = Number(m.lateMin) || 0; o.early = Number(m.earlyMin) || 0;
+        if (o.late > 0 && lv[d]) try { o.late = hrtLateAfterLeave_(o.late, m.timeIn, m.shift, hrtLeaveAllow_(purRead_(rb, 'hr_leaves'), hrSettings_(rb), me.empId, d, m.shift)); } catch (e) {}   // ลาครึ่งวัน (10/12/69)
         if (m.dayStatus === 'วันหยุด') { o.holiday = true; o.late = 0; o.early = 0; }
         if (m.kind === 'absent') o.absent = true; else if (m.kind && m.kind !== 'ok') o.leave = HRT_KINDS_[m.kind] || '';
       }

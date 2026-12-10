@@ -315,6 +315,7 @@ function hrFormSubmit(key, r) {
     var qe = hrFormQuotaErr_(st, e, r.type, f, rec.hours, all, today);
     if (qe) return { ok: false, error: qe };
     purWrite_(ss, 'hr_leaves', rec);
+    hrtLeaveTouch_(ss, [rec]);   // ลาย้อนหลัง / วันนี้ หลังสแกนเข้าแล้ว → มาสายคิดใหม่
     purLogWrite_(ss, 'คำขอลาจากแบบฟอร์ม', 'hr_leaves', rec.id, e.fullName + ' · ' + HR_LEAVE_TYPES_[r.type] + ' ' + f + (t !== f ? '–' + t : '') + ' (' + days + ' วัน)');
     return { ok: true, id: rec.id, rec: rec, emp: e, bal: hrBalance_(ss, e, f.slice(0, 4))[r.type] };
   });

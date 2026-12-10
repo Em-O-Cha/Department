@@ -40,6 +40,16 @@ function hrTimeList(token, from, to) {
   // facePh = { empId: รหัสรูปตอนลงทะเบียนใบหน้า } — หน้า HR โชว์คู่กับรูปตอนสแกนเมื่อคะแนนเฉียดเส้น (ผู้ใช้ขอ 1/12/69)
   var facePh = {}; try { purRead_(ss, 'hr_faces').forEach(function (f) { if (f.empId && f.photo) facePh[f.empId] = f.photo; }); } catch (e) {}
   var rows = purRead_(ss, 'hr_time').filter(function (r) { return r.date >= from && r.date <= to; }).map(hrtOut_), ns = {};
+  // มาสายหักช่วงที่ลาไว้ (ลาครึ่งวัน / ลาเป็นชั่วโมงช่วงเช้า, ผู้ใช้ขอ 10/12/69) — แถวนิ้ว / แถวที่ HR แก้ ก็แสดงตามนี้
+  try {
+    var lvs = purRead_(ss, 'hr_leaves').filter(function (l) { return l.type !== 'late' && l.status !== 'ไม่อนุมัติ' && String(l.dateTo || l.dateFrom) >= from && String(l.dateFrom) <= to; }), st0 = hrSettings_(ss), tm0 = hrtMap_(ss);
+    if (lvs.length) rows.forEach(function (r) {
+      var id = r.empId || tm0[r.machineId];
+      if (!id || !(r.lateMin > 0) || r.dayStatus === 'วันหยุด') return;
+      var al = hrtLeaveAllow_(lvs, st0, id, r.date, r.shift);
+      if (al) { var v = hrtLateAfterLeave_(r.lateMin, r.timeIn, r.shift, al); if (v !== r.lateMin) { r.lateRaw = r.lateMin; r.lateMin = v; r.lateLv = 1; } }
+    });
+  } catch (e) {}
   try { ns = hrtNoScan_(ss, from, to, rows); } catch (e) { ns = { error: String(e.message || e) }; }
   return { ok: true, map: hrtMap_(ss), facePh: facePh, rows: rows, noScan: ns };
 }
@@ -164,6 +174,72 @@ function hrtDayIds_(empId, date, tm) {
   return ids;
 }
 // รายการมาสายใหม่ 1 รายการ (ค่าเดียวกับที่ hrtSyncLeaves_ ลง) — ใช้ตอนสแกนหน้าเข้างาน (HrClock.gs hrcLeavesAfterIn_)
+// ---------- มาสาย หักช่วงที่ลาไว้ (ผู้ใช้ขอ 10/12/69: พรชัยลาครึ่งวัน 9/12 เข้างาน 11:54 แต่ระบบลงสาย 294 นาที) ----------
+// นาทีช่วงต้นวันที่ใบลาครอบ: -1 = ลาเต็มวัน (ไม่นับสาย) · ครึ่งวัน / ลาบางส่วน = สัดส่วน × ชม.ทำงานของวันนั้น (ถือว่าลาช่วงเช้า)
+// · ลาเป็นชั่วโมงที่มีเวลา (เช่น "(07:00–09:00)") นับเฉพาะเมื่อเริ่มลาไม่เกิน 30 นาทีหลังเวลาเข้างาน · ใบลาที่ไม่อนุมัติ / มาสาย ไม่นับ
+function hrtLeaveAllow_(leaves, st, empId, date, shift) {
+  var dh = hrDayHours_(st), d0 = purToDate_(date), dayH = (d0 && dh[d0.getDay()]) || dh[1] || 10, best = 0;
+  var sm = String(shift || '').match(/^(\d{1,2}):(\d{2})/), start = sm ? +sm[1] * 60 + +sm[2] : null;
+  (leaves || []).forEach(function (l) {
+    if (best < 0 || l.empId !== empId || l.type === 'late' || l.status === 'ไม่อนุมัติ') return;
+    var f = String(purDate_(l.dateFrom) || ''), t = String(purDate_(l.dateTo) || f);
+    if (!f || f > date || t < date) return;
+    var mins = Number(l.minutes) || 0, a = 0;
+    if (mins > 0) {
+      var m = String(l.reason || '').match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+      if (m && start != null) { var lf = +m[1] * 60 + +m[2], lt = +m[3] * 60 + +m[4]; a = lf <= start + 30 && lt > start ? lt - start : 0; }
+      else a = mins;
+    } else {
+      var cnt = hrWorkDays_(f, t, st) || 1, dd = Number(l.days);
+      var frac = isFinite(dd) && String(l.days) !== '' && dd > 0 && dd < cnt ? dd / cnt : 1;
+      a = frac >= 0.999 ? -1 : Math.round(frac * dayH * 60);
+    }
+    if (a < 0) best = -1; else if (a > best) best = a;
+  });
+  return best;
+}
+// นาทีสายหลังหักใบลา · คิดจากเวลาเข้าจริงกับเวลาเข้างานของกะ (คิดซ้ำได้ผลเท่าเดิม) · ไม่มีใบลา = ค่าเดิม
+function hrtLateAfterLeave_(raw, timeIn, shift, allow) {
+  raw = Number(raw) || 0;
+  if (!allow || raw <= 0) return raw;
+  if (allow < 0) return 0;
+  var a = String(timeIn || '').match(/^(\d{1,2}):(\d{2})/), s = String(shift || '').match(/^(\d{1,2}):(\d{2})/);
+  var base = a && s ? (+a[1] * 60 + +a[2]) - (+s[1] * 60 + +s[2]) : raw;
+  return Math.max(0, base - allow);
+}
+// มีการบันทึก / แก้ / อนุมัติ / ลบใบลา → คิดมาสายของวันนั้นใหม่ (เฉพาะวันที่ผ่านมาแล้วถึงวันนี้ ≤ 40 วัน)
+// แถวสแกนหน้า: เขียนนาทีสายใหม่ลงแถว · ทุกแถว (รวมเครื่องสแกนนิ้ว): ปรับรายการมาสายในหน้าการลา (hrtSyncLeaves_)
+function hrtLeaveTouch_(ss, list) {
+  try {
+    var today = purToday_(), now = purNow_(), tm = null, leaves = null, st = null, seen = {}, n = 0;
+    PUR_TABLES_.hr_time = HRT_TABLE_; PUR_NUM_KEYS_.lateMin = 1; PUR_NUM_KEYS_.earlyMin = 1;
+    (list || []).forEach(function (l) {
+      if (!l || !l.empId || l.type === 'late') return;
+      var f = String(purDate_(l.dateFrom) || ''), t = String(purDate_(l.dateTo) || f);
+      if (!f) return;
+      if (t > today) t = today;
+      var d = purToDate_(f), end = purToDate_(t);
+      while (d && end && d <= end && n < 40) {
+        var ds = Utilities.formatDate(d, PUR_TZ_, 'yyyy-MM-dd'), k = l.empId + '|' + ds;
+        d.setDate(d.getDate() + 1);
+        if (seen[k]) continue; seen[k] = 1; n++;
+        if (!tm) { tm = hrtMap_(ss); leaves = purRead_(ss, 'hr_leaves'); st = hrSettings_(ss); }
+        var rows = hrtDayIds_(l.empId, ds, tm).map(function (id) { return hrcFindRow_(ss, id); }).filter(function (o) { return o && o.empId === l.empId; });
+        if (!rows.length) continue;
+        rows.forEach(function (o) {
+          if (o.machineId !== HRC_SRC_ || !o.timeIn || o.dayStatus === 'วันหยุด') return;
+          var s = String(o.shift || '').match(/^(\d{1,2}):(\d{2})/), a = String(o.timeIn).match(/^(\d{1,2}):(\d{2})/);
+          if (!s || !a) return;
+          var raw = Math.max(0, (+a[1] * 60 + +a[2]) - (+s[1] * 60 + +s[2]));
+          var v = hrtLateAfterLeave_(raw, o.timeIn, o.shift, hrtLeaveAllow_(leaves, st, l.empId, ds, o.shift));
+          if (v !== (Number(o.lateMin) || 0)) { o.lateMin = v; purWrite_(ss, 'hr_time', o); hrcPutRec_(o.empId, ds, hrcRowOut_(o)); }
+        });
+        hrtSyncLeaves_(ss, rows, now);
+      }
+    });
+    if (n) { try { hrcBump_('HRC_RV'); } catch (e) {} }
+  } catch (e) {}
+}
 function hrtLateLeave_(r, now) {
   return { id: purId_('LV'), empId: r.empId, type: 'late', dateFrom: r.date, dateTo: r.date, files: '[]', createdAt: now, source: HRT_SRC_, decidedAt: '',
     days: 0, minutes: Number(r.lateMin) || 0, reason: 'สแกนเข้า ' + (r.timeIn || '-') + (r.shift ? ' (กะ ' + r.shift + ')' : ''),
@@ -190,7 +266,7 @@ function hrtSyncLeaves_(ss, rows, now, pool) {
     var scan = mine.filter(function (l) { return l.source === HRT_SRC_ && l.dateFrom === r.date; });
     var other = mine.filter(function (l) { return l.source !== HRT_SRC_ && l.type !== 'late'; });
     var work = r.dayStatus !== 'วันหยุด' || r.kind;
-    var lateMin = Number(r.lateMin) || 0;
+    var lateMin = hrtLateAfterLeave_(r.lateMin, r.timeIn, r.shift, hrtLeaveAllow_(leaves, st, r.empId, r.date, r.shift));   // หักช่วงที่ลา (10/12/69)
     // ประเภทการขาด / ลาของวันนั้น: เฉพาะที่ HR เลือกเองในหน้าลงเวลา · "ขาดงาน" ตามไฟล์ไม่ลงหน้าการลาอัตโนมัติแล้ว (ผู้ใช้ขอ 24/11/69)
     // มีใบลาอื่นอยู่แล้ว = ไม่ลงซ้ำ · รายการขาดงานอัตโนมัติเดิมของวันนั้นจะถูกลบเมื่อนำเข้า / แก้แถวนั้นอีกครั้ง
     var off = r.kind ? (r.kind === 'ok' ? '' : r.kind) : '';

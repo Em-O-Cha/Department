@@ -347,6 +347,7 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
       if (kind === 'in') {
         row.timeIn = hm; row.inPhoto = pid; row.inGeo = geoTxt; row.inScore = hrcScore_(dist);
         var late = day.work ? hrcMin_(hm) - hrcMin_(day.inT) : 0; row.lateMin = late > 0 ? late : 0;
+        if (row.lateMin > 0) try { row.lateMin = hrtLateAfterLeave_(row.lateMin, hm, row.shift, hrtLeaveAllow_(b.rb() ? purRead_(b.rb(), 'hr_leaves') : [], hrSettings_(b.rb()), emp.id, date, row.shift)); } catch (e) {}   // ลาครึ่งวัน / ลาเป็นชั่วโมงช่วงเช้า = ไม่นับสายช่วงนั้น (10/12/69)
       } else {
         if (row.outPhoto && pid && row.outPhoto !== pid) oldOut = row.outPhoto;   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
         row.timeOut = hm; row.outPhoto = pid; row.outGeo = geoTxt; row.outScore = hrcScore_(dist);
