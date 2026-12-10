@@ -162,6 +162,7 @@
   }
   // รีเฟรชอัตโนมัติทุก 5 วินาที (hr.js hrTick, ผู้ใช้ขอ 30/11/69): ดึงเดือนที่เปิดอยู่เงียบ ๆ · วาดใหม่เมื่อข้อมูลเปลี่ยน (เช่น มีคนสแกนหน้าเข้างาน)
   T.refresh = function () {
+    if (T.rows && T.day && state.page === 'h_time') loadFails(T.day, true);
     if (!T.rows || !T.ym || T.busy || state.page !== 'h_time') return;
     var ym = T.ym; T.busy = true; call.quiet = true;
     var pr = call('hrTimeList', state.token, ym + '-01', endOf(ym)); call.quiet = false;
@@ -274,6 +275,43 @@
         return '<span class="htnsp">' + esc(p.nick || p.name) + (p.nick && p.name ? ' <small>' + esc(p.name) + '</small>' : '') + (p.job ? ' <i>Job</i>' : '') + (!p.face && !p.finger ? ' <em>ยังไม่ลงทะเบียนใบหน้า</em>' : '') + '</span>';
       }).join('') + '</div><div class="htnsn">ถ้าลาหรือขาดงาน ให้ลงในหน้าการลา · ถ้ามาทำงานแต่ลืมลงเวลา ให้คนนั้นสแกนหน้า หรือแจ้ง HR</div></div>';
   }
+  // ใครสแกนหน้าไม่ผ่าน เพราะอะไร (ผู้ใช้ขอ 10/12/69) — จากประวัติการใช้งานหน้าลงเวลา (hrClockFailList) · โหลดเงียบ ๆ ทุก 5 วินาที
+  T.fails = {}; T.failAt = {};
+  function failKind(k) { return k === 'in' ? 'เข้างาน' : k === 'out' ? 'ออกงาน' : 'เปิดหน้า'; }
+  function failHtml(d) {
+    var r = T.fails[d]; if (!r || !r.people || !r.people.length) return '';
+    var ps = r.people.map(function (p) {
+      var lt = p.fails[p.fails.length - 1].t, okT = [p.okIn, p.okOut].filter(String).sort().pop() || '';
+      return { p: p, done: okT && okT >= lt, okT: okT };
+    });
+    ps.sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
+    var wait = ps.filter(function (x) { return !x.done; }).length, today = d === String(T.init && T.init.today || '').slice(0, 10);
+    return '<div class="htnote hf' + (wait ? '' : ' ok') + '"><div class="hfh">⚠️ <b>สแกนหน้าไม่ผ่าน' + (today ? 'วันนี้' : ' วันที่ ' + th(d)) + ' ' + ps.length + ' คน</b>'
+      + (wait ? ' · <span class="hfw">ยังลงเวลาไม่ได้ ' + wait + ' คน</span>' : ' · ลงเวลาได้แล้วทุกคน') + '</div>'
+      + ps.map(function (x) {
+        var p = x.p, pe = p.empId && person(p.empId), nm = pe ? pe.name : (p.name || (p.lineName ? 'LINE: ' + p.lineName : 'ไม่ทราบชื่อ')), nick = pe ? pe.nick : '';
+        var fl = p.fails.slice(-3).reverse();
+        return '<div class="hfp' + (x.done ? ' done' : '') + '"><div class="hfn"><b>' + esc(nick || nm) + '</b>' + (nick ? ' <small>' + esc(nm) + '</small>' : '') + (!p.empId ? ' <small>(ยังไม่ได้ลงทะเบียนใบหน้า)</small>' : '')
+          + ' <span class="hft ' + (x.done ? 'g' : 'r') + '">' + (x.done ? '✓ ลงเวลาได้แล้ว ' + esc(x.okT) + ' น.' : '✕ ยังลงเวลาไม่ได้') + '</span>'
+          + (p.fails.length > 1 ? ' <span class="hfc">ไม่ผ่าน ' + p.fails.length + ' ครั้ง</span>' : '') + '</div>'
+          + fl.map(function (f) { return '<div class="hfl"><span class="hftm">' + esc(f.t) + ' น.' + (f.kind === 'open' ? '' : ' · ' + failKind(f.kind)) + '</span> <b>' + esc(f.why) + '</b>' + (f.more ? ' <small>' + esc(f.more) + '</small>' : '') + '</div>'; }).join('')
+          + (p.fails.length > 3 ? '<div class="hfl"><small>และอีก ' + (p.fails.length - 3) + ' ครั้งก่อนหน้า</small></div>' : '') + '</div>';
+      }).join('')
+      + '<div class="htnsn">' + (wait ? 'คนที่ยังลงเวลาไม่ได้: ติดต่อให้ลองใหม่ตามสาเหตุ หรือ HR บันทึกเวลาให้ · ' : '') + 'ประวัติทั้งหมดอยู่ที่ ตั้งค่า → ลงเวลาด้วยใบหน้า ข้อ 5</div></div>';
+  }
+  function loadFails(d, force) {
+    if (!d || T.tab !== 'day' || state.page !== 'h_time' || T.failBusy) return;
+    if (!force && T.failAt[d] && Date.now() - T.failAt[d] < 4000) return;
+    T.failBusy = true; T.failAt[d] = Date.now(); call.quiet = true;
+    var pr = call('hrClockFailList', state.token, d); call.quiet = false;
+    pr.then(function (r) {
+      T.failBusy = false;
+      if (!r || !r.ok) return;
+      var same = JSON.stringify(r.people) === JSON.stringify((T.fails[d] || {}).people);
+      T.fails[d] = r;
+      if (!same && T.day === d && $('htFail')) $('htFail').innerHTML = failHtml(d);
+    }, function () { T.failBusy = false; });
+  }
   function notices(all) {
     var nm = all.filter(function (r) { return !r.empId; }).map(function (r) { return r.machineId; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length, ud = all.filter(undecided).length, h = '';
     if (nm) h += '<div class="htnote warn"><span>🔗 มี <b>' + nm + ' คน</b> ยังไม่จับคู่กับทะเบียน — มาสายของคนกลุ่มนี้ยังไม่ลงหน้าการลา</span><button class="btn btn-sm" id="htRemap">จับคู่รายชื่อ</button></div>';
@@ -325,7 +363,7 @@
     if (!days.length) { $('main').innerHTML = head + '<div class="panel muted">ยังไม่มีข้อมูลลงเวลาในเดือนนี้ — กด "นำเข้าไฟล์ลงเวลา"</div>'; bindTop(); return; }
     var body = T.tab === 'sum' ? sumHtml() : '<div class="pbar htbar"><label class="htlb">วันที่ <select id="htDay">' + days.map(function (d) { return '<option value="' + d + '"' + (d === T.day ? ' selected' : '') + '>' + th(d) + '</option>'; }).join('') + '</select></label>'
       + '<div class="pchips">' + FILTERS.map(function (f) { var n = cnt(f[0]); return '<button class="chip' + (T.f === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + ' ' + n + '</button>'; }).join('') + '</div></div>'
-      + noScanHtml(T.day) + notices(all)
+      + '<div id="htFail">' + failHtml(T.day) + '</div>' + noScanHtml(T.day) + notices(all)
       + '<p class="hthint">แตะแถวเพื่อแก้ไข หรือเลือก ขาดงาน / ลา / มาทำงาน</p>'
       + '<div class="panel httab htdesk"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>แผนก</th><th>เข้า</th><th>ออก</th><th>เวลาทำงาน</th><th>OT</th><th>สถานะ / หมายเหตุ</th><th class="htec"><span class="sr">แก้ไข</span></th></tr></thead><tbody>'
       + (shown.map(function (r) {
@@ -340,6 +378,7 @@
       }).join('') || '<div class="panel muted">ไม่มีรายการในตัวกรองนี้</div>') + '</div>';
     $('main').innerHTML = head + body;
     bindTop();
+    if (T.tab === 'day') loadFails(T.day);
     if ($('htDay')) $('htDay').addEventListener('change', function () { T.day = this.value; render(); });
     on('[data-f]', 'click', function (el) { T.f = el.getAttribute('data-f'); render(); });
     on('[data-tid]', 'click', function (el) {
@@ -732,6 +771,7 @@
     '.htsrc{display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;margin:1px 0}.htmg{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}.htmg b{display:block;margin-bottom:2px}',
     '.httab tr.nt td:first-child{box-shadow:inset 5px 0 0 #dc2626}.httab tr.nt td{background:#fef2f2}.htcards .htc.nt{border-left-width:6px;border-left-color:#dc2626;background:#fff5f5}.htnt{display:inline-block;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap}.htnt.wait{background:#e2e8f0;color:#475569;font-weight:600}.htnote.nt{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',
     '.htp.flag{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.htnote.flag{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',
+    '.htnote.hf{display:block;background:#fff1f2;border:1px solid #fda4af;color:#881337}.htnote.hf.ok{background:#f8fafc;border-color:#cbd5e1;color:#334155}.hfh{font-size:14.5px;margin-bottom:8px}.hfw{color:#be123c;font-weight:700}.hfp{background:#fff;border:1px solid #fecdd3;border-left:5px solid #e11d48;border-radius:10px;padding:8px 10px;margin:0 0 6px}.hfp.done{border-color:#e2e8f0;border-left-color:#16a34a;opacity:.85}.hfn{font-size:14.5px;color:#1f2937}.hfn small{color:#64748b;font-weight:400}.hft{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:2px}.hft.r{background:#ffe4e6;color:#be123c}.hft.g{background:#dcfce7;color:#166534}.hfc{font-size:12.5px;color:#9f1239;background:#fff1f2;border-radius:6px;padding:0 6px}.hfl{font-size:13.5px;color:#374151;margin-top:3px;line-height:1.45}.hfl b{color:#9f1239}.hfp.done .hfl b{color:#475569}.hfl small{color:#64748b;font-size:12.5px}.hftm{color:#64748b;font-size:12.5px;white-space:nowrap}',
     '.htnote.ns{display:block;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95}.htnsh{font-size:14.5px;margin-bottom:8px}.htnsl{display:flex;flex-wrap:wrap;gap:6px}.htnsp{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:#fff;border:1px solid #ddd6fe;font-size:14px;font-weight:600;color:#3b0764}.htnsp small{font-weight:400;color:#6b5b95;font-size:12.5px}.htnsp i{font-style:normal;font-size:11.5px;background:#ffedd5;color:#9a3412;border-radius:6px;padding:0 5px}.htnsp em{font-style:normal;font-size:11.5px;background:#fee2e2;color:#991b1b;border-radius:6px;padding:0 5px}.htnsn{margin-top:8px;font-size:12.5px;color:#5b4b8a}'
     + '.htcmp{background:#fef2f2;border:2px solid #f87171;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#7f1d1d}.htcmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}'
     + '.htcmpf{margin:0;background:#fff;border-radius:10px;padding:6px;text-align:center}.htcmpf .htfimg{min-height:120px;display:grid;place-items:center}.htcmpf img{width:100%;max-height:260px;object-fit:contain;border-radius:8px}.htcmpf figcaption{font-size:12.5px;color:#475569;margin-top:4px}.htnoimg{color:#94a3b8;font-size:13px}'
