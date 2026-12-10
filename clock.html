@@ -356,7 +356,7 @@
       .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.err || 'error'); return r.val; });
   }
   // ---------- อ่านเร็วจาก Supabase ของฝ่ายบุคคล (ผู้ใช้ขอ 8/12/69 แผน B) ----------
-  // ที่อยู่ Edge Function มาจากระบบ (clk_edge) · กุญแจเครื่อง (clk_k, 3 วัน) ออกให้หลังตรวจ LINE แล้ว → เปิดหน้าครั้งต่อไปไม่ต้องรอ LINE
+  // ที่อยู่ Edge Function มาจากระบบ (clk_edge) · กุญแจเครื่อง (clk_k, 14 วัน · ต่ออายุทุกวันที่ LINE ยืนยันได้) ออกให้หลังตรวจ LINE แล้ว → เปิดหน้าครั้งต่อไปไม่ต้องรอ LINE
   // ข้อมูลยังไม่ทันสมัย / ต่อไม่ได้ → ถาม Apps Script ตามเดิม · ลงทะเบียน / ทดสอบ ใช้ LINE token · ลงเวลา: LINE ช้าเกิน 3 วินาที ใช้กุญแจเครื่องแทน (10/12/69)
   function edgeUrl() { var u = lsGet('clk_edge'); return typeof u === 'string' && /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/clock$/.test(u) ? u : ''; }
   function ekey() { var k = lsGet('clk_k'); return k && k.key && k.exp * 1000 > Date.now() + 60000 ? k : null; }
@@ -580,7 +580,7 @@
       var sub = ''; try { sub = (liff.getDecodedIDToken() || {}).sub || ''; } catch (e) {}
       if (K && sub && K.key.split('.')[0] !== sub) { lsSet('clk_k', null); lsSet('clk_d', null); location.reload(); return; }
       // กุญแจใกล้หมดอายุ (เหลือไม่ถึง 2 วัน) → ขอใหม่เบื้องหลัง
-      if (useEdge && K && K.exp * 1000 - Date.now() < 2 * 86400000) ecall({ a: 'key', t: tok }).catch(function () {});
+      if (useEdge && K && K.exp * 1000 - Date.now() < 13 * 86400000) ecall({ a: 'key', t: tok }).catch(function () {});
     }, function () {});
     initP.then(function (d) {
       PF.init = mark();
