@@ -357,7 +357,7 @@
   }
   // ---------- อ่านเร็วจาก Supabase ของฝ่ายบุคคล (ผู้ใช้ขอ 8/12/69 แผน B) ----------
   // ที่อยู่ Edge Function มาจากระบบ (clk_edge) · กุญแจเครื่อง (clk_k, 3 วัน) ออกให้หลังตรวจ LINE แล้ว → เปิดหน้าครั้งต่อไปไม่ต้องรอ LINE
-  // ข้อมูลยังไม่ทันสมัย / ต่อไม่ได้ → ถาม Apps Script ตามเดิม · การลงเวลา / ลงทะเบียน / ทดสอบ ยังใช้ LINE token กับ Apps Script เท่านั้น
+  // ข้อมูลยังไม่ทันสมัย / ต่อไม่ได้ → ถาม Apps Script ตามเดิม · ลงทะเบียน / ทดสอบ ใช้ LINE token · ลงเวลา: LINE ช้าเกิน 3 วินาที ใช้กุญแจเครื่องแทน (10/12/69)
   function edgeUrl() { var u = lsGet('clk_edge'); return typeof u === 'string' && /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/clock$/.test(u) ? u : ''; }
   function ekey() { var k = lsGet('clk_k'); return k && k.key && k.exp * 1000 > Date.now() + 60000 ? k : null; }
   function ekeep(r) { if (r && r.key && r.keyExp) lsSet('clk_k', { key: r.key, exp: r.keyExp }); return r; }
@@ -545,11 +545,11 @@
       //   แจ้งเมื่อ LINE ล้มเหลวจริง / ครบ 60 วินาทียังไม่ได้ / ออกจากหน้าไปก่อนยืนยันได้ — และไม่แจ้งถ้ากำลังสแกนอยู่ (ถ้าลงไม่ได้ การสแกนจะแจ้งเอง)
       var scanning = function () { return !$('vCam').classList.contains('hidden') || !$('busy').classList.contains('hidden'); };
       var report = function (why, keep) {
-        if (S.tok || S.openRep || S.scanned || scanning()) return; S.openRep = 1;
+        if (S.tok || ekey() || S.openRep || S.scanned || scanning()) return; S.openRep = 1;
         failSend('open', '', why || ('ผ่านไป ' + Math.round((Date.now() - S.openAt) / 1000) + ' วินาที ยังยืนยันบัญชี LINE ไม่ได้'), S.openAt, keep);
       };
       var lineBad = function (why, now) {
-        if (S.tok) return;
+        if (S.tok || ekey()) return;   // มีกุญแจเครื่อง = ลงเวลาได้แม้ LINE ช้า ไม่ต้องเตือน
         if (!S.lineBad) { S.lineBad = 1; if (S.view === 'home' && $('go') && !scanning()) home(); }
         if (now) report(why);
       };
@@ -714,7 +714,7 @@
   }
   function home(note) {
     var d = S.d, e = d.emp, r = d.rec || {}, st = stageOf(), rs = ringSub();
-    if (S.lineBad && !S.tok && !note) note = '<div class="msg err"><b>ยืนยันบัญชี LINE ไม่ได้</b>ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ในแอป LINE ใหม่ (อย่าเปิดผ่าน Safari / Chrome) · ถ้ายังไม่ได้ ให้อัปเดตแอป LINE หรือแจ้งฝ่ายบุคคล</div>';
+    if (S.lineBad && !S.tok && !ekey() && !note) note = '<div class="msg err"><b>ยืนยันบัญชี LINE ไม่ได้</b>ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ในแอป LINE ใหม่ (อย่าเปิดผ่าน Safari / Chrome) · ถ้ายังไม่ได้ ให้อัปเดตแอป LINE หรือแจ้งฝ่ายบุคคล</div>';
     S.view = 'home';
     var tile = function (k, c, t) { return '<button type="button" class="tile ' + c + '" data-nav="' + k + '"><span class="ti ' + c + '">' + svg(IC[k]) + '</span><b>' + t + '</b><span>' + esc(tileSub(k)) + '</span></button>'; };
     show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
@@ -1198,7 +1198,9 @@
         if (!S.pos) $('busyT').textContent = 'กำลังรอตำแหน่ง GPS…';
         else if (!S.tok) $('busyT').textContent = 'กำลังยืนยันบัญชี LINE…';
         // รอ LINE ไม่เกิน 12 วินาที (เดิมรอไม่สิ้นสุด — มือถือบางเครื่องค้างที่ "กำลังบันทึก…" โดยระบบไม่รู้, เคส 10/12/69)
-        var t0 = Date.now(), tokT = Promise.race([S.tokP, new Promise(function (a, b) { setTimeout(function () { b(stErr('line')); }, 12000); })]).catch(function (e) { throw e && e.stage ? e : stErr('line', e); });
+        // 10/12/69 (ผู้ใช้ขอ): เครื่องที่เคยยืนยัน LINE แล้ว (มีกุญแจเครื่อง) รอ LINE แค่ 3 วินาที แล้วลงเวลาด้วยกุญแจเลย — ยังต้องผ่านใบหน้า + GPS
+        var t0 = Date.now(), K0 = ekey(), keyOr = function (e) { var k = ekey(); if (k) return k.key; throw e; };
+        var tokT = Promise.race([S.tokP.then(function (t) { return t || keyOr(stErr('line')); }, keyOr), new Promise(function (a, b) { setTimeout(function () { try { a(keyOr(stErr('line'))); } catch (e) { b(e); } }, K0 ? 3000 : 12000); })]).catch(function (e) { throw e && e.stage ? e : stErr('line', e); });
         var posT = posP.catch(function (e) { throw stErr('gps', e); });
         Promise.all([stampP, tokT, posT]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]).catch(function (e) { throw stErr('net', { message: nice(e) }); }); })
           .then(function (r) { unbusy(); r = r || {}; if (!r.ok && !r.logged) failSend('server', kind, r.error || '', t0); result(!!r.ok, kind, r, photo); })

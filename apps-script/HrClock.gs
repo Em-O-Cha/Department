@@ -58,6 +58,18 @@ function hrcUser_(idToken) {
   if (ttl > 30) try { c.put(key, JSON.stringify(u), ttl); } catch (e) {}
   return u;
 }
+// ลงเวลาโดยไม่รอ LINE (ผู้ใช้ขอ 10/12/69): มือถือที่เคยยืนยัน LINE แล้วมี "กุญแจเครื่อง" (uid.exp.hmac, 3 วัน, HrClockFail.gs hrcfKeyUid_)
+// LINE ตอบช้า → หน้าลงเวลาส่งกุญแจมาแทน ID token · ยังต้องผ่านใบหน้า + GPS ที่เซิร์ฟเวอร์ตามเดิม
+function hrcWho_(t, C) {
+  var s = String(t || '');
+  if (/^U[0-9a-f]{32}\.\d{10}\./.test(s)) {
+    var uid = hrcfKeyUid_(s);
+    if (!uid) throw new Error('ยืนยันบัญชี LINE ไม่ได้ — ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ในแอป LINE ใหม่');
+    if (C) C.key = 1;
+    return { id: uid, name: '' };
+  }
+  return hrcUser_(t);
+}
 function hrcFaces_(row) { try { var a = JSON.parse(row.faces || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function hrcDesc_(d) {
   if (!Array.isArray(d) || d.length !== 128) return null;
@@ -289,6 +301,7 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
     if (C.score != null) d.push('หน้าตรง ' + C.score + '%');
     if (C.m != null) d.push('ห่างจุดลงเวลา ' + C.m + ' ม.');
     if (C.acc != null) d.push('GPS ±' + C.acc + ' ม.');
+    if (C.key) d.push('LINE ตอบช้า — ยืนยันตัวตนด้วยกุญแจเครื่อง');
     hrcLog_({ b: C.b, u: C.u, emp: C.emp, action: act, ok: !!res.ok, detail: d.join(' · ') });
   }
   if (res.ok) try { hrnClock_(C.emp, res, C.m, C.pid); } catch (e) {}   // แจ้ง LINE ถึงผู้รับที่ตั้งไว้ (HrNotify.gs, ผู้ใช้ขอ 8/12/69)
@@ -301,7 +314,7 @@ var HRC_PICK_ = '11:00';
 function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
   var pid = '', saved = false;
   try {
-    var u = hrcUser_(idToken), b = hrcBook_(); C.u = u; C.b = b;
+    var u = hrcWho_(idToken, C), b = hrcBook_(); C.u = u; C.b = b;
     if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
     var d = hrcDesc_(desc);
     if (!d) return { ok: false, error: 'อ่านใบหน้าไม่ได้ — สแกนใหม่อีกครั้ง' };
