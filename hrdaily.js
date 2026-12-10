@@ -225,21 +225,27 @@
 
   // กล่องมาสาย / ไม่ลงเวลา (ไม่สแกนหน้า) พร้อมช่องเหตุผล (ผู้ใช้ขอ 10/12/69 — เลิกใช้สแกนนิ้ว กล่องติ๊ก "สแกนนิ้วแล้ว" เอาออก)
   // เหตุผลเก็บใน day.why ช่องเดียวกับในตาราง: กรอกที่ไหนก็ขึ้นทั้งสองที่ + ภาพ LINE
-  var WHY_L = ['รถติด', 'ป่วย / ไม่สบาย', 'ธุระส่วนตัว', 'แจ้งหัวหน้าแล้ว'], WHY_N = ['ลืมสแกน', 'มือถือมีปัญหา', 'ทำงานนอกสถานที่', 'สแกนไม่ผ่าน'];
+  // รายการเหตุผลมาจากระบบ (hrDailyLoad.why) แก้ / เพิ่มเองได้ (ผู้ใช้ขอ 10/12/69) · มาสายที่เลือกเหตุผลจากรายการ = ไม่นับสายในตารางพนักงานลาหยุด
+  var WHY_DEF = { l: ['ฝนตกหนักทำให้รถติด', 'เกิดอุบัติเหตุบนท้องถนนทำให้รถติด', 'รถติดไม่ทราบสาเหตุ', 'เกิดอุบัติเหตุระหว่างมาทำงาน', 'รถเสีย-รถพัง ระหว่างมาทำงาน'], n: ['ลืมสแกน', 'มือถือมีปัญหา', 'ทำงานนอกสถานที่', 'สแกนไม่ผ่าน'] };
+  function whyList(f) { var w = (D.data && D.data.why) || WHY_DEF; return (w[f] || WHY_DEF[f]).slice(); }
+  function lateOk(why) { return !!why && whyList('l').indexOf(why) >= 0; }
   function whyHtml(day) {
     var sc = scanCols(day, D.date), L = sc.lateL, N = sc.ncL;
     if (!L.length && !N.length) return '';
     var box = function (cls, title, arr, f, chips, sub) {
       var left = arr.filter(function (x) { return !x.why; }).length;
       return '<div class="panel hdwb ' + cls + '"><div class="hdwh"><b>' + title + ' <span>' + arr.length + ' คน</span></b>' + (arr.length ? '<small>' + (left ? 'ยังไม่ใส่เหตุผล ' + left + ' คน' : '✓ ใส่เหตุผลครบแล้ว') + '</small>' : '') + '</div>'
+        + (f === 'l' && arr.length ? '<p class="hdwnote">✓ เลือกเหตุผลจากรายการ = มาสายมีเหตุจำเป็น <b>ไม่นับสายในตารางพนักงานลาหยุด</b> · พิมพ์เหตุผลอื่นเอง = ยังนับสาย</p>' : '')
         + (arr.length ? arr.map(function (x) {
-          return '<div class="hdwr"><div class="hdwn"><b>' + esc(x.name) + '</b><small>' + esc([x.role, sub(x)].filter(String).join(' · ')) + '</small></div>'
+          var tag = f === 'l' && x.why ? (lateOk(x.why) ? '<span class="hdwok">✓ ไม่นับสาย</span>' : '<span class="hdwno">ยังนับสาย</span>') : '';
+          return '<div class="hdwr"><div class="hdwn"><b>' + esc(x.name) + tag + '</b><small>' + esc([x.role, sub(x)].filter(String).join(' · ')) + '</small></div>'
             + '<input class="hdwi" data-why="' + esc(x.k) + '" data-wf="' + f + '" value="' + esc(x.why) + '" placeholder="ใส่เหตุผล" aria-label="เหตุผล ' + esc(x.name) + '" maxlength="120">'
-            + '<div class="hdwc">' + chips.map(function (c) { return '<button type="button" data-wk="' + esc(x.k) + '" data-wf="' + f + '" data-wv="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div></div>';
-        }).join('') : '<div class="hdwe">ไม่มี</div>') + '</div>';
+            + '<div class="hdwc">' + chips.map(function (c) { return '<button type="button" class="' + (c === x.why ? 'on' : '') + '" aria-pressed="' + (c === x.why) + '" data-wk="' + esc(x.k) + '" data-wf="' + f + '" data-wv="' + esc(c) + '">' + (c === x.why ? '✓ ' : '') + esc(c) + '</button>'; }).join('') + '</div></div>';
+        }).join('') : '<div class="hdwe">ไม่มี</div>')
+        + '<div class="hdwtools"><button type="button" class="link-btn" data-wadd="' + f + '">＋ เพิ่มเหตุผลในรายการ</button><button type="button" class="link-btn" data-wedit="' + f + '">✎ แก้ / ลบรายการเหตุผล</button></div></div>';
     };
-    return '<div class="hdwg">' + box('lt', '⏰ มาสาย', L, 'l', WHY_L, function (x) { return x.min ? 'สาย ' + x.min + ' นาที' : ''; })
-      + box('nc', '📵 ไม่ลงเวลา (ไม่สแกนหน้า)', N, 'n', WHY_N, function () { return ''; }) + '</div>';
+    return '<div class="hdwg">' + box('lt', '⏰ มาสาย', L, 'l', whyList('l'), function (x) { return x.min ? 'สาย ' + x.min + ' นาที' : ''; })
+      + box('nc', '📵 ไม่ลงเวลา (ไม่สแกนหน้า)', N, 'n', whyList('n'), function () { return ''; }) + '</div>';
   }
   // ใส่เหตุผล → อัปเดตทุกช่องของคนนั้น (กล่อง + ตาราง) แล้วบันทึกเงียบ ๆ
   function setWhy(k, f, v) {
@@ -323,6 +329,33 @@
       el.setAttribute('data-wb', '1');
       el.addEventListener('click', function () { setWhy(el.getAttribute('data-wk'), el.getAttribute('data-wf'), el.getAttribute('data-wv')); var y = window.scrollY; render(); window.scrollTo(0, y); });
     });
+    Array.prototype.forEach.call($('main').querySelectorAll('[data-wadd]:not([data-wb]),[data-wedit]:not([data-wb])'), function (el) {
+      el.setAttribute('data-wb', '1');
+      el.addEventListener('click', function () { whyDialog(el.getAttribute('data-wadd') || el.getAttribute('data-wedit'), !!el.getAttribute('data-wedit')); });
+    });
+  }
+  // เพิ่ม / แก้รายการเหตุผล (บันทึกในระบบ ใช้ได้ทุกวัน ทุกเครื่อง)
+  function whyDialog(f, edit) {
+    var name = f === 'l' ? 'มาสาย' : 'ไม่ลงเวลา', cur = whyList(f);
+    openModal({ color: state.dept.color, icon: 'gear', title: (edit ? 'แก้รายการเหตุผล' : 'เพิ่มเหตุผล') + name,
+      body: edit ? '<label class="fld"><span>เหตุผล 1 บรรทัดต่อ 1 ข้อ (ลบบรรทัด = ลบออกจากรายการ)</span><textarea id="hwList" rows="8" style="width:100%;font:inherit;font-size:16px">' + esc(cur.join('\n')) + '</textarea></label>'
+          + (f === 'l' ? '<p class="muted" style="font-size:13.5px">เหตุผลในรายการนี้ = ไม่นับสายในตารางพนักงานลาหยุด</p>' : '')
+        : '<label class="fld"><span>เหตุผลใหม่</span><input id="hwNew" maxlength="80" placeholder="' + (f === 'l' ? 'เช่น น้ำท่วมทางมาทำงาน' : 'เช่น ไฟดับ') + '" style="font-size:16px"></label>'
+          + (f === 'l' ? '<p class="muted" style="font-size:13.5px">เพิ่มแล้วเลือกใช้ได้ทุกคน · เลือกเหตุผลนี้ = ไม่นับสายในตารางพนักงานลาหยุด</p>' : ''),
+      ok: 'บันทึก',
+      check: function () {
+        if (edit) return $('hwList').value.split('\n').map(function (x) { return x.trim(); }).filter(String).length ? '' : 'ต้องมีอย่างน้อย 1 เหตุผล';
+        var v = $('hwNew').value.trim(); if (!v) return 'พิมพ์เหตุผลก่อน';
+        return cur.indexOf(v) >= 0 ? 'มีเหตุผลนี้ในรายการแล้ว' : '';
+      },
+      submit: function () {
+        var list = edit ? $('hwList').value.split('\n').map(function (x) { return x.trim(); }).filter(String) : cur.concat([$('hwNew').value.trim()]);
+        var w = { l: whyList('l'), n: whyList('n') }; w[f] = list;
+        return call('hrDailySaveWhy', state.token, w).then(function (r) {
+          if (!r.ok) return r.error || 'บันทึกไม่ได้';
+          D.data.why = r.why; closeModal(); toast('บันทึกรายการเหตุผลแล้ว'); var y = window.scrollY; render(); window.scrollTo(0, y);
+        });
+      } });
   }
   function lineSetup(L) {
     if (!L.token) return '<div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>ยังไม่มีบอท LINE</b><span>ตารางนี้ส่งด้วยบอทของฝ่ายบัญชี — ให้ฝ่ายบัญชีตั้งค่า LINE ก่อน แล้วกดรีเฟรชหน้านี้</span></div></div>';
@@ -494,6 +527,10 @@
     '.hdwr{display:grid;grid-template-columns:minmax(110px,1fr) 2fr;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9}.hdwn b{display:block;font-size:15px}.hdwn small{display:block;font-size:12.5px;color:#64748b}',
     '.hdwi{box-sizing:border-box;width:100%;min-height:44px;font-size:16px;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font:inherit}.hdwi:focus{outline:2px solid var(--c);outline-offset:1px}',
     '.hdwc{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.hdwc button{min-height:36px;padding:4px 12px;border:1px solid #e2e8f0;border-radius:999px;background:#f8fafc;font:inherit;font-size:13.5px;color:#334155;cursor:pointer}.hdwc button:active{background:#e2e8f0}',
+    '.hdwc button.on{background:#ffedd5;border-color:#fb923c;color:#9a3412;font-weight:700}.hdwb.nc .hdwc button.on{background:#ede9fe;border-color:#a78bfa;color:#5b21b6}',
+    '.hdwnote{margin:0 0 6px;font-size:13px;color:#475569;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px 10px}.hdwnote b{color:#15803d}',
+    '.hdwok,.hdwno{margin-left:6px;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;vertical-align:middle}.hdwok{background:#dcfce7;color:#166534}.hdwno{background:#f1f5f9;color:#475569}',
+    '.hdwtools{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0}.hdwtools .link-btn{min-height:36px;font-size:14px}',
     '.hdwe{color:#94a3b8;font-size:14px;padding:6px 0}.hdwhint{margin:-4px 0 8px;font-size:13.5px;color:#475569}',
     '.hdtab .hdwin{box-sizing:border-box;display:block;width:100%;min-width:140px;margin:2px 0 4px;padding:4px 6px;font:inherit;font-size:13px;border:1px dashed #cbd5e1;border-radius:6px;background:#fffbeb}.hdtab .hdwin:placeholder-shown{background:#fff}',
     '@media(max-width:560px){.hdwr{grid-template-columns:1fr}}@media(pointer:coarse){.hdtab .hdwin{font-size:16px;min-height:40px}}'

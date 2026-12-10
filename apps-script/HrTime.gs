@@ -320,3 +320,42 @@ function hrTimeEdit(token, id, x) {
     return { ok: true, row: hrtOut_(row), late: res.late, absent: res.absent };
   });
 }
+
+// HR ลงเวลาให้ จากกล่อง "ลงเวลาไม่สำเร็จวันนี้" ในหน้าลงเวลาเข้า-ออก (ผู้ใช้ขอ 10/12/69)
+// เขียนลงแถวลงเวลาด้วยใบหน้าของวันนั้น (F<yyyymmdd>_<empId>) — มีแล้วแก้เฉพาะเวลาเข้า หรือ ออก · ยังไม่มีสร้างใหม่
+// คิดนาทีสาย / ออกก่อนจากกะของคนนั้น (หักใบลาช่วงเช้า) แล้วปรับรายการมาสายในการลาตาม · บันทึกในประวัติใช้งานลงเวลาว่า HR บันทึกให้
+function hrTimeManual(token, empId, date, kind, time, note, lineName) {
+  var dept = requireHr_(token), d = accDate_(date) || '', t = hrtTime_(time), id0 = purClean_(empId, 40);
+  if (t) t = ('0' + t).slice(-5);
+  if (!d) return { ok: false, error: 'วันที่ไม่ถูกต้อง' };
+  if (d > purToday_()) return { ok: false, error: 'ลงเวลาล่วงหน้าไม่ได้' };
+  if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'เลือกเวลาเข้างาน หรือ ออกงาน' };
+  if (!t) return { ok: false, error: 'ใส่เวลาให้ถูกต้อง เช่น 07:05' };
+  if (!id0) return { ok: false, error: 'เลือกพนักงาน' };
+  return purLocked_(function () {
+    var ss = hrtBook_(dept), emp = hrPeople_(ss).filter(function (e) { return e.id === id0; })[0];
+    if (!emp) return { ok: false, error: 'ไม่พบพนักงานในทะเบียน' };
+    var cfg = hrcCfg_(ss), day = hrcDay_(cfg, d, emp.id), now = purNow_(), rid = 'F' + d.replace(/-/g, '') + '_' + emp.id;
+    var row = hrcFindRow_(ss, rid, hrcRowHint_(rid)), isNew = !row;
+    if (!row) row = { id: rid, date: d, machineId: HRC_SRC_, empId: emp.id, kind: '', importedAt: now };
+    if (kind === 'out' && row.timeIn && t < row.timeIn) return { ok: false, error: 'เวลาออกงานต้องหลังเวลาเข้างาน (' + row.timeIn + ' น.)' };
+    if (kind === 'in' && row.timeOut && t > row.timeOut) return { ok: false, error: 'เวลาเข้างานต้องก่อนเวลาออกงาน (' + row.timeOut + ' น.)' };
+    var before = (row.timeIn || '-') + ' / ' + (row.timeOut || '-');
+    row.name = emp.fullName; row.dept = emp.group || ''; row.dayStatus = day.work ? 'วันทำงาน' : 'วันหยุด';
+    row.shift = day.work ? day.inT + '-' + day.outT : '';
+    if (kind === 'in') { row.timeIn = t; hrtRecalc_(row, true, false); } else { row.timeOut = t; hrtRecalc_(row, false, true); }
+    if (kind === 'in' && Number(row.lateMin) > 0) try { row.lateMin = hrtLateAfterLeave_(row.lateMin, t, row.shift, hrtLeaveAllow_(purRead_(ss, 'hr_leaves'), hrSettings_(ss), emp.id, d, row.shift)); } catch (e) {}
+    var tag = 'HR บันทึกเวลา' + (kind === 'in' ? 'เข้า' : 'ออก') + 'ให้ ' + t;
+    row.remark = purClean_([String(row.remark || '').replace(/\s*·?\s*HR บันทึกเวลา(เข้า|ออก)ให้ \d{1,2}:\d{2}/g, ''), tag, purClean_(note, 80)].filter(String).join(' · '), 160);
+    row.editedAt = now;
+    purWrite_(ss, 'hr_time', row);
+    if (isNew && !row._row) try { row._row = ss.getSheetByName(HRT_TABLE_.tab).getLastRow(); hrcPutHint_(rid, row._row); } catch (e) {}
+    var res = hrtSyncLeaves_(ss, [row], now);
+    hrcPutRec_(emp.id, d, hrcRowOut_(row));
+    purLogWrite_(ss, 'HR ลงเวลาให้', 'hr_time', rid, (emp.nickname || emp.fullName) + ' ' + d + ' · ' + before + ' → ' + (row.timeIn || '-') + ' / ' + (row.timeOut || '-') + (note ? ' · ' + note : ''));
+    hrcLog_({ emp: emp, action: kind === 'in' ? 'ลงเวลาเข้างาน' : 'ลงเวลาออกงาน', ok: true, detail: tag + ' น.' + (note ? ' · ' + purClean_(note, 80) : '') + (lineName ? ' · แทนบัญชี LINE: ' + purClean_(lineName, 80) : '') });
+    try { CacheService.getScriptCache().remove('HRCFL_' + d); } catch (e) {}
+    hrcBump_('HRC_RV');
+    return { ok: true, row: hrtOut_(row), late: Number(row.lateMin) || 0, early: Number(row.earlyMin) || 0, sync: res.late };
+  });
+}

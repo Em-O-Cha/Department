@@ -293,7 +293,16 @@
     var today = d === String(T.init && T.init.today || '').slice(0, 10), rows = view().filter(function (x) { return x.date === d; });
     var ps = [];
     // แยกเข้า / ออก (10/12/69: เปิดหน้าลงเวลาซ้ำหลังเข้างานแล้ว เช่น ดูประวัติ ไม่ใช่ "ยังไม่ได้ลงเวลา")
-    r.people.forEach(function (p) {
+    var pm = {}, plist = [];   // คนเดียวกันมาจากหลายบัญชี (HR เลือกชื่อให้บัญชี LINE) → รวมเป็นกล่องเดียว
+    r.people.forEach(function (p0) {
+      var ln = !p0.empId && (T.hfLink || {})[d + '|' + p0.lineName];
+      if (ln) { p0 = JSON.parse(JSON.stringify(p0)); p0.empId = ln.emp; p0.hr = [ln.k]; }
+      var k = p0.empId || 'L' + plist.length, o = pm[k];
+      if (!o) { o = pm[k] = JSON.parse(JSON.stringify(p0)); plist.push(o); return; }
+      o.fails = o.fails.concat(p0.fails).sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; }); o.visits = o.visits.concat(p0.visits).sort();
+      o.okIn = [o.okIn, p0.okIn].filter(String).sort()[0] || ''; o.okOut = maxT([o.okOut, p0.okOut]); o.hr = (o.hr || []).concat(p0.hr || []);
+    });
+    plist.forEach(function (p) {
       var my = p.empId ? rows.filter(function (x) { return x.empId === p.empId; }) : [];
       var inT = [p.okIn].concat(my.map(function (x) { return x.timeIn || ''; })).filter(String).sort()[0] || '';
       var outT = maxT([p.okOut].concat(my.map(function (x) { return x.timeOut || ''; })));
@@ -302,10 +311,13 @@
       var opens = !inT && !outT ? (p.visits || []) : [];
       var needIn = (fIn.length || opens.length) && !inT && !outT;
       var needOut = !!lastOut && !(outT && outT >= lastOut);
-      if (!p.fails.length && !opens.length) return;   // เปิดหน้าแล้วลงเวลาได้ = ปกติ
-      ps.push({ p: p, done: !needIn && !needOut, needIn: needIn, needOut: needOut, inT: inT, outT: outT, opens: opens });
+      var byHr = !!(p.hr && p.hr.length) || my.some(function (x) { return /HR บันทึกเวลา/.test(x.remark || ''); });
+      if (!p.fails.length && !opens.length && !byHr) return;   // เปิดหน้าแล้วลงเวลาได้ = ปกติ · HR ลงให้แล้วยังแสดงพร้อมเวลา
+      ps.push({ p: p, done: !needIn && !needOut, needIn: needIn, needOut: needOut, inT: inT, outT: outT, opens: opens, byHr: byHr,
+        defT: needIn ? ((fIn[fIn.length - 1] || {}).t || opens[opens.length - 1] || '') : lastOut });
     });
     ps.sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
+    T.hfm = ps; T.hfDay = d;
     var since = d < '2026-12-10' ? ' · สาเหตุจากมือถือเริ่มบันทึกวันที่ 10 ธ.ค. 69' : '';
     if (!ps.length) return '<div class="htnote hf none">✓ ' + (today ? 'วันนี้' : 'วันที่ ' + th(d)) + 'ไม่มีใครลงเวลาไม่สำเร็จ<small> (สแกนหน้าไม่ผ่าน / ระบบหรือมือถือมีปัญหา / GPS)' + since + '</small></div>';
     var wait = ps.filter(function (x) { return !x.done; }).length, cnt = {};
@@ -317,13 +329,14 @@
         var fl = p.fails.slice(-3).reverse();
         return '<div class="hfp' + (x.done ? ' done' : '') + '"><div class="hfn"><b>' + esc(nick || nm) + '</b>' + (nick ? ' <small>' + esc(nm) + '</small>' : '') + (!p.empId ? ' <small>(ยังไม่ได้ลงทะเบียนใบหน้า)</small>' : '')
           + ' <span class="hft ' + (x.done ? 'g' : 'r') + '">' + (x.done ? '✓ ลงเวลาได้แล้ว' : x.needIn ? '✕ ยังไม่ได้ลงเวลาเข้า' : '✕ ยังไม่ได้ลงเวลาออก') + '</span>'
-          + (x.inT || x.outT ? ' <span class="hfc g">' + [x.inT ? 'เข้า ' + esc(x.inT) : '', x.outT ? 'ออก ' + esc(x.outT) : ''].filter(String).join(' · ') + ' น.</span>' : '')
+          + (x.inT || x.outT ? ' <span class="hfc g">' + [x.inT ? 'เข้า ' + esc(x.inT) : '', x.outT ? 'ออก ' + esc(x.outT) : ''].filter(String).join(' · ') + ' น.' + (x.byHr ? ' · HR บันทึกให้' : '') + '</span>' : '')
           + (p.fails.length > 1 ? ' <span class="hfc">ไม่สำเร็จ ' + p.fails.length + ' ครั้ง</span>' : '') + '</div>'
           + (x.opens.length ? '<div class="hfl"><span class="hfk o">🕐 เปิดหน้าลงเวลา</span> <b>เปิดหน้าลงเวลาแล้ว ' + x.opens.slice(-4).map(esc).join(', ') + ' น. แต่ยังไม่ได้ลงเวลา</b> <small>ยังไม่ได้กดสแกน หรือหน้าค้างก่อนกด</small></div>' : '')
           + fl.map(function (f) { var c = failCat(f); return '<div class="hfl"><span class="hfk ' + c[2] + '">' + c[0] + ' ' + c[1] + '</span> <span class="hftm">' + esc(f.t) + ' น.' + (f.kind === 'open' ? '' : ' · ' + failKind(f.kind)) + '</span> <b>' + esc(f.why) + '</b>' + (f.more ? ' <small>' + esc(f.more) + '</small>' : '') + '</div>'; }).join('')
-          + (p.fails.length > 3 ? '<div class="hfl"><small>และอีก ' + (p.fails.length - 3) + ' ครั้งก่อนหน้า</small></div>' : '') + '</div>';
+          + (p.fails.length > 3 ? '<div class="hfl"><small>และอีก ' + (p.fails.length - 3) + ' ครั้งก่อนหน้า</small></div>' : '')
+          + (x.done ? '' : '<div class="hfact"><button type="button" class="btn btn-sm btn-primary hfbtn" data-hfm="' + ps.indexOf(x) + '">🕐 HR ลงเวลา' + (x.needIn ? 'เข้า' : 'ออก') + 'ให้</button></div>') + '</div>';
       }).join('')
-      + '<div class="htnsn">' + (wait ? 'คนที่ยังลงเวลาไม่ได้: ติดต่อให้ลองใหม่ตามสาเหตุ หรือ HR บันทึกเวลาให้ · ' : '') + 'ประวัติทั้งหมดอยู่ที่ ตั้งค่า → ลงเวลาด้วยใบหน้า ข้อ 5</div></div>';
+      + '<div class="htnsn">' + (wait ? 'คนที่ยังลงเวลาไม่ได้: ให้ลองใหม่ตามสาเหตุ หรือกดปุ่ม "HR ลงเวลาให้" · ' : '') + 'ประวัติทั้งหมดอยู่ที่ ตั้งค่า → ลงเวลาด้วยใบหน้า ข้อ 5</div></div>';
   }
   function loadFails(d, force) {
     if (!d || T.tab !== 'day' || state.page !== 'h_time' || T.failBusy) return;
@@ -337,6 +350,42 @@
       T.fails[d] = r;
       if (!same && T.day === d && $('htFail')) $('htFail').innerHTML = failHtml(d);
     }, function () { T.failBusy = false; });
+  }
+  // HR ลงเวลาให้คนที่ลงเวลาไม่สำเร็จ (ผู้ใช้ขอ 10/12/69) → hrTimeManual · บันทึกแล้วกล่องขึ้นเวลาเข้า / ออก
+  function manualDialog(x) {
+    if (!x) return;
+    var p = x.p, d = T.hfDay, pe = p.empId && person(p.empId), nm = pe ? (pe.nick ? pe.nick + ' · ' : '') + pe.name : (p.name || (p.lineName ? 'LINE: ' + p.lineName : 'ไม่ทราบชื่อ'));
+    var kind = x.needIn ? 'in' : 'out', defT = x.defT || (d === String(T.init && T.init.today || '').slice(0, 10) ? nowHM() : '');
+    var pick = p.empId ? '' : '<div class="pf full"><label for="hmEmp">พนักงานคนนี้คือ *</label><select id="hmEmp"><option value="">— เลือกชื่อพนักงาน —</option>'
+      + mapOpts().map(function (o) { return '<option value="' + esc(o.id) + '">' + esc((o.nick ? o.nick + ' · ' : '') + o.name) + (o.job ? ' (Job)' : '') + '</option>'; }).join('') + '</select></div>';
+    openModal({ color: state.dept.color, icon: 'cal', title: 'HR ลงเวลาให้ · ' + nm, sub: th(d),
+      body: (p.empId ? '' : '<p class="htmg" style="margin-top:0">บัญชี LINE นี้ยังไม่ได้ลงทะเบียนใบหน้า — เลือกชื่อพนักงานก่อน</p>')
+        + (x.inT || x.outT ? '<p class="muted" style="margin-top:0">ตอนนี้มีเวลา: ' + [x.inT ? 'เข้า ' + esc(x.inT) : '', x.outT ? 'ออก ' + esc(x.outT) : ''].filter(String).join(' · ') + ' น.</p>' : '')
+        + '<div class="pform">' + pick
+        + '<div class="pf full"><label>ลงเวลาอะไร *</label><div class="hmk" role="radiogroup">'
+        + '<label><input type="radio" name="hmKind" value="in"' + (kind === 'in' ? ' checked' : '') + '> → เข้างาน</label>'
+        + '<label><input type="radio" name="hmKind" value="out"' + (kind === 'out' ? ' checked' : '') + '> ↦ ออกงาน</label></div></div>'
+        + '<div class="pf"><label for="hmTime">เวลา *</label><input id="hmTime" type="time" value="' + esc(defT) + '"></div>'
+        + '<div class="pf full"><label for="hmNote">หมายเหตุ (ไม่บังคับ)</label><input id="hmNote" maxlength="100" placeholder="เช่น มือถือมีปัญหา ยืนยันกับหัวหน้าแล้ว"></div></div>'
+        + '<p class="muted" style="margin:6px 0 0;font-size:13px">เวลาเริ่มต้น = เวลาที่สแกนไม่สำเร็จครั้งล่าสุด · ระบบคิดมาสาย / ออกก่อนจากเวลานี้ และบันทึกในประวัติว่า HR ลงให้</p>',
+      ok: 'บันทึกเวลา',
+      check: function () {
+        if (!p.empId && !$('hmEmp').value) return 'เลือกชื่อพนักงานก่อน';
+        if (!/^\d{1,2}:\d{2}$/.test($('hmTime').value)) return 'ใส่เวลาก่อน';
+        return '';
+      },
+      submit: function () {
+        var k = (document.querySelector('input[name="hmKind"]:checked') || {}).value || kind, emp = p.empId || $('hmEmp').value, tm = $('hmTime').value;
+        return call('hrTimeManual', state.token, emp, d, k, tm, $('hmNote').value.trim(), p.empId ? '' : (p.lineName || '')).then(function (res) {
+          if (!res.ok) return res.error;
+          var i = -1; (T.rows || []).forEach(function (r, j) { if (r.id === res.row.id) i = j; });
+          if (T.rows) { if (i >= 0) T.rows[i] = res.row; else T.rows.push(res.row); }
+          closeModal(); toast('บันทึกเวลา' + (k === 'in' ? 'เข้างาน' : 'ออกงาน') + ' ' + tm + ' น. แล้ว' + (res.late > 0 ? ' · สาย ' + res.late + ' นาที' : '') + (res.early > 0 ? ' · ออกก่อน ' + res.early + ' นาที' : ''));
+          if (!p.empId) (T.hfLink = T.hfLink || {})[d + '|' + p.lineName] = { emp: emp, k: k };   // บัญชี LINE ที่ยังไม่ลงทะเบียน → ผูกกับชื่อที่ HR เลือก (เซิร์ฟเวอร์จำจากประวัติด้วย)
+          T.failAt[d] = 0; render();
+          if (window.HRM && window.HRM.dirtyLeaves) window.HRM.dirtyLeaves();
+        });
+      } });
   }
   function notices(all) {
     var nm = all.filter(function (r) { return !r.empId; }).map(function (r) { return r.machineId; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).length, ud = all.filter(undecided).length, h = '';
@@ -405,6 +454,7 @@
     $('main').innerHTML = head + body;
     bindTop();
     if (T.tab === 'day') loadFails(T.day);
+    if ($('htFail')) $('htFail').addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-hfm]'); if (b) manualDialog((T.hfm || [])[+b.getAttribute('data-hfm')]); });
     if ($('htDay')) $('htDay').addEventListener('change', function () { T.day = this.value; render(); });
     on('[data-f]', 'click', function (el) { T.f = el.getAttribute('data-f'); render(); });
     on('[data-tid]', 'click', function (el) {
@@ -797,7 +847,7 @@
     '.htsrc{display:inline-block;background:#f1f5f9;color:#334155;border-radius:6px;padding:1px 7px;font-size:12.5px;font-weight:700;white-space:nowrap;margin:1px 0}.htmg{background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}.htmg b{display:block;margin-bottom:2px}',
     '.httab tr.nt td:first-child{box-shadow:inset 5px 0 0 #dc2626}.httab tr.nt td{background:#fef2f2}.htcards .htc.nt{border-left-width:6px;border-left-color:#dc2626;background:#fff5f5}.htnt{display:inline-block;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap}.htnt.wait{background:#e2e8f0;color:#475569;font-weight:600}.htnote.nt{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',
     '.htp.flag{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}.htnote.flag{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b}',
-    '.htnote.hf{display:block;background:#fff1f2;border:1px solid #fda4af;color:#881337}.htnote.hf.ok{background:#f8fafc;border-color:#cbd5e1;color:#334155}.hfh{font-size:14.5px;margin-bottom:8px}.hfw{color:#be123c;font-weight:700}.hfp{background:#fff;border:1px solid #fecdd3;border-left:5px solid #e11d48;border-radius:10px;padding:8px 10px;margin:0 0 6px}.hfp.done{border-color:#e2e8f0;border-left-color:#16a34a;opacity:.85}.hfn{font-size:14.5px;color:#1f2937}.hfn small{color:#64748b;font-weight:400}.hft{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:2px}.hft.r{background:#ffe4e6;color:#be123c}.hft.g{background:#dcfce7;color:#166534}.hfc{font-size:12.5px;color:#9f1239;background:#fff1f2;border-radius:6px;padding:0 6px}.hfc.g{color:#166534;background:#dcfce7}.hfl{font-size:13.5px;color:#374151;margin-top:3px;line-height:1.45}.hfl b{color:#9f1239}.hfp.done .hfl b{color:#475569}.hfl small{color:#64748b;font-size:12.5px}.hftm{color:#64748b;font-size:12.5px;white-space:nowrap}.hfsub{font-size:12.5px;color:#9f1239;font-weight:400;margin-top:3px}.htnote.hf.none{display:block;background:#f0fdf4;border-color:#bbf7d0;color:#166534;font-weight:600;padding:8px 12px}.htnote.hf.none small{font-weight:400;color:#4b7c5d}.hfk{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:2px;white-space:nowrap}.hfk.s{background:#ede9fe;color:#5b21b6}.hfk.f{background:#ffe4e6;color:#be123c}.hfk.g{background:#ffedd5;color:#9a3412}.hfk.c{background:#f1f5f9;color:#475569}.hfk.o{background:#e0f2fe;color:#075985}',
+    '.htnote.hf{display:block;background:#fff1f2;border:1px solid #fda4af;color:#881337}.htnote.hf.ok{background:#f8fafc;border-color:#cbd5e1;color:#334155}.hfh{font-size:14.5px;margin-bottom:8px}.hfw{color:#be123c;font-weight:700}.hfp{background:#fff;border:1px solid #fecdd3;border-left:5px solid #e11d48;border-radius:10px;padding:8px 10px;margin:0 0 6px}.hfp.done{border-color:#e2e8f0;border-left-color:#16a34a;opacity:.85}.hfn{font-size:14.5px;color:#1f2937}.hfn small{color:#64748b;font-weight:400}.hft{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:2px}.hft.r{background:#ffe4e6;color:#be123c}.hft.g{background:#dcfce7;color:#166534}.hfc{font-size:12.5px;color:#9f1239;background:#fff1f2;border-radius:6px;padding:0 6px}.hfc.g{color:#166534;background:#dcfce7}.hfl{font-size:13.5px;color:#374151;margin-top:3px;line-height:1.45}.hfl b{color:#9f1239}.hfp.done .hfl b{color:#475569}.hfl small{color:#64748b;font-size:12.5px}.hftm{color:#64748b;font-size:12.5px;white-space:nowrap}.hfsub{font-size:12.5px;color:#9f1239;font-weight:400;margin-top:3px}.hfact{margin-top:6px}.hfbtn{min-height:40px}.hmk{display:flex;gap:8px;flex-wrap:wrap}.hmk label{display:flex;align-items:center;gap:6px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer;font-weight:600}.hmk label:has(input:checked){border-color:var(--c);background:#f0f9ff}.htnote.hf.none{display:block;background:#f0fdf4;border-color:#bbf7d0;color:#166534;font-weight:600;padding:8px 12px}.htnote.hf.none small{font-weight:400;color:#4b7c5d}.hfk{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:2px;white-space:nowrap}.hfk.s{background:#ede9fe;color:#5b21b6}.hfk.f{background:#ffe4e6;color:#be123c}.hfk.g{background:#ffedd5;color:#9a3412}.hfk.c{background:#f1f5f9;color:#475569}.hfk.o{background:#e0f2fe;color:#075985}',
     '.htnote.ns{display:block;background:#f5f3ff;border:1px solid #c4b5fd;color:#4c1d95}.htnsh{font-size:14.5px;margin-bottom:8px}.htnsl{display:flex;flex-wrap:wrap;gap:6px}.htnsp{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:#fff;border:1px solid #ddd6fe;font-size:14px;font-weight:600;color:#3b0764}.htnsp small{font-weight:400;color:#6b5b95;font-size:12.5px}.htnsp i{font-style:normal;font-size:11.5px;background:#ffedd5;color:#9a3412;border-radius:6px;padding:0 5px}.htnsp em{font-style:normal;font-size:11.5px;background:#fee2e2;color:#991b1b;border-radius:6px;padding:0 5px}.htnsn{margin-top:8px;font-size:12.5px;color:#5b4b8a}'
     + '.htcmp{background:#fef2f2;border:2px solid #f87171;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:14px;color:#7f1d1d}.htcmpg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:8px}'
     + '.htcmpf{margin:0;background:#fff;border-radius:10px;padding:6px;text-align:center}.htcmpf .htfimg{min-height:120px;display:grid;place-items:center}.htcmpf img{width:100%;max-height:260px;object-fit:contain;border-radius:8px}.htcmpf figcaption{font-size:12.5px;color:#475569;margin-top:4px}.htnoimg{color:#94a3b8;font-size:13px}'

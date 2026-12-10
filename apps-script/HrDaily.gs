@@ -104,7 +104,7 @@ function hrDailyLoad(token, date) {
   var recs = hrdRecords_(ss, d);
   return { ok: true, today: purToday_(), date: d, roles: hrdRoles_(ss), day: day, sentAt: row ? row.sentAt : '', lastCounts: lastCounts,
     days: all.slice(0, 14).map(function (x) { return { date: x.d, total: x.total, leaveCount: x.leaveCount, sentAt: x.sentAt }; }),
-    leaveTypes: HRD_LEAVE_TYPES_, line: hrdLineInfo_(), records: recs, roleMap: hrdRoleMap_(ss), noClock: hrdNoClock_(ss, d, recs) };
+    leaveTypes: HRD_LEAVE_TYPES_, line: hrdLineInfo_(), records: recs, roleMap: hrdRoleMap_(ss), noClock: hrdNoClock_(ss, d, recs), why: hrdWhyList_(ss) };
 }
 // ช่อง "ไม่ลงเวลา" ในตารางเช็คพนักงาน (ผู้ใช้ขอ 4/12/69): คนที่ HR ติ๊กให้ใช้ลงเวลาด้วยใบหน้า (clockCfg.emps) ที่ยังทำงานอยู่
 // วันทำงานนั้นไม่มีเวลาเข้า / ออกเลย (ทั้งสแกนหน้าและสแกนนิ้วที่จับคู่ไว้) และไม่ได้ลา / ขาด (มีบันทึกในระบบการลา)
@@ -269,4 +269,47 @@ function hrdSendLine_(dept, d, png, ratio, tok, group) {
     purLogWrite_(ss, 'ส่ง LINE เช็คพนักงาน', 'hr_daily', d, 'ทั้งหมด ' + row.total + ' · ลา ' + row.leaveCount);
     return { ok: true, sentAt: row.sentAt };
   });
+}
+
+// ---------- เหตุผลมาสาย / ไม่ลงเวลา (ผู้ใช้ขอ 10/12/69) ----------
+// รายการเหตุผลให้กดเลือก แก้ / เพิ่มเองได้ในหน้าเช็คพนักงานรายวัน (hr_settings "dailyWhy")
+// มาสายที่เลือกเหตุผลจากรายการ = มาสายมีเหตุจำเป็น → ไม่นับในตารางพนักงานลาหยุด (hrDailyLateOkList)
+var HRD_WHY_DEFAULT_ = {
+  l: ['ฝนตกหนักทำให้รถติด', 'เกิดอุบัติเหตุบนท้องถนนทำให้รถติด', 'รถติดไม่ทราบสาเหตุ', 'เกิดอุบัติเหตุระหว่างมาทำงาน', 'รถเสีย-รถพัง ระหว่างมาทำงาน'],
+  n: ['ลืมสแกน', 'มือถือมีปัญหา', 'ทำงานนอกสถานที่', 'สแกนไม่ผ่าน']
+};
+function hrdWhyList_(ss) {
+  var row = purRead_(ss, 'hr_settings').filter(function (x) { return x.id === 'dailyWhy'; })[0], o = null;
+  try { o = row ? JSON.parse(row.value || 'null') : null; } catch (e) { o = null; }
+  var pick = function (a, d) { return Array.isArray(a) ? a.map(function (x) { return hrdClean_(x, 80); }).filter(String).slice(0, 30) : d.slice(); };
+  return { l: pick(o && o.l, HRD_WHY_DEFAULT_.l), n: pick(o && o.n, HRD_WHY_DEFAULT_.n) };
+}
+function hrDailySaveWhy(token, list) {
+  var dept = requireHr_(token);
+  list = list || {};
+  return purLocked_(function () {
+    var ss = hrdBook_(dept), uniq = function (a) { var s = {}; return (Array.isArray(a) ? a : []).map(function (x) { return hrdClean_(x, 80); }).filter(function (x) { if (!x || s[x]) return false; s[x] = 1; return true; }).slice(0, 30); };
+    var o = { l: uniq(list.l), n: uniq(list.n) };
+    var row = purRead_(ss, 'hr_settings').filter(function (x) { return x.id === 'dailyWhy'; })[0] || { id: 'dailyWhy' };
+    row.value = JSON.stringify(o); purWrite_(ss, 'hr_settings', row);
+    purLogWrite_(ss, 'แก้รายการเหตุผลมาสาย / ไม่ลงเวลา', 'hr_settings', 'dailyWhy', 'มาสาย ' + o.l.length + ' · ไม่ลงเวลา ' + o.n.length);
+    return { ok: true, why: o };
+  });
+}
+// วันที่ × พนักงานที่ HR เลือกเหตุผลมาสายจากรายการในหน้าเช็คพนักงานรายวัน ของเดือน ym → {date: [empId]}
+function hrdLateOk_(ss, ym) {
+  var list = hrdWhyList_(ss).l, out = {};
+  purRead_(ss, 'hr_daily').forEach(function (x) {
+    var id = String(x.id || ''); if (!/^D\d{4}-\d{2}-\d{2}$/.test(id) || id.slice(1, 8) !== ym) return;
+    var day = null; try { day = JSON.parse(x.data || 'null'); } catch (e) { day = null; }
+    var w = day && day.why; if (!w) return;
+    Object.keys(w).forEach(function (k) { if (/^n:/.test(k) || !w[k] || !w[k].l || list.indexOf(w[k].l) < 0) return; (out[id.slice(1)] = out[id.slice(1)] || []).push(k); });
+  });
+  return out;
+}
+function hrDailyLateOkList(token, ym) {
+  var dept = requireHr_(token), m = String(ym || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(m)) return { ok: false, error: 'เดือนไม่ถูกต้อง' };
+  var ss = hrReadBook_(dept, function () { hrPrepDaily_(); });
+  return { ok: true, ym: m, days: hrdLateOk_(ss, m) };
 }

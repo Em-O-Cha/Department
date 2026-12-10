@@ -75,7 +75,7 @@ function hrClockFailList(token, date) {
   var out = { ok: true, date: d, people: [] };
   var ss = purBook_(dept), sh = ss.getSheetByName(HRCL_TABLE_.tab), last = sh ? sh.getLastRow() : 0;
   if (last >= 2) {
-    var start = Math.max(2, last - 2500 + 1), vals = sh.getRange(start, 1, last - start + 1, HRCL_TABLE_.cols.length).getValues(), map = {};
+    var start = Math.max(2, last - 2500 + 1), vals = sh.getRange(start, 1, last - start + 1, HRCL_TABLE_.cols.length).getValues(), map = {}, link = {};
     for (var r = 0; r < vals.length; r++) {
       var v = vals[r], at = v[0] instanceof Date ? Utilities.formatDate(v[0], PUR_TZ_, 'yyyy-MM-dd HH:mm:ss') : String(v[0] || '');
       if (at.slice(0, 10) !== d) continue;
@@ -86,11 +86,21 @@ function hrClockFailList(token, date) {
       var p = map[key] || (map[key] = { empId: String(v[1] || ''), name: String(v[2] || ''), lineName: String(v[3] || ''), fails: [], visits: [], okIn: '', okOut: '' });
       var hm = at.slice(11, 16);
       if (act === 'เปิดหน้าลงเวลา' && res === '') { p.visits.push(hm); continue; }   // เปิดหน้าแล้ว (ใช้บอก HR ว่าคนที่ไม่มีเวลา "พยายามลงแล้ว")
-      if (res === 'สำเร็จ') { if (/เข้างาน/.test(act)) p.okIn = p.okIn || hm; else if (/ออกงาน/.test(act)) p.okOut = hm; continue; }
+      if (res === 'สำเร็จ') {
+        var hrT = String(v[7] || '').match(/HR บันทึกเวลา(?:เข้า|ออก)ให้ (\d{2}:\d{2})/), tt = hrT ? hrT[1] : hm;   // HR ลงเวลาให้ = ใช้เวลาที่ HR ใส่ (10/12/69)
+        if (/เข้างาน/.test(act)) p.okIn = !p.okIn || tt < p.okIn ? tt : p.okIn; else if (/ออกงาน/.test(act)) p.okOut = !p.okOut || tt > p.okOut ? tt : p.okOut;
+        if (hrT) p.hr = (p.hr || []).concat([(/เข้างาน/.test(act) ? 'in' : 'out')]);
+        var asL = det.match(/แทนบัญชี LINE: (.+?)(?: · |$)/); if (hrT && asL) (link[asL[1]] = link[asL[1]] || []).push(key);   // HR เลือกชื่อให้บัญชี LINE ที่ยังไม่ลงทะเบียน
+        continue;
+      }
       if (res !== 'ไม่สำเร็จ') continue;
       if (/^วันนี้ลงเวลา.*ไปแล้ว/.test(det)) continue;
       var parts = det.split(' · ');
       p.fails.push({ t: hm, kind: /เข้างาน/.test(act) ? 'in' : /ออกงาน/.test(act) ? 'out' : 'open', why: parts[0] || 'ไม่สำเร็จ', more: parts.slice(1).join(' · ') });
+    }
+    for (var k0 in map) {
+      var q = map[k0], tg = !q.empId && q.lineName && link[q.lineName];
+      if (tg) tg.forEach(function (k2) { var o = map[k2]; if (!o) return; q.empId = o.empId; q.name = o.name; q.okIn = o.okIn; q.okOut = o.okOut; q.hr = o.hr; });
     }
     for (var k in map) if (map[k].fails.length || map[k].visits.length) out.people.push(map[k]);
     out.people.sort(function (a, b) { var x = (a.fails[a.fails.length - 1] || {}).t || '', y = (b.fails[b.fails.length - 1] || {}).t || ''; return x < y ? 1 : x > y ? -1 : 0; });
