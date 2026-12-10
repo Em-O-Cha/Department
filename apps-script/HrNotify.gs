@@ -13,6 +13,7 @@ var HRN_KINDS_ = [
   { k: 'birthday', label: 'วันเกิดพนักงาน (วันนี้)', sub: 'ส่งวันละครั้ง ตามเวลาที่ตั้ง · ไม่มีคนเกิด = ไม่ส่ง', def: true },
   { k: 'year1', label: 'ครบรอบอายุงาน 1, 2, 3… ปี (วันนี้)', sub: 'ส่งพร้อมการ์ดตอนเช้า · ไม่มีคนครบ = ไม่ส่ง', def: true },
   { k: 'prob', label: 'พนักงานครบโปรเบชั่น 3 เดือน (วันนี้)', sub: 'ส่งพร้อมการ์ดตอนเช้า · เตือนให้ประเมินผลทดลองงาน', def: true },
+  { k: 'clockFail', label: 'สแกนหน้าไม่ผ่าน', sub: 'ชื่อ · เวลา · สาเหตุ (ยืนยัน LINE ไม่ได้ / GPS / กล้อง / หน้าไม่ตรง …) · คนเดียวกันไม่เกิน 1 ครั้ง / 10 นาที', def: true },
   { k: 'leave', label: 'คำขอลาใหม่', sub: 'ชื่อ · ประเภทการลา · วันที่ลา (การอนุมัติยังทำที่หน้าลา / กลุ่ม LINE เดิม)', def: false }
 ];
 var HRN_GRAD_ = { type: 'linearGradient', angle: '120deg', startColor: '#0EA5E9', centerColor: '#06B6D4', centerPosition: '45%', endColor: '#22C55E' };
@@ -79,7 +80,9 @@ function hrnValidate_() {
   var sets = { clockPunch: [hrnClockFlex_(emp, res, 20, false, { url: img, src: 'punch' })], clockReg: [hrnClockFlex_(emp, res, 20, false, { url: img, src: 'reg' })],
     clockNone: [hrnClockFlex_(emp, res, 20, false, null)], bday: [hrnBdayFlex_([row, Object.assign({}, row, { img: '' })], today)],
     year1: [hrnMsFlex_([row], today, 12)], prob: [hrnMsFlex_([row], today, 3)],
-    leave: [hrnLeaveFlex_({ type: 'sick', dateFrom: today, dateTo: today, days: 1, reason: 'x' }, emp, img)] };
+    leave: [hrnLeaveFlex_({ type: 'sick', dateFrom: today, dateTo: today, days: 1, reason: 'x' }, emp, img)],
+    fail: [hrnFailFlex_(emp, { kind: 'in', why: 'ตำแหน่ง GPS ไม่ผ่าน', msg: 'อยู่นอกพื้นที่บริษัท (ห่าง 350 ม.)', hint: 'ไม่พบใบหน้า', how: 'device' }, img)],
+    failNoImg: [hrnFailFlex_(emp, { kind: 'out', why: 'ยืนยันบัญชี LINE ไม่ได้' }, '', true)] };
   var out = {};
   Object.keys(sets).forEach(function (k) {
     var r = UrlFetchApp.fetch('https://api.line.me/v2/bot/message/validate/push', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -194,6 +197,7 @@ function hrNotifyTest(token, id) {
     var l = hrnAddImgs_(hrnMilestones_(dept, today, m)), st = hrnAddMon_(today, -m);
     msgs.push(hrnMsFlex_(l.length ? l : [Object.assign({ start: st, type: 'รายวัน', years: m === 12 ? 1 : 0 }, sRow)], today, m, !l.length));
   });
+  msgs.push(hrnFailFlex_(sx, { kind: 'in', why: HRCF_STAGE_.line, msg: 'ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ใน LINE ใหม่' }, sx.img, true));   // 5 ข้อความ = สูงสุดต่อครั้ง
   var r = hrnPushTo_(to, msgs);
   return r.ok ? { ok: true, sent: to.length, bot: info } : { ok: false, error: r.error, bot: info };
 }
@@ -494,6 +498,23 @@ function hrnBdayFlex_(list, today, sample) {
   return { type: 'flex', altText: '🎂 วันเกิดพนักงานวันนี้ (' + hrThDate_(today) + '): ' + list.map(function (p) { return p.nick || p.name; }).join(', '),
     contents: { type: 'bubble', size: 'mega', header: hrnHead_('🎂 วันเกิดพนักงาน', 'สุขสันต์วันเกิด ' + list.length + ' คน', 'วันนี้ ' + hrThDate_(today)),
       body: { type: 'box', layout: 'vertical', paddingAll: '18px', contents: body } } };
+}
+// สแกนหน้าไม่ผ่าน (HrClockFail.gs, ผู้ใช้ขอ 10/12/69) · f = { kind, why, msg, hint, how }
+function hrnFailFlex_(emp, f, img, sample) {
+  var now = Utilities.formatDate(new Date(), PUR_TZ_, 'HH:mm'), act = f.kind === 'in' ? 'ลงเวลาเข้างาน' : f.kind === 'out' ? 'ลงเวลาออกงาน' : 'ลงเวลา';
+  var rows = [
+    { type: 'box', layout: 'vertical', paddingAll: '12px', cornerRadius: '12px', backgroundColor: '#FEF2F2', borderWidth: '1px', borderColor: '#FECACA', contents: [
+      hrnT_('สาเหตุ', { size: 'xs', color: '#991B1B' }),
+      hrnT_(f.why, { size: 'md', weight: 'bold', color: '#B91C1C' })].concat(f.msg && f.msg !== f.why ? [hrnT_(f.msg, { size: 'sm', color: '#7F1D1D', margin: 'xs' })] : []) },
+    hrnRow_('🕒', 'เวลาที่พยายาม' + act, now + ' น. · ' + hrThDate_(purToday_()))];
+  if (f.hint) rows.push(hrnRow_('📷', 'สถานะกล้องล่าสุด', f.hint));
+  if (f.how === 'device') rows.push(hrnT_('⚠ ยืนยันตัวตนไม่ได้ — ชื่อนี้มาจากข้อมูลที่จำไว้ในมือถือ', { size: 'xs', color: '#B45309' }));
+  rows.push({ type: 'box', layout: 'vertical', paddingAll: '12px', cornerRadius: '12px', backgroundColor: '#F0F9FF', contents: [
+    hrnT_('ถ้าลงเวลาเองไม่ได้ ฝ่ายบุคคลบันทึกเวลาให้ได้ที่หน้า "ลงเวลาเข้า-ออก"', { size: 'xs', color: '#0369A1' })] });
+  if (sample) rows.push(hrnT_('* ข้อความตัวอย่าง (ทดสอบการแจ้งเตือน)', { size: 'xxs', color: '#94A3B8' }));
+  return { type: 'flex', altText: '⚠️ สแกนหน้าไม่ผ่าน · ' + (emp.nickname || emp.fullName) + ' ' + now + ' น. · ' + f.why,
+    contents: { type: 'bubble', size: 'mega', header: hrnHead_('⚠️ สแกนหน้าไม่ผ่าน', hrnNameLines_(emp.fullName, emp.nickname), [emp.position, emp.group].filter(Boolean).join(' · '), img),
+      body: { type: 'box', layout: 'vertical', paddingAll: '18px', spacing: 'md', contents: rows } } };
 }
 function hrnLeaveFlex_(rec, emp, img) {
   var dates = hrThDate_(rec.dateFrom) + (rec.dateTo && rec.dateTo !== rec.dateFrom ? ' – ' + hrThDate_(rec.dateTo) : '');

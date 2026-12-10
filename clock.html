@@ -35,6 +35,7 @@
   .msg { border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.55; }
   .msg.err { background: #fff7ed; border: 1px solid #fdba74; color: #7c2d12; } .msg.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
   .msg b { display: block; margin-bottom: 2px; }
+  .msg .told { display: block; margin-top: 6px; font-size: 13px; color: #9a3412; }
   /* กล้อง */
   .cam { position: fixed; inset: 0; background: #0f172a; z-index: 20; display: flex; flex-direction: column; align-items: center; color: #fff; }
   .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
@@ -374,6 +375,18 @@
     if (/fetch|network|json|token|load failed|timeout|abort|unexpected|syntax|^error$/i.test(m) || !/[ก-๙]/.test(m)) return 'เชื่อมต่อระบบไม่ได้ — ตรวจอินเทอร์เน็ต / สัญญาณมือถือ แล้วกด "ลองใหม่" (ถ้ายังไม่ได้ แจ้งฝ่ายบุคคล)';
     return m;
   }
+  // สแกนไม่ผ่าน → ส่งสาเหตุให้ฝ่ายบุคคล (ผู้ใช้ขอ 10/12/69 "เอาทั้งหมดเลย"): บันทึกในประวัติการใช้งาน + แจ้ง LINE ผู้รับแจ้งเตือน
+  // ส่งได้แม้ยืนยันบัญชี LINE ไม่ได้ (ใช้กุญแจเครื่อง / รหัสพนักงานที่จำไว้ในเครื่อง) · ไม่รอผล
+  var LINE_MSG = 'ยืนยันบัญชี LINE ไม่ได้ — ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ในแอป LINE ใหม่ (อย่าเปิดผ่าน Safari / Chrome) · ถ้ายังไม่ได้ ให้อัปเดตแอป LINE เป็นรุ่นล่าสุด';
+  function devName() { var u = navigator.userAgent; return /iPhone|iPad/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android' : 'อื่น ๆ'; }
+  function failSend(stage, kind, msg, t0) {
+    try {
+      var K = ekey(), info = { kind: kind || '', stage: stage, msg: String(msg || '').slice(0, 200), hint: stage === 'cancel' || stage === 'face' ? S.lastHint || '' : '',
+        emp: (S.d && S.d.emp && S.d.emp.id) || '', ms: t0 ? Date.now() - t0 : 0, dev: devName() };
+      call('hrClockFail', [S.tok || '', K ? K.key : '', info]).catch(function () {});
+    } catch (e) {}
+  }
+  function stErr(stage, e) { var x = new Error(stage === 'line' ? LINE_MSG : (e && e.message) || ''); x.stage = stage; return x; }
   function fatal(t, sub) { show('<div class="bd"><div class="msg err"><b>' + esc(t) + '</b>' + esc(sub || '') + '</div><button class="btn sec" onclick="location.reload()">↻ ลองใหม่</button></div>'); }
 
   // ---------- ใบหน้า (face-api.js: หาใบหน้า + จุดบนหน้า 68 จุด + รหัสใบหน้า 128 ค่า) ----------
@@ -523,6 +536,16 @@
       return S.tok;
     });
     liffP.catch(function (e) { tokNo(e); });
+    // เปิดหน้าแล้วยืนยันบัญชี LINE ไม่ได้ (ล้มเหลว หรือ 15 วินาทียังไม่ได้) → บอกพนักงานทันที + บันทึกให้ฝ่ายบุคคล (ผู้ใช้ขอ 10/12/69)
+    if (!S.goLeave) {
+      var lineBad = function (why) {
+        if (S.tok || S.lineBad) return; S.lineBad = 1;
+        failSend('open', '', why, S.openAt);
+        if (S.view === 'home' && $('go') && $('vCam').classList.contains('hidden') && $('busy').classList.contains('hidden')) home();
+      };
+      liffP.catch(function (e) { lineBad(String((e && e.message) || 'LINE ล้มเหลว').slice(0, 120)); });
+      setTimeout(function () { lineBad('ผ่านไป 15 วินาที ยังยืนยันบัญชี LINE ไม่ได้'); }, 15000);
+    }
     // คนที่ยังไม่ได้ลงทะเบียน (ข้อมูลในเครื่อง) ไม่มีข้อมูลใน Supabase → ถาม Apps Script เลย
     var useEdge = !!edgeUrl() && !(cache && cache.registered === false), K = useEdge ? ekey() : null;
     var gas = function (tok, push) { PF.src = push ? 'gas+' : 'gas'; return call('hrClockInit', [tok, push ? { push: 1 } : null]); };
@@ -550,7 +573,7 @@
       if (!d || !d.ok) throw new Error((d && d.error) || 'โหลดข้อมูลไม่สำเร็จ');
       if (typeof d.edge === 'string') lsSet('clk_edge', d.edge || null);
       // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69): บันทึกทุกครั้งที่เปิดหน้า แม้ไม่ได้สแกน — ส่งแบบไม่รอผล
-      S.tokP.then(function (tok) { return call('hrClockVisit', [tok, { page: S.goLeave ? 'leave' : 'clock', ms: Math.round(PF.init || 0), src: PF.src || '', dev: /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'อื่น ๆ' }]); }).catch(function () {});
+      S.tokP.then(function (tok) { return call('hrClockVisit', [tok, { page: S.goLeave ? 'leave' : 'clock', ms: Math.round(PF.init || 0), src: PF.src || '', dev: devName() }]); }).catch(function () {});
       if (d.leaveUrl) lsSet('clk_leave', d.leaveUrl);
       if (S.goLeave && d.leaveUrl) { location.replace(d.leaveUrl); return; }
       var was = S.d;
@@ -677,6 +700,7 @@
   }
   function home(note) {
     var d = S.d, e = d.emp, r = d.rec || {}, st = stageOf(), rs = ringSub();
+    if (S.lineBad && !S.tok && !note) note = '<div class="msg err"><b>ยืนยันบัญชี LINE ไม่ได้</b>ปิดหน้านี้ แล้วกดเมนู "ลงเวลา" ในแอป LINE ใหม่ (อย่าเปิดผ่าน Safari / Chrome) · ถ้ายังไม่ได้ ให้อัปเดตแอป LINE หรือแจ้งฝ่ายบุคคล</div>';
     S.view = 'home';
     var tile = function (k, c, t) { return '<button type="button" class="tile ' + c + '" data-nav="' + k + '"><span class="ti ' + c + '">' + svg(IC[k]) + '</span><b>' + t + '</b><span>' + esc(tileSub(k)) + '</span></button>'; };
     show('<div class="hm"><div class="hhd"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>' + esc(e.nick ? e.name + ' (' + e.nick + ')' : e.name) + '</b><span>' + esc([e.pos, e.group].filter(Boolean).join(' · ')) + '</span><span class="sys">ระบบลงเวลาเข้า-ออกงาน</span></div></div>'
@@ -1071,7 +1095,7 @@
   function shutter2(run, title, sub, btn, onShot) {
     var ok = false, busyShot = false;
     poseCard('<div class="pbig">' + esc(title) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><button type="button" class="pgo" id="pShot" disabled>📸 ' + esc(btn) + '</button>');
-    var setHint = function (t, good) { var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); var b = $('pShot'); if (b && !busyShot) b.disabled = !good; };
+    var setHint = function (t, good) { S.lastHint = good ? '' : t; var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); var b = $('pShot'); if (b && !busyShot) b.disabled = !good; };
     var loop = function () {
       if (run !== S.run || busyShot) return;
       detect(false).then(function (x) {
@@ -1120,7 +1144,8 @@
     var KN = kind === 'in' ? 'เข้างาน' : 'ออกงาน';   // ออกงาน = เวลาที่กดปุ่มสแกน
     $('vCam').classList.remove('hidden'); $('dots').classList.add('hidden'); $('mask').className = 'mask';
     camUi('กำลังเปิดกล้อง…', 'ครั้งแรกอาจใช้เวลาโหลดระบบตรวจใบหน้า 5–10 วินาที'); steps([]);
-    $('camCancel').onclick = function () { closeCam(); };
+    S.lastHint = '';
+    $('camCancel').onclick = function () { closeCam(); failSend('cancel', kind, '', pressAt); };
     var tPress = mark();
     Promise.all([loadFace(), openCam()]).then(function () {
       S.lastCam = mark() - tPress;
@@ -1156,14 +1181,19 @@
         var photo = x.photo, desc = x.desc;
         closeCam(); busy(kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…');
         if (!S.pos) $('busyT').textContent = 'กำลังรอตำแหน่ง GPS…';
-        Promise.all([stampP, S.tokP, posP]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]); }).then(function (r) { unbusy(); result(!!(r && r.ok), kind, r || {}, photo); })
-          .catch(function (e) { unbusy(); result(false, kind, { error: nice(e) }); });
+        else if (!S.tok) $('busyT').textContent = 'กำลังยืนยันบัญชี LINE…';
+        // รอ LINE ไม่เกิน 12 วินาที (เดิมรอไม่สิ้นสุด — มือถือบางเครื่องค้างที่ "กำลังบันทึก…" โดยระบบไม่รู้, เคส 10/12/69)
+        var t0 = Date.now(), tokT = Promise.race([S.tokP, new Promise(function (a, b) { setTimeout(function () { b(stErr('line')); }, 12000); })]).catch(function (e) { throw e && e.stage ? e : stErr('line', e); });
+        var posT = posP.catch(function (e) { throw stErr('gps', e); });
+        Promise.all([stampP, tokT, posT]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]).catch(function (e) { throw stErr('net', { message: nice(e) }); }); })
+          .then(function (r) { unbusy(); r = r || {}; if (!r.ok && !r.logged) failSend('server', kind, r.error || '', t0); result(!!r.ok, kind, r, photo); })
+          .catch(function (e) { unbusy(); var st = (e && e.stage) || 'net', m = st === 'net' ? nice(e) : e.message; failSend(st, kind, m, t0); result(false, kind, { error: m, told: 1 }); });
       }
-    }).catch(function (e) { var m = camErr(e); home('<div class="msg err"><b>สแกนหน้าไม่ได้</b>' + esc(m) + '</div>'); });
+    }).catch(function (e) { var m = camErr(e); failSend('camera', kind, m, pressAt); home('<div class="msg err"><b>สแกนหน้าไม่ได้</b>' + esc(m) + '<small class="told">แจ้งสาเหตุให้ฝ่ายบุคคลแล้ว</small></div>'); });
   }
   function result(ok, kind, r, photo) {
     if (r && r.rec) { S.d.rec = r.rec; if (!S.d.cached) lsSet('clk_d', S.d); else { var c = lsGet('clk_d'); if (c) { c.rec = r.rec; c.today = r.date || c.today; lsSet('clk_d', c); } } }
-    if (!ok) return home('<div class="msg err"><b>ลงเวลาไม่สำเร็จ</b>' + esc(r.error || 'ลองใหม่อีกครั้ง') + '</div>');
+    if (!ok) return home('<div class="msg err"><b>ลงเวลาไม่สำเร็จ</b>' + esc(r.error || 'ลองใหม่อีกครั้ง') + (/^วันนี้ลงเวลา.*ไปแล้ว/.test(r.error || '') ? '' : '<small class="told">แจ้งสาเหตุให้ฝ่ายบุคคลแล้ว · ถ้าลงเองไม่ได้ ฝ่ายบุคคลบันทึกเวลาให้ได้</small>') + '</div>');
     if (photo) phPut(r.date || S.d.today, kind, photo);
     var rec = Object.assign({}, S.d.rec || {}); rec[kind === 'in' ? 'timeIn' : 'timeOut'] = r.time;
     if (kind === 'in') rec.lateMin = r.work === false ? 0 : r.lateMin; else rec.earlyMin = r.work ? r.earlyMin : 0;

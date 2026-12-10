@@ -4,7 +4,7 @@
 // เปลี่ยนติ๊ก / เวลา = บันทึกทันที (ไม่ต้องกดบันทึก)
 (function () {
   var N = window.HRNOTIFY = { d: null, box: null };
-  var IC = { clockIn: '🟢', clockOut: '🔵', birthday: '🎂', year1: '🏅', prob: '✅', leave: '📝' };
+  var IC = { clockIn: '🟢', clockOut: '🔵', clockFail: '⚠️', birthday: '🎂', year1: '🏅', prob: '✅', leave: '📝' };
   function th(iso) { return window.thDay ? window.thDay(iso) : iso; }
   function css() {
     if (document.getElementById('hrnCss')) return;
@@ -138,7 +138,7 @@
       var b = r.bot || {};
       if (!r.ok) { out.innerHTML = trBox(false, ['✕ ทดสอบไม่ผ่าน: ' + (r.error || 'ส่งไม่สำเร็จ'), b.botName ? 'LINE OA: ' + b.botName : '', quotaTxt(b.quota)]); return; }
       out.innerHTML = trBox(true, ['✓ เชื่อมต่อ LINE OA "' + (b.botName || 'LINE OA') + '" ได้',
-        r.sent ? '✓ ส่งการ์ดตัวอย่าง 4 ใบ (ลงเวลา · วันเกิด · ครบรอบอายุงาน · ครบโปรเบชั่น) ถึงผู้รับ ' + r.sent + ' คนแล้ว — ดูในแชท LINE ของผู้รับ' : 'ยังไม่มีผู้รับ — กด "＋ เพิ่มผู้รับ" ก่อน แล้วกดทดสอบอีกครั้งเพื่อส่งการ์ดตัวอย่าง',
+        r.sent ? '✓ ส่งการ์ดตัวอย่าง 5 ใบ (ลงเวลา · วันเกิด · ครบรอบอายุงาน · ครบโปรเบชั่น · สแกนหน้าไม่ผ่าน) ถึงผู้รับ ' + r.sent + ' คนแล้ว — ดูในแชท LINE ของผู้รับ' : 'ยังไม่มีผู้รับ — กด "＋ เพิ่มผู้รับ" ก่อน แล้วกดทดสอบอีกครั้งเพื่อส่งการ์ดตัวอย่าง',
         quotaTxt(b.quota), hookTxt(b.hook)]);
     }).catch(function (e) { btn.disabled = false; btn.textContent = t; onServerError(e); });
   }
