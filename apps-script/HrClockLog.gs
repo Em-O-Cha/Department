@@ -24,7 +24,7 @@ function hrcLog_(o) {
       o.ok === true ? 'สำเร็จ' : o.ok === false ? 'ไม่สำเร็จ' : '', purClean_(o.detail || '', 500)]);
     var last = sh.getLastRow();
     if (last > HRCL_MAX_ROWS_ + 1) sh.deleteRows(2, 5000);
-    if (o.ok === true || o.ok === false) try { CacheService.getScriptCache().remove('HRCFL_' + purToday_()); } catch (x2) {}   // กล่องสแกนไม่ผ่านในหน้าลงเวลา HR เห็นทันที
+    try { CacheService.getScriptCache().remove('HRCFL_' + purToday_()); } catch (x2) {}   // กล่องสแกนไม่ผ่านในหน้าลงเวลา HR เห็นทันที
   } catch (x) {}
 }
 // หน้าลงเวลาเรียกทันทีหลังโหลดข้อมูลเสร็จ (ไม่ต้องรอ) — บันทึกการเปิดหน้า แม้ไม่ได้สแกน
@@ -66,7 +66,7 @@ function hrClockLog(token, empId, from, to) {
 
 // ---------- หน้า ลงเวลาเข้า-ออก (HR): ใครสแกนไม่ผ่านวันไหน เพราะอะไร (ผู้ใช้ขอ 10/12/69 "ขึ้นเลยในระบบ HR") ----------
 // รวมตามคน: ครั้งที่ไม่สำเร็จ (เวลา · ลงเข้า / ออก · สาเหตุ) + ลงเวลาสำเร็จหลังจากนั้นหรือยัง · ไม่นับ: ทดสอบสแกน / ลงทะเบียน /
-// กดยกเลิกเองเฉย ๆ (ไม่มีสถานะกล้อง) / "วันนี้ลงเวลา…ไปแล้ว" · จำผล 20 วินาที (hrcLog_ ล้างเมื่อมีการลงเวลาใหม่)
+// "วันนี้ลงเวลา…ไปแล้ว" · จำผล 20 วินาที (hrcLog_ ล้างเมื่อมีการลงเวลาใหม่)
 function hrClockFailList(token, date) {
   var dept = requireHr_(token), d = String(date || purToday_()).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, error: 'วันที่ไม่ถูกต้อง' };
@@ -83,17 +83,17 @@ function hrClockFailList(token, date) {
       if (!/^ลงเวลา|^เปิดหน้าลงเวลา/.test(act)) continue;
       var key = String(v[1] || '') || 'L:' + String(v[4] || v[3] || '');
       if (key === 'L:') continue;
-      var p = map[key] || (map[key] = { empId: String(v[1] || ''), name: String(v[2] || ''), lineName: String(v[3] || ''), fails: [], okIn: '', okOut: '' });
+      var p = map[key] || (map[key] = { empId: String(v[1] || ''), name: String(v[2] || ''), lineName: String(v[3] || ''), fails: [], visits: [], okIn: '', okOut: '' });
       var hm = at.slice(11, 16);
+      if (act === 'เปิดหน้าลงเวลา' && res === '') { p.visits.push(hm); continue; }   // เปิดหน้าแล้ว (ใช้บอก HR ว่าคนที่ไม่มีเวลา "พยายามลงแล้ว")
       if (res === 'สำเร็จ') { if (/เข้างาน/.test(act)) p.okIn = p.okIn || hm; else if (/ออกงาน/.test(act)) p.okOut = hm; continue; }
       if (res !== 'ไม่สำเร็จ') continue;
       if (/^วันนี้ลงเวลา.*ไปแล้ว/.test(det)) continue;
-      if (/^กดยกเลิกเอง/.test(det) && !/กล้อง:/.test(det)) continue;
       var parts = det.split(' · ');
       p.fails.push({ t: hm, kind: /เข้างาน/.test(act) ? 'in' : /ออกงาน/.test(act) ? 'out' : 'open', why: parts[0] || 'ไม่สำเร็จ', more: parts.slice(1).join(' · ') });
     }
-    for (var k in map) if (map[k].fails.length) out.people.push(map[k]);
-    out.people.sort(function (a, b) { var x = a.fails[a.fails.length - 1].t, y = b.fails[b.fails.length - 1].t; return x < y ? 1 : x > y ? -1 : 0; });
+    for (var k in map) if (map[k].fails.length || map[k].visits.length) out.people.push(map[k]);
+    out.people.sort(function (a, b) { var x = (a.fails[a.fails.length - 1] || {}).t || '', y = (b.fails[b.fails.length - 1] || {}).t || ''; return x < y ? 1 : x > y ? -1 : 0; });
   }
   try { C.put(ck, JSON.stringify(out), 20); } catch (e) {}
   return out;

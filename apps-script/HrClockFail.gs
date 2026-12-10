@@ -68,7 +68,8 @@ function hrClockFail(idToken, key, info) {
     else if (how === 'device') d.push('⚠ ยืนยันตัวตนไม่ได้ — ชื่อจากข้อมูลที่จำไว้ในมือถือ');
     hrcLog_({ b: b, u: u, emp: emp, action: act, ok: false, detail: d.join(' · ') });
     var sent = false;
-    if (emp && stage !== 'open' && !(stage === 'cancel' && !hint)) sent = hrcfNotify_(emp, { kind: i.kind, why: why, msg: msg, hint: hint, how: how });
+    if (emp && !(stage === 'cancel' && !hint))   // 10/12/69: เปิดหน้าแล้วยืนยัน LINE ไม่ได้ ก็แจ้งด้วย (ลงเวลาไม่ได้เพราะระบบ)
+    sent = hrcfNotify_(emp, { kind: i.kind, why: why, msg: msg, hint: hint, how: how });
     return { ok: true, sent: sent };
   } catch (x) { return { ok: false }; }
 }
