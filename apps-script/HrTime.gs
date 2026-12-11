@@ -239,7 +239,7 @@ function hrtLeaveTouch_(ss, list) {
         hrtSyncLeaves_(ss, rows, now);
       }
     });
-    if (n) { try { hrcBump_('HRC_RV'); } catch (e) {} }
+    if (n) { try { hrcPersonTouch_(ss, Object.keys(seen).map(function (k) { return k.split('|')[0]; })); } catch (e) {} }   // เฉพาะคนที่ใบลาเปลี่ยน (11/12/69)
   } catch (e) {}
 }
 function hrtLateLeave_(r, now) {
@@ -316,9 +316,10 @@ function hrTimeEdit(token, id, x) {
     hrtRecalc_(row, row.timeIn !== oIn && row.lateMin === oLate, row.timeOut !== oOut && row.earlyMin === oEarly);
     row.kind = x.kind ? String(x.kind) : ''; row.remark = purClean_(x.remark, 120); row.editedAt = now;
     purWrite_(ss, 'hr_time', row);
+    HRCE_LV_DONE_ = true;   // มาสาย / การลาของคนนี้คนเดียว — ไม่ต้องให้ประวัติของทุกคนคำนวณใหม่ (hrcPersonTouch_ ด้านล่าง · ทั้งการทำงานนี้ รวมตอนจบคำสั่ง)
     var res = hrtSyncLeaves_(ss, [row], now);
     purLogWrite_(ss, 'แก้ข้อมูลลงเวลา', 'hr_time', row.id, (row.name || '') + ' ' + row.date + ' · ' + before + ' → ' + [row.timeIn, row.timeOut, row.lateMin, row.kind, row.remark].join(' / '));
-    hrcBump_('HRC_RV');
+    hrcPersonTouch_(ss, [row.empId]);   // เดิม hrcBump_('HRC_RV') = ทุกคนเปิดหน้าลงเวลาช้า (11/12/69)
     return { ok: true, row: hrtOut_(row), late: res.late, absent: res.absent };
   });
 }
@@ -352,12 +353,13 @@ function hrTimeManual(token, empId, date, kind, time, note, lineName) {
     row.editedAt = now;
     purWrite_(ss, 'hr_time', row);
     if (isNew && !row._row) try { row._row = ss.getSheetByName(HRT_TABLE_.tab).getLastRow(); hrcPutHint_(rid, row._row); } catch (e) {}
+    HRCE_LV_DONE_ = true;   // เฉพาะคนนี้ (hrcPersonTouch_)
     var res = hrtSyncLeaves_(ss, [row], now);
     hrcPutRec_(emp.id, d, hrcRowOut_(row));
     purLogWrite_(ss, 'HR ลงเวลาให้', 'hr_time', rid, (emp.nickname || emp.fullName) + ' ' + d + ' · ' + before + ' → ' + (row.timeIn || '-') + ' / ' + (row.timeOut || '-') + (note ? ' · ' + note : ''));
     hrcLog_({ emp: emp, action: kind === 'in' ? 'ลงเวลาเข้างาน' : 'ลงเวลาออกงาน', ok: true, detail: tag + ' น.' + (note ? ' · ' + purClean_(note, 80) : '') + (lineName ? ' · แทนบัญชี LINE: ' + purClean_(lineName, 80) : '') });
     try { CacheService.getScriptCache().remove('HRCFL_' + d); } catch (e) {}
-    hrcBump_('HRC_RV');
+    hrcPersonTouch_(ss, [emp.id]);   // เฉพาะคนนี้ (เดิม hrcBump_('HRC_RV') ทุกคน, 11/12/69)
     return { ok: true, row: hrtOut_(row), late: Number(row.lateMin) || 0, early: Number(row.earlyMin) || 0, sync: res.late };
   });
 }

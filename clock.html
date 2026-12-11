@@ -1202,11 +1202,50 @@
         var t0 = Date.now(), K0 = ekey(), keyOr = function (e) { var k = ekey(); if (k) return k.key; throw e; };
         var tokT = Promise.race([S.tokP.then(function (t) { return t || keyOr(stErr('line')); }, keyOr), new Promise(function (a, b) { setTimeout(function () { try { a(keyOr(stErr('line'))); } catch (e) { b(e); } }, K0 ? 3000 : 12000); })]).catch(function (e) { throw e && e.stage ? e : stErr('line', e); });
         var posT = posP.catch(function (e) { throw stErr('gps', e); });
-        Promise.all([stampP, tokT, posT]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]).catch(function (e) { throw stErr('net', { message: nice(e) }); }); })
-          .then(function (r) { unbusy(); r = r || {}; if (!r.ok && !r.logged) failSend('server', kind, r.error || '', t0); result(!!r.ok, kind, r, photo); })
+        var prevOut = (S.d && S.d.rec && S.d.rec.timeOut) || '';
+        Promise.all([stampP, tokT, posT]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return punchWait(call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]), kind, a[0], prevOut).catch(function (e) { throw stErr('net', { message: nice(e) }); }); })
+          .then(function (r) { unbusy(); r = r || {}; if (!r.ok && !r.logged) failSend('server', kind, r.error || '', t0); if (r.ok && r.nq) notifySend(r.nq); result(!!r.ok, kind, r, photo); })
           .catch(function (e) { unbusy(); var st = (e && e.stage) || 'net', m = st === 'net' ? nice(e) : e.message; failSend(st, kind, m, t0); result(false, kind, { error: m, told: 1 }); });
       }
     }).catch(function (e) { var m = camErr(e); failSend('camera', kind, m, pressAt); home('<div class="msg err"><b>สแกนหน้าไม่ได้</b>' + esc(m) + '<small class="told">แจ้งสาเหตุให้ฝ่ายบุคคลแล้ว</small></div>'); });
+  }
+  // การ์ด LINE แจ้งผู้รับแจ้งเตือน ส่งแยกหลังบันทึกเวลาแล้ว (11/12/69: เดิมระบบส่ง LINE ก่อนตอบ ทำให้มือถือรอนาน) · ไม่รอผล · ปิดหน้าไปแล้วก็ยังส่ง
+  function notifySend(k) {
+    try { fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'hrClockNotify', args: [k] }) }).catch(function () {}); } catch (e) {}
+  }
+  // ระบบตอบช้า (25 วินาที) / เน็ตหลุด → ถามก่อนว่าบันทึกเวลาแล้วหรือยัง (11/12/69: วิสูตร / พรชัย บันทึกแล้วแต่มือถือขึ้นว่าส่งไม่ได้ แล้วกดซ้ำจนเวลาออกเปลี่ยน)
+  // บันทึกแล้ว = ขึ้นสำเร็จพร้อมเวลาที่บันทึก · ยังไม่บันทึก = ถามซ้ำทุก 12 วินาที (คำสั่งเดิมยังรอคำตอบอยู่) · ครบแล้วยังไม่พบ = แจ้งว่าส่งไม่ได้
+  function punchWait(go, kind, st, prevOut) {
+    return new Promise(function (ok, no) {
+      var done = false, err = null, tries = 0, busyCk = false, timer = null;
+      var fin = function (f, v) { if (done) return; done = true; clearTimeout(timer); f(v); };
+      go.then(function (r) { fin(ok, r); }, function (e) { err = e; check(3); });
+      timer = setTimeout(function () { if (!done) { $('busyT').textContent = 'ระบบตอบช้า — กำลังตรวจว่าบันทึกเวลาแล้วหรือยัง… ไม่ต้องกดซ้ำ'; check(4); } }, 25000);
+      function check(max) {
+        if (done || busyCk) return;
+        busyCk = true; tries++;
+        savedRec(kind, st, prevOut).then(function (rec) {
+          busyCk = false;
+          if (done) return;
+          if (rec) return fin(ok, { ok: true, kind: kind, time: kind === 'in' ? rec.timeIn : rec.timeOut, date: S.d.today, rec: rec, work: true, lateMin: rec.lateMin || 0, earlyMin: rec.earlyMin || 0, verified: 1 });
+          if (tries >= max) return fin(no, err || new Error('timeout'));
+          $('busyT').textContent = 'ยังไม่พบเวลาที่บันทึก — กำลังตรวจอีกครั้ง… ไม่ต้องกดซ้ำ';
+          timer = setTimeout(function () { check(max); }, 12000);
+        });
+      }
+    });
+  }
+  function savedRec(kind, st, prevOut) {
+    var hm = st && st.t ? hmOf(st.t) : '';
+    var good = function (rec) {
+      if (!rec) return null;
+      if (kind === 'in') return rec.timeIn ? rec : null;
+      return rec.timeOut && (hm ? rec.timeOut >= hm : rec.timeOut !== prevOut) ? rec : null;
+    };
+    var lim = function (p, ms) { return Promise.race([p, new Promise(function (a, b) { setTimeout(function () { b(new Error('timeout')); }, ms); })]); };
+    var K = ekey(), viaGas = function () { return S.tok ? lim(call('hrClockInit', [S.tok]), 15000).then(function (d) { return good(d && d.rec); }) : null; };
+    var e = K ? ecall({ a: 'init', k: K.key }) : S.tok ? ecall({ a: 'init', t: S.tok }) : Promise.reject(new Error('noauth'));
+    return e.then(function (r) { var g = r && r.ok && r.d ? good(r.d.rec) : null; return g || viaGas(); }, viaGas).catch(function () { return null; });
   }
   function result(ok, kind, r, photo) {
     if (r && r.rec) { S.d.rec = r.rec; if (!S.d.cached) lsSet('clk_d', S.d); else { var c = lsGet('clk_d'); if (c) { c.rec = r.rec; c.today = r.date || c.today; lsSet('clk_d', c); } } }
@@ -1216,7 +1255,7 @@
     if (kind === 'in') rec.lateMin = r.work === false ? 0 : r.lateMin; else rec.earlyMin = r.work ? r.earlyMin : 0;
     show('<div class="done"><div class="ck" role="img" aria-label="สำเร็จ"><svg viewBox="0 0 52 52" aria-hidden="true"><circle class="ckc" cx="26" cy="26" r="23"/><path class="ckp" d="M15 27l7.5 7.5L37.5 19"/></svg></div><h2>' + (kind === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว') + '</h2><div class="pcs" style="width:100%">' + phTile(kind, rec) + '</div>'
       + '<div class="acl" id="acl" role="status" aria-live="polite">ปิดหน้านี้อัตโนมัติใน <b id="aclN">8</b> วินาที</div>'
-      + '<div class="det">📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)<br>📅 ' + thDate(r.date) + '</div>'
+      + '<div class="det">' + (r.verified ? '✅ ระบบตอบช้า แต่ตรวจแล้วว่าบันทึกเวลาเรียบร้อย ไม่ต้องลงซ้ำ' : '📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)') + '<br>📅 ' + thDate(r.date) + '</div>'
       + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ที่การ์ด "ลงเวลาวันนี้" หน้าลงเวลา</div>'
       + '<button class="btn out" id="close">ปิดเลย</button><button class="btn sec" id="back">อยู่หน้านี้ต่อ (ไม่ปิด)</button></div>');
     var n = 8, done = false, t = setInterval(function () { n--; if (n > 0) { $('aclN').textContent = n; return; } finish(); }, 1000);

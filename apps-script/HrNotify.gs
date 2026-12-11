@@ -287,6 +287,61 @@ function hrnClock_(emp, res, meters, pid) {
   } catch (e) {}
   hrnSend_(kind, [hrnClockFlex_(emp, res, meters, false, ph)]);
 }
+// ---------- การ์ดลงเวลาส่งแยกจากการลงเวลา (ผู้ใช้ขอ 11/12/69) ----------
+// เดิมส่งการ์ด LINE ก่อนตอบมือถือ → LINE / รูปช้า มือถือรอ 100+ วินาทีจนขึ้น "เชื่อมต่อไม่ได้" ทั้งที่บันทึกแล้ว (วิสูตร / พรชัย 11/12/69)
+// ตอนนี้: ลงเวลาเสร็จ = ตอบมือถือทันที + เก็บงานส่งการ์ดไว้ (HRNQ_<k>) → มือถือเรียก hrClockNotify(k) แยก (ไม่รอผล)
+// ส่งครั้งเดียวเสมอ (ใครหยิบงานออกจาก cache ได้ก่อนเป็นคนส่ง ใต้ user lock) · มือถือไม่เรียกภายใน 60 วินาที = ระบบส่งเองตอนมีคนเปิดหน้าลงเวลา / HR เปิดหน้าลงเวลา
+var HRNQ_WAIT_ = 60000;
+function hrnQueue_(emp, res, meters, pid) {
+  if (!emp || !res || !res.ok || !hrnWants_(res.kind === 'in' ? 'clockIn' : 'clockOut')) return '';
+  var k = Utilities.getUuid().replace(/-/g, '').toLowerCase(), now = Date.now();
+  var slim = { ok: true, kind: res.kind, time: res.time, date: res.date, work: res.work, lateMin: res.lateMin, earlyMin: res.earlyMin, dist: res.dist, score: res.score };
+  CacheService.getScriptCache().put('HRNQ_' + k, JSON.stringify({ emp: emp, res: slim, m: meters, pid: pid || '', at: now }), 21600);
+  hrnqLocked_(function (C, L) { L.push({ k: k, at: now }); return true; });
+  return k;
+}
+// ทำงานกับรายการที่รอส่งใต้ user lock (แยกจาก script lock ที่ใช้ลงเวลา — ไม่ทำให้คนที่กำลังลงเวลาต้องรอ)
+function hrnqLocked_(fn) {
+  var lk = LockService.getUserLock(), got = false;
+  try { got = lk.tryLock(4000); } catch (e) {}
+  try {
+    var C = CacheService.getScriptCache(), L = [];
+    try { L = JSON.parse(C.get('HRNQ_L') || '[]') || []; } catch (e) { L = []; }
+    var out = fn(C, L);
+    if (out !== false) C.put('HRNQ_L', JSON.stringify(L.slice(-100)), 21600);
+    return out;
+  } finally { if (got) try { lk.releaseLock(); } catch (e) {} }
+}
+function hrnqTake_(C, L, k) {
+  for (var i = L.length - 1; i >= 0; i--) if (L[i].k === k) L.splice(i, 1);
+  var v = C.get('HRNQ_' + k);
+  if (!v) return null;
+  C.remove('HRNQ_' + k);
+  try { return JSON.parse(v); } catch (e) { return null; }
+}
+function hrnqSend_(q) { if (q) try { hrnClock_(q.emp, q.res, q.m, q.pid); } catch (e) {} }
+// งานที่มือถือไม่ได้สั่งส่งภายใน 60 วินาที (ปิดหน้า / เน็ตหลุด / ตรวจพบว่าบันทึกแล้วจากการถามซ้ำ) → ส่งเอง
+function hrnqFlush_() {
+  try {
+    var C = CacheService.getScriptCache(), raw = C.get('HRNQ_L'), cut = Date.now() - HRNQ_WAIT_;
+    if (!raw || raw === '[]') return;
+    var L0 = []; try { L0 = JSON.parse(raw) || []; } catch (e) { return; }
+    if (!L0.some(function (x) { return x.at < cut; })) return;
+    var qs = hrnqLocked_(function (C2, L) {
+      return L.filter(function (x) { return x.at < cut; }).map(function (x) { return x.k; }).map(function (k) { return hrnqTake_(C2, L, k); });
+    }) || [];
+    qs.forEach(hrnqSend_);
+  } catch (e) {}
+}
+// มือถือเรียกหลังลงเวลาสำเร็จ (ไม่รอผล) — k = รหัสงานที่ได้จาก hrClockPunch เท่านั้น (สุ่ม 32 ตัว เดาไม่ได้ · ใช้ได้ครั้งเดียว)
+function hrClockNotify(k) {
+  k = String(k || '');
+  if (!/^[0-9a-f]{32}$/.test(k)) return { ok: false };
+  var q = hrnqLocked_(function (C, L) { return hrnqTake_(C, L, k); });
+  hrnqSend_(q);
+  hrnqFlush_();
+  return { ok: true, sent: !!q };
+}
 // คำขอลาใหม่จากแบบฟอร์ม (HrPublic.gs hrFormSubmit)
 function hrnLeave_(rec, emp) {
   if (!rec || !emp || !hrnWants_('leave')) return;

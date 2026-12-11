@@ -304,7 +304,8 @@ function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
     if (C.key) d.push('LINE ตอบช้า — ยืนยันตัวตนด้วยกุญแจเครื่อง');
     hrcLog_({ b: C.b, u: C.u, emp: C.emp, action: act, ok: !!res.ok, detail: d.join(' · ') });
   }
-  if (res.ok) try { hrnClock_(C.emp, res, C.m, C.pid); } catch (e) {}   // แจ้ง LINE ถึงผู้รับที่ตั้งไว้ (HrNotify.gs, ผู้ใช้ขอ 8/12/69)
+  // แจ้ง LINE ถึงผู้รับที่ตั้งไว้ (HrNotify.gs, ผู้ใช้ขอ 8/12/69) — ตั้งแต่ 11/12/69 ไม่ส่งตรงนี้ (ทำให้มือถือรอนาน) · มือถือสั่งส่งแยกด้วย res.nq
+  if (res.ok) try { res.nq = hrnQueue_(C.emp, res, C.m, C.pid); } catch (e) {}
   else if (C.emp) try { hrcfNotify_(C.emp, { kind: kind, why: HRCF_STAGE_.server, msg: res.error || '' }); } catch (e) {}   // สแกนไม่ผ่าน (HrClockFail.gs, 10/12/69)
   if (C.u) res.logged = true;   // บันทึกในประวัติแล้ว — หน้าลงเวลาไม่ต้องส่งสาเหตุซ้ำ
   return res;
@@ -378,7 +379,7 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
         dist: m, score: hrcScore_(dist), rec: hrcRowOut_(row) };
     });
     if (!res.ok && pid && !saved) hrcTrashPhoto_(pid);   // ลงเวลาไม่สำเร็จ = รูปที่อัปโหลดไว้ไม่ใช้
-    if (res.ok) try { hrcePushRec_(u.id, res.date, res.rec, res.work); } catch (e) {}   // หน้าลงเวลาบน Supabase เห็นเวลาใหม่ทันที
+    if (res.ok) try { hrcePushRec_(u.id, res.date, res.rec, res.work, hrcHx_(emp.id)); } catch (e) {}   // หน้าลงเวลาบน Supabase เห็นเวลาใหม่ทันที
     return res;
   } catch (e) {
     if (pid && !saved) try { hrcTrashPhoto_(pid); } catch (x) {}
@@ -393,7 +394,7 @@ function hrcDeleteTimeRow_(ss, row, now) {
   if (row.empId) hrtSyncLeaves_(ss, [Object.assign({}, row, { lateMin: 0, kind: '', dayStatus: 'วันหยุด', _gone: true })], now);   // แถวอื่นของวันนั้น (สแกนนิ้ว) ยังนับต่อ
   var r = row._row ? row : hrById_(purRead_(ss, 'hr_time'), row.id);
   if (r && r._row) purSheet_(ss, 'hr_time').deleteRow(r._row);
-  hrcBump_('HRC_RV');
+  hrcPersonTouch_(ss, [row.empId]);   // เฉพาะคนนี้ (เดิมเปลี่ยนเลขรุ่นของทุกคน — 11/12/69) · เลขแถวที่จำไว้ hrcFindRow_ ตรวจรหัสแถวก่อนใช้เสมอ
 }
 // ฝ่ายบุคคลลบแถวลงเวลา (ใบหน้า หรือ เครื่องสแกน) จากหน้าลงเวลาเข้า-ออก
 function hrTimeDelete(token, id) {
@@ -401,8 +402,8 @@ function hrTimeDelete(token, id) {
   return purLocked_(function () {
     var ss = hrtBook_(dept), row = hrById_(purRead_(ss, 'hr_time'), String(id || ''));
     if (!row) return { ok: false, error: 'ไม่พบรายการ (อาจถูกลบไปแล้ว)' };
+    HRCE_LV_DONE_ = true;   // มาสาย / ขาดของคนนี้ที่ถูกลบตาม ไม่ทำให้ประวัติของทุกคนต้องคำนวณใหม่ (คนนี้คนเดียว = hrcPersonTouch_)
     hrcDeleteTimeRow_(ss, row, purNow_());
-    if (row.empId && row.date) hrcPutRec_(row.empId, row.date, null);
     purLogWrite_(ss, 'ลบรายการลงเวลา', 'hr_time', row.id, (row.name || row.empId) + ' · ' + row.date + ' · เข้า ' + (row.timeIn || '-') + ' ออก ' + (row.timeOut || '-'));
     return { ok: true };
   });

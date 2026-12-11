@@ -37,8 +37,33 @@ function hrcePushState_(uid, out, rec, today, cfg, ver, rv) {
     rec: rec || null, rec_day: today, punch_at: 0 } });
 }
 // ลงเวลาสำเร็จ: เวลาวันนี้ + ประวัติของคนนี้ต้องคำนวณใหม่ (punch_at) + วันนี้บริษัทมีคนลงเวลา
-function hrcePushRec_(uid, date, rec, work) {
-  return hrcePush_({ rec: { uid: uid, day: date, rec: rec || null, punch_at: Date.now(), worked: !!work } });
+// hx = เวลาที่ฝ่ายบุคคลแก้ / ลง / ลบเวลาของคนนี้ล่าสุด (hrcPersonTouch_) → ประวัติที่คำนวณก่อนเวลานั้นใช้ไม่ได้ (Edge Function เทียบ)
+function hrcePushRec_(uid, date, rec, work, hx) {
+  var r = rec ? Object.assign({}, rec) : null;
+  if (r && hx) r.hx = hx;
+  return hrcePush_({ rec: { uid: uid, day: date, rec: r, punch_at: Date.now(), worked: !!work } });
+}
+// ---------- HR แก้เวลาของคนเดียว (ผู้ใช้ขอ 11/12/69) ----------
+// เดิม: แก้ / ลงให้ / ลบเวลาของคนเดียว = เปลี่ยนเลขรุ่น HRC_RV ของทุกคน → ทุกคนเปิดหน้าลงเวลาช้า 10–20 วินาที (ถาม Apps Script) จนกว่าจะเปิดครั้งหนึ่ง
+// ตอนนี้: คำนวณเวลาวันนี้ของคนนั้นใหม่ทันที (cache + Supabase) และให้ประวัติของคนนั้นคนเดียวคำนวณใหม่ (HRC_HX = {empId: ms}) · คนอื่นเปิดเร็วเหมือนเดิม
+// นำเข้าไฟล์สแกนนิ้ว / จับคู่รายชื่อ / ค่าตั้ง ยังเปลี่ยนเลขรุ่นของทุกคน (กระทบหลายคน)
+function hrcHxMap_() { try { return JSON.parse(props_().getProperty('HRC_HX') || '{}') || {}; } catch (e) { return {}; } }
+function hrcHx_(empId) { return Number(hrcHxMap_()[empId]) || 0; }
+function hrcPersonTouch_(ss, empIds) {
+  var ids = (empIds || []).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  if (!ids.length) return;
+  var now = Date.now(), m = hrcHxMap_(), cut = now - 45 * 86400000;
+  Object.keys(m).forEach(function (k) { if (!(Number(m[k]) > cut)) delete m[k]; });
+  ids.forEach(function (id) { m[id] = now; });
+  try { props_().setProperty('HRC_HX', JSON.stringify(m)); } catch (e) { try { hrcBump_('HRC_RV'); } catch (x) {} return; }   // จดไม่ได้ = ทำแบบเดิม (ทุกคนคำนวณใหม่)
+  var today = purToday_(), uids = {}, edge = !!hrceCfg_();
+  if (edge) try { purRead_(hrcBook_().rb(), 'hr_faces').forEach(function (f) { if (f.lineUserId && f.empId) uids[f.empId] = f.lineUserId; }); } catch (e) {}
+  ids.forEach(function (id) {
+    var rid = 'F' + today.replace(/-/g, '') + '_' + id, rec;
+    try { rec = hrcRowOut_(hrcFindRow_(ss, rid, hrcRowHint_(rid))); } catch (e) { try { hrcBump_('HRC_RV'); } catch (x) {} return; }
+    hrcPutRec_(id, today, rec);
+    if (edge && uids[id]) try { hrcePushRec_(uids[id], today, rec, false, now); } catch (e) {}
+  });
 }
 // แท็บการลา / ตั้งค่าของฝ่ายบุคคลถูกเขียน → ประวัติที่คำนวณไว้ใช้ไม่ได้ (เรียกจาก dbStampTab_ · ครั้งเดียวต่อการทำงาน)
 var HRCE_LV_DONE_ = false, HRCE_SKIP_LV_ = false;

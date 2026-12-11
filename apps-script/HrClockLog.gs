@@ -29,6 +29,7 @@ function hrcLog_(o) {
 }
 // หน้าลงเวลาเรียกทันทีหลังโหลดข้อมูลเสร็จ (ไม่ต้องรอ) — บันทึกการเปิดหน้า แม้ไม่ได้สแกน
 function hrClockVisit(idToken, info) {
+  try { hrnqFlush_(); } catch (e) {}   // การ์ดลงเวลา LINE ที่ค้างส่ง (11/12/69)
   try {
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id), i = info || {};
     var page = i.page === 'leave' ? 'เปิดหน้าขอลา' : 'เปิดหน้าลงเวลา';
@@ -69,6 +70,7 @@ function hrClockLog(token, empId, from, to) {
 // "วันนี้ลงเวลา…ไปแล้ว" · จำผล 20 วินาที (hrcLog_ ล้างเมื่อมีการลงเวลาใหม่)
 function hrClockFailList(token, date) {
   var dept = requireHr_(token), d = String(date || purToday_()).slice(0, 10);
+  try { hrnqFlush_(); } catch (e) {}   // การ์ดลงเวลา LINE ที่มือถือไม่ได้สั่งส่ง (HrNotify.gs, 11/12/69) — หน้า HR เปิดอยู่ทั้งวัน
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, error: 'วันที่ไม่ถูกต้อง' };
   var C = CacheService.getScriptCache(), ck = 'HRCFL_' + d, hit = C.get(ck);
   if (hit) try { return JSON.parse(hit); } catch (e) {}
