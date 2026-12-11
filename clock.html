@@ -91,6 +91,7 @@
   .pcs { display: flex; flex-direction: column; gap: 10px; }
   .pht { --k: var(--ok); --kb: #dcfce7; position: relative; display: flex; align-items: center; gap: 14px; width: 100%; padding: 10px 14px 10px 10px; border: 1px solid #e2e8f0; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 6px 18px rgba(15,23,42,.06); font: inherit; color: var(--ink); text-align: left; min-height: 44px; }
   .pht.out { --k: var(--blue); --kb: #dbeafe; }
+  .pht.in .lb { color: #15803d; }   /* UI/UX review 11/12/69: เขียวเข้มขึ้น อ่านชัดบนพื้นขาว */
   button.pht { cursor: pointer; transition: transform .1s; } button.pht:active { transform: scale(.98); }
   .pht .im { flex: none; width: 72px; height: 92px; border-radius: 14px; background: #0f172a; display: grid; place-items: center; overflow: hidden; color: #64748b; font-size: 12.5px; text-align: center; line-height: 1.35; }
   .pht .im img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -167,7 +168,7 @@
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bnav { background: rgba(255,255,255,.94); } }
   .bnav[hidden] { display: none; }
   .bnav { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  .bnav button { position: relative; z-index: 1; border: 0; background: none; font: 700 11.5px Sarabun, sans-serif; color: #1e293b; text-shadow: 0 1px 0 rgba(255,255,255,.55); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 24px; cursor: pointer; padding: 2px; transition: color .2s, transform .2s; -webkit-tap-highlight-color: transparent; }
+  .bnav button { position: relative; z-index: 1; border: 0; background: none; font: 700 12.5px Sarabun, sans-serif; color: #1e293b; text-shadow: 0 1px 0 rgba(255,255,255,.55); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 54px; justify-content: center; border-radius: 24px; cursor: pointer; padding: 2px; transition: color .2s, transform .2s; -webkit-tap-highlight-color: transparent; }
   .bnav button svg { width: 24px; height: 24px; transition: transform .25s cubic-bezier(.3,1.5,.5,1); } .bnav button.on { color: #1d2a8a; }
   .bnav.press button.on:not(.hov) { color: #1e293b; } .bnav button.hov { color: #1d2a8a; } .bnav button.hov svg { transform: scale(1.12); }
   /* เลนส์กระจกที่เลื่อนตามนิ้ว (แบบ iPhone): กดค้างแล้วลากไปเมนูอื่นได้โดยไม่ต้องยกนิ้ว */
@@ -301,7 +302,10 @@
   #hOut .cd.off { background: linear-gradient(160deg, #fff1f2, #ffe4e6); } #hOut .cd.off b { color: #be123c; }
   #hOut .cd b { font-size: 15px; font-weight: 700; line-height: 1.2; } #hOut .cd b s { text-decoration: none; font-size: 10px; color: #b91c1c; margin-left: 1px; vertical-align: top; }
   #hOut .cd i { font-style: normal; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.25; letter-spacing: -.2px; }
-  #hOut .cd i.mis { color: #dc2626; opacity: .8; }
+  #hOut .cd i.mis { color: #b91c1c; }
+  /* UI/UX review 11/12/69: สาย / ออกก่อน = จุดแดงหน้าเวลา (ไม่ใช้สีอย่างเดียว) + แดงเข้มขึ้น */
+  #hOut .cd i.t-bad { color: #b91c1c; } #hOut .cd i.t-bad::before, #hOut .leg b.bad::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; margin-right: 2px; vertical-align: middle; }
+  #hOut .leg b.bad { color: #b91c1c; }
   #hOut .cd em { font-style: normal; font-size: 12px; font-weight: 700; border-radius: 6px; padding: 1px 5px; margin-top: 3px; }
   #hOut .cd em.lv { background: #ede9fe; color: #6d28d9; } #hOut .cd em.ab { background: #fee2e2; color: #b91c1c; } #hOut .cd em.hz { color: #be123c; opacity: .75; }
   #hOut .cd.fut { opacity: .5; } #hOut .cd.now { box-shadow: inset 0 0 0 2px #f59e0b; }
@@ -321,6 +325,19 @@
     .bnav button.pop svg, .tile.pop .ti, .cta svg, .done .ck, .done .pht, .cta.split .ar, #hOut .si.wig { animation: none !important; }
     .ck .ckc, .ck .ckp { animation: none; stroke-dashoffset: 0; }
   }
+  /* ไอคอนเส้นแทนอีโมจิ (UI/UX review 11/12/69) */
+  svg.ic { width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; display: inline-block; }
+  .gps svg.ic { width: 22px; height: 22px; }
+  .pht .im.no i svg.ic { width: 28px; height: 28px; display: block; margin: 0 auto; }
+  .pill svg.ic { width: 15px; height: 15px; vertical-align: -2px; margin-right: 3px; }
+  .si svg.ic { width: 17px; height: 17px; vertical-align: 0; }
+  #hOut .sumg .si { color: #1d4ed8; } #hOut .sumg .s2 .si { color: #c2410c; } #hOut .sumg .s3 .si { color: #7c3aed; }
+  #meOut .ai svg.ic { width: 19px; height: 19px; color: #4338ca; }
+  #meOut .acc[data-sec="work"] .ai svg.ic { color: #047857; } #meOut .acc[data-sec="contact"] .ai svg.ic { color: #c2410c; } #meOut .acc[data-sec="face"] .ai svg.ic { color: #7e22ce; }
+  #hOut .cd b s svg.ic { width: 9px; height: 9px; vertical-align: 1px; }
+  .rs.off::before { content: ''; display: inline-block; width: 1em; height: 1em; margin-right: 5px; vertical-align: -.15em; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z'/%3E%3Cpath d='M12 12v7a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z'/%3E%3Cpath d='M12 12v7a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .pcd svg.ic, .ck svg.ic { width: 46px; height: 46px; vertical-align: middle; }
+  .hint svg.ic { width: 16px; height: 16px; vertical-align: -3px; }
 </style>
 </head>
 <body>
@@ -464,7 +481,7 @@
     return m;
   }
   function camUi(t, s) { $('insT').textContent = t; $('insS').textContent = s || ''; }
-  function steps(list) { $('steps').innerHTML = list.map(function (x) { return '<div class="' + (x[0] ? 'ok' : '') + '">' + (x[0] ? '✓ ' : '⏳ ') + esc(x[1]) + '</div>'; }).join(''); }
+  function steps(list) { $('steps').innerHTML = list.map(function (x) { return '<div class="' + (x[0] ? 'ok' : '') + '">' + (x[0] ? '✓ ' : ic('hour') + ' ') + esc(x[1]) + '</div>'; }).join(''); }
   // ตรวจภาพ 1 เฟรม: หน้าเดียว ใหญ่พอ อยู่กลางวงรี
   function detect(withDesc, size) {
     var v = $('vid'), opt = new faceapi.TinyFaceDetectorOptions({ inputSize: size || 320, scoreThreshold: 0.5 });
@@ -613,6 +630,9 @@
   }
 
   // ---------- หน้าหลัก (แบบใหม่ ผู้ใช้ขอ 3/12/69: นาฬิกาวงแหวน · พื้นน้ำเงิน · ปุ่มสแกนแคปซูล · เมนูไอคอน + แถบเมนูล่าง) ----------
+  // ไอคอนเส้นแทนอีโมจิ (UI/UX review 11/12/69: ใช้ไอคอนแบบเดียวกันทั้งหน้า)
+  var ICS = {"pin": "<path d=\"M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z\"/><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"/>", "lock": "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>", "hour": "<path d=\"M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9\"/>", "alarm": "<circle cx=\"12\" cy=\"13\" r=\"8\"/><path d=\"M12 9v4l2.5 2M5 4 2 7M19 4l3 3\"/>", "cal": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"3\"/><path d=\"M8 3v4M16 3v4M3 10h18\"/>", "umb": "<path d=\"M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9z\"/><path d=\"M12 12v7a2 2 0 0 0 4 0\"/>", "warn": "<path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z\"/><path d=\"M12 9v4M12 17h.01\"/>", "edit": "<path d=\"M12 20h9\"/><path d=\"M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/>", "id": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><circle cx=\"9\" cy=\"11\" r=\"2\"/><path d=\"M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4M14 14h3\"/>", "brief": "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18\"/>", "phone": "<path d=\"M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z\"/>", "cam": "<path d=\"M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/>", "img": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"2\"/><path d=\"M21 16l-5-5-9 9\"/>", "flask": "<path d=\"M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3.5 2\"/>", "okc": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/>", "smile": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9 9.5v1M15 9.5v1M8.5 14.5a4.5 4.5 0 0 0 7 0\"/>", "arrL": "<path d=\"M19 12H5M11 6l-6 6 6 6\"/>", "arrR": "<path d=\"M5 12h14M13 6l6 6-6 6\"/>", "save": "<path d=\"M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\"/><path d=\"M7 3v5h8V3M7 21v-7h10v7\"/>"};
+  function ic(k, c) { return '<svg class="ic' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICS[k] + '</svg>'; }
   function svg(p) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
   var IC = {
     in: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path class="ar" d="M3 12h11M10 8l4 4-4 4"/>',
@@ -633,7 +653,7 @@
   function ringSub() {
     var d = S.d, day = d.day || {}, st = stageOf(), now = ($('clk') && $('clk').textContent) || d.now;
     if (day.unknown) return ['', ''];
-    if (!day.work) return ['🌴 วันหยุด', 'off'];
+    if (!day.work) return ['วันหยุด', 'off'];   // ไอคอนร่มวาดด้วย CSS (.rs.off::before) เพราะบรรทัดนี้อัปเดตด้วย textContent
     if (st === 'done') return [(d.rec || {}).timeIn ? '✓ ลงเวลาครบแล้ววันนี้' : '✓ ลงเวลาออกงานแล้ว', ''];
     if (st === 'in') return [(now > day.inT ? 'เลยเวลาเข้างาน ' : 'เวลาเข้างาน ') + day.inT + ' น.', ''];
     return [(now >= day.outT ? 'ถึงเวลาเลิกงาน ' : 'เวลาเลิกงาน ') + day.outT + ' น.', ''];
@@ -723,7 +743,7 @@
         ? '<div class="cta split"><button id="go" disabled>' + svg(IC.in) + 'เช็คอิน</button><i aria-hidden="true"></i><button id="go2" disabled>' + svg(IC.out) + 'เช็คเอาท์</button></div>'
         : '<button class="cta' + (st === 'done' ? ' ghost' : '') + '" id="go" disabled>' + svg(IC.face) + (st === 'in' ? 'เช็คอิน' : st === 'out' ? 'เช็คเอาท์' : 'เช็คเอาท์ใหม่') + '</button>')
       + '<div class="hint" id="goHint"></div>'
-      + '<div class="gps" id="gps">📍<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
+      + '<div class="gps" id="gps">' + ic('pin') + '<div>กำลังตรวจตำแหน่ง…<small>เปิด GPS และอนุญาตให้ LINE ใช้ตำแหน่ง</small></div></div>'
       + (note || '')
       + '<div class="sheet">' + '<div class="tdh"><b>ลงเวลาวันนี้</b></div>' + phStrip(r)
       + '<div class="tdh"><b>เมนู</b></div><div class="tiles">' + tile('leave', 'c1', 'สิทธิ์การลา') + tile('hist', 'c2', 'ประวัติการลงเวลา') + tile('hol', 'c3', 'ปฏิทินวันหยุด') + tile('me', 'c4', 'ข้อมูลของฉัน') + '</div>'
@@ -750,11 +770,11 @@
   // ---------- สิทธิ์การลา (ใช้ข้อมูลเดียวกับหน้าขอลา) ----------
   var LTN = { sick: 'ลาป่วย', personal: 'ลากิจ', unpaid: 'ลากิจไม่รับค่าจ้าง', vacation: 'ลาพักร้อน', birthday: 'ลาวันเกิด', maternity: 'ลาคลอด', paternity: 'ลาดูแลบุตร (ชาย)', ordain: 'ลาบวช', other: 'ลาอื่น ๆ', absent: 'ขาดงาน', late: 'มาสาย' };
   function leaveKey() { try { return new URL(S.d.leaveUrl).searchParams.get('k') || ''; } catch (e) { return ''; } }
-  function stPill(s) { return s === 'อนุมัติ' ? '<span class="pill g">✓ อนุมัติแล้ว</span>' : s === 'ไม่อนุมัติ' ? '<span class="pill r">✕ ไม่อนุมัติ</span>' : '<span class="pill o">⏳ รออนุมัติ</span>'; }
+  function stPill(s) { return s === 'อนุมัติ' ? '<span class="pill g">✓ อนุมัติแล้ว</span>' : s === 'ไม่อนุมัติ' ? '<span class="pill r">✕ ไม่อนุมัติ</span>' : '<span class="pill o">' + ic('hour') + 'รออนุมัติ</span>'; }
   function dBox(iso, off) { var p = String(iso).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); return '<span class="dbx' + (off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + MON[+p[1] - 1] + ' ' + String(+p[0] + 543).slice(2) + '</small></span>'; }
   function vLeave() {
     var url = S.d.leaveUrl, key = leaveKey(), c = lsGet('clk_lv');
-    var btn = url ? '<a class="btn" href="' + esc(url) + '" style="text-decoration:none">📝 ขอลา / แนบเอกสาร</a>' : '';
+    var btn = url ? '<a class="btn" href="' + esc(url) + '" style="text-decoration:none">' + ic('edit') + ' ขอลา / แนบเอกสาร</a>' : '';
     subShell('leave', 'สิทธิ์การลา', 'ปี ' + (new Date().getFullYear() + 543) + ' · นับเฉพาะใบลาที่อนุมัติแล้ว', LOADING('กำลังโหลดวันลา…'));
     if (!key) { $('svb').innerHTML = '<div class="msg err"><b>ยังดูวันลาไม่ได้</b>ฝ่ายบุคคลยังไม่ได้เปิดใช้แบบฟอร์มขอลา — แจ้งฝ่ายบุคคล</div>'; return; }
     var draw = function (x) {
@@ -805,12 +825,12 @@
     // ปฏิทินรายเดือน (ผู้ใช้ขอ 8/12/69): ช่องละวัน แสดงเวลาเข้า-ออก · วันทำงาน = ฟ้า · วันหยุด = ชมพู · แตะวัน = ดูรายละเอียด · ส่วนหัว (สรุป 3 ช่อง) คงไว้
     var rowHtml = function (r) {
       var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay(), tag = [];
-      if (r.late > 0) tag.push('<span class="pill r">⏰ สาย ' + r.late + ' นาที</span>');
+      if (r.late > 0) tag.push('<span class="pill r">' + ic('alarm') + 'สาย ' + r.late + ' นาที</span>');
       if (r.early > 0) tag.push('<span class="pill r">↩ ออกก่อน ' + r.early + ' นาที</span>');
-      if (r.leave) tag.push('<span class="pill o">🗓 ' + esc(r.leave) + '</span>');
+      if (r.leave) tag.push('<span class="pill o">' + ic('cal') + esc(r.leave) + '</span>');
       if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
-      if (r.off && !r.in) tag.push('<span class="pill n">🌴 วันหยุด' + (r.holName ? ' · ' + esc(r.holName) : '') + '</span>');
-      if (r.noScan) tag.push('<span class="pill r">⚠ ' + (r.in ? 'ไม่ลงเวลาออก' : r.out ? 'ไม่ลงเวลาเข้า' : 'ไม่ลงเวลาเข้า-ออก') + '</span>');
+      if (r.off && !r.in) tag.push('<span class="pill n">' + ic('umb') + 'วันหยุด' + (r.holName ? ' · ' + esc(r.holName) : '') + '</span>');
+      if (r.noScan) tag.push('<span class="pill r">' + ic('warn') + (r.in ? 'ไม่ลงเวลาออก' : r.out ? 'ไม่ลงเวลาเข้า' : 'ไม่ลงเวลาเข้า-ออก') + '</span>');
       if (r.fut && !tag.length) tag.push('<span class="pill n">ยังไม่ถึงวันนี้</span>');
       var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
       return '<div class="row"><span class="dbx' + (r.off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
@@ -857,20 +877,20 @@
         else if (r.in || r.out || r.noScan) tm = '<i class="' + (r.in ? (r.late > 0 ? 't-bad' : 't-ok') : 'mis') + '">' + (r.in ? esc(r.in) : '--:--') + '</i><i class="' + (r.out ? (r.early > 0 ? 't-bad' : 't-ok') : r.date === today ? 't-no' : 'mis') + '">' + (r.out ? esc(r.out) : '--:--') + '</i>';
         else if (r.off && !r.fut) tm = '<em class="hz">หยุด</em>';
         var lab = thDay(r.date) + (r.off ? ' วันหยุด' : ' วันทำงาน') + (r.in ? ' เข้า ' + r.in : '') + (r.out ? ' ออก ' + r.out : '') + (r.late > 0 ? ' สาย ' + r.late + ' นาที' : '') + (r.noScan ? ' ไม่ลงเวลา' : '') + (r.leave ? ' ' + r.leave : '') + (r.absent ? ' ขาดงาน' : '');
-        cells += '<button type="button" class="' + cls + '" data-d="' + r.date + '" aria-label="' + esc(lab) + '"' + (r.date === S.hSel && !f ? ' aria-pressed="true"' : '') + '><b>' + p + (r.noScan ? '<s aria-hidden="true">⚠</s>' : '') + '</b>' + tm + '</button>';
+        cells += '<button type="button" class="' + cls + '" data-d="' + r.date + '" aria-label="' + esc(lab) + '"' + (r.date === S.hSel && !f ? ' aria-pressed="true"' : '') + '><b>' + p + (r.noScan ? '<s aria-hidden="true">' + ic('warn') + '</s>' : '') + '</b>' + tm + '</button>';
       });
       var cal = '<div class="card hcal"><div class="calh">' + ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map(function (w, i) { return '<span' + (i > 4 ? ' class="we"' : '') + '>' + w + '</span>'; }).join('') + '</div><div class="calg">' + cells + '</div>'
-        + '<div class="leg"><span><u class="wk"></u>วันทำงาน</span><span><u class="off"></u>วันหยุด</span><span><b class="mis">--:--</b> ไม่ลงเวลา</span></div></div>';
+        + '<div class="leg"><span><u class="wk"></u>วันทำงาน</span><span><u class="off"></u>วันหยุด</span><span><b class="bad">08:14</b> สาย / ออกก่อน</span><span><b class="mis">--:--</b> ไม่ลงเวลา</span></div></div>';
       var det;
       if (f) {
         var rows = all.filter(function (r) { return hit(r); }).reverse().map(rowHtml).join('');
-        det = '<div class="card" id="hDet"><div class="hfil' + (f === 'late' ? ' late' : '') + '"><span>' + (f === 'late' ? '⏰ วันที่มาสาย (' + late + ' วัน)' : '⚠️ วันที่ไม่ลงเวลา (' + miss + ' วัน)') + '</span><button type="button" id="hAll">แสดงทุกวัน</button></div>'
-          + (rows || '<div class="empty">' + (f === 'miss' ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา 🎉' : 'เดือนนี้ไม่มีวันที่มาสาย 🎉') + '</div>') + '</div>';
+        det = '<div class="card" id="hDet"><div class="hfil' + (f === 'late' ? ' late' : '') + '"><span>' + (f === 'late' ? ic('alarm') + ' วันที่มาสาย (' + late + ' วัน)' : ic('warn') + ' วันที่ไม่ลงเวลา (' + miss + ' วัน)') + '</span><button type="button" id="hAll">แสดงทุกวัน</button></div>'
+          + (rows || '<div class="empty">' + (f === 'miss' ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา ' + ic('okc') : 'เดือนนี้ไม่มีวันที่มาสาย ' + ic('okc')) + '</div>') + '</div>';
       } else {
         var sr = all.filter(function (r) { return r.date === S.hSel; })[0];
         det = '<div class="card" id="hDet"><h3 class="dth">' + esc(thDate(S.hSel)) + '</h3>' + (sr ? rowHtml(sr) : '') + '</div>';
       }
-      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">🗓️</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><button type="button" class="s2' + (f === 'late' ? ' on' : '') + '" id="hLate" aria-pressed="' + (f === 'late') + '"><em class="si' + (late ? ' wig' : '') + '" aria-hidden="true">⏰</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span><small>' + (f === 'late' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button><button type="button" class="s3' + (f === 'miss' ? ' on' : '') + '" id="hMiss" aria-pressed="' + (f === 'miss') + '"><em class="si' + (miss ? ' wig' : '') + '" aria-hidden="true">⚠️</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span><small>' + (f === 'miss' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button></div></div>'
+      $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">' + ic('cal') + '</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><button type="button" class="s2' + (f === 'late' ? ' on' : '') + '" id="hLate" aria-pressed="' + (f === 'late') + '"><em class="si' + (late ? ' wig' : '') + '" aria-hidden="true">' + ic('alarm') + '</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span><small>' + (f === 'late' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button><button type="button" class="s3' + (f === 'miss' ? ' on' : '') + '" id="hMiss" aria-pressed="' + (f === 'miss') + '"><em class="si' + (miss ? ' wig' : '') + '" aria-hidden="true">' + ic('warn') + '</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span><small>' + (f === 'miss' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button></div></div>'
         + cal + det;
       var tog = function (v) { S.hF = v; draw(x); var c2 = $('hDet'); if (c2 && v) c2.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       $('hMiss').onclick = function () { tog(f === 'miss' ? '' : 'miss'); };
@@ -912,7 +932,7 @@
     var nx = up.map(function (h, i) { var n = dd(h[0]); return '<div class="row nxt">' + dBox(h[0]) + '<div class="rm"><b>' + esc(h[1]) + '</b><div class="ls" style="font-size:13.5px;color:#475569">' + esc(thDate(h[0])) + ' · ' + (n === 0 ? 'วันนี้' : 'อีก ' + n + ' วัน') + '</div></div></div>'; }).join('');
     subShell('hol', 'ปฏิทินวันหยุด', 'วันหยุดตามประเพณี ประจำปี 2570 (14 วัน)',
       (nx ? '<div class="card"><h3>วันหยุดที่จะถึง</h3>' + nx + '</div>' : '')
-      + '<div class="card"><h3>ประกาศวันหยุดประจำปี 2570</h3><img class="holi" src="' + HOLI_IMG + '" alt="ประกาศวันหยุดตามประเพณี ประจำปี 2570 บริษัท สปังกี้ ฟู้ด จำกัด"><button type="button" class="btn sec" id="hBig" style="margin-top:10px">🔍 เปิดรูปเต็มจอ (ซูมได้)</button></div>');
+      + '<div class="card"><h3>ประกาศวันหยุดประจำปี 2570</h3><img class="holi" src="' + HOLI_IMG + '" alt="ประกาศวันหยุดตามประเพณี ประจำปี 2570 บริษัท สปังกี้ ฟู้ด จำกัด"><button type="button" class="btn sec" id="hBig" style="margin-top:10px">' + ic('search') + ' เปิดรูปเต็มจอ (ซูมได้)</button></div>');
     $('hBig').onclick = function () {
       var u = new URL(HOLI_IMG, location.href).href;
       try { if (window.liff && liff.isInClient && liff.isInClient()) return liff.openWindow({ url: u, external: false }); } catch (e) {}
@@ -936,15 +956,15 @@
       var row = function (k) { if (k[1] === undefined || (k[2] && !k[1])) return ''; return '<div class="mr"><dt>' + k[0] + '</dt><dd>' + (k[1] ? esc(k[1]) : '<i class="na">ยังไม่มีข้อมูล</i>') + '</dd></div>'; };
       // หมวดแบบตัวอย่าง (ผู้ใช้ขอ 5/12/69): ข้อมูลพื้นฐาน / การทำงาน / ช่องทางติดต่อ / ใบหน้า · แตะหัวข้อ = เปิด-ปิด
       var SEC = [
-        ['basic', '🪪', 'ข้อมูลพื้นฐาน', [['ชื่อ - สกุล', e.name], ['Name', p.nameAlt, 1], ['ชื่อเล่น', e.nick], ['เพศ', p.gender], ['วันเกิด', p.birthDate === undefined ? undefined : p.birthDate ? thd(p.birthDate) + (age(p.birthDate) ? ' (อายุ ' + age(p.birthDate).replace(/ \d+ เดือน$/, '') + ')' : '') : ''], ['สัญชาติ', p.nationality], ['ศาสนา', p.religion], ['เลขบัตร / พาสปอร์ต', p.idMask], ['วุฒิการศึกษา', p.education]]],
-        ['work', '💼', 'ข้อมูลการทำงาน', [['รหัสพนักงาน', p.code], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['อาคาร', p.building], ['ประเภทการจ้าง', p.empType], ['วันเริ่มงาน', thd(p.startDate)], ['อายุงาน', age(p.startDate)]]],
-        ['contact', '📞', 'ช่องทางติดต่อ', [['เบอร์โทร', p.phone], ['ที่อยู่ปัจจุบัน', p.addrNow], ['ผู้ติดต่อฉุกเฉิน', p.emergencyName], ['เบอร์ผู้ติดต่อฉุกเฉิน', p.emergencyPhone]]],
-        ['face', '📷', 'ข้อมูลใบหน้า', [['ลงทะเบียนเมื่อ', at], ['บัญชี LINE', f.lineName]]]
+        ['basic', ic('id'), 'ข้อมูลพื้นฐาน', [['ชื่อ - สกุล', e.name], ['Name', p.nameAlt, 1], ['ชื่อเล่น', e.nick], ['เพศ', p.gender], ['วันเกิด', p.birthDate === undefined ? undefined : p.birthDate ? thd(p.birthDate) + (age(p.birthDate) ? ' (อายุ ' + age(p.birthDate).replace(/ \d+ เดือน$/, '') + ')' : '') : ''], ['สัญชาติ', p.nationality], ['ศาสนา', p.religion], ['เลขบัตร / พาสปอร์ต', p.idMask], ['วุฒิการศึกษา', p.education]]],
+        ['work', ic('brief'), 'ข้อมูลการทำงาน', [['รหัสพนักงาน', p.code], ['ตำแหน่ง', e.pos], ['แผนก', e.group], ['อาคาร', p.building], ['ประเภทการจ้าง', p.empType], ['วันเริ่มงาน', thd(p.startDate)], ['อายุงาน', age(p.startDate)]]],
+        ['contact', ic('phone'), 'ช่องทางติดต่อ', [['เบอร์โทร', p.phone], ['ที่อยู่ปัจจุบัน', p.addrNow], ['ผู้ติดต่อฉุกเฉิน', p.emergencyName], ['เบอร์ผู้ติดต่อฉุกเฉิน', p.emergencyPhone]]],
+        ['face', ic('cam'), 'ข้อมูลใบหน้า', [['ลงทะเบียนเมื่อ', at], ['บัญชี LINE', f.lineName]]]
       ];
       var open = lsGet('clk_me_open') || { basic: 1 };
       var secs = SEC.map(function (sc) {
         var body = !x ? '<div class="hint">กำลังโหลดข้อมูล…</div>' : (function (h) { return h ? '<dl class="mrs">' + h + '</dl>' : '<div class="mr"><i class="na">ยังไม่มีข้อมูล</i></div>'; })(sc[3].map(row).join(''))
-          + (sc[0] === 'face' ? '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">🧪 ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>' : '');
+          + (sc[0] === 'face' ? '<button type="button" class="btn sec" id="tTest" style="margin-top:10px">' + ic('flask') + ' ทดสอบสแกนหน้า (ไม่บันทึกเวลา)</button>' : '');
         return '<details class="card acc" data-sec="' + sc[0] + '"' + (open[sc[0]] ? ' open' : '') + '><summary><em class="ai" aria-hidden="true">' + sc[1] + '</em><b>' + sc[2] + '</b><i class="chev" aria-hidden="true"></i></summary><div class="accb">' + body + '</div></details>';
       }).join('');
       var ph = x && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(x.photo || '');
@@ -974,13 +994,13 @@
   // การ์ด เข้างาน / ออกงาน: รูปซ้าย (ไม่ครอบรูป) · ป้าย · เวลาใหญ่ · สถานะ (ผู้ใช้ขอ 3/12/69) · มีรูป = แตะดูภาพใหญ่
   function phTag(kind, r) {
     if (!r[kind === 'in' ? 'timeIn' : 'timeOut']) return '<span class="pill n">' + (kind === 'out' && !r.timeIn ? 'ลงหลังเข้างาน' : 'ยังไม่ได้ลง') + '</span>';
-    if (kind === 'in') return r.lateMin > 0 ? '<span class="pill r">⏰ สาย ' + r.lateMin + ' นาที</span>' : '<span class="pill g">✓ ' + ((S.d.day || {}).work === false ? 'บันทึกแล้ว' : 'ตรงเวลา') + '</span>';
+    if (kind === 'in') return r.lateMin > 0 ? '<span class="pill r">' + ic('alarm') + 'สาย ' + r.lateMin + ' นาที</span>' : '<span class="pill g">✓ ' + ((S.d.day || {}).work === false ? 'บันทึกแล้ว' : 'ตรงเวลา') + '</span>';
     return r.earlyMin > 0 ? '<span class="pill r">↩ ออกก่อน ' + r.earlyMin + ' นาที</span>' : '<span class="pill g">✓ บันทึกแล้ว</span>';
   }
   function phTile(kind, r) {
     var tm = r[kind === 'in' ? 'timeIn' : 'timeOut'], nm = kind === 'in' ? 'เข้างาน' : 'ออกงาน', loc = phGet(S.d.today, kind), im, can = phHas(kind, r);
-    if (!tm) im = '<span class="im no"><i>📷</i>รอสแกน</span>';
-    else if (!can) im = '<span class="im no"><i>🖼️</i>ไม่มีรูป</span>';
+    if (!tm) im = '<span class="im no"><i>' + ic('cam') + '</i>รอสแกน</span>';
+    else if (!can) im = '<span class="im no"><i>' + ic('img') + '</i>ไม่มีรูป</span>';
     else if (loc) im = '<span class="im"><img src="' + loc + '" alt="รูป' + nm + '"></span>';
     else if (S.phErr && S.phErr[kind]) im = '<span class="im no">โหลดรูป<br>ไม่ได้<br>แตะลองใหม่</span>';
     else im = '<span class="im ld"><span class="spin mini"></span></span>';
@@ -1040,12 +1060,12 @@
     var set = function (cls, t, sub, ok) {
       if (!$('gps')) return;
       var retry = cls === 'bad' && g.set && G.err !== 'nogeo';
-      box.className = 'gps ' + cls; box.innerHTML = '📍<div style="flex:1">' + t + '<small>' + sub + '</small>' + (retry ? '<button type="button" class="rg" id="regps">↻ ตรวจตำแหน่งอีกครั้ง</button>' : '') + '</div>';
+      box.className = 'gps ' + cls; box.innerHTML = ic('pin') + '<div style="flex:1">' + t + '<small>' + sub + '</small>' + (retry ? '<button type="button" class="rg" id="regps">↻ ตรวจตำแหน่งอีกครั้ง</button>' : '') + '</div>';
       if (retry) $('regps').onclick = function () { checkGps(true); };
       // ผู้ใช้ขอให้เข้าลงเวลาเร็ว (28/11/69): ระหว่างรอ GPS กดสแกนได้เลย — ตรวจตำแหน่งต่อไปพร้อมกับสแกนหน้า · ปิดปุ่มเฉพาะเมื่อตำแหน่งไม่ผ่านแน่ ๆ
       var pending = cls === '';
       go.disabled = !(ok || pending); if ($('go2')) $('go2').disabled = go.disabled;
-      var h = $('goHint'); if (h) { h.className = 'hint' + (ok || pending ? '' : ' wait'); h.textContent = ok ? timeHint : pending ? '📍 กดได้เลย — ระบบตรวจตำแหน่งไปพร้อมกัน' : '🔒 กดได้เมื่ออยู่ในพื้นที่บริษัท'; }
+      var h = $('goHint'); if (h) { h.className = 'hint' + (ok || pending ? '' : ' wait'); h.innerHTML = ok ? esc(timeHint) : pending ? ic('pin') + ' กดได้เลย — ระบบตรวจตำแหน่งไปพร้อมกัน' : ic('lock') + ' กดได้เมื่ออยู่ในพื้นที่บริษัท'; }
     };
     S.pos = null; clearTimeout(G.to);
     if (!g.set) return set('bad', 'ฝ่ายบุคคลยังไม่ได้ตั้งจุดลงเวลา ✕', 'แจ้งฝ่ายบุคคล', false);
@@ -1108,7 +1128,7 @@
   }
   function shutter2(run, title, sub, btn, onShot) {
     var ok = false, busyShot = false;
-    poseCard('<div class="pbig">' + esc(title) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><button type="button" class="pgo" id="pShot" disabled>📸 ' + esc(btn) + '</button>');
+    poseCard('<div class="pbig">' + esc(title) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><button type="button" class="pgo" id="pShot" disabled>' + ic('cam') + ' ' + esc(btn) + '</button>');
     var setHint = function (t, good) { S.lastHint = good ? '' : t; var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); var b = $('pShot'); if (b && !busyShot) b.disabled = !good; };
     var loop = function () {
       if (run !== S.run || busyShot) return;
@@ -1121,10 +1141,10 @@
     };
     $('pShot').onclick = function () {
       if (busyShot) return; busyShot = true;
-      var b = $('pShot'), caps = [], photo = '', tries = 0; b.disabled = true; b.textContent = '📸 กำลังถ่าย… ค้างไว้';
+      var b = $('pShot'), caps = [], photo = '', tries = 0; b.disabled = true; b.innerHTML = ic('cam') + ' กำลังถ่าย… ค้างไว้';
       var grab = function () {
         if (run !== S.run) return;
-        if (++tries > 25) { busyShot = false; b.textContent = '📸 ' + btn; setHint('ถ่ายไม่สำเร็จ — หันหน้าตรง ให้หน้าอยู่ในวงรี แล้วกดใหม่', false); return loop(); }
+        if (++tries > 25) { busyShot = false; b.innerHTML = ic('cam') + ' ' + esc(btn); setHint('ถ่ายไม่สำเร็จ — หันหน้าตรง ให้หน้าอยู่ในวงรี แล้วกดใหม่', false); return loop(); }
         detect(true, 416).then(function (x) {
           if (run !== S.run) return;
           if (x.err || !x.f.descriptor) return setTimeout(grab, 80);
@@ -1175,7 +1195,7 @@
         if (r2 !== S.run) return;
         var sh = $('shot'); sh.src = x.photo; sh.classList.remove('hidden'); $('vCam').classList.add('pv'); $('mask').className = 'mask hidden'; $('camCancel').textContent = 'ยกเลิก (ไม่บันทึก)';
         camUi('ตรวจรูปก่อนบันทึก', 'รูปนี้จะเก็บไว้ให้ฝ่ายบุคคลตรวจ');
-        poseCard('<div class="ptime" id="pvBox">🕒 เวลาที่จะบันทึก<b id="pvT">…</b></div><div class="pnote" id="pvN">ถ่ายใหม่ได้ — เวลาที่บันทึกไม่เปลี่ยน</div>'
+        poseCard('<div class="ptime" id="pvBox">' + ic('clock') + ' เวลาที่จะบันทึก<b id="pvT">…</b></div><div class="pnote" id="pvN">ถ่ายใหม่ได้ — เวลาที่บันทึกไม่เปลี่ยน</div>'
           + '<button type="button" class="pgo" id="pvOk">✓ ใช้รูปนี้ · บันทึกเวลา' + KN + '</button>'
           + '<button type="button" class="pre" id="pvRe">↻ ถ่ายรูปใหม่ (เวลาเดิม)</button>');
         var upd = function () {
@@ -1255,7 +1275,7 @@
     if (kind === 'in') rec.lateMin = r.work === false ? 0 : r.lateMin; else rec.earlyMin = r.work ? r.earlyMin : 0;
     show('<div class="done"><div class="ck" role="img" aria-label="สำเร็จ"><svg viewBox="0 0 52 52" aria-hidden="true"><circle class="ckc" cx="26" cy="26" r="23"/><path class="ckp" d="M15 27l7.5 7.5L37.5 19"/></svg></div><h2>' + (kind === 'in' ? 'ลงเวลาเข้างานแล้ว' : 'ลงเวลาออกงานแล้ว') + '</h2><div class="pcs" style="width:100%">' + phTile(kind, rec) + '</div>'
       + '<div class="acl" id="acl" role="status" aria-live="polite">ปิดหน้านี้อัตโนมัติใน <b id="aclN">8</b> วินาที</div>'
-      + '<div class="det">' + (r.verified ? '✅ ระบบตอบช้า แต่ตรวจแล้วว่าบันทึกเวลาเรียบร้อย ไม่ต้องลงซ้ำ' : '📍 ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>🙂 ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)') + '<br>📅 ' + thDate(r.date) + '</div>'
+      + '<div class="det">' + (r.verified ? ic('okc') + ' ระบบตอบช้า แต่ตรวจแล้วว่าบันทึกเวลาเรียบร้อย ไม่ต้องลงซ้ำ' : ic('pin') + ' ในพื้นที่บริษัท (ห่าง ' + r.dist + ' ม.)<br>' + ic('smile') + ' ยืนยันใบหน้าแล้ว (ตรง ' + r.score + '%)') + '<br>' + ic('cal') + ' ' + thDate(r.date) + '</div>'
       + '<div style="font-size:13.5px;color:#475569">ส่งเข้าระบบฝ่ายบุคคลแล้ว · ดูรูปนี้อีกครั้งได้ที่การ์ด "ลงเวลาวันนี้" หน้าลงเวลา</div>'
       + '<button class="btn out" id="close">ปิดเลย</button><button class="btn sec" id="back">อยู่หน้านี้ต่อ (ไม่ปิด)</button></div>');
     var n = 8, done = false, t = setInterval(function () { n--; if (n > 0) { $('aclN').textContent = n; return; } finish(); }, 1000);
@@ -1274,11 +1294,11 @@
   // ---------- ลงทะเบียนครั้งแรก ----------
   function regPage() {
     var d = S.d, sel = null;
-    if (!d.people || !d.people.length) { fatal('ยังไม่มีรายชื่อให้ลงทะเบียน', ' ฝ่ายบุคคลยังไม่ได้เปิดให้คุณใช้ลงเวลาด้วยใบหน้า หรือชื่อของคุณลงทะเบียนไปแล้ว — ติดต่อฝ่ายบุคคล'); if (d.leaveUrl) $('vMain').querySelector('.bd').insertAdjacentHTML('beforeend', '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 ขอลา (ไม่ต้องลงทะเบียนหน้า)</a>'); return; }
+    if (!d.people || !d.people.length) { fatal('ยังไม่มีรายชื่อให้ลงทะเบียน', ' ฝ่ายบุคคลยังไม่ได้เปิดให้คุณใช้ลงเวลาด้วยใบหน้า หรือชื่อของคุณลงทะเบียนไปแล้ว — ติดต่อฝ่ายบุคคล'); if (d.leaveUrl) $('vMain').querySelector('.bd').insertAdjacentHTML('beforeend', '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">' + ic('edit') + ' ขอลา (ไม่ต้องลงทะเบียนหน้า)</a>'); return; }
     show('<div class="top"><div class="who"><div class="av lg"><img src="' + LOGO + '" alt="Spunky Food"></div><div><b>ลงทะเบียนใบหน้าครั้งแรก</b><span>ทำครั้งเดียว ใช้เวลาประมาณ 1 นาที</span></div></div></div>'
       + '<div class="bd"><div><b>1. เลือกชื่อของคุณ</b></div><input class="search" id="q" placeholder="ค้นหาชื่อ / ชื่อเล่น" aria-label="ค้นหาชื่อ"><div class="plist" id="pl"></div>'
       + '<div><b>2. ยินยอมให้เก็บข้อมูลใบหน้า</b></div><label class="chk"><input type="checkbox" id="ok"><span>ข้าพเจ้ายินยอมให้บริษัทเก็บข้อมูลใบหน้าและตำแหน่ง ณ เวลาลงเวลา เพื่อใช้ยืนยันการเข้า-ออกงานเท่านั้น ข้อมูลเก็บในระบบฝ่ายบุคคล ไม่เปิดเผยต่อผู้อื่น และขอให้ลบได้ทุกเมื่อผ่านฝ่ายบุคคล</span></label>'
-      + '<button class="btn out" id="start" disabled>📷 เริ่มถ่ายหน้า</button><div class="msg info" style="font-size:14px">ถอดหน้ากาก / หมวก / แว่นกันแดด ยืนในที่สว่าง แสงอยู่ด้านหน้า ถ่ายทีละท่า 3 ท่า (หน้าตรง · หันซ้าย · หันขวา) แล้วทดสอบสแกน 1 ครั้ง</div>' + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">📝 จะขอลา? กดที่นี่ (ไม่ต้องลงทะเบียนหน้า)</a>' : '') + '</div>');
+      + '<button class="btn out" id="start" disabled>' + ic('cam') + ' เริ่มถ่ายหน้า</button><div class="msg info" style="font-size:14px">ถอดหน้ากาก / หมวก / แว่นกันแดด ยืนในที่สว่าง แสงอยู่ด้านหน้า ถ่ายทีละท่า 3 ท่า (หน้าตรง · หันซ้าย · หันขวา) แล้วทดสอบสแกน 1 ครั้ง</div>' + (d.leaveUrl ? '<a class="btn sec" href="' + esc(d.leaveUrl) + '" style="text-decoration:none">' + ic('edit') + ' จะขอลา? กดที่นี่ (ไม่ต้องลงทะเบียนหน้า)</a>' : '') + '</div>');
     var draw = function () {
       var q = $('q').value.trim().toLowerCase();
       $('pl').innerHTML = d.people.filter(function (p) { return !q || (p.name + ' ' + p.nick).toLowerCase().indexOf(q) >= 0; }).map(function (p) {
@@ -1289,7 +1309,7 @@
     var upd = function () {
       var p = sel && d.people.filter(function (x) { return x.id === sel; })[0], b = $('start');
       b.disabled = !(p && $('ok').checked);
-      b.textContent = !p ? 'เลือกชื่อของคุณก่อน (ข้อ 1)' : !$('ok').checked ? 'ติ๊กยินยอมก่อน (ข้อ 2)' : '📷 เริ่มถ่ายหน้า · ' + (p.nick || p.name);
+      b.innerHTML = !p ? 'เลือกชื่อของคุณก่อน (ข้อ 1)' : !$('ok').checked ? 'ติ๊กยินยอมก่อน (ข้อ 2)' : ic('cam') + ' เริ่มถ่ายหน้า · ' + esc(p.nick || p.name);
     };
     $('q').oninput = draw; $('ok').onchange = upd; draw(); upd();
     $('start').onclick = function () { enroll(d.people.filter(function (p) { return p.id === sel; })[0]); };
@@ -1297,9 +1317,9 @@
   // ลงทะเบียนทีละท่า (ผู้ใช้ขอ 29/11/69: เดิมถ่ายรัว 6 รูปจนอ่านคำแนะนำไม่ทัน) — หน้าตรง → หันซ้าย → หันขวา
   // แต่ละท่า: อ่านคำแนะนำ → กด "พร้อมแล้ว" → จัดท่าให้ถูก → นับ 3-2-1 → ถ่าย 2 รูป → เห็นรูป ✓ แล้วกด "ถัดไป" เอง · จบด้วยการทดสอบสแกน
   var POSES = [
-    { k: 'c', ic: '🙂', t: 'หน้าตรง', s: 'มองตรงที่กล้อง ให้หน้าอยู่กลางวงรี' },
-    { k: 'l', ic: '⬅️', t: 'หันหน้าไปทางซ้ายเล็กน้อย', s: 'หันแค่นิดเดียว ยังเห็นตาทั้ง 2 ข้าง' },
-    { k: 'r', ic: '➡️', t: 'หันหน้าไปทางขวาเล็กน้อย', s: 'หันแค่นิดเดียว ยังเห็นตาทั้ง 2 ข้าง' }
+    { k: 'c', ic: ic('smile'), t: 'หน้าตรง', s: 'มองตรงที่กล้อง ให้หน้าอยู่กลางวงรี' },
+    { k: 'l', ic: ic('arrL'), t: 'หันหน้าไปทางซ้ายเล็กน้อย', s: 'หันแค่นิดเดียว ยังเห็นตาทั้ง 2 ข้าง' },
+    { k: 'r', ic: ic('arrR'), t: 'หันหน้าไปทางขวาเล็กน้อย', s: 'หันแค่นิดเดียว ยังเห็นตาทั้ง 2 ข้าง' }
   ];
   // หันซ้าย / ขวาแค่ไหน: ตำแหน่งปลายจมูกเทียบกึ่งกลางระหว่างตา (หารด้วยระยะห่างตา) · ใกล้ 0 = หน้าตรง
   function yaw(lm) {
@@ -1323,7 +1343,7 @@
       var x = POSES[i]; $('mask').className = 'mask';
       camUi('ท่าที่ ' + (i + 1) + ' จาก ' + POSES.length, 'อ่านคำแนะนำ แล้วกด "พร้อมแล้ว"');
       poseCard(poseChips(i, got) + '<div class="pbig">' + x.ic + ' ' + esc(x.t) + '</div><div class="psub">' + esc(x.s) + '</div>'
-        + '<button type="button" class="pgo" id="pGo">📸 พร้อมแล้ว — ถ่ายท่านี้</button>');
+        + '<button type="button" class="pgo" id="pGo">' + ic('cam') + ' พร้อมแล้ว — ถ่ายท่านี้</button>');
       $('pGo').onclick = function () { aim(i); };
     }
     // ② จัดท่า: หน้าเดียว ใหญ่พอ ตาเปิด + มุมถูก ค้างไว้ → นับ 3-2-1 → ถ่าย
@@ -1351,7 +1371,7 @@
           var d = Array.from(r.f.descriptor), all = [].concat.apply([], got.filter(Boolean)).concat(caps);
           if (all.some(function (g) { return dist(g, d) > 0.45; })) return fail('ภาพท่านี้ไม่เหมือนท่าก่อนหน้า (อาจหันมากไป หรือมีคนอื่นในกล้อง) — กด "ลองท่านี้อีกครั้ง"');
           caps.push(d); if (!shots[i]) shots[i] = snap(360);
-          $('pCd').textContent = '📸';
+          $('pCd').innerHTML = ic('cam');
           if (caps.length < 2) return setTimeout(loop, 250);
           got[i] = caps; if (x.k === 'l') side = Math.sign(y);
           done(i);
@@ -1369,7 +1389,7 @@
       var last = i === POSES.length - 1;
       $('mask').className = 'mask good'; camUi('✓ ได้รูป "' + POSES[i].t.replace('เล็กน้อย', '') + '" แล้ว', last ? 'ครบ 3 ท่าแล้ว' : 'กดปุ่มด้านล่างเพื่อไปท่าถัดไป');
       poseCard(poseChips(i + 1, got) + '<div class="pshot"><img src="' + shots[i] + '" alt=""><b>✓ ' + esc(POSES[i].t) + '</b></div>'
-        + '<button type="button" class="pgo" id="pNext">' + (last ? '💾 บันทึกใบหน้า แล้วทดสอบสแกน' : 'ถัดไป: ' + POSES[i + 1].ic + ' ' + esc(POSES[i + 1].t) + ' →') + '</button>'
+        + '<button type="button" class="pgo" id="pNext">' + (last ? ic('save') + ' บันทึกใบหน้า แล้วทดสอบสแกน' : 'ถัดไป: ' + POSES[i + 1].ic + ' ' + esc(POSES[i + 1].t) + ' →') + '</button>'
         + '<button type="button" class="pre" id="pRe">↻ ถ่ายท่านี้ใหม่</button>');
       $('pRe').onclick = function () { got[i] = null; shots[i] = null; if (i === 1) side = 0; aim(i); };
       $('pNext').onclick = function () { if (last) save(); else intro(i + 1); };
@@ -1392,9 +1412,9 @@
   }
   // ---------- ทดสอบสแกน (ไม่บันทึกเวลา) — ให้รู้ว่าระบบจำหน้าได้จริงก่อนใช้งาน (ผู้ใช้ขอ 29/11/69) ----------
   function testIntro(fresh) {
-    show('<div class="done">' + (fresh ? '<div class="ck" role="img" aria-label="สำเร็จ"><svg viewBox="0 0 52 52" aria-hidden="true"><circle class="ckc" cx="26" cy="26" r="23"/><path class="ckp" d="M15 27l7.5 7.5L37.5 19"/></svg></div><h2>บันทึกใบหน้าแล้ว</h2>' : '<div class="ck" style="background:var(--blue)">🧪</div><h2>ทดสอบสแกนหน้า</h2>')
+    show('<div class="done">' + (fresh ? '<div class="ck" role="img" aria-label="สำเร็จ"><svg viewBox="0 0 52 52" aria-hidden="true"><circle class="ckc" cx="26" cy="26" r="23"/><path class="ckp" d="M15 27l7.5 7.5L37.5 19"/></svg></div><h2>บันทึกใบหน้าแล้ว</h2>' : '<div class="ck" style="background:var(--blue)">' + ic('flask') + '</div><h2>ทดสอบสแกนหน้า</h2>')
       + '<div class="msg info" style="width:100%;text-align:left"><b>' + (fresh ? 'ขั้นสุดท้าย: ทดสอบว่าระบบจำหน้าคุณได้' : 'ตรวจว่าระบบจำหน้าคุณได้') + '</b>ถ่ายรูปหน้า 1 ครั้งแบบตอนลงเวลาจริง (มองกล้อง แล้วกดปุ่มถ่ายรูป)<br>การทดสอบ<u>ไม่บันทึกเวลา</u>เข้า-ออกงาน</div>'
-      + '<button class="btn out" id="tGo">📷 ทดสอบสแกนหน้า</button>'
+      + '<button class="btn out" id="tGo">' + ic('cam') + ' ทดสอบสแกนหน้า</button>'
       + '<button class="btn sec" id="tSkip">' + (fresh ? 'ข้ามไปก่อน (ทดสอบทีหลังได้)' : 'กลับหน้าลงเวลา') + '</button></div>');
     $('tGo').onclick = testScan;
     $('tSkip').onclick = function () { S.enrolled = null; home(); };
@@ -1424,7 +1444,7 @@
     show('<div class="done"><div class="ck x">✕</div><h2>' + (noMatch ? 'ระบบยังจำหน้าคุณไม่ได้' : 'ทดสอบไม่สำเร็จ') + '</h2>' + (noMatch ? '<div class="tm" style="font-size:30px;color:#991b1b">ตรง ' + esc(r.score) + '%</div>' : '')
       + '<div class="msg err" style="width:100%;text-align:left">' + (noMatch ? '<b>ลองทำแบบนี้</b>ถอดหน้ากาก / หมวก / แว่นกันแดด · ยืนในที่สว่าง แสงอยู่ด้านหน้า · หันหน้าตรง ให้หน้าเต็มวงรี' + (can ? '<br>ถ้าทดสอบแล้วยังไม่ผ่าน กด "ลงทะเบียนใบหน้าใหม่"' : '<br>ถ้ายังไม่ผ่าน แจ้งฝ่ายบุคคลให้ล้างข้อมูลใบหน้า แล้วลงทะเบียนใหม่') : esc(r.error || 'ลองใหม่อีกครั้ง')) + '</div>'
       + '<button class="btn out" id="tAgain">↻ ทดสอบอีกครั้ง</button>'
-      + (can ? '<button class="btn sec" id="tRedo">📷 ลงทะเบียนใบหน้าใหม่</button>' : '')
+      + (can ? '<button class="btn sec" id="tRedo">' + ic('cam') + ' ลงทะเบียนใบหน้าใหม่</button>' : '')
       + '<button class="btn sec" id="tHome">กลับหน้าลงเวลา</button></div>');
     $('tAgain').onclick = testScan;
     if (can) $('tRedo').onclick = function () { enroll(p, true); };
