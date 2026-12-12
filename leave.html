@@ -592,6 +592,7 @@ bdRule: 'မွေးနေ့ခွင့် - အလုပ် ၁ နှစ်
   }
   function recentHtml() {
     var r = S.bal && S.bal.recent; if (!r) return '';
+    r = r.filter(function (l) { return l.type !== 'late'; });   // มาสาย = บันทึกจากการสแกน ไม่ใช่คำขอลา
     return '<div class="card recent"><h2>' + t('recent') + '</h2>' + (r.map(function (l) {
       var c = l.status === 'อนุมัติ' ? 'ok' : l.status === 'ไม่อนุมัติ' ? 'no' : 'wait';
       // แนบใบรับรองแพทย์ / เอกสารภายหลังได้ (ผู้ใช้ขอ 23/11/69)

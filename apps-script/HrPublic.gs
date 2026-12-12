@@ -239,7 +239,8 @@ function hrFormBalance_(dept, empId) {
   var ss = hrReadBook_(dept, hrPrepJob_), e = hrById_(hrPeople_(ss), empId), st = hrSettings_(ss);
   if (!e || !hrActive_(e)) return { ok: false, error: 'ไม่พบชื่อพนักงาน' };
   var year = purToday_().slice(0, 4);
-  var mine = purRead_(ss, 'hr_leaves').filter(function (l) { return l.empId === e.id; }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 8)
+  var mine = purRead_(ss, 'hr_leaves').filter(function (l) { return l.empId === e.id && l.type !== 'late'; })   // มาสาย = บันทึกจากการสแกน ไม่ใช่คำขอลา (ผู้ใช้ขอ 12/12/69: ดูในประวัติการลงเวลาแทน)
+     .sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0, 8)
     .map(function (l) { var nf = purParseFiles_(l.files).length; return { id: l.id, sig: l.type !== 'late' && l.status !== 'ไม่อนุมัติ' && nf < HR_FORM_MAX_FILES_ ? hrSign_('up|' + l.id) : '', files: nf, type: l.type, dateFrom: l.dateFrom, dateTo: l.dateTo, days: l.days, hours: hrLeaveHours_(l, st), minutes: l.type === 'late' ? '' : l.minutes, status: l.status, reason: l.reason, supervisor: l.supervisor || '', filledBy: l.filledBy || '' }; });
   return { ok: true, year: year, balance: hrBalance_(ss, e, year), recent: mine, emp: hrFormEmp_(e) };
 }

@@ -792,7 +792,7 @@
             : '<div class="big">' + hh(left) + ' <small>คงเหลือ</small></div><div class="bar' + (left < 0 ? ' over' : left <= H8 ? ' lo' : '') + '"><i style="width:' + pct + '%"></i></div>')
           + '<div class="ls">ใช้ไป ' + fmtN(v.used || 0) + ' ชม.' + (v.pending ? ' · <b style="color:#9a3412">รออนุมัติ ' + fmtN(v.pending) + ' ชม.</b>' : '') + '</div></div>';
       });
-      var rec = (x.recent || []).map(function (l) {
+      var rec = (x.recent || []).filter(function (l) { return l.type !== 'late'; }).map(function (l) {   // มาสายไม่ใช่คำขอลา (ดูในประวัติการลงเวลา)
         var len = l.type === 'late' ? (l.minutes || '') + ' นาที' : l.hours ? fmtN(l.hours) + ' ชม.' : fmtN((l.days || 1) * H8) + ' ชม.';
         return '<div class="row">' + dBox(l.dateFrom) + '<div class="rm"><b>' + esc(LTN[l.type] || l.type) + '</b> · ' + esc(len) + (l.dateTo && l.dateTo !== l.dateFrom ? '<div class="ls" style="font-size:13px;color:#64748b">ถึง ' + esc(thDay(l.dateTo)) + '</div>' : '') + '<div class="st">' + stPill(l.status) + '</div></div></div>';
       }).join('');
