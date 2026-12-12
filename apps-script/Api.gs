@@ -118,6 +118,7 @@ function doPost(e) {
     try { rcTouch_(fn, args); } catch (e3) {}
     RC_IN_CALL_ = false;
     hrnTick_();   // ส่งการ์ดวันเกิดพนักงานวันละครั้งหลังเวลาที่ตั้ง (HrNotify.gs) — ปกติอ่าน cache อย่างเดียว
+    if (fn !== 'hrClockPunch') hrnqFlush_();   // การ์ดลงเวลาที่ค้าง > 15 วินาที ส่งจากคำสั่งใดก็ได้ของระบบ (ปกติอ่าน cache อย่างเดียว) — ไม่ทำในคำสั่งลงเวลาเพื่อให้ตอบมือถือเร็ว
   } catch (err) {
     out = { ok: false, err: String(err && err.message || err) };
   }

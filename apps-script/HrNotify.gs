@@ -291,7 +291,7 @@ function hrnClock_(emp, res, meters, pid) {
 // เดิมส่งการ์ด LINE ก่อนตอบมือถือ → LINE / รูปช้า มือถือรอ 100+ วินาทีจนขึ้น "เชื่อมต่อไม่ได้" ทั้งที่บันทึกแล้ว (วิสูตร / พรชัย 11/12/69)
 // ตอนนี้: ลงเวลาเสร็จ = ตอบมือถือทันที + เก็บงานส่งการ์ดไว้ (HRNQ_<k>) → มือถือเรียก hrClockNotify(k) แยก (ไม่รอผล)
 // ส่งครั้งเดียวเสมอ (ใครหยิบงานออกจาก cache ได้ก่อนเป็นคนส่ง ใต้ user lock) · มือถือไม่เรียกภายใน 60 วินาที = ระบบส่งเองตอนมีคนเปิดหน้าลงเวลา / HR เปิดหน้าลงเวลา
-var HRNQ_WAIT_ = 60000;
+var HRNQ_WAIT_ = 15000;   // 12/12/69: 60 → 15 วินาที + ส่งจากทุกคำสั่งของระบบ (doPost) — การ์ดเข้างาน 06:51 ค้างถึง 08:52 เพราะสัญญาณจากมือถือไม่มาถึง
 function hrnQueue_(emp, res, meters, pid) {
   if (!emp || !res || !res.ok || !hrnWants_(res.kind === 'in' ? 'clockIn' : 'clockOut')) return '';
   var k = Utilities.getUuid().replace(/-/g, '').toLowerCase(), now = Date.now();
@@ -321,14 +321,14 @@ function hrnqTake_(C, L, k) {
 }
 function hrnqSend_(q) { if (q) try { hrnClock_(q.emp, q.res, q.m, q.pid); } catch (e) {} }
 // งานที่มือถือไม่ได้สั่งส่งภายใน 60 วินาที (ปิดหน้า / เน็ตหลุด / ตรวจพบว่าบันทึกแล้วจากการถามซ้ำ) → ส่งเอง
-function hrnqFlush_() {
+function hrnqFlush_(wait) {
   try {
-    var C = CacheService.getScriptCache(), raw = C.get('HRNQ_L'), cut = Date.now() - HRNQ_WAIT_;
+    var C = CacheService.getScriptCache(), raw = C.get('HRNQ_L'), cut = Date.now() - (wait == null ? HRNQ_WAIT_ : wait);
     if (!raw || raw === '[]') return;
     var L0 = []; try { L0 = JSON.parse(raw) || []; } catch (e) { return; }
-    if (!L0.some(function (x) { return x.at < cut; })) return;
+    if (!L0.some(function (x) { return x.at <= cut; })) return;
     var qs = hrnqLocked_(function (C2, L) {
-      return L.filter(function (x) { return x.at < cut; }).map(function (x) { return x.k; }).map(function (k) { return hrnqTake_(C2, L, k); });
+      return L.filter(function (x) { return x.at <= cut; }).map(function (x) { return x.k; }).map(function (k) { return hrnqTake_(C2, L, k); });
     }) || [];
     qs.forEach(hrnqSend_);
   } catch (e) {}
@@ -336,6 +336,7 @@ function hrnqFlush_() {
 // มือถือเรียกหลังลงเวลาสำเร็จ (ไม่รอผล) — k = รหัสงานที่ได้จาก hrClockPunch เท่านั้น (สุ่ม 32 ตัว เดาไม่ได้ · ใช้ได้ครั้งเดียว)
 function hrClockNotify(k) {
   k = String(k || '');
+  if (k === '*') { hrnqFlush_(0); return { ok: true }; }   // มือถือตรวจพบว่าบันทึกแล้ว (ไม่ได้รหัสงาน) → ส่งที่ค้างทั้งหมด
   if (!/^[0-9a-f]{32}$/.test(k)) return { ok: false };
   var q = hrnqLocked_(function (C, L) { return hrnqTake_(C, L, k); });
   hrnqSend_(q);

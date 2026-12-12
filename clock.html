@@ -1229,8 +1229,10 @@
     }).catch(function (e) { var m = camErr(e); failSend('camera', kind, m, pressAt); home('<div class="msg err"><b>สแกนหน้าไม่ได้</b>' + esc(m) + '<small class="told">แจ้งสาเหตุให้ฝ่ายบุคคลแล้ว</small></div>'); });
   }
   // การ์ด LINE แจ้งผู้รับแจ้งเตือน ส่งแยกหลังบันทึกเวลาแล้ว (11/12/69: เดิมระบบส่ง LINE ก่อนตอบ ทำให้มือถือรอนาน) · ไม่รอผล · ปิดหน้าไปแล้วก็ยังส่ง
+  // สั่งส่งการ์ด LINE ของการลงเวลา (12/12/69: keepalive อย่างเดียวไม่ถึงเซิร์ฟเวอร์บนบางเครื่อง → ส่งแบบปกติก่อน ไม่ได้ค่อยส่งแบบ keepalive)
   function notifySend(k) {
-    try { fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'hrClockNotify', args: [k] }) }).catch(function () {}); } catch (e) {}
+    var opt = function (keep) { var o = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'hrClockNotify', args: [k] }) }; if (keep) o.keepalive = true; return o; };
+    try { fetch(API, opt(false)).catch(function () { try { fetch(API, opt(true)).catch(function () {}); } catch (e) {} }); } catch (e) {}
   }
   // ระบบตอบช้า (25 วินาที) / เน็ตหลุด → ถามก่อนว่าบันทึกเวลาแล้วหรือยัง (11/12/69: วิสูตร / พรชัย บันทึกแล้วแต่มือถือขึ้นว่าส่งไม่ได้ แล้วกดซ้ำจนเวลาออกเปลี่ยน)
   // บันทึกแล้ว = ขึ้นสำเร็จพร้อมเวลาที่บันทึก · ยังไม่บันทึก = ถามซ้ำทุก 12 วินาที (คำสั่งเดิมยังรอคำตอบอยู่) · ครบแล้วยังไม่พบ = แจ้งว่าส่งไม่ได้
@@ -1238,7 +1240,7 @@
     return new Promise(function (ok, no) {
       var done = false, err = null, tries = 0, busyCk = false, timer = null;
       var fin = function (f, v) { if (done) return; done = true; clearTimeout(timer); f(v); };
-      go.then(function (r) { fin(ok, r); }, function (e) { err = e; check(3); });
+      go.then(function (r) { if (done) { if (r && r.ok && r.nq) notifySend(r.nq); return; } fin(ok, r); }, function (e) { err = e; check(3); });
       timer = setTimeout(function () { if (!done) { $('busyT').textContent = 'ระบบตอบช้า — กำลังตรวจว่าบันทึกเวลาแล้วหรือยัง… ไม่ต้องกดซ้ำ'; check(4); } }, 25000);
       function check(max) {
         if (done || busyCk) return;
@@ -1246,6 +1248,7 @@
         savedRec(kind, st, prevOut).then(function (rec) {
           busyCk = false;
           if (done) return;
+          if (rec) { setTimeout(function () { notifySend('*'); }, 4000); setTimeout(function () { notifySend('*'); }, 20000); }
           if (rec) return fin(ok, { ok: true, kind: kind, time: kind === 'in' ? rec.timeIn : rec.timeOut, date: S.d.today, rec: rec, work: true, lateMin: rec.lateMin || 0, earlyMin: rec.earlyMin || 0, verified: 1 });
           if (tries >= max) return fin(no, err || new Error('timeout'));
           $('busyT').textContent = 'ยังไม่พบเวลาที่บันทึก — กำลังตรวจอีกครั้ง… ไม่ต้องกดซ้ำ';
