@@ -199,6 +199,7 @@
   .row .rm { flex: 1; min-width: 0; } .row .tms { display: flex; gap: 14px; font-size: 18px; font-weight: 300; font-variant-numeric: tabular-nums; } .row .tms i { font-style: normal; font-size: 12px; color: #64748b; display: block; font-weight: 600; }
   .t-ok { color: #15803d; } .t-bad { color: #dc2626; } .t-no { color: #94a3b8; }
   .row .st { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; } .row .st .pill { font-size: 12.5px; padding: 2px 9px; }
+  .row .why { margin-top: 5px; padding: 6px 10px; border-radius: 8px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; font-size: 14px; line-height: 1.4; } .row .why b { color: #166534; }
   .sumg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; } .sumg div { background: #f8fafc; border-radius: 12px; padding: 8px 4px; } .sumg b { display: block; font-size: 22px; font-weight: 300; } .sumg span { font-size: 12.5px; color: #475569; }
   .msel { width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 12px; font: 600 16px Sarabun, sans-serif; background: #fff; min-height: 46px; }
   .holi { width: 100%; border-radius: 14px; display: block; border: 1px solid #e2e8f0; }
@@ -824,7 +825,9 @@
     // ปฏิทินรายเดือน (ผู้ใช้ขอ 8/12/69): ช่องละวัน แสดงเวลาเข้า-ออก · วันทำงาน = ฟ้า · วันหยุด = ชมพู · แตะวัน = ดูรายละเอียด · ส่วนหัว (สรุป 3 ช่อง) คงไว้
     var rowHtml = function (r) {
       var p = r.date.split('-'), wd = new Date(+p[0], +p[1] - 1, +p[2]).getDay(), tag = [];
-      if (r.late > 0) tag.push('<span class="pill r">' + ic('alarm') + 'สาย ' + r.late + ' นาที</span>');
+      // มาสายแต่ฝ่ายบุคคลเลือกเหตุผลที่ไม่นับสาย (ผู้ใช้ขอ 12/12/69) → เขียว + บอกเหตุผล
+      if (r.late > 0 && r.lateOk) tag.push('<span class="pill g">✓ ไม่นับสาย (มาช้า ' + r.late + ' นาที)</span>');
+      else if (r.late > 0) tag.push('<span class="pill r">' + ic('alarm') + 'สาย ' + r.late + ' นาที</span>');
       if (r.early > 0) tag.push('<span class="pill r">↩ ออกก่อน ' + r.early + ' นาที</span>');
       if (r.leave) tag.push('<span class="pill o">' + ic('cal') + esc(r.leave) + '</span>');
       if (r.absent) tag.push('<span class="pill r">✕ ขาดงาน</span>');
@@ -832,7 +835,7 @@
       if (r.noScan) tag.push('<span class="pill r">' + ic('warn') + (r.in ? 'ไม่ลงเวลาออก' : r.out ? 'ไม่ลงเวลาเข้า' : 'ไม่ลงเวลาเข้า-ออก') + '</span>');
       if (r.fut && !tag.length) tag.push('<span class="pill n">ยังไม่ถึงวันนี้</span>');
       var t = function (v, bad) { return v ? '<span class="' + (bad ? 't-bad' : 't-ok') + '">' + esc(v) + '</span>' : '<span class="t-no">--:--</span>'; };
-      return '<div class="row"><span class="dbx' + (r.off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + '</div></div>';
+      return '<div class="row"><span class="dbx' + (r.off ? ' off' : '') + '"><b>' + (+p[2]) + '</b><small>' + WDS[wd] + '</small></span><div class="rm"><div class="tms"><span><i>เข้างาน</i>' + t(r.in, r.late > 0 && !r.lateOk) + '</span><span><i>ออกงาน</i>' + t(r.out, r.early > 0) + '</span></div>' + (tag.length ? '<div class="st">' + tag.join('') + '</div>' : '') + (r.late > 0 && r.lateOk ? '<div class="why"><b>เหตุผลที่ไม่นับสาย:</b> ' + esc(r.lateOk) + '</div>' : '') + '</div></div>';
     };
     var draw = function (x) {
       if (S.view !== 'hist' || !$('hOut') || S.hYm !== ym) return;
@@ -860,8 +863,9 @@
         all.push(r);
       }
       var work = 0, late = 0, lateM = 0, miss = 0, f = S.hF || '';
-      all.forEach(function (r) { if (r.in) work++; if (r.late > 0) { late++; lateM += r.late; } if (r.noScan) miss++; });
-      var hit = function (r) { return f === 'miss' ? r.noScan : f === 'late' ? r.late > 0 : true; };
+      var isLate = function (r) { return r.late > 0 && !r.lateOk; };   // มีเหตุผลที่ไม่นับสาย = ไม่นับ
+      all.forEach(function (r) { if (r.in) work++; if (isLate(r)) { late++; lateM += r.late; } if (r.noScan) miss++; });
+      var hit = function (r) { return f === 'miss' ? r.noScan : f === 'late' ? isLate(r) : true; };
       if (!S.hSel || S.hSel.slice(0, 7) !== ym) {
         var last = all.filter(function (r) { return !r.fut && (r.in || r.out); }).pop();
         S.hSel = today.slice(0, 7) === ym ? today : last ? last.date : ym + '-01';
@@ -873,9 +877,9 @@
         if (r.fut) cls += ' fut'; if (r.date === today) cls += ' now'; if (r.date === S.hSel && !f) cls += ' sel'; if (f && !hit(r)) cls += ' dim'; if (f && hit(r)) cls += ' hit';
         if (r.absent) tm = '<em class="ab">ขาด</em>';
         else if (r.leave && !r.in) tm = '<em class="lv">ลา</em>';
-        else if (r.in || r.out || r.noScan) tm = '<i class="' + (r.in ? (r.late > 0 ? 't-bad' : 't-ok') : 'mis') + '">' + (r.in ? esc(r.in) : '--:--') + '</i><i class="' + (r.out ? (r.early > 0 ? 't-bad' : 't-ok') : r.date === today ? 't-no' : 'mis') + '">' + (r.out ? esc(r.out) : '--:--') + '</i>';
+        else if (r.in || r.out || r.noScan) tm = '<i class="' + (r.in ? (isLate(r) ? 't-bad' : 't-ok') : 'mis') + '">' + (r.in ? esc(r.in) : '--:--') + '</i><i class="' + (r.out ? (r.early > 0 ? 't-bad' : 't-ok') : r.date === today ? 't-no' : 'mis') + '">' + (r.out ? esc(r.out) : '--:--') + '</i>';
         else if (r.off && !r.fut) tm = '<em class="hz">หยุด</em>';
-        var lab = thDay(r.date) + (r.off ? ' วันหยุด' : ' วันทำงาน') + (r.in ? ' เข้า ' + r.in : '') + (r.out ? ' ออก ' + r.out : '') + (r.late > 0 ? ' สาย ' + r.late + ' นาที' : '') + (r.noScan ? ' ไม่ลงเวลา' : '') + (r.leave ? ' ' + r.leave : '') + (r.absent ? ' ขาดงาน' : '');
+        var lab = thDay(r.date) + (r.off ? ' วันหยุด' : ' วันทำงาน') + (r.in ? ' เข้า ' + r.in : '') + (r.out ? ' ออก ' + r.out : '') + (r.late > 0 ? (r.lateOk ? ' ไม่นับสาย ' + r.lateOk : ' สาย ' + r.late + ' นาที') : '') + (r.noScan ? ' ไม่ลงเวลา' : '') + (r.leave ? ' ' + r.leave : '') + (r.absent ? ' ขาดงาน' : '');
         cells += '<button type="button" class="' + cls + '" data-d="' + r.date + '" aria-label="' + esc(lab) + '"' + (r.date === S.hSel && !f ? ' aria-pressed="true"' : '') + '><b>' + p + (r.noScan ? '<s aria-hidden="true">' + ic('warn') + '</s>' : '') + '</b>' + tm + '</button>';
       });
       var cal = '<div class="card hcal"><div class="calh">' + ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map(function (w, i) { return '<span' + (i > 4 ? ' class="we"' : '') + '>' + w + '</span>'; }).join('') + '</div><div class="calg">' + cells + '</div>'

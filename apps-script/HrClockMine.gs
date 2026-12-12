@@ -1,7 +1,7 @@
 // หน้าลงเวลา (clock.html) เมนูของพนักงานเอง (ผู้ใช้ขอ 3/12/69): ประวัติการลงเวลารายเดือน + ประวัติของฉัน
 // ยืนยันตัวตนด้วย LINE ID token เหมือน hrClockMyPhoto · เห็นเฉพาะข้อมูลของตัวเอง · อ่านจากฐานข้อมูลสำเนาของฝ่ายบุคคล
 
-// ym = 'yyyy-MM' (ย้อนหลังได้ไม่เกิน 12 เดือน) → days: [{ date, in, out, late, early, holiday, absent, leave, noScan }]
+// ym = 'yyyy-MM' (ย้อนหลังได้ไม่เกิน 12 เดือน) → days: [{ date, in, out, late, lateOk (เหตุผลที่ไม่นับสาย), early, holiday, absent, leave, noScan }]
 function hrClockMyTime(idToken, ym) {
   try {
     ym = String(ym || '');
@@ -25,6 +25,13 @@ function hrClockMyTime(idToken, ym) {
     });
     // ใบลา / ขาดงานที่อนุมัติแล้ว (ไม่นับมาสาย — มาสายดูจากเวลาเข้า)
     var lv = {}, from = ym + '-01', to = ym + '-31';
+    // เหตุผลมาสายที่ฝ่ายบุคคลเลือกจากรายการ (= ไม่นับสาย) (ผู้ใช้ขอ 12/12/69: หน้าประวัติให้บอกเหตุผลด้วย)
+    var whyOk = {};
+    try {
+      hrPrepDaily_();
+      var wl = hrdWhyList_(rb).l, wr = hrdWhyRange_(rb, from, to);
+      Object.keys(wr).forEach(function (d) { var w = wr[d][me.empId]; if (w && w.l && wl.indexOf(w.l) >= 0) whyOk[d] = w.l; });
+    } catch (e) {}
     purRead_(rb, 'hr_leaves').forEach(function (l) {
       if (l.empId !== me.empId || l.status !== 'อนุมัติ' || l.type === 'late') return;
       var f = String(l.dateFrom), t = String(l.dateTo || l.dateFrom);
@@ -45,6 +52,7 @@ function hrClockMyTime(idToken, ym) {
         if (m.dayStatus === 'วันหยุด') { o.holiday = true; o.late = 0; o.early = 0; }
         if (m.kind === 'absent') o.absent = true; else if (m.kind && m.kind !== 'ok') o.leave = HRT_KINDS_[m.kind] || '';
       }
+      if (o.late > 0 && whyOk[d]) o.lateOk = whyOk[d];
       (lv[d] || []).forEach(function (t) { if (t === 'absent') o.absent = true; else if (!o.leave) o.leave = HR_LEAVE_TYPES_[t] || 'ลา'; });
       if ((!o.in || !o.out) && !o.holiday && !o.absent && !o.leave && d < today) o.noScan = true;   // ขาดเข้า หรือ ขาดออก ก็นับ (ผู้ใช้ขอ 5/12/69)
       return o;

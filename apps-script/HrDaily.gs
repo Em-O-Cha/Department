@@ -336,6 +336,8 @@ function hrDailySetWhy(token, date, key, f, text) {
     day.why = w; row.data = JSON.stringify(day); row.updatedAt = purNow_();
     purWrite_(ss, 'hr_daily', row);
     purLogWrite_(ss, (f === 'l' ? 'เหตุผลมาสาย' : 'เหตุผลไม่ลงเวลา') + (v ? '' : ' (ลบ)'), 'hr_daily', d, k + (v ? ' · ' + v : ''));
+    // ประวัติลงเวลาในหน้าลงเวลาที่คำนวณไว้ใน Supabase ต้องคำนวณใหม่ (เหตุผลไม่นับสายแสดงในหน้าประวัติ 12/12/69)
+    if (f === 'l') try { props_().setProperty('HRC_LV', String(Date.now())); hrcePushMeta_(); } catch (e) {}
     return { ok: true, why: w };
   });
 }
