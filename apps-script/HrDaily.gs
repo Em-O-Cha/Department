@@ -352,3 +352,12 @@ function hrdWhyRange_(ss, from, to) {
   });
   return out;
 }
+
+// ครั้งเดียว (12/12/69): เหตุผลไม่นับสายที่ใส่ไว้ก่อนหน้านี้ → ให้ประวัติในหน้าลงเวลาคำนวณใหม่ทุกคน (ผู้ใช้ขอให้ข้อมูลเดิมขึ้นด้วย)
+function hrWhyLvOnce_() {
+  var C = CacheService.getScriptCache();
+  if (C.get('HRWLV1')) return;
+  var P = props_();
+  if (!P.getProperty('HRWLV1')) { P.setProperty('HRWLV1', String(Date.now())); P.setProperty('HRC_LV', String(Date.now())); hrcePushMeta_(); }
+  C.put('HRWLV1', '1', 21600);
+}
