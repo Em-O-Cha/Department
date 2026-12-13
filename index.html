@@ -1197,7 +1197,7 @@
   setInterval(function () { if (document.visibilityState === 'visible' && state.token) keepSave(); }, 30000);
 
   function backToHome(msg) {
-    keepClear(); try { localStorage.removeItem('hrt_c_v1'); } catch (e) {}
+    keepClear(); try { localStorage.removeItem('hrt_c_v1'); localStorage.removeItem('hr_dash_v1'); } catch (e) {}
     state.token = null; state.dept = null; state.admin = false; state.adminData = null;
     if (window.PUR) window.PUR.reset();
     if (window.ACC) window.ACC.reset();
@@ -1978,7 +1978,7 @@
 <script src="poapprove.js?v=11"></script>
 <script src="purpeak.js?v=1"></script>
 <script src="safety.js?v=32"></script>
-<script src="hr.js?v=81"></script>
+<script src="hr.js?v=82"></script>
 <script src="hrnotify.js?v=9"></script>
 <script src="hryear.js?v=1"></script>
 <script src="hreval.js?v=10"></script>

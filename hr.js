@@ -311,7 +311,7 @@
     var pg = String(state.page);
     if (!H.data || !state.token || document.hidden || pg.indexOf('h_') !== 0 || hrBusy()) return;
     if (pg === 'h_leave') return pollLeaves(false);
-    if (pg === 'h_dash') { pollLeaves(false); return dash(true); }
+    if (pg === 'h_dash') return pollLeaves(false);   // Dashboard รีเฟรชผ่าน autoRefresh (index.html) ตัวเดียว — เดิมขอซ้ำ 2 ครั้งทุก 5 วินาที (13/12/69)
     if (pg === 'h_day') return window.HRDAILY && HRDAILY.refresh && HRDAILY.refresh();   // เช็คพนักงานรายวัน (ผู้ใช้ขอ 30/11/69)
     if (pg === 'h_time') return window.HRTIME && HRTIME.refresh && HRTIME.refresh();     // ลงเวลาเข้า-ออก
     if (!/^h_(emp|doc|train|disc)$/.test(pg) || H.ticking) return;
@@ -418,6 +418,11 @@
   }
   H.render = function (page) {
     pageSize('');
+    if (!H.data && page === 'h_dash') {   // Dashboard ไม่ต้องรอข้อมูลพนักงาน (ผู้ใช้ถาม 13/12/69 ว่าทำไมช้า): ขอพร้อมกัน แล้วโหลดข้อมูลพนักงานเบื้องหลัง
+      H.view = page; dash();
+      H.load().then(function () { if (state.page === 'h_dash') pollLeaves(true); }).catch(function (e) { if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) onServerError(e); });
+      return;
+    }
     if (!H.data) {
       $('main').innerHTML = '<h3>' + esc(state.dept.name) + '</h3><p class="lead">กำลังโหลดข้อมูลจาก Google Sheet…</p><div class="panel"><span class="spinner dark"></span> กำลังโหลด</div>';
       H.load().then(function () { if (state.page === page) H.render(page); }).catch(function (e) {
@@ -440,23 +445,35 @@
   // ==================== ภาพรวม / Dashboard ====================
   // เช็กข้อมูลใหม่ทุก 1 นาที (index.html dashAuto, ผู้ใช้ขอ 28/11/69)
   H.autoRefresh = function (done) {
-    if (state.page !== 'h_dash' || !H.data || !$('dOut')) return;
+    if (state.page !== 'h_dash' || !$('dOut')) return;
     var before = H.dashSig; dash(true);
     clearInterval(H.arT);   // ตัวเฝ้าเดียว (ทุก 5 วินาทีจะไม่ซ้อนกันจนแจ้งซ้ำหลายครั้ง)
     var t = H.arT = setInterval(function () { if (H.dashSig !== before) { clearInterval(t); done(true); } }, 500); setTimeout(function () { clearInterval(t); }, 30000);
   };
+  // ขอ Dashboard ช่วงเดียวกันซ้ำระหว่างรอ = ใช้คำขอเดิม · ผลล่าสุดเก็บในมือถือ (hr_dash_v1) ให้เปิดหน้าแล้วขึ้นทันที (13/12/69)
+  function dashReq(from, to, quiet) {
+    var k = from + '|' + to; H.dInf = H.dInf || {};
+    if (H.dInf[k]) return H.dInf[k];
+    if (quiet) call.quiet = true;
+    var pr = call('hrDashboard', state.token, from, to); call.quiet = false;
+    pr = pr.then(function (r) {
+      delete H.dInf[k];
+      if (r && r.ok) { H.dcache = H.dcache || {}; H.dcache[k] = { r: r, at: Date.now() }; try { localStorage.setItem('hr_dash_v1', JSON.stringify({ k: k, r: r, at: Date.now() })); } catch (e) {} }
+      return r;
+    }, function (e) { delete H.dInf[k]; throw e; });
+    return H.dInf[k] = pr;
+  }
+  function phoneDash(k) { try { var c = JSON.parse(localStorage.getItem('hr_dash_v1') || 'null'); return c && c.k === k && c.r && Date.now() - c.at < 86400000 ? c : null; } catch (e) { return null; } }
+  function todayLocal() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function dash(silent) {
-    var t = H.data.today, q = H.q;
+    var t = H.data ? H.data.today : todayLocal(), q = H.q;
+    if (silent === true && !H.dashSig) return;   // รอบแรกยังโหลดอยู่ — ไม่วาดหน้าใหม่ซ้อน
     if (silent === true && $('dOut') && H.dashSig) {   // เปลี่ยนเฉพาะเมื่อข้อมูลสรุปเปลี่ยนจริง · ไม่ขึ้น "กำลังสรุป…"
       var mine = H.dseq = (H.dseq || 0) + 1, k = q.from + '|' + q.to;
-      call.quiet = true;
-      var pr = call('hrDashboard', state.token, q.from, q.to);
-      call.quiet = false;
-      pr.then(function (r) {
+      dashReq(q.from, q.to, true).then(function (r) {
         if (mine !== H.dseq || state.page !== 'h_dash' || !r.ok) return;
         H.synced();
         var sig = k + JSON.stringify(r);
-        H.dcache = H.dcache || {}; H.dcache[k] = { r: r, at: Date.now() };
         if (sig !== H.dashSig) { H.dashSig = sig; drawDash(r); }
       }).catch(function () {});
       return;
@@ -464,7 +481,7 @@
     if (!q.from) { q.from = t.slice(0, 8) + '01'; q.to = t; }
     var quick = [['เดือนนี้', t.slice(0, 8) + '01', t], ['เดือนก่อน', addDays(t.slice(0, 8) + '01', -1).slice(0, 8) + '01', addDays(t.slice(0, 8) + '01', -1)],
       ['3 เดือน', addDays(t, -89), t], ['ปีนี้', t.slice(0, 4) + '-01-01', t]];
-    $('main').innerHTML = '<h3>ภาพรวม ฝ่ายบุคคล</h3><p class="lead">ข้อมูล ณ ' + dd(t) + ' · <a href="' + esc(H.data.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet</a></p>'   // คำขอลารออนุมัติอยู่หน้าการลาเท่านั้น (ผู้ใช้ขอ 21/11/69: ซ้ำซ้อน)
+    $('main').innerHTML = '<h3>ภาพรวม ฝ่ายบุคคล</h3><p class="lead">ข้อมูล ณ ' + dd(t) + (H.data ? ' · <a href="' + esc(H.data.sheetUrl) + '" target="_blank" rel="noopener">เปิด Google Sheet</a>' : '') + '</p>'   // คำขอลารออนุมัติอยู่หน้าการลาเท่านั้น (ผู้ใช้ขอ 21/11/69: ซ้ำซ้อน)
       + '<div class="pbar noprint"><div class="pchips" style="margin:0">' + quick.map(function (x) { return '<button class="chip' + (q.from === x[1] && q.to === x[2] ? ' on' : '') + '" data-q="' + x[1] + '|' + x[2] + '">' + x[0] + '</button>'; }).join('') + '</div>'
       + '<input type="date" id="dFrom" value="' + q.from + '"> – <input type="date" id="dTo" value="' + q.to + '"><button class="btn btn-sm btn-line" id="dPrint">' + icon('print', 16) + ' พิมพ์</button></div>'
       + '<div id="dOut"><div class="panel"><span class="spinner dark"></span> กำลังสรุป…</div></div>';
@@ -473,18 +490,18 @@
     $('dPrint').addEventListener('click', function () { window.print(); });
     // เหมือนฝ่ายบัญชี (ผู้ใช้ขอ 27/11/69): ผลสรุปที่เคยโหลดในช่วงวันที่เดียวกัน (ไม่เกิน 5 นาที) ขึ้นทันที แล้วเช็คข้อมูลใหม่เงียบ ๆ เบื้องหลัง
     var key = q.from + '|' + q.to, hit = (H.dcache || {})[key];
-    if (hit && Date.now() - hit.at < 300000) { H.dashSig = key + JSON.stringify(hit.r); drawDash(hit.r); dash(true); return; }
+    if (!(hit && Date.now() - hit.at < 300000)) hit = phoneDash(key);   // ผลล่าสุดในมือถือ (ไม่เกิน 1 วัน) — ขึ้นทันที แล้วเช็คข้อมูลใหม่เงียบ ๆ
+    if (hit) { H.dashSig = key + JSON.stringify(hit.r); drawDash(hit.r); dash(true); return; }
     var my = H.dseq = (H.dseq || 0) + 1;
-    call('hrDashboard', state.token, q.from, q.to).then(function (r) {
+    dashReq(q.from, q.to).then(function (r) {
       if (my !== H.dseq || state.page !== 'h_dash') return;
       H.dashSig = r.ok ? key + JSON.stringify(r) : '';
-      if (r.ok) { H.dcache = H.dcache || {}; H.dcache[key] = { r: r, at: Date.now() }; }
       drawDash(r);
     }).catch(onServerError);
   }
   function drawDash(r) {
     $('dOut').innerHTML = r.ok ? H.dashHtml(r) : '<div class="panel">' + esc(r.error) + '</div>';
-    on('[data-emp]', 'click', function (el) { profile(el.getAttribute('data-emp')); }, $('dOut'));
+    on('[data-emp]', 'click', function (el) { var id = el.getAttribute('data-emp'); if (H.data) return profile(id); H.load().then(function () { profile(id); }).catch(onServerError); }, $('dOut'));
     on('.hpendl.click', 'click', function () { go('h_leave'); }, $('dOut'));
   }
   // ใช้ร่วมกับ Dashboard ผู้บริหาร (executive.js)
