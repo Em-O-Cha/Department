@@ -1,0 +1,248 @@
+// ==================== ฝ่ายการตลาด (MKT) — Campaign Promotion (ผู้ใช้ขอ 14/12/69) ====================
+// หน้าเว็บ: Department/marketing.js (window.MKTM) · ข้อมูลอยู่ใน Google Sheet + โฟลเดอร์ของฝ่าย (ตั้งลิงก์ในหน้าผู้ดูแล)
+// 1) ยอดขายช่วงโปรโมชั่น + Redemption: นำเข้าไฟล์ Report Stamp ของ 7-Eleven (.xls / .xlsx / .csv) — หน้าเว็บอ่านไฟล์เอง
+//    1 แถว = สินค้า 1 รายการใน 1 สัญญา (Condition Contract No.) · PMA = 2 หลักแรกของรหัสสินค้า (32 น้ำพริก / 33 ก๋วยเตี๋ยว)
+// 2) ค่าใช้จ่ายการตลาด: นำเข้าไฟล์ Ad Facebook / Ad TikTok / KOL / ป้ายสื่อ (Excel / CSV) หรือเพิ่มเอง
+// 3) แคมเปญ = สัญญา × PMA · กล่องรายละเอียด (ชื่อ Campaign · เงื่อนไข · % Redemption · ค่าใช้จ่าย KOL) กรอกในหน้า Dashboard
+//    ช่วงวันที่ของแคมเปญใช้แบ่งค่าใช้จ่ายที่ลงวันที่ไว้เข้าแคมเปญ (คิดในหน้าเว็บ)
+
+var MKT_TABLES_ = {
+  mkt_promos: { tab: 'แคมเปญโปรโมชั่น', cols: [
+    ['id', 'รหัส'], ['contract', 'เลขที่สัญญา (Contract No.)'], ['pma', 'กลุ่ม PMA'], ['name', 'ชื่อ Campaign'], ['detail', 'รายละเอียดจากไฟล์'],
+    ['startDate', 'เริ่มโปร'], ['endDate', 'สิ้นสุดโปร'], ['condition', 'เงื่อนไข'], ['redeemPct', '% Redemption'], ['kolCost', 'ค่าใช้จ่าย KOL (บาท)'],
+    ['note', 'หมายเหตุ'], ['source', 'ที่มา'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
+  mkt_sales: { tab: 'ยอดขายโปรโมชั่น (นำเข้า)', cols: [
+    ['id', 'รหัส'], ['contract', 'เลขที่สัญญา (Contract No.)'], ['detail', 'รายละเอียด (Income Detail)'], ['kindText', 'ประเภท (Description)'],
+    ['startDate', 'เริ่มโปร'], ['endDate', 'สิ้นสุดโปร'], ['settleDate', 'วันที่ชำระสัญญา'],
+    ['code', 'รหัสสินค้า'], ['product', 'ชื่อสินค้า'], ['pma', 'กลุ่ม PMA'], ['volume', 'ยอดซื้อ (Purchase Volume)'],
+    ['rate', 'อัตรา (Condition Rate)'], ['unit', 'หน่วยอัตรา'], ['amount', 'ค่าสนับสนุน (Amount per Product)'],
+    ['fiDoc', 'เลขที่เอกสาร FI'], ['total', 'ยอดรวมทั้งสัญญา'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] },
+  mkt_costs: { tab: 'ค่าใช้จ่ายการตลาด', cols: [
+    ['id', 'รหัส'], ['channel', 'ช่องทาง'], ['date', 'วันที่'], ['endDate', 'ถึงวันที่'], ['campaign', 'แคมเปญ / รายการ'], ['pma', 'กลุ่ม PMA'],
+    ['cost', 'ค่าใช้จ่าย (บาท)'], ['orders', 'คำสั่งซื้อ'], ['revenue', 'รายได้'], ['note', 'หมายเหตุ'], ['file', 'ไฟล์'], ['createdAt', 'บันทึกเมื่อ']] }
+};
+var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', other: 'อื่น ๆ' };
+var MKT_NUMS_ = ['redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue'];
+
+// ---------- พื้นฐาน ----------
+function requireMkt_(token) {
+  var dept = requireDept_(token);
+  if (DEPT_MODULES_[dept.key] !== 'marketing') throw new Error('แผนกนี้ไม่มีระบบ Campaign Promotion');
+  return dept;
+}
+function mktRegister_() {
+  Object.keys(MKT_TABLES_).forEach(function (k) { PUR_TABLES_[k] = MKT_TABLES_[k]; });
+  ['startDate', 'endDate', 'settleDate', 'date'].forEach(function (k) { PUR_DATE_KEYS_[k] = 1; });
+}
+function mktBook_(dept) { mktRegister_(); return purBook_(dept); }
+function mktReadBook_(dept) { return deptReadBook_(dept, mktBook_, mktRegister_); }
+function mktNum_(v) { var n = purNum_(v); return n === '' ? '' : Math.round(n * 100) / 100; }
+function mktPma_(v) { v = String(v == null ? '' : v).replace(/\D/g, ''); return v === '32' || v === '33' ? v : ''; }
+function mktText_(v, max) { return String(v == null ? '' : v).replace(/\r/g, '').trim().slice(0, max || 500); }
+function mktOut_(o) {
+  var x = {};
+  Object.keys(o).forEach(function (k) { if (k !== '_row') x[k] = o[k]; });
+  MKT_NUMS_.forEach(function (k) { if (k in x) x[k] = x[k] === '' || x[k] == null ? '' : (Number(x[k]) || 0); });
+  if ('pma' in x) x.pma = mktPma_(x.pma);
+  if ('contract' in x) x.contract = String(x.contract == null ? '' : x.contract);
+  if ('code' in x) x.code = String(x.code == null ? '' : x.code);
+  return x;
+}
+// เขียนทั้งแท็บใหม่ครั้งเดียว (นำเข้าไฟล์ = หลายร้อยแถว)
+function mktRewrite_(ss, name, list) {
+  var sh = purSheet_(ss, name), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  var last = sh.getLastRow();
+  if (last > 1) sh.getRange(2, 1, last - 1, head.length).clearContent();
+  if (!list.length) return;
+  var rows = list.map(function (o) { var c = {}; Object.keys(o).forEach(function (k) { if (k !== '_row') c[k] = o[k]; }); return purRowValues_(sh, name, c, head); });
+  sh.getRange(2, 1, rows.length, head.length).setValues(rows);
+  if (sh.getLastRow() > rows.length + 1) { try { sh.deleteRows(rows.length + 2, sh.getLastRow() - rows.length - 1); } catch (e) {} }
+}
+
+// ---------- โหลด ----------
+function mktLoad(token) {
+  var dept = requireMkt_(token), ss = mktReadBook_(dept);
+  return { ok: true, today: purToday_(),
+    promos: purRead_(ss, 'mkt_promos').map(mktOut_),
+    sales: purRead_(ss, 'mkt_sales').map(mktOut_),
+    costs: purRead_(ss, 'mkt_costs').map(mktOut_) };
+}
+
+// ---------- นำเข้า Report Stamp (ยอดขาย + Redemption) ----------
+// data = { file, rows: [{contract, detail, kindText, startDate, endDate, settleDate, code, product, pma, volume, rate, unit, amount, fiDoc, total}] }
+// สัญญาเดิม + รหัสสินค้าเดิม = แทนที่ · สร้างแคมเปญ (สัญญา × PMA) ให้เองถ้ายังไม่มี (ไม่ทับช่องที่การตลาดกรอกไว้)
+function mktImportSales(token, data) {
+  var dept = requireMkt_(token);
+  data = data || {};
+  var file = purClean_(data.file, 150), inRows = Array.isArray(data.rows) ? data.rows.slice(0, 3000) : [];
+  var now = purNow_(), clean = [];
+  inRows.forEach(function (r) {
+    r = r || {};
+    var contract = purClean_(r.contract, 40), code = purClean_(r.code, 40);
+    if (!contract || !code) return;
+    clean.push({ contract: contract, detail: mktText_(r.detail, 300), kindText: purClean_(r.kindText, 120),
+      startDate: purDate_(r.startDate), endDate: purDate_(r.endDate), settleDate: purDate_(r.settleDate),
+      code: code, product: purClean_(r.product, 200), pma: mktPma_(r.pma), volume: mktNum_(r.volume), rate: mktNum_(r.rate),
+      unit: purClean_(r.unit, 10), amount: mktNum_(r.amount), fiDoc: purClean_(r.fiDoc, 40), total: mktNum_(r.total), file: file, importedAt: now });
+  });
+  if (!clean.length) return { ok: false, error: 'ไม่พบรายการสินค้าในไฟล์ (ต้องมีเลขที่สัญญาและรหัสสินค้า)' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), sales = purRead_(ss, 'mkt_sales').map(mktOut_), promos = purRead_(ss, 'mkt_promos');
+    var key = function (x) { return x.contract + '|' + x.code; }, newKeys = {}, added = 0, replaced = 0;
+    clean.forEach(function (x) { newKeys[key(x)] = 1; });
+    var keep = sales.filter(function (x) { if (newKeys[key(x)]) { replaced++; return false; } return true; });
+    added = clean.length - replaced;
+    clean.forEach(function (x) { x.id = purId_('MS'); });
+    mktRewrite_(ss, 'mkt_sales', keep.concat(clean));
+    // แคมเปญของแต่ละสัญญา × PMA
+    var groups = {}, made = 0;
+    clean.forEach(function (x) { var g = x.contract + '|' + (x.pma || ''); if (!groups[g]) groups[g] = x; });
+    Object.keys(groups).forEach(function (g) {
+      var x = groups[g], p = promos.filter(function (y) { return String(y.contract) === x.contract && mktPma_(y.pma) === (x.pma || ''); })[0];
+      if (p) {
+        var ch = false;
+        if (!p.startDate && x.startDate) { p.startDate = x.startDate; ch = true; }
+        if (!p.endDate && x.endDate) { p.endDate = x.endDate; ch = true; }
+        if (!p.detail && x.detail) { p.detail = x.detail; ch = true; }
+        if ((p.redeemPct === '' || p.redeemPct == null) && x.unit === '%' && x.rate !== '') { p.redeemPct = x.rate; ch = true; }
+        if (ch) { p.updatedAt = now; purWrite_(ss, 'mkt_promos', p); }
+        return;
+      }
+      purWrite_(ss, 'mkt_promos', { id: purId_('MP'), contract: x.contract, pma: x.pma, name: mktCampName_(x.detail),
+        detail: x.detail, startDate: x.startDate, endDate: x.endDate, condition: '', redeemPct: x.unit === '%' ? x.rate : '',
+        kolCost: '', note: '', source: 'ไฟล์', createdAt: now, updatedAt: now });
+      made++;
+    });
+    purLogWrite_(ss, 'นำเข้ายอดขายโปรโมชั่น', 'mkt_sales', Object.keys(groups).join(','), file + ' · เพิ่ม ' + added + ' · แทนที่ ' + replaced + ' รายการ · แคมเปญใหม่ ' + made);
+    return { ok: true, added: added, replaced: replaced, campaigns: made };
+  });
+}
+// ชื่อ Campaign ตั้งต้นจากข้อความในไฟล์: ตัดคำนำหน้า "สนับสนุนแสตมป์(ยอดซื้อ)" และช่วงวันที่ท้ายข้อความ
+function mktCampName_(detail) {
+  var s = String(detail || '').replace(/\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/g, '').replace(/^สนับสนุน\S*\s*/, '').trim();
+  return s.slice(0, 150);
+}
+// ลบข้อมูลยอดขายของสัญญา (ทั้งไฟล์) + แคมเปญที่มาจากไฟล์ของสัญญานั้น
+function mktDeleteContract(token, contract) {
+  var dept = requireMkt_(token);
+  contract = purClean_(contract, 40);
+  if (!contract) return { ok: false, error: 'ไม่พบเลขที่สัญญา' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), sales = purRead_(ss, 'mkt_sales').map(mktOut_), promos = purRead_(ss, 'mkt_promos').map(mktOut_);
+    var keepS = sales.filter(function (x) { return x.contract !== contract; }), keepP = promos.filter(function (x) { return x.contract !== contract; });
+    if (keepS.length === sales.length && keepP.length === promos.length) return { ok: false, error: 'ไม่พบข้อมูลของสัญญานี้' };
+    mktRewrite_(ss, 'mkt_sales', keepS);
+    mktRewrite_(ss, 'mkt_promos', keepP);
+    purLogWrite_(ss, 'ลบยอดขายโปรโมชั่น', 'mkt_sales', contract, (sales.length - keepS.length) + ' รายการ · แคมเปญ ' + (promos.length - keepP.length));
+    return { ok: true };
+  });
+}
+
+// ---------- แคมเปญ (กล่องรายละเอียด) ----------
+function mktSavePromo(token, p) {
+  var dept = requireMkt_(token);
+  p = p || {};
+  var name = purClean_(p.name, 150), pma = mktPma_(p.pma), st = purDate_(p.startDate), en = purDate_(p.endDate);
+  if (!name) return { ok: false, error: 'ใส่ชื่อ Campaign' };
+  if (st && en && en < st) return { ok: false, error: 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม' };
+  var pct = mktNum_(p.redeemPct), kol = mktNum_(p.kolCost);
+  if (pct !== '' && (pct < 0 || pct > 100)) return { ok: false, error: '% Redemption ต้องอยู่ระหว่าง 0 – 100' };
+  if (kol !== '' && kol < 0) return { ok: false, error: 'ค่าใช้จ่าย KOL ต้องไม่ติดลบ' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), list = purRead_(ss, 'mkt_promos'), now = purNow_();
+    var old = p.id ? list.filter(function (x) { return x.id === p.id; })[0] : null;
+    if (p.id && !old) return { ok: false, error: 'ไม่พบแคมเปญนี้ (อาจถูกลบไปแล้ว)' };
+    if (!old && (!st || !en)) return { ok: false, error: 'ใส่วันที่เริ่ม และวันที่สิ้นสุดโปร' };
+    if (!old && !pma) return { ok: false, error: 'เลือกกลุ่ม PMA' };
+    var o = old || { id: purId_('MP'), contract: '', source: 'กรอกเอง', detail: '', createdAt: now };
+    if (!old || o.source !== 'ไฟล์') { o.pma = pma || mktPma_(o.pma); if (st) o.startDate = st; if (en) o.endDate = en; }
+    else { if (st) o.startDate = st; if (en) o.endDate = en; }
+    o.name = name; o.condition = mktText_(p.condition, 1000); o.redeemPct = pct; o.kolCost = kol; o.note = mktText_(p.note, 1000);
+    o.updatedAt = now;
+    purWrite_(ss, 'mkt_promos', o);
+    purLogWrite_(ss, old ? 'แก้รายละเอียดแคมเปญ' : 'เพิ่มแคมเปญ', 'mkt_promos', o.id,
+      'PMA ' + (o.pma || '-') + ' · ' + name + ' · % Redemption ' + (pct === '' ? '-' : pct) + ' · KOL ' + (kol === '' ? '-' : kol));
+    var row = purRead_(ss, 'mkt_promos').filter(function (x) { return x.id === o.id; })[0];
+    return { ok: true, promo: mktOut_(row) };
+  });
+}
+function mktDeletePromo(token, id) {
+  var dept = requireMkt_(token);
+  return purLocked_(function () {
+    var ss = mktBook_(dept), row = purRead_(ss, 'mkt_promos').filter(function (x) { return x.id === id; })[0];
+    if (!row) return { ok: false, error: 'ไม่พบแคมเปญนี้' };
+    if (row.source === 'ไฟล์') return { ok: false, error: 'แคมเปญนี้มาจากไฟล์ — ลบทั้งไฟล์ได้ที่หน้า "นำเข้าไฟล์"' };
+    purSheet_(ss, 'mkt_promos').deleteRow(row._row);
+    purLogWrite_(ss, 'ลบแคมเปญ', 'mkt_promos', id, row.name);
+    return { ok: true };
+  });
+}
+
+// ---------- ค่าใช้จ่ายการตลาด ----------
+// นำเข้า: data = { file, channel, pma, rows: [{date, endDate, campaign, cost, orders, revenue}] }
+// แถวที่มี ช่องทาง + วันที่ + ถึงวันที่ + แคมเปญ + PMA ตรงกับของเดิม = แทนที่ (นำเข้าไฟล์ช่วงเดิมซ้ำได้ ไม่นับซ้ำ)
+function mktImportCosts(token, data) {
+  var dept = requireMkt_(token);
+  data = data || {};
+  var ch = MKT_CH_[data.channel] ? data.channel : '', pma = mktPma_(data.pma), file = purClean_(data.file, 150);
+  if (!ch) return { ok: false, error: 'เลือกช่องทางของไฟล์ (KOL / Ad Facebook / Ad TikTok / ป้ายสื่อ / อื่น ๆ)' };
+  var now = purNow_(), clean = [];
+  (Array.isArray(data.rows) ? data.rows.slice(0, 5000) : []).forEach(function (r) {
+    r = r || {};
+    var d = purDate_(r.date), e = purDate_(r.endDate), cost = mktNum_(r.cost);
+    if (!d || cost === '') return;
+    if (e && e < d) e = '';
+    clean.push({ channel: ch, date: d, endDate: e && e !== d ? e : '', campaign: purClean_(r.campaign, 150), pma: pma,
+      cost: cost, orders: mktNum_(r.orders), revenue: mktNum_(r.revenue), note: '', file: file, createdAt: now });
+  });
+  if (!clean.length) return { ok: false, error: 'ไม่พบแถวที่มีวันที่และค่าใช้จ่าย' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), costs = purRead_(ss, 'mkt_costs').map(mktOut_);
+    var key = function (x) { return [x.channel, x.date, x.endDate || '', x.campaign || '', mktPma_(x.pma)].join('|'); }, nk = {}, rep = 0;
+    clean.forEach(function (x) { nk[key(x)] = 1; x.id = purId_('MC'); });
+    var keep = costs.filter(function (x) { if (x.file && nk[key(x)]) { rep++; return false; } return true; });
+    mktRewrite_(ss, 'mkt_costs', keep.concat(clean));
+    var sum = clean.reduce(function (s, x) { return s + (Number(x.cost) || 0); }, 0);
+    purLogWrite_(ss, 'นำเข้าค่าใช้จ่ายการตลาด', 'mkt_costs', ch, MKT_CH_[ch] + ' · ' + file + ' · ' + clean.length + ' แถว (แทนที่ ' + rep + ') · รวม ' + Math.round(sum * 100) / 100 + ' บาท');
+    return { ok: true, added: clean.length - rep, replaced: rep, total: Math.round(sum * 100) / 100 };
+  });
+}
+// เพิ่ม / แก้ค่าใช้จ่ายทีละรายการ (เช่น ป้ายสื่อ / KOL ที่ไม่มีไฟล์)
+function mktSaveCost(token, c) {
+  var dept = requireMkt_(token);
+  c = c || {};
+  var ch = MKT_CH_[c.channel] ? c.channel : '', d = purDate_(c.date), e = purDate_(c.endDate), cost = mktNum_(c.cost);
+  if (!ch) return { ok: false, error: 'เลือกช่องทาง' };
+  if (!d) return { ok: false, error: 'ใส่วันที่' };
+  if (e && e < d) return { ok: false, error: 'ถึงวันที่ต้องไม่ก่อนวันที่' };
+  if (cost === '' || cost < 0) return { ok: false, error: 'ใส่ค่าใช้จ่าย (บาท)' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), list = purRead_(ss, 'mkt_costs'), now = purNow_();
+    var old = c.id ? list.filter(function (x) { return x.id === c.id; })[0] : null;
+    if (c.id && !old) return { ok: false, error: 'ไม่พบรายการนี้ (อาจถูกลบไปแล้ว)' };
+    var o = old || { id: purId_('MC'), file: '', createdAt: now };
+    o.channel = ch; o.date = d; o.endDate = e && e !== d ? e : ''; o.campaign = purClean_(c.campaign, 150); o.pma = mktPma_(c.pma);
+    o.cost = cost; o.orders = mktNum_(c.orders); o.revenue = mktNum_(c.revenue); o.note = mktText_(c.note, 500);
+    purWrite_(ss, 'mkt_costs', o);
+    purLogWrite_(ss, old ? 'แก้ค่าใช้จ่ายการตลาด' : 'เพิ่มค่าใช้จ่ายการตลาด', 'mkt_costs', o.id, MKT_CH_[ch] + ' · ' + d + ' · ' + cost + ' บาท · ' + o.campaign);
+    return { ok: true };
+  });
+}
+// ลบหลายรายการพร้อมกัน (ids) หรือทั้งไฟล์ (file + channel)
+function mktDeleteCosts(token, ids, file, channel) {
+  var dept = requireMkt_(token);
+  ids = Array.isArray(ids) ? ids : [];
+  return purLocked_(function () {
+    var ss = mktBook_(dept), costs = purRead_(ss, 'mkt_costs').map(mktOut_), idm = {};
+    ids.forEach(function (i) { idm[i] = 1; });
+    var gone = costs.filter(function (x) { return idm[x.id] || (file && x.file === file && (!channel || x.channel === channel)); });
+    if (!gone.length) return { ok: false, error: 'ไม่พบรายการที่จะลบ' };
+    mktRewrite_(ss, 'mkt_costs', costs.filter(function (x) { return gone.indexOf(x) < 0; }));
+    purLogWrite_(ss, 'ลบค่าใช้จ่ายการตลาด', 'mkt_costs', file || ids.slice(0, 5).join(','), gone.length + ' รายการ');
+    return { ok: true, removed: gone.length };
+  });
+}
+function mktLog(token, limit) {
+  var dept = requireMkt_(token), ss = mktBook_(dept);
+  return { ok: true, rows: purRead_(ss, 'log').reverse().slice(0, Math.min(500, Number(limit) || 200)) };
+}

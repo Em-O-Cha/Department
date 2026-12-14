@@ -840,7 +840,7 @@
   // HR (hr.js) และฝ่ายบัญชี (accounting.js) มีตัวรีเฟรชของตัวเองแล้ว (ทุก 5 วินาทีเช่นกัน) · Dashboard ใช้ dashAuto ด้านบน
   var LIVE_PAGES = {
     purchasing: { p_mat: 1, p_poa: 1, p_ven: 1 }, safety: { s_find: 1, s_inc: 1, s_abn: 1 }, quality: { q_list: 1, q_test: 1, q_np: 1 },
-    rd: { r_np: 1, r_partner: 1 }, maintenance: { mt_rep: 1, mt_mac: 1, mt_pm: 1, mt_part: 1 }, graphic: { gd_label: 1, gd_ad: 1 }, logistics: { lg_card: 1, lg_card_1: 1, lg_card_2: 1, lg_card_3: 1, lg_item: 1 }
+    rd: { r_np: 1, r_partner: 1 }, maintenance: { mt_rep: 1, mt_mac: 1, mt_pm: 1, mt_part: 1 }, graphic: { gd_label: 1, gd_ad: 1 }, marketing: { mk_camp: 1, mk_cost: 1 }, logistics: { lg_card: 1, lg_card_1: 1, lg_card_2: 1, lg_card_3: 1, lg_item: 1 }
   };
   // มีอะไรที่ผู้ใช้พิมพ์ / เลือกค้างไว้ในหน้า (ค่าไม่ตรงกับตอนวาดหน้า) = ไม่วาดทับ
   function mainDirty() {
@@ -1126,7 +1126,7 @@
   window.matchMedia('(max-width: 1023px)').addEventListener('change', function () { navClose(); moreToggle(false); });
   function go(page) { state.page = page; renderNav(); renderPage(); window.scrollTo(0, 0); keepSave(); }
   // แผนกที่มีระบบงานแล้ว (โมดูล) — เช่น PUR = purchasing.js
-  function deptModule() { var m = state.dept && state.dept.module; return (m === 'purchasing' && window.PUR) || (m === 'safety' && window.SHE) || (m === 'hr' && window.HRM) || (m === 'accounting' && window.ACC) || (m === 'quality' && window.QAM) || (m === 'production' && window.PRDM) || (m === 'rd' && window.RDM) || (m === 'cost' && window.COSTM) || (m === 'sales' && window.SALESM) || (m === 'it' && window.ITM) || (m === 'maintenance' && window.MNTM) || (m === 'graphic' && window.GDM) || (m === 'logistics' && window.LOGM) || (m === 'executive' && window.EXEC) || null; }
+  function deptModule() { var m = state.dept && state.dept.module; return (m === 'purchasing' && window.PUR) || (m === 'safety' && window.SHE) || (m === 'hr' && window.HRM) || (m === 'accounting' && window.ACC) || (m === 'quality' && window.QAM) || (m === 'production' && window.PRDM) || (m === 'rd' && window.RDM) || (m === 'cost' && window.COSTM) || (m === 'sales' && window.SALESM) || (m === 'it' && window.ITM) || (m === 'maintenance' && window.MNTM) || (m === 'graphic' && window.GDM) || (m === 'marketing' && window.MKTM) || (m === 'logistics' && window.LOGM) || (m === 'executive' && window.EXEC) || null; }
 
   function renderPage() {
     xpShow();
@@ -1998,6 +1998,7 @@
 <script src="it.js?v=13"></script>
 <script src="mnt.js?v=3"></script>
 <script src="graphic.js?v=14"></script>
+<script src="marketing.js?v=1"></script>
 <script src="logistics.js?v=5"></script>
 <script src="executive.js?v=41"></script>
 </body>

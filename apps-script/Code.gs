@@ -61,10 +61,10 @@ var DEPARTMENTS = [
   { key: 'SALES', name: 'ฝ่ายขาย',            en: 'Sales · Revenue Spunky Online', color: '#B8860B', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
     menus: [] },
-  // ฝ่ายการตลาด (ผู้ใช้ขอ 30/11/69, สีเหลือง #FFE900 → ตัวอักษรเข้มบนพื้นสีฝ่าย lightC ใน index.html): การ์ดไว้ก่อน รอรายละเอียด · ไม่อยู่ในหน้าผู้บริหาร (มีแท็บ ฝ่ายการตลาด = Marketing Command Center แล้ว)
+  // ฝ่ายการตลาด (ผู้ใช้ขอ 30/11/69, สีเหลือง #FFE900 → ตัวอักษรเข้มบนพื้นสีฝ่าย lightC ใน index.html) · Campaign Promotion 14/12/69 (Mkt.gs / marketing.js) · ไม่อยู่ในหน้าผู้บริหาร (มีแท็บ ฝ่ายการตลาด = Marketing Command Center แล้ว)
   { key: 'MKT', name: 'ฝ่ายการตลาด', en: 'Marketing · การตลาด', color: '#FFE900', noExec: true,
     sheetId: '', ownerEmail: '', appUrl: '',
-    menus: ['Dashboard การตลาด', 'แผนคอนเทนต์ & โพสต์', 'KOL / Influencer', 'LINE OA / Broadcast'] },
+    menus: ['Dashboard Campaign Promotion', 'นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย', 'ค่าใช้จ่ายการตลาด'] },
   // ฝ่าย Graphic Design (ผู้ใช้ขอ 30/11/69 · ระบบงานออกแบบ 1/12/69, Gd.gs / graphic.js): ฉลาก & สินค้า · Artwork โฆษณา · ไม่อยู่ในหน้าผู้บริหาร
   { key: 'GD', name: 'ฝ่าย Graphic Design', en: 'Graphic Design · งานออกแบบ', color: '#FF3EB5',
     sheetId: '', ownerEmail: '', appUrl: '',
@@ -163,7 +163,7 @@ function findDept_(key) {
 }
 
 // โมดูลที่ทำแล้วของแต่ละแผนก (หน้าเว็บสร้างเมนูตามโมดูล) — ยังไม่มี = เมนูตัวอย่าง
-var DEPT_MODULES_ = { HR: 'hr', ACC: 'accounting', PUR: 'purchasing', QA: 'quality', SHE: 'safety', PROD: 'production', RD: 'rd', COST: 'cost', SALES: 'sales', IT: 'it', MNT: 'maintenance', GD: 'graphic', LOG: 'logistics', EXEC: 'executive' };
+var DEPT_MODULES_ = { HR: 'hr', ACC: 'accounting', PUR: 'purchasing', QA: 'quality', SHE: 'safety', PROD: 'production', RD: 'rd', COST: 'cost', SALES: 'sales', IT: 'it', MNT: 'maintenance', GD: 'graphic', MKT: 'marketing', LOG: 'logistics', EXEC: 'executive' };
 function deptView_(d) {
   return { key: d.key, name: d.name, en: d.en, color: d.color, menus: d.menus.slice(), ownerEmail: d.ownerEmail || '', module: DEPT_MODULES_[d.key] || '' };
 }
