@@ -79,7 +79,14 @@
       '.mkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mkrow .btn{width:auto}.mkfile{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef2f7}.mkfile:last-child{border-bottom:0}',
       '.mkfile b{display:block}.mkfile small{color:var(--muted)}.mkmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0}.mkmap label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px}',
       '.mkmap select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;font:inherit;padding:0 8px}.mkok{color:#15803d;font-weight:700}.mkbad{color:#b91c1c;font-weight:700}',
-      '.mkpv{margin:0 0 10px}.mkpv.off{opacity:.6}.mkpv.need{border:2px solid #f59e0b}.mkon{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.mkon input{width:22px;height:22px}.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
+      '.mkpv{margin:0 0 10px}.mkpv.off{opacity:.6}.mkpv.need{border:2px solid #f59e0b}.mkon{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.mkon input{width:22px;height:22px}'+'.chip.mkcm.on{background:#4C1D95;border-color:#4C1D95;color:#fff}.mkhd{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:6px}.mkhd h4{margin:0}'
+      + '.mkcmp{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 4px}.mkg{flex:1 0 190px;max-width:320px;display:flex;flex-direction:column;gap:4px;border:1px solid #eef2f7;border-radius:14px;padding:10px}'
+      + '.mkbars{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:230px;border-bottom:2px solid #e2e8f0;padding-top:4px}.mkb{flex:1;max-width:58px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}'
+      + '.mkb i{display:flex;flex-direction:column-reverse;width:100%;border-radius:8px 8px 0 0;overflow:hidden;min-height:0}.mkb i em{display:block;width:100%}.mkb small{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;margin-bottom:3px}.mkb span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--muted);white-space:nowrap}'
+      + '.mkg>b{margin-top:22px;font-size:13.5px;line-height:1.35}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
+      + '.mkminis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mkmini{background:#f8fafc;border-radius:12px;padding:10px}.mkmini b{display:block;font-size:20px}.mkmini span{font-size:12.5px;color:var(--muted)}'
+      + '@media(max-width:640px){.mkminis{grid-template-columns:1fr 1fr}.mkg{flex-basis:170px}}'
+      + '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
       '@media(max-width:640px){.mkbr{grid-template-columns:1fr auto}.mkbr i{grid-column:1/-1;order:3}.mkcard .mk2{grid-template-columns:1fr}.mktbl{font-size:13px}}'
     ].join('\n');
     document.head.appendChild(st);
@@ -112,7 +119,7 @@
     if (document.querySelector('#main [data-mkdirty]')) return done(false);
     call.quiet = true; var p = call('mktLoad', state.token); call.quiet = false;
     p.then(function (d) {
-      var changed = JSON.stringify([d.promos, d.sales, d.costs]) !== JSON.stringify([H.data.promos, H.data.sales, H.data.costs]);
+      var changed = JSON.stringify([d.promos, d.sales, d.costs, d.posts]) !== JSON.stringify([H.data.promos, H.data.sales, H.data.costs, H.data.posts]);
       if (changed && !document.querySelector('#main [data-mkdirty]')) { H.data = d; renderNav(); if (state.page === 'mk_dash') dash(); done(true); } else done(false);
     }).catch(function () { done(false); });
   };
@@ -146,6 +153,9 @@
       }
     });
     list.sort(function (x, y) { return String(x.start || '9').localeCompare(String(y.start || '9')); });
+    // โพสต์ (สถิติจากเพจ) ที่เผยแพร่ในช่วงโปร
+    list.forEach(function (P) { P.posts = []; });
+    (d.posts || []).forEach(function (o) { list.forEach(function (P) { if (P.start && o.date >= P.start && o.date <= P.end) P.posts.push(o); }); });
     list.forEach(function (P) {
       P.name = function (g) {
         var p = g ? P.promos[g] : (P.promos['32'] || P.promos['33'] || P.promos['']);
@@ -199,7 +209,7 @@
       var miss = d.promos.filter(needInfo).length;
       html += '<div class="mkhint">เลือก <b>PMA 32</b> หรือ <b>PMA 33</b> ด้านบน เพื่อกรอกรายละเอียดโปรโมชั่น (ชื่อ Campaign · เงื่อนไข · % Redemption · ค่าใช้จ่าย KOL)' + (miss ? ' · <b class="mkbad">ยังกรอกไม่ครบ ' + miss + ' แคมเปญ</b>' : '') + '</div>';
     }
-    html += H.dashHtml(d, { pma: g, per: q.per, M: M });
+    html += H.dashHtml(d, { pma: g, per: q.per, M: M, click: true });
     $('main').innerHTML = html;
     bindDash();
   }
@@ -207,6 +217,7 @@
   function bindDash() {
     on('[data-pma]', 'click', function (el) { if (dirtyGuard()) return; H.q.pma = el.getAttribute('data-pma'); dash(); }, $('main'));
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
+    on('[data-cmode]', 'click', function (el) { if (dirtyGuard()) return; H.q.cmode = el.getAttribute('data-cmode'); dash(); }, $('main'));
     var ps = $('mkPer'); if (ps) ps.addEventListener('change', function () { if (dirtyGuard()) { ps.value = H.q.per || ''; return; } H.q.per = ps.value; dash(); });
     bindInfo($('main'));
   }
@@ -339,6 +350,8 @@
       + tile(roas ? n2(Math.round(roas * 100) / 100) : '-', 'ยอดขาย ต่อค่าใช้จ่าย 1 บาท', roas >= 5 ? '#16A34A' : roas >= 2 ? '#D97706' : '#DC2626', 'ค่าใช้จ่ายรวม Redemption ' + bshort(tot.cost) + ' บาท')
       + '</div>';
     if (outTot > 0 && !opt.per) h += '<div class="mkhint">ℹ️ ค่าใช้จ่ายที่อยู่นอกช่วงโปรโมชั่น ' + baht(outTot) + ' บาท ไม่ได้นับในตัวเลขด้านบน</div>';
+    // เทียบแต่ละแคมเปญ: ยอดขาย · Redemption · ค่าใช้จ่ายการตลาด + วิเคราะห์ (ผู้ใช้ขอ 14/12/69)
+    h += cmpBox(F, g, !!opt.click) + insightBox(F, g, tot);
 
     // ① ยอดขายแต่ละช่วงโปร
     var vmax = mx(F.map(function (x) { return x.f.vol; }));
@@ -379,6 +392,7 @@
 
     // ค่าโฆษณารายวัน (ข้อมูลรายวันจากไฟล์)
     h += dailyBox(d, sel, g);
+    h += postBox(d, sel, !!opt.per);
 
     // ตารางสรุปทุกแคมเปญ
     h += '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mktag', 18) + ' สรุปแต่ละช่วงโปรโมชั่น' + (g ? ' — ' + esc(PMA[g]) : '') + '</h4><div class="mkscroll"><table class="mktbl"><thead><tr><th>ช่วงโปรโมชั่น</th><th>ชื่อ Campaign</th><th class="r">ยอดขาย</th>'
@@ -392,6 +406,114 @@
       + '<div class="mknote">ค่าใช้จ่ายรวม = ค่าใช้จ่ายการตลาดทุกช่องทาง + Redemption · ค่า KOL = ช่องในกล่องรายละเอียด + KOL ที่นำเข้าจากไฟล์ (กรอกที่เดียวพอ)</div></div>';
     return h;
   };
+  // ---------- กราฟแท่งเทียบแต่ละแคมเปญ ----------
+  // แต่ละแคมเปญ = 3 แท่ง ยอดขาย / Redemption / ค่าใช้จ่ายการตลาด (สเกลเดียวกัน) · "เฉพาะค่าใช้จ่าย" = ขยายสเกลดูค่าใช้จ่ายชัด ๆ (ค่าการตลาดแยกสีตามช่องทาง)
+  function cmpBox(F, g, ck) {
+    var mode = H.q.cmode === 'cost' ? 'cost' : 'all', SC = g ? PMAC[g] : '#B45309', MK = '#7C3AED';
+    if (!F.length) return '';
+    var mx = 1;
+    F.forEach(function (x) { mx = Math.max(mx, mode === 'cost' ? Math.max(x.f.red, x.f.mkt) : Math.max(x.f.vol, x.f.red, x.f.mkt)); });
+    var bar = function (v, color, label, segs) {
+      var hpc = v > 0 ? Math.max(1.5, v / mx * 100) : 0;
+      var inner = segs ? segs.map(function (s2) { return '<em style="height:' + (s2.v / v * 100) + '%;background:' + s2.c + '" title="' + esc(s2.n + ': ' + baht(s2.v) + ' บาท') + '"></em>'; }).join('') : '<em style="height:100%;background:' + color + '"></em>';
+      return '<div class="mkb" title="' + esc(label + ': ' + baht(v) + ' บาท') + '"><small>' + (v ? bshort(v) : '0') + '</small><i style="height:' + hpc + '%">' + inner + '</i><span>' + esc(label) + '</span></div>';
+    };
+    var legend = mode === 'cost' ? [['Redemption', RED]].concat(CHK.filter(function (c) { return F.some(function (x) { return x.f.ch[c] > 0; }); }).map(function (c) { return ['การตลาด · ' + CH[c], CHC[c]]; }))
+      : [['ยอดขาย', SC], ['Redemption', RED], ['ค่าใช้จ่ายการตลาด', MK]];
+    return '<div class="panel pbox mkcmpbox"><div class="mkhd"><h4>' + icon('mkchart', 18) + ' เทียบแต่ละแคมเปญ: ยอดขาย · Redemption · ค่าใช้จ่ายการตลาด</h4>'
+      + (ck ? '<div class="pchips noprint" style="margin:0">' + [['all', 'ยอดขาย + ค่าใช้จ่าย'], ['cost', 'เฉพาะค่าใช้จ่าย']].map(function (c) { return '<button type="button" class="chip mkcm' + (mode === c[0] ? ' on' : '') + '" data-cmode="' + c[0] + '"' + (mode === c[0] ? ' aria-pressed="true"' : '') + '>' + c[1] + '</button>'; }).join('') + '</div>' : '') + '</div>'
+      + '<div class="mkleg">' + legend.map(function (x) { return '<span><i style="background:' + x[1] + '"></i>' + esc(x[0]) + '</span>'; }).join('') + '</div>'
+      + '<div class="mkcmp">' + F.map(function (x) {
+        var f = x.f, segs = CHK.filter(function (c) { return f.ch[c] > 0; }).map(function (c) { return { n: CH[c], v: f.ch[c], c: CHC[c] }; });
+        var bars = mode === 'cost' ? bar(f.red, RED, 'Redemption') + bar(f.mkt, MK, 'การตลาด', f.mkt ? segs : null)
+          : bar(f.vol, SC, 'ยอดขาย') + bar(f.red, RED, 'Redemption') + bar(f.mkt, MK, 'การตลาด');
+        var pc = function (v) { return f.vol ? (Math.round(v / f.vol * 1000) / 10) + '%' : '-'; };
+        return '<div class="mkg"><div class="mkbars">' + bars + '</div><b>' + esc(x.P.name(g)) + '</b><small>' + esc(rngTxt(x.P)) + '</small>'
+          + '<div class="mkgsum">ยอดขาย <b>' + baht(f.vol) + '</b><br>Redemption ' + baht(f.red) + ' (' + pc(f.red) + ')<br>การตลาด ' + baht(f.mkt) + ' (' + pc(f.mkt) + ')<br>ยอดขาย ÷ ค่าใช้จ่าย <b>' + (f.cost ? n2(Math.round(f.vol / f.cost * 100) / 100) + ' เท่า' : '-') + '</b></div></div>';
+      }).join('') + '</div>'
+      + (mode === 'all' ? '<div class="mknote">แท่งใช้สเกลเดียวกัน — ค่าใช้จ่ายมักเล็กกว่ายอดขายมาก กด "เฉพาะค่าใช้จ่าย" เพื่อดูค่าใช้จ่ายชัด ๆ</div>' : '<div class="mknote">สีของแท่งการตลาดแยกตามช่องทาง (แตะแท่งเพื่อดูตัวเลข)</div>') + '</div>';
+  }
+  // ---------- วิเคราะห์อัตโนมัติ ----------
+  function insightBox(F, g, tot) {
+    if (!F.length) return '';
+    var out = [], add = function (lv, t) { out.push('<div class="sin ' + lv + '">' + t + '</div>'); };
+    var nm = function (x) { return '"' + esc(x.P.name(g)) + '"'; };
+    var days = function (P) { return P.start && P.end ? dayN(P.start, P.end) + 1 : 1; };
+    var withCost = F.filter(function (x) { return x.f.cost > 0; });
+    // ความคุ้มค่า
+    if (withCost.length >= 2) {
+      var best = withCost.slice().sort(function (a, b) { return b.f.vol / b.f.cost - a.f.vol / a.f.cost; });
+      add('ok', 'คุ้มค่าที่สุด: ' + nm(best[0]) + ' — ยอดขาย ' + n2(Math.round(best[0].f.vol / best[0].f.cost * 100) / 100) + ' บาท ต่อค่าใช้จ่าย 1 บาท');
+      var w = best[best.length - 1];
+      add('warn', 'คุ้มค่าน้อยที่สุด: ' + nm(w) + ' — ยอดขาย ' + n2(Math.round(w.f.vol / w.f.cost * 100) / 100) + ' บาท ต่อค่าใช้จ่าย 1 บาท');
+    } else if (withCost.length === 1) {
+      var o = withCost[0];
+      add(o.f.vol / o.f.cost >= 5 ? 'ok' : 'warn', nm(o) + ' ได้ยอดขาย ' + n2(Math.round(o.f.vol / o.f.cost * 100) / 100) + ' บาท ต่อค่าใช้จ่าย 1 บาท (ค่าใช้จ่ายรวม ' + baht(o.f.cost) + ' บาท)');
+    }
+    // สัดส่วนค่าใช้จ่ายต่อยอดขาย
+    if (tot.vol) {
+      var r = tot.cost / tot.vol * 100;
+      add(r > 25 ? 'bad' : r > 15 ? 'warn' : 'ok', 'ค่าใช้จ่ายรวม (Redemption + การตลาด) = ' + (Math.round(r * 10) / 10) + '% ของยอดขาย' + (tot.cost ? ' · Redemption ' + Math.round(tot.red / tot.cost * 100) + '% · การตลาด ' + Math.round(tot.mkt / tot.cost * 100) + '% ของค่าใช้จ่าย' : ''));
+    }
+    // แคมเปญล่าสุด เทียบแคมเปญก่อนหน้า (ยอดขายต่อวัน เพราะแต่ละแคมเปญยาวไม่เท่ากัน)
+    if (F.length >= 2) {
+      var a = F[F.length - 2], b = F[F.length - 1], da = a.f.vol / days(a.P), db = b.f.vol / days(b.P);
+      if (da > 0) { var ch = (db - da) / da * 100; add(ch >= 0 ? 'ok' : 'bad', 'แคมเปญล่าสุด ' + nm(b) + ' ขายได้เฉลี่ย ' + baht(db) + ' บาท/วัน ' + (ch >= 0 ? 'สูงขึ้น ' : 'ลดลง ') + Math.abs(Math.round(ch)) + '% จากแคมเปญก่อน (' + baht(da) + ' บาท/วัน)'); }
+      var top = F.slice().sort(function (x, y) { return y.f.vol / days(y.P) - x.f.vol / days(x.P); })[0];
+      add('ok', 'ยอดขายต่อวันสูงสุด: ' + nm(top) + ' — ' + baht(top.f.vol / days(top.P)) + ' บาท/วัน (' + days(top.P) + ' วัน)');
+    } else {
+      add('ok', nm(F[0]) + ' ขายได้เฉลี่ย ' + baht(F[0].f.vol / days(F[0].P)) + ' บาท/วัน (' + days(F[0].P) + ' วัน)');
+    }
+    // ยังไม่มีค่าการตลาด
+    var noMkt = F.filter(function (x) { return !x.f.mkt; });
+    if (noMkt.length) add('warn', 'ยังไม่มีค่าใช้จ่ายการตลาด ' + noMkt.length + ' แคมเปญ (' + noMkt.slice(0, 3).map(nm).join(', ') + (noMkt.length > 3 ? ' …' : '') + ') — ความคุ้มค่าจะดูดีเกินจริง ให้นำเข้าค่าโฆษณา หรือกรอกค่า KOL');
+    // ช่องทางที่ใช้เงินมากที่สุด
+    var chs = CHK.filter(function (c) { return tot.ch[c] > 0; }).sort(function (x, y) { return tot.ch[y] - tot.ch[x]; });
+    if (chs.length) add('ok', 'ค่าใช้จ่ายการตลาดมากที่สุด: ' + CH[chs[0]] + ' ' + baht(tot.ch[chs[0]]) + ' บาท (' + Math.round(tot.ch[chs[0]] / tot.mkt * 100) + '% ของค่าการตลาด)');
+    // พึ่งสินค้าตัวเดียว / สัดส่วน PMA
+    var by = {}, sum = 0;
+    F.forEach(function (x) { x.P.items.forEach(function (it) { if (g && (it.pma || '') !== g) return; by[it.product] = (by[it.product] || 0) + (Number(it.volume) || 0); sum += Number(it.volume) || 0; }); });
+    var tp = Object.keys(by).sort(function (x, y) { return by[y] - by[x]; })[0];
+    if (tp && sum) { var sh = by[tp] / sum * 100; add(sh > 50 ? 'warn' : 'ok', 'สินค้าขายดีที่สุด: ' + esc(tp) + ' — ' + Math.round(sh) + '% ของยอดขาย' + (sh > 50 ? ' (ยอดขายพึ่งสินค้าตัวเดียวมาก)' : '')); }
+    if (!g) {
+      var v32 = 0, v33 = 0; F.forEach(function (x) { v32 += x.P.vol['32']; v33 += x.P.vol['33']; });
+      if (v32 + v33) add('ok', 'สัดส่วนยอดขาย PMA 32 น้ำพริก ' + Math.round(v32 / (v32 + v33) * 100) + '% · PMA 33 ก๋วยเตี๋ยว ' + Math.round(v33 / (v32 + v33) * 100) + '%');
+    }
+    // โพสต์ในช่วงแคมเปญ
+    F.forEach(function (x) {
+      var ps = x.P.posts || []; if (!ps.length) return;
+      var v = ps.reduce(function (s2, o) { return s2 + (Number(o.views) || 0); }, 0);
+      add('ok', nm(x) + ': โพสต์ Facebook ' + ps.length + ' โพสต์ ยอดดูรวม ' + baht(v) + (x.f.mkt && v ? ' · ค่าการตลาดต่อยอดดู 1,000 ครั้ง ' + n2(Math.round(x.f.mkt / v * 1000 * 100) / 100) + ' บาท' : ''));
+    });
+    return '<div class="panel pbox sins"><h4>' + icon('mkchart', 18) + ' วิเคราะห์แคมเปญ</h4>' + out.join('') + '</div>';
+  }
+  // ---------- ผลตอบรับโพสต์ Facebook ----------
+  function postBox(d, sel, oneP) {
+    var all = d.posts || [];
+    if (!all.length) return '';
+    var seen = {}, list = [];
+    sel.forEach(function (P) { (P.posts || []).forEach(function (o) { if (!seen[o.postId]) { seen[o.postId] = 1; list.push(o); } }); });
+    var note = '';
+    if (!list.length) {
+      if (oneP) return '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mkchart', 18) + ' ผลตอบรับโพสต์ Facebook</h4><div class="muted">ไม่มีโพสต์ที่เผยแพร่ในช่วงแคมเปญนี้</div></div>';
+      list = all.slice(); note = 'ยังไม่มีโพสต์ที่เผยแพร่ในช่วงโปรโมชั่น — แสดงโพสต์ทั้งหมดที่นำเข้า';
+    }
+    var sum = function (k) { return list.reduce(function (s2, o) { return s2 + (Number(o[k]) || 0); }, 0); };
+    var eng = sum('reactions') + sum('comments') + sum('shares');
+    var from = list.reduce(function (a, o) { return !a || o.date < a ? o.date : a; }, ''), to = list.reduce(function (a, o) { return o.date > a ? o.date : a; }, '');
+    var top = list.slice().sort(function (a, b) { return (Number(b.views) || 0) - (Number(a.views) || 0); }).slice(0, 5);
+    var vm = Math.max.apply(null, top.map(function (o) { return Number(o.views) || 0; }).concat([1]));
+    var mini = function (v, l) { return '<div class="mkmini"><b>' + baht(v) + '</b><span>' + l + '</span></div>'; };
+    return '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mkchart', 18) + ' ผลตอบรับโพสต์ Facebook (' + list.length + ' โพสต์ · ' + esc(rng(from, to)) + ')</h4>'
+      + (note ? '<div class="mknote" style="margin:0 0 8px">' + note + '</div>' : '')
+      + '<div class="mkminis">' + mini(sum('views'), 'ยอดดู') + mini(sum('reach'), 'ผู้ชม (Reach)') + mini(eng, 'ถูกใจ · คอมเมนต์ · แชร์') + mini(sum('clicks'), 'การคลิก') + '</div>'
+      + '<div class="xsub2" style="margin-top:12px">โพสต์ที่มียอดดูสูงสุด</div>'
+      + top.map(function (o) {
+        var e = (Number(o.reactions) || 0) + (Number(o.comments) || 0) + (Number(o.shares) || 0);
+        return '<div class="mkbr"><span>' + (o.link ? '<a href="' + esc(o.link) + '" target="_blank" rel="noopener">' + esc(o.title || 'โพสต์') + '</a>' : esc(o.title || 'โพสต์')) + '<small>' + esc(dd(o.date) + (o.type ? ' · ' + o.type : '') + ' · มีส่วนร่วม ' + baht(e)) + '</small></span><i><em style="width:' + ((Number(o.views) || 0) / vm * 100) + '%;background:#1877F2"></em></i><b>' + baht(o.views) + '<small>ยอดดู</small></b></div>';
+      }).join('')
+      + '<div class="mknote">จากไฟล์สถิติโพสต์ของเพจ (ไม่มีค่าใช้จ่ายโฆษณา) · นับโพสต์ที่เผยแพร่ในช่วงแคมเปญ</div></div>';
+  }
   // ④ PMA 32 น้ำพริก: แยกสินค้า · ⑤ PMA 33 ก๋วยเตี๋ยว: แยก ก๋วยเตี๋ยวเรือ / ก๋วยเตี๋ยวแห้ง / หมี่คลุก / หมี่ชมพู + แยกสินค้า
   function prodBox(sel, g) {
     var by = {}, tot = 0;
@@ -504,6 +626,8 @@
     d.costs.forEach(function (c) { if (!c.file) return; var k = c.channel + '|' + c.file, f = files[k] || (files[k] = { file: c.file, channel: c.channel, n: 0, sum: 0, from: c.date, to: c.endDate || c.date }); f.n++; f.sum += Number(c.cost) || 0; if (c.date < f.from) f.from = c.date; if ((c.endDate || c.date) > f.to) f.to = c.endDate || c.date; });
     var cl = Object.keys(contracts).map(function (k) { return contracts[k]; }).sort(function (a, b) { return String(b.start).localeCompare(String(a.start)); });
     var fl = Object.keys(files).map(function (k) { return files[k]; }).sort(function (a, b) { return String(b.to).localeCompare(String(a.to)); });
+    var pf = {}; (d.posts || []).forEach(function (o) { var f = pf[o.file] || (pf[o.file] = { file: o.file, n: 0, views: 0, from: o.date, to: o.date }); f.n++; f.views += Number(o.views) || 0; if (o.date < f.from) f.from = o.date; if (o.date > f.to) f.to = o.date; });
+    var pl = Object.keys(pf).map(function (k) { return pf[k]; });
     $('main').innerHTML = '<h3>นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย</h3><div class="pgrid">'
       + '<div class="panel pbox"><h4>' + icon('mkchart', 18) + ' ① ยอดขายช่วงโปรโมชั่น + Redemption</h4>'
       + '<label class="mkdrop" id="mkDropS" tabindex="0"><input type="file" id="mkFileS" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 30)
@@ -515,13 +639,16 @@
       }).join('') : '<div class="muted">ยังไม่มี</div>') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('mkcoin', 18) + ' ② ค่าใช้จ่ายการตลาด</h4>'
       + '<label class="mkdrop" id="mkDropC" tabindex="0"><input type="file" id="mkFileC" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 30)
-      + '<b>เลือกไฟล์ค่าใช้จ่าย</b><span>Ad Facebook · Ad TikTok · KOL · ป้ายสื่อ (.xlsx / .csv) · เลือกได้หลายไฟล์พร้อมกัน</span></label>'
+      + '<b>เลือกไฟล์ค่าใช้จ่าย / สถิติโพสต์</b><span>Ad Facebook · Ad TikTok · KOL · ป้ายสื่อ · สถิติโพสต์เพจ Facebook (.xlsx / .csv) · เลือกได้หลายไฟล์พร้อมกัน</span></label>'
       + '<div class="mkrow" style="margin-top:10px"><button type="button" class="btn btn-line btn-sm" data-go="mk_cost" style="width:auto">＋ เพิ่มค่าใช้จ่ายเอง (ไม่มีไฟล์)</button></div>'
       + '<div class="xsub2" style="margin-top:14px">นำเข้าแล้ว (' + fl.length + ' ไฟล์)</div>'
       + (fl.length ? fl.map(function (f) {
         return '<div class="mkfile"><span><b>' + esc(f.file) + '</b><small><span class="mktag" style="--t:' + CHC[f.channel] + '">' + esc(CH[f.channel]) + '</span> ' + esc(rng(f.from, f.to)) + ' · ' + f.n + ' แถว · ' + baht(f.sum) + ' บาท</small></span>'
           + '<button type="button" class="btn btn-line btn-sm" data-delf="' + esc(f.file) + '" data-ch="' + esc(f.channel) + '" style="width:auto">ลบ</button></div>';
-      }).join('') : '<div class="muted">ยังไม่มี</div>') + '</div></div>';
+      }).join('') : '<div class="muted">ยังไม่มี</div>')
+      + (pl.length ? '<div class="xsub2" style="margin-top:14px">สถิติโพสต์ Facebook (' + pl.length + ' ไฟล์)</div>' + pl.map(function (f) {
+        return '<div class="mkfile"><span><b>' + esc(f.file) + '</b><small>' + esc(rng(f.from, f.to)) + ' · ' + f.n + ' โพสต์ · ยอดดู ' + baht(f.views) + '</small></span><button type="button" class="btn btn-line btn-sm" data-delp="' + esc(f.file) + '" style="width:auto">ลบ</button></div>';
+      }).join('') : '') + '</div></div>';
     bindDrop('mkDropS', 'mkFileS', importAny);
     bindDrop('mkDropC', 'mkFileC', importAny);
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
@@ -530,6 +657,13 @@
       ask({ title: 'ลบข้อมูลสัญญา ' + c + '?', text: 'ลบยอดขาย / Redemption ของสัญญานี้ และรายละเอียดแคมเปญที่กรอกไว้ของสัญญานี้', ok: 'ลบข้อมูล', tone: 'danger' }).then(function (yes) {
         if (!yes) return;
         call('mktDeleteContract', state.token, c).then(function (r) { if (!r.ok) return toast(r.error); reload('ลบข้อมูลสัญญาแล้ว'); }).catch(onServerError);
+      });
+    }, $('main'));
+    on('[data-delp]', 'click', function (el) {
+      var f = el.getAttribute('data-delp');
+      ask({ title: 'ลบสถิติโพสต์จากไฟล์นี้?', text: f, ok: 'ลบข้อมูล', tone: 'danger' }).then(function (yes) {
+        if (!yes) return;
+        call('mktDeletePosts', state.token, f).then(function (r) { if (!r.ok) return toast(r.error); reload('ลบสถิติโพสต์ ' + r.removed + ' โพสต์แล้ว'); }).catch(onServerError);
       });
     }, $('main'));
     on('[data-delf]', 'click', function (el) {
@@ -604,15 +738,56 @@
     }
     return out;
   }
+  // ---------- ③ สถิติโพสต์ของเพจ Facebook (Meta Business Suite → ส่งออกข้อมูลโพสต์) ----------
+  // ไฟล์นี้ไม่มีค่าใช้จ่ายโฆษณา · วันที่เผยแพร่เป็นแบบ เดือน/วัน/ปี (สหรัฐ) — ถ้าเจอเลขหน้า > 12 ในไฟล์ = วัน/เดือน/ปี
+  var PCOL = { postId: /^(id โพสต์|post id)$/i, page: /^(ชื่อเพจ|page name)$/i, title: /^(ชื่อ|title)$/i, desc: /^(คำอธิบาย|description)$/i, time: /^(เวลาที่เผยแพร่|publish time)$/i,
+    type: /^(ประเภทโพสต์|post type)$/i, link: /^(ลิงก์ถาวร|permalink)$/i, views: /^(ยอดดู|views)$/i, reach: /^(ผู้ชม|reach)$/i, reactions: /^(ความรู้สึก|reactions)$/i,
+    comments: /^(ความคิดเห็น|comments)$/i, shares: /^(การแชร์|shares)$/i, clicks: /^(การคลิกทั้งหมด|total clicks)$/i, paidViews: /^(ดูจาก\s*โพสต์ที่โปรโมท|views from paid.*)$/i };
+  function parsePosts(aoa) {
+    var hr = -1, idx = {};
+    for (var r = 0; r < Math.min(10, aoa.length); r++) {
+      var row = aoa[r].map(function (x) { return String(x).trim(); }), m = {};
+      Object.keys(PCOL).forEach(function (k) { var i = row.findIndex(function (c) { return PCOL[k].test(c); }); if (i >= 0) m[k] = i; });
+      if (m.postId != null && m.time != null && (m.views != null || m.reach != null)) { hr = r; idx = m; break; }
+    }
+    if (hr < 0) return null;
+    var dmy = false, body = aoa.slice(hr + 1);
+    body.forEach(function (a) { var mm = String(a[idx.time] || '').match(/^(\d{1,2})\/(\d{1,2})\//); if (mm && +mm[1] > 12) dmy = true; });
+    var out = [];
+    body.forEach(function (a) {
+      var cell = function (k) { return idx[k] != null ? a[idx[k]] : ''; }, t = cell('time'), d = '', tm = '', mm;
+      if (t instanceof Date) d = toIso(t);
+      else if ((mm = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/))) { var mo = dmy ? +mm[2] : +mm[1], da = dmy ? +mm[1] : +mm[2]; d = mm[3] + '-' + pad(mo) + '-' + pad(da); tm = mm[4] ? pad(+mm[4]) + ':' + mm[5] : ''; }
+      else d = toIso(t);
+      var pid = String(cell('postId')).replace(/\D/g, '');
+      if (!pid || !d) return;
+      var title = String(cell('title') || cell('desc') || '').split(/\n/).map(function (x) { return x.trim(); }).filter(String)[0] || '';
+      out.push({ postId: pid, platform: 'Facebook', page: String(cell('page')).trim(), date: d, time: tm, type: String(cell('type')).trim(), title: title.slice(0, 200), link: String(cell('link')).trim(),
+        views: num(cell('views')), reach: num(cell('reach')), reactions: num(cell('reactions')), comments: num(cell('comments')), shares: num(cell('shares')), clicks: num(cell('clicks')), paidViews: num(cell('paidViews')) });
+    });
+    return out;
+  }
+  function postCard(it, i) {
+    var rows = it.rows, sum = function (k) { return rows.reduce(function (s2, o) { return s2 + (Number(o[k]) || 0); }, 0); };
+    var from = rows.reduce(function (a, o) { return !a || o.date < a ? o.date : a; }, ''), to = rows.reduce(function (a, o) { return o.date > a ? o.date : a; }, '');
+    var have = {}; (H.data.posts || []).forEach(function (o) { have[o.postId] = 1; });
+    var dup = rows.filter(function (o) { return have[o.postId]; }).length;
+    return '<div class="panel pbox mkpv' + (it.on ? '' : ' off') + '"><label class="mkon"><input type="checkbox" data-pon="' + i + '"' + (it.on ? ' checked' : '') + '> <b>📄 ' + esc(it.name) + '</b></label>'
+      + '<div class="mknote"><span class="mkok">✓ อ่านได้ ' + rows.length + ' โพสต์</span> · ' + esc(rng(from, to)) + ' · ยอดดูรวม <b>' + baht(sum('views')) + '</b> · ผู้ชม ' + baht(sum('reach')) + ' · ถูกใจ / คอมเมนต์ / แชร์ ' + baht(sum('reactions') + sum('comments') + sum('shares')) + (dup ? ' · <b class="mkbad">' + dup + ' โพสต์เคยนำเข้าแล้ว — อัปเดตเป็นตัวเลขล่าสุด</b>' : '') + '</div>'
+      + '<div class="mkwarn" style="margin:8px 0 0">ไฟล์นี้เป็นสถิติโพสต์ของเพจ <b>ไม่มีค่าใช้จ่ายโฆษณา</b> — ระบบใช้ดูยอดดู / การมีส่วนร่วมในช่วงแคมเปญ · ค่าโฆษณา Facebook ให้ส่งออกจาก Meta Ads Manager (มีคอลัมน์ "จำนวนเงินที่ใช้จ่าย")</div></div>';
+  }
+
   // ---------- นำเข้าหลายไฟล์พร้อมกัน (ผู้ใช้ขอ 14/12/69) ----------
   // วางไฟล์ได้ทั้ง 2 ช่อง: ระบบแยกเองว่าไฟล์ไหนเป็น Report Stamp (ยอดขาย) / ไฟล์ค่าใช้จ่าย → ตรวจในหน้าต่างเดียว กดบันทึกครั้งเดียว
   function importAny(files) {
-    var stamp = [], costs = [], bad = [], seq = Promise.resolve(), n = 0;
+    var stamp = [], costs = [], posts = [], bad = [], seq = Promise.resolve(), n = 0;
     toast('กำลังอ่านไฟล์ ' + files.length + ' ไฟล์…');
     files.forEach(function (f) {
       seq = seq.then(function () { n++; return readFile(f).then(function (aoa) {
         var r = parseStamp(aoa);
         if (r && r.length) { r.forEach(function (x) { x._file = f.name; }); stamp.push({ name: f.name, rows: r }); return; }
+        var po = parsePosts(aoa);
+        if (po) { if (po.length) posts.push({ name: f.name, rows: po, on: true }); else bad.push(f.name + ' (ไม่พบโพสต์)'); return; }
         var hr = 0, best = -1;
         for (var i = 0; i < Math.min(20, aoa.length); i++) { var m = findCols(aoa[i]), sc = Object.keys(m).length + (m.cost != null ? 2 : 0) + (m.date != null ? 2 : 0); if (sc > best) { best = sc; hr = i; } }
         var head = (aoa[hr] || []).map(function (x) { return String(x).trim(); });
@@ -623,8 +798,8 @@
       }, function (e) { bad.push(f.name); }); });
     });
     seq.then(function () {
-      if (!stamp.length && !costs.length) return toast('อ่านไฟล์ไม่ได้: ' + bad.join(', '));
-      previewAll(stamp, costs, bad);
+      if (!stamp.length && !costs.length && !posts.length) return toast('อ่านไฟล์ไม่ได้: ' + bad.join(', '));
+      previewAll(stamp, costs, bad, posts);
     });
   }
   function stampHtml(rows) {
@@ -660,21 +835,23 @@
           + '</tbody></table></div>' + (rows.length > 40 ? '<div class="mknote">แสดง 40 แถวแรก จาก ' + rows.length + '</div>' : '') : '') + '</details>'
         : '<div class="mknote">ไม่นำเข้าไฟล์นี้</div>') + '</div>';
   }
-  function previewAll(stamp, costs, bad) {
+  function previewAll(stamp, costs, bad, posts) {
+    posts = posts || [];
     var stampRows = [].concat.apply([], stamp.map(function (x) { return x.rows; }));
-    var nFiles = function () { return stamp.length + costs.filter(function (c) { return c.on; }).length; };
+    var nFiles = function () { return stamp.length + costs.filter(function (c) { return c.on; }).length + posts.filter(function (c) { return c.on; }).length; };
     var okText = function () { return 'บันทึกทั้งหมด (' + nFiles() + ' ไฟล์)'; };
     var drawCosts = function () {
       costs.forEach(function (it, i) { var el = $('mkCf' + i); if (el) el.outerHTML = costCard(it, i); });
       $('mOk').textContent = okText();
     };
-    openModal({ title: 'ตรวจก่อนบันทึก — ' + (stamp.length + costs.length) + ' ไฟล์', sub: [stamp.length ? 'ยอดขาย ' + stamp.length + ' ไฟล์' : '', costs.length ? 'ค่าใช้จ่าย ' + costs.length + ' ไฟล์' : ''].filter(String).join(' · '),
+    openModal({ title: 'ตรวจก่อนบันทึก — ' + (stamp.length + costs.length + posts.length) + ' ไฟล์', sub: [stamp.length ? 'ยอดขาย ' + stamp.length + ' ไฟล์' : '', costs.length ? 'ค่าใช้จ่าย ' + costs.length + ' ไฟล์' : '', posts.length ? 'สถิติโพสต์ ' + posts.length + ' ไฟล์' : ''].filter(String).join(' · '),
       icon: 'mkup', color: '#B45309', wide: true, ok: okText(),
       body: (bad.length ? '<div class="mkwarn">อ่านไม่ได้ (ไม่นำเข้า): ' + esc(bad.join(', ')) + '</div>' : '')
         + (stamp.length ? '<div class="mksec" style="--p:#B45309;margin-top:0">① ยอดขายช่วงโปรโมชั่น + Redemption (' + stamp.length + ' ไฟล์)</div>' + stampHtml(stampRows)
           + (stampRows.some(function (x) { return !x.pma; }) ? '<div class="mkwarn">มีสินค้าที่ไม่ใช่ PMA 32 / 33 ' + stampRows.filter(function (x) { return !x.pma; }).length + ' รายการ — นับเป็น "อื่น ๆ"</div>' : '') : '')
         + (costs.length ? '<div class="mksec" style="--p:#7C3AED">② ค่าใช้จ่ายการตลาด (' + costs.length + ' ไฟล์)</div>' + costs.map(costCard).join('')
-          + '<div class="mknote">นำเข้าไฟล์ช่วงเดิมซ้ำได้ — แถววันเดียวกันของไฟล์เดิมจะถูกแทนที่ ไม่นับซ้ำ</div>' : ''),
+          + '<div class="mknote">นำเข้าไฟล์ช่วงเดิมซ้ำได้ — แถววันเดียวกันของไฟล์เดิมจะถูกแทนที่ ไม่นับซ้ำ</div>' : '')
+        + (posts.length ? '<div class="mksec" style="--p:#1877F2">③ ผลตอบรับโพสต์ Facebook (' + posts.length + ' ไฟล์)</div>' + posts.map(postCard).join('') : ''),
       check: function () {
         if (!nFiles()) return 'ไม่มีไฟล์ที่จะบันทึก — ติ๊กไฟล์ที่ต้องการนำเข้า';
         var noCh = costs.filter(function (c) { return c.on && !c.ch; }), noRow = costs.filter(function (c) { return c.on && !(c.rows && c.rows.length); });
@@ -683,16 +860,17 @@
         return '';
       },
       submit: function () {
-        var jobs = stamp.map(function (x) { return { kind: 's', x: x }; }).concat(costs.filter(function (c) { return c.on; }).map(function (c) { return { kind: 'c', x: c }; }));
+        var jobs = stamp.map(function (x) { return { kind: 's', x: x }; }).concat(costs.filter(function (c) { return c.on; }).map(function (c) { return { kind: 'c', x: c }; })).concat(posts.filter(function (c) { return c.on; }).map(function (c) { return { kind: 'p', x: c }; }));
         var done = 0, msg = [], seq = Promise.resolve();
         jobs.forEach(function (j) {
           seq = seq.then(function () {
             $('mOk').innerHTML = '<span class="spinner"></span>กำลังบันทึกไฟล์ ' + (done + 1) + ' / ' + jobs.length;
-            var p = j.kind === 's' ? call('mktImportSales', state.token, { file: j.x.name, rows: j.x.rows }) : call('mktImportCosts', state.token, { file: j.x.name, channel: j.x.ch, pma: j.x.pma, rows: j.x.rows });
+            var p = j.kind === 's' ? call('mktImportSales', state.token, { file: j.x.name, rows: j.x.rows }) : j.kind === 'p' ? call('mktImportPosts', state.token, { file: j.x.name, rows: j.x.rows }) : call('mktImportCosts', state.token, { file: j.x.name, channel: j.x.ch, pma: j.x.pma, rows: j.x.rows });
             return p.then(function (r) {
               if (!r.ok) throw new Error(j.x.name + ': ' + (r.error || 'บันทึกไม่ได้'));
               done++;
               if (j.kind === 's') { stamp.splice(stamp.indexOf(j.x), 1); msg.push('ยอดขาย ' + (r.added + r.replaced) + ' รายการ'); }
+              else if (j.kind === 'p') { j.x.on = false; msg.push('โพสต์ ' + (r.added + r.replaced) + ' โพสต์'); }
               else { j.x.on = false; msg.push(CH[j.x.ch] + ' ' + baht(r.total) + ' บาท'); }
             });
           });
@@ -713,6 +891,7 @@
         body.addEventListener('change', function (e) {
           var t = e.target, i = t.getAttribute('data-fi');
           if (t.hasAttribute('data-fon')) { costs[+t.getAttribute('data-fon')].on = t.checked; drawCosts(); return; }
+          if (t.hasAttribute('data-pon')) { posts[+t.getAttribute('data-pon')].on = t.checked; $('mOk').textContent = okText(); t.closest('.mkpv').classList.toggle('off', !t.checked); return; }
           if (i == null) return;
           var it = costs[+i];
           if (t.hasAttribute('data-pm')) { it.pma = t.value; return; }

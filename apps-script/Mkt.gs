@@ -19,10 +19,16 @@ var MKT_TABLES_ = {
     ['fiDoc', 'เลขที่เอกสาร FI'], ['total', 'ยอดรวมทั้งสัญญา'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] },
   mkt_costs: { tab: 'ค่าใช้จ่ายการตลาด', cols: [
     ['id', 'รหัส'], ['channel', 'ช่องทาง'], ['date', 'วันที่'], ['endDate', 'ถึงวันที่'], ['campaign', 'แคมเปญ / รายการ'], ['pma', 'กลุ่ม PMA'],
-    ['cost', 'ค่าใช้จ่าย (บาท)'], ['orders', 'คำสั่งซื้อ'], ['revenue', 'รายได้'], ['note', 'หมายเหตุ'], ['file', 'ไฟล์'], ['createdAt', 'บันทึกเมื่อ']] }
+    ['cost', 'ค่าใช้จ่าย (บาท)'], ['orders', 'คำสั่งซื้อ'], ['revenue', 'รายได้'], ['note', 'หมายเหตุ'], ['file', 'ไฟล์'], ['createdAt', 'บันทึกเมื่อ']] },
+  // ผลตอบรับโพสต์ (ไฟล์สถิติโพสต์ของเพจ Facebook · ผู้ใช้ส่งมา 14/12/69) — ไม่มีค่าใช้จ่าย ใช้ดูยอดดู / การมีส่วนร่วมในช่วงแคมเปญ
+  mkt_posts: { tab: 'ผลตอบรับโพสต์', cols: [
+    ['id', 'รหัส'], ['postId', 'ID โพสต์'], ['platform', 'แพลตฟอร์ม'], ['page', 'เพจ'], ['date', 'วันที่เผยแพร่'], ['time', 'เวลา'], ['type', 'ประเภทโพสต์'],
+    ['title', 'ข้อความโพสต์ (บรรทัดแรก)'], ['link', 'ลิงก์'], ['views', 'ยอดดู'], ['reach', 'ผู้ชม (Reach)'], ['reactions', 'ความรู้สึก'],
+    ['comments', 'ความคิดเห็น'], ['shares', 'การแชร์'], ['clicks', 'การคลิกทั้งหมด'], ['paidViews', 'ดูจากโพสต์ที่โปรโมท'],
+    ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] }
 };
 var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', other: 'อื่น ๆ' };
-var MKT_NUMS_ = ['redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue'];
+var MKT_NUMS_ = ['redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue', 'views', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'paidViews'];
 
 // ---------- พื้นฐาน ----------
 function requireMkt_(token) {
@@ -68,7 +74,8 @@ function mktLoad(token) {
       return p;
     }),
     sales: purRead_(ss, 'mkt_sales').map(mktOut_),
-    costs: purRead_(ss, 'mkt_costs').map(mktOut_) };
+    costs: purRead_(ss, 'mkt_costs').map(mktOut_),
+    posts: purRead_(ss, 'mkt_posts').map(mktOut_).map(function (x) { x.postId = String(x.postId == null ? '' : x.postId); return x; }) };
 }
 
 // ---------- นำเข้า Report Stamp (ยอดขาย + Redemption) ----------
@@ -249,4 +256,44 @@ function mktDeleteCosts(token, ids, file, channel) {
 function mktLog(token, limit) {
   var dept = requireMkt_(token), ss = mktBook_(dept);
   return { ok: true, rows: purRead_(ss, 'log').reverse().slice(0, Math.min(500, Number(limit) || 200)) };
+}
+
+// ---------- ผลตอบรับโพสต์ (Facebook) ----------
+// data = { file, rows: [{postId, platform, page, date, time, type, title, link, views, reach, reactions, comments, shares, clicks, paidViews}] }
+// โพสต์เดิม (ID เดียวกัน) = แทนที่ด้วยตัวเลขล่าสุด
+function mktImportPosts(token, data) {
+  var dept = requireMkt_(token);
+  data = data || {};
+  var file = purClean_(data.file, 150), now = purNow_(), clean = [], seen = {};
+  (Array.isArray(data.rows) ? data.rows.slice(0, 5000) : []).forEach(function (r) {
+    r = r || {};
+    var pid = purClean_(r.postId, 60).replace(/\D/g, ''), d = purDate_(r.date);
+    if (!pid || !d || seen[pid]) return;
+    seen[pid] = 1;
+    var o = { postId: pid, platform: purClean_(r.platform, 20) || 'Facebook', page: purClean_(r.page, 80), date: d, time: purClean_(r.time, 5),
+      type: purClean_(r.type, 30), title: purClean_(r.title, 200), link: /^https:\/\/(www\.)?facebook\.com\//.test(String(r.link || '')) ? String(r.link).slice(0, 300) : '',
+      file: file, importedAt: now };
+    ['views', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'paidViews'].forEach(function (k) { o[k] = mktNum_(r[k]); });
+    clean.push(o);
+  });
+  if (!clean.length) return { ok: false, error: 'ไม่พบโพสต์ในไฟล์ (ต้องมี ID โพสต์ และวันที่เผยแพร่)' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), old = purRead_(ss, 'mkt_posts').map(mktOut_), nk = {}, rep = 0;
+    clean.forEach(function (x) { nk[x.postId] = 1; x.id = purId_('MO'); });
+    var keep = old.filter(function (x) { if (nk[String(x.postId)]) { rep++; return false; } return true; });
+    mktRewrite_(ss, 'mkt_posts', keep.concat(clean));
+    purLogWrite_(ss, 'นำเข้าผลตอบรับโพสต์', 'mkt_posts', file, clean.length + ' โพสต์ (แทนที่ ' + rep + ')');
+    return { ok: true, added: clean.length - rep, replaced: rep };
+  });
+}
+function mktDeletePosts(token, file) {
+  var dept = requireMkt_(token);
+  file = purClean_(file, 150);
+  return purLocked_(function () {
+    var ss = mktBook_(dept), old = purRead_(ss, 'mkt_posts').map(mktOut_), keep = old.filter(function (x) { return x.file !== file; });
+    if (keep.length === old.length) return { ok: false, error: 'ไม่พบโพสต์ของไฟล์นี้' };
+    mktRewrite_(ss, 'mkt_posts', keep);
+    purLogWrite_(ss, 'ลบผลตอบรับโพสต์', 'mkt_posts', file, (old.length - keep.length) + ' โพสต์');
+    return { ok: true, removed: old.length - keep.length };
+  });
 }
