@@ -79,7 +79,7 @@
       '.mkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mkrow .btn{width:auto}.mkfile{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef2f7}.mkfile:last-child{border-bottom:0}',
       '.mkfile b{display:block}.mkfile small{color:var(--muted)}.mkmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:8px 0}.mkmap label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:4px}',
       '.mkmap select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;font:inherit;padding:0 8px}.mkok{color:#15803d;font-weight:700}.mkbad{color:#b91c1c;font-weight:700}',
-      '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
+      '.mkpv{margin:0 0 10px}.mkpv.off{opacity:.6}.mkpv.need{border:2px solid #f59e0b}.mkon{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.mkon input{width:22px;height:22px}.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
       '@media(max-width:640px){.mkbr{grid-template-columns:1fr auto}.mkbr i{grid-column:1/-1;order:3}.mkcard .mk2{grid-template-columns:1fr}.mktbl{font-size:13px}}'
     ].join('\n');
     document.head.appendChild(st);
@@ -507,7 +507,7 @@
     $('main').innerHTML = '<h3>นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย</h3><div class="pgrid">'
       + '<div class="panel pbox"><h4>' + icon('mkchart', 18) + ' ① ยอดขายช่วงโปรโมชั่น + Redemption</h4>'
       + '<label class="mkdrop" id="mkDropS" tabindex="0"><input type="file" id="mkFileS" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 30)
-      + '<b>เลือกไฟล์ Report Stamp ของ 7-Eleven</b><span>.xls / .xlsx / .csv · เลือกได้หลายไฟล์</span></label>'
+      + '<b>เลือกไฟล์ Report Stamp ของ 7-Eleven</b><span>.xls / .xlsx / .csv · เลือกได้หลายไฟล์พร้อมกัน</span></label>'
       + '<div class="xsub2" style="margin-top:14px">นำเข้าแล้ว (' + cl.length + ' สัญญา)</div>'
       + (cl.length ? cl.map(function (c) {
         return '<div class="mkfile"><span><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b><small>' + esc(rng(c.start, c.end)) + ' · สัญญา ' + esc(c.contract) + ' · ' + c.n + ' สินค้า · ยอดขาย ' + baht(c.vol) + ' · Redemption ' + baht(c.red) + ' บาท</small></span>'
@@ -515,15 +515,15 @@
       }).join('') : '<div class="muted">ยังไม่มี</div>') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('mkcoin', 18) + ' ② ค่าใช้จ่ายการตลาด</h4>'
       + '<label class="mkdrop" id="mkDropC" tabindex="0"><input type="file" id="mkFileC" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 30)
-      + '<b>เลือกไฟล์ค่าใช้จ่าย</b><span>Ad Facebook · Ad TikTok · KOL · ป้ายสื่อ (.xlsx / .csv)</span></label>'
+      + '<b>เลือกไฟล์ค่าใช้จ่าย</b><span>Ad Facebook · Ad TikTok · KOL · ป้ายสื่อ (.xlsx / .csv) · เลือกได้หลายไฟล์พร้อมกัน</span></label>'
       + '<div class="mkrow" style="margin-top:10px"><button type="button" class="btn btn-line btn-sm" data-go="mk_cost" style="width:auto">＋ เพิ่มค่าใช้จ่ายเอง (ไม่มีไฟล์)</button></div>'
       + '<div class="xsub2" style="margin-top:14px">นำเข้าแล้ว (' + fl.length + ' ไฟล์)</div>'
       + (fl.length ? fl.map(function (f) {
         return '<div class="mkfile"><span><b>' + esc(f.file) + '</b><small><span class="mktag" style="--t:' + CHC[f.channel] + '">' + esc(CH[f.channel]) + '</span> ' + esc(rng(f.from, f.to)) + ' · ' + f.n + ' แถว · ' + baht(f.sum) + ' บาท</small></span>'
           + '<button type="button" class="btn btn-line btn-sm" data-delf="' + esc(f.file) + '" data-ch="' + esc(f.channel) + '" style="width:auto">ลบ</button></div>';
       }).join('') : '<div class="muted">ยังไม่มี</div>') + '</div></div>';
-    bindDrop('mkDropS', 'mkFileS', importSales);
-    bindDrop('mkDropC', 'mkFileC', importCosts);
+    bindDrop('mkDropS', 'mkFileS', importAny);
+    bindDrop('mkDropC', 'mkFileC', importAny);
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
     on('[data-delc]', 'click', function (el) {
       var c = el.getAttribute('data-delc');
@@ -567,53 +567,6 @@
     }
     return out;
   }
-  function importSales(files) {
-    var rows = [], names = [], bad = [];
-    var seq = Promise.resolve();
-    files.forEach(function (f) {
-      seq = seq.then(function () { return readFile(f); }).then(function (aoa) {
-        var r = parseStamp(aoa);
-        if (!r || !r.length) { bad.push(f.name); return; }
-        r.forEach(function (x) { x._file = f.name; }); rows = rows.concat(r); names.push(f.name);
-      });
-    });
-    seq.then(function () {
-      if (!rows.length) return toast('ไม่พบหัวคอลัมน์ของ Report Stamp (Condition Contract No. / BVC-Product Code / Purchase Volume) ใน ' + bad.join(', '));
-      stampPreview(rows, names, bad);
-    }).catch(function (e) { toast(e.message); });
-  }
-  function stampPreview(rows, names, bad) {
-    var C = {}, have = {};
-    H.data.sales.forEach(function (s) { have[s.contract] = 1; });
-    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; });
-    var cl = Object.keys(C).map(function (k) { return C[k]; });
-    var body = (bad.length ? '<div class="mkwarn">อ่านไม่ได้: ' + esc(bad.join(', ')) + '</div>' : '')
-      + cl.map(function (c) {
-        var red = c.red['32'] + c.red['33'] + c.red[''], match = c.total === '' || Math.abs(red - c.total) < 1;
-        return '<div class="panel pbox" style="margin:0 0 10px"><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b>'
-          + '<div class="mknote">สัญญา ' + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · อัตรา ' + n2(c.rate) + esc(c.unit) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
-          + '<table class="mktbl" style="margin-top:6px"><thead><tr><th>กลุ่ม</th><th class="r">ยอดขาย (บาท)</th><th class="r">Redemption (บาท)</th></tr></thead><tbody>'
-          + ['32', '33', ''].filter(function (k) { return c.vol[k] || c.red[k]; }).map(function (k) { return '<tr><td><span class="mktag" style="--t:' + PMAC[k] + '">' + (k ? 'PMA ' + k + ' ' + PMAS[k] : 'อื่น ๆ') + '</span></td><td class="r">' + n2(c.vol[k]) + '</td><td class="r">' + n2(c.red[k]) + '</td></tr>'; }).join('')
-          + '</tbody></table><div class="mknote">' + (match ? '<span class="mkok">✓ Redemption รวม ' + n2(red) + ' ตรงกับยอดรวมในไฟล์</span>' : '<span class="mkbad">⚠ Redemption รวม ' + n2(red) + ' ไม่ตรงกับยอดรวมในไฟล์ ' + n2(c.total) + '</span>') + '</div></div>';
-      }).join('')
-      + (rows.some(function (x) { return !x.pma; }) ? '<div class="mkwarn">มีสินค้าที่ไม่ใช่ PMA 32 / 33 ' + rows.filter(function (x) { return !x.pma; }).length + ' รายการ — นับเป็น "อื่น ๆ"</div>' : '')
-      + '<details class="gdmore"><summary>ดูรายการสินค้าทั้งหมด (' + rows.length + ')</summary><div class="mkscroll" style="max-height:340px"><table class="mktbl"><thead><tr><th>รหัส</th><th>สินค้า</th><th>PMA</th><th class="r">ยอดซื้อ</th><th class="r">Redemption</th></tr></thead><tbody>'
-      + rows.map(function (x) { return '<tr><td>' + esc(x.code) + '</td><td>' + esc(x.product) + '</td><td>' + (x.pma || '-') + '</td><td class="r">' + n2(x.volume) + '</td><td class="r">' + n2(x.amount) + '</td></tr>'; }).join('')
-      + '</tbody></table></div></details>';
-    openModal({ title: 'ตรวจก่อนบันทึก — ยอดขายช่วงโปรโมชั่น', sub: names.join(', '), icon: 'mkchart', color: '#B45309', wide: true, ok: 'บันทึกเข้าระบบ (' + cl.length + ' สัญญา)', body: body,
-      submit: function () {
-        var byFile = {};
-        rows.forEach(function (x) { (byFile[x._file] = byFile[x._file] || []).push(x); });
-        var res = [], seq = Promise.resolve();
-        Object.keys(byFile).forEach(function (f) { seq = seq.then(function () { return call('mktImportSales', state.token, { file: f, rows: byFile[f] }).then(function (r) { if (!r.ok) throw new Error(r.error); res.push(r); }); }); });
-        return seq.then(function () {
-          closeModal();
-          var n = res.reduce(function (s, r) { return s + r.added + r.replaced; }, 0), c = res.reduce(function (s, r) { return s + r.campaigns; }, 0);
-          reload('บันทึกยอดขาย ' + n + ' รายการแล้ว' + (c ? ' · แคมเปญใหม่ ' + c + ' — กรอกรายละเอียดที่หน้า Dashboard' : ''));
-        }, function (e) { return e.message; });
-      } });
-  }
-
   // ---------- ② ค่าใช้จ่าย ----------
   var CCOL = {
     date: /^(ตามวัน|วันที่|วัน|date|day|วันที่เริ่ม.*|เริ่มการรายงาน|reporting\s*starts?|start\s*date)$/i,
@@ -640,18 +593,6 @@
     if (/ป้าย|billboard|สื่อ/i.test(h)) return 'sign';
     return '';
   }
-  function importCosts(files) {
-    var items = [], seq = Promise.resolve();
-    files.forEach(function (f) {
-      seq = seq.then(function () { return readFile(f); }).then(function (aoa) {
-        var hr = 0, best = -1;
-        for (var r = 0; r < Math.min(20, aoa.length); r++) { var m = findCols(aoa[r]), n = Object.keys(m).length + (m.cost != null ? 2 : 0) + (m.date != null ? 2 : 0); if (n > best) { best = n; hr = r; } }
-        var head = aoa[hr].map(function (x) { return String(x).trim(); });
-        items.push({ name: f.name, aoa: aoa, hr: hr, head: head, map: findCols(head), ch: guessCh(head, f.name), pma: '' });
-      });
-    });
-    seq.then(function () { if (items.length) costPreview(items, 0); }).catch(function (e) { toast(e.message); });
-  }
   function costRows(it) {
     var m = it.map, out = [];
     for (var i = it.hr + 1; i < it.aoa.length; i++) {
@@ -663,42 +604,120 @@
     }
     return out;
   }
-  function costPreview(items, k) {
-    var it = items[k];
+  // ---------- นำเข้าหลายไฟล์พร้อมกัน (ผู้ใช้ขอ 14/12/69) ----------
+  // วางไฟล์ได้ทั้ง 2 ช่อง: ระบบแยกเองว่าไฟล์ไหนเป็น Report Stamp (ยอดขาย) / ไฟล์ค่าใช้จ่าย → ตรวจในหน้าต่างเดียว กดบันทึกครั้งเดียว
+  function importAny(files) {
+    var stamp = [], costs = [], bad = [], seq = Promise.resolve(), n = 0;
+    toast('กำลังอ่านไฟล์ ' + files.length + ' ไฟล์…');
+    files.forEach(function (f) {
+      seq = seq.then(function () { n++; return readFile(f).then(function (aoa) {
+        var r = parseStamp(aoa);
+        if (r && r.length) { r.forEach(function (x) { x._file = f.name; }); stamp.push({ name: f.name, rows: r }); return; }
+        var hr = 0, best = -1;
+        for (var i = 0; i < Math.min(20, aoa.length); i++) { var m = findCols(aoa[i]), sc = Object.keys(m).length + (m.cost != null ? 2 : 0) + (m.date != null ? 2 : 0); if (sc > best) { best = sc; hr = i; } }
+        var head = (aoa[hr] || []).map(function (x) { return String(x).trim(); });
+        var it = { name: f.name, aoa: aoa, hr: hr, head: head, map: findCols(head), ch: guessCh(head, f.name), pma: '', on: true };
+        it.rows = costRows(it);
+        if (!it.rows.length && it.map.cost == null) { bad.push(f.name + ' (ไม่พบคอลัมน์วันที่ / ค่าใช้จ่าย)'); return; }
+        costs.push(it);
+      }, function (e) { bad.push(f.name); }); });
+    });
+    seq.then(function () {
+      if (!stamp.length && !costs.length) return toast('อ่านไฟล์ไม่ได้: ' + bad.join(', '));
+      previewAll(stamp, costs, bad);
+    });
+  }
+  function stampHtml(rows) {
+    var C = {}, have = {};
+    H.data.sales.forEach(function (s) { have[s.contract] = 1; });
+    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; });
+    return Object.keys(C).map(function (k) { return C[k]; }).map(function (c) {
+      var red = c.red['32'] + c.red['33'] + c.red[''], match = c.total === '' || Math.abs(red - c.total) < 1;
+      return '<div class="panel pbox mkpv"><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b>'
+        + '<div class="mknote">📄 ' + esc(c.file) + ' · สัญญา ' + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · อัตรา ' + n2(c.rate) + esc(c.unit) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
+        + '<table class="mktbl" style="margin-top:6px"><thead><tr><th>กลุ่ม</th><th class="r">ยอดขาย (บาท)</th><th class="r">Redemption (บาท)</th></tr></thead><tbody>'
+        + ['32', '33', ''].filter(function (k) { return c.vol[k] || c.red[k]; }).map(function (k) { return '<tr><td><span class="mktag" style="--t:' + PMAC[k] + '">' + (k ? 'PMA ' + k + ' ' + PMAS[k] : 'อื่น ๆ') + '</span></td><td class="r">' + n2(c.vol[k]) + '</td><td class="r">' + n2(c.red[k]) + '</td></tr>'; }).join('')
+        + '</tbody></table><div class="mknote">' + (match ? '<span class="mkok">✓ Redemption รวม ' + n2(red) + ' ตรงกับยอดรวมในไฟล์</span>' : '<span class="mkbad">⚠ Redemption รวม ' + n2(red) + ' ไม่ตรงกับยอดรวมในไฟล์ ' + n2(c.total) + '</span>') + '</div></div>';
+    }).join('');
+  }
+  function costCard(it, i) {
+    var rows = it.rows || [], sum = rows.reduce(function (s, r) { return s + r.cost; }, 0);
+    var from = rows.reduce(function (s, r) { return !s || r.date < s ? r.date : s; }, ''), to = rows.reduce(function (s, r) { var e = r.endDate || r.date; return e > s ? e : s; }, '');
     var sel = function (key, label) {
-      return '<label>' + label + '<select data-map="' + key + '"><option value="">— ไม่มี —</option>' + it.head.map(function (h, i) { return h ? '<option value="' + i + '"' + (it.map[key] === i ? ' selected' : '') + '>' + esc(h) + '</option>' : ''; }).join('') + '</select></label>';
+      return '<label>' + label + '<select data-fi="' + i + '" data-map="' + key + '"><option value="">— ไม่มี —</option>' + it.head.map(function (h, j) { return h ? '<option value="' + j + '"' + (it.map[key] === j ? ' selected' : '') + '>' + esc(h) + '</option>' : ''; }).join('') + '</select></label>';
     };
-    var draw = function () {
-      var rows = costRows(it), sum = rows.reduce(function (s, r) { return s + r.cost; }, 0);
-      var from = rows.reduce(function (s, r) { return !s || r.date < s ? r.date : s; }, ''), to = rows.reduce(function (s, r) { var e = r.endDate || r.date; return e > s ? e : s; }, '');
-      $('mkCp').innerHTML = (rows.length ? '<div class="mknote"><span class="mkok">✓ อ่านได้ ' + rows.length + ' แถว</span> · ' + esc(rng(from, to)) + ' · ค่าใช้จ่ายรวม <b>' + n2(sum) + '</b> บาท'
-        + (it.map.orders != null ? ' · คำสั่งซื้อ ' + n2(rows.reduce(function (s, r) { return s + (Number(r.orders) || 0); }, 0)) : '') + (it.map.revenue != null ? ' · รายได้ ' + n2(rows.reduce(function (s, r) { return s + (Number(r.revenue) || 0); }, 0)) : '') + '</div>'
-        + '<div class="mkscroll" style="max-height:300px;margin-top:8px"><table class="mktbl"><thead><tr><th>วันที่</th><th>แคมเปญ / รายการ</th><th class="r">ค่าใช้จ่าย</th><th class="r">คำสั่งซื้อ</th><th class="r">รายได้</th></tr></thead><tbody>'
-        + rows.slice(0, 60).map(function (r) { return '<tr><td>' + esc(rng(r.date, r.endDate || r.date)) + '</td><td>' + esc(r.campaign || '-') + '</td><td class="r">' + n2(r.cost) + '</td><td class="r">' + (r.orders === '' ? '-' : n2(r.orders)) + '</td><td class="r">' + (r.revenue === '' ? '-' : n2(r.revenue)) + '</td></tr>'; }).join('')
-        + '</tbody></table></div>' + (rows.length > 60 ? '<div class="mknote">แสดง 60 แถวแรก</div>' : '')
-        : '<div class="mkwarn">ยังอ่านไม่ได้ — เลือกคอลัมน์ "วันที่" และ "ค่าใช้จ่าย" ด้านบนให้ถูก</div>');
-      it.rows = rows;
+    return '<div class="panel pbox mkpv' + (it.on ? '' : ' off') + (it.on && !it.ch ? ' need' : '') + '" id="mkCf' + i + '">'
+      + '<label class="mkon"><input type="checkbox" data-fon="' + i + '"' + (it.on ? ' checked' : '') + '> <b>📄 ' + esc(it.name) + '</b></label>'
+      + (it.on ? '<div class="xsub2">ช่องทาง *' + (it.ch ? '' : ' <b class="mkbad">— เลือกก่อนบันทึก</b>') + '</div><div class="pchips">' + CHK.map(function (c) { return '<button type="button" class="chip' + (it.ch === c ? ' on' : '') + '" data-fi="' + i + '" data-ch="' + c + '">' + CH[c] + '</button>'; }).join('') + '</div>'
+        + '<div class="mkmap"><label>กลุ่ม PMA<select data-fi="' + i + '" data-pm="1"><option value="">ไม่ระบุ (แบ่งตามยอดขาย)</option><option value="32"' + (it.pma === '32' ? ' selected' : '') + '>PMA 32 น้ำพริก</option><option value="33"' + (it.pma === '33' ? ' selected' : '') + '>PMA 33 ก๋วยเตี๋ยว</option></select></label></div>'
+        + (rows.length ? '<div class="mknote"><span class="mkok">✓ อ่านได้ ' + rows.length + ' แถว</span> · ' + esc(rng(from, to)) + ' · ค่าใช้จ่ายรวม <b>' + n2(sum) + '</b> บาท'
+          + (it.map.orders != null ? ' · คำสั่งซื้อ ' + n2(rows.reduce(function (s, r) { return s + (Number(r.orders) || 0); }, 0)) : '') + (it.map.revenue != null ? ' · รายได้ ' + n2(rows.reduce(function (s, r) { return s + (Number(r.revenue) || 0); }, 0)) : '') + '</div>'
+          : '<div class="mkwarn">ยังอ่านไม่ได้ — เลือกคอลัมน์ "วันที่" และ "ค่าใช้จ่าย" ด้านล่างให้ถูก</div>')
+        + '<details class="gdmore"' + (rows.length ? '' : ' open') + '><summary>คอลัมน์ในไฟล์ / ดูแถวที่อ่านได้</summary><div class="mkmap">'
+        + sel('date', 'วันที่ *') + sel('endDate', 'ถึงวันที่') + sel('campaign', 'แคมเปญ / รายการ') + sel('cost', 'ค่าใช้จ่าย (บาท) *') + sel('orders', 'คำสั่งซื้อ') + sel('revenue', 'รายได้') + '</div>'
+        + (rows.length ? '<div class="mkscroll" style="max-height:260px"><table class="mktbl"><thead><tr><th>วันที่</th><th>แคมเปญ / รายการ</th><th class="r">ค่าใช้จ่าย</th><th class="r">คำสั่งซื้อ</th><th class="r">รายได้</th></tr></thead><tbody>'
+          + rows.slice(0, 40).map(function (r) { return '<tr><td>' + esc(rng(r.date, r.endDate || r.date)) + '</td><td>' + esc(r.campaign || '-') + '</td><td class="r">' + n2(r.cost) + '</td><td class="r">' + (r.orders === '' ? '-' : n2(r.orders)) + '</td><td class="r">' + (r.revenue === '' ? '-' : n2(r.revenue)) + '</td></tr>'; }).join('')
+          + '</tbody></table></div>' + (rows.length > 40 ? '<div class="mknote">แสดง 40 แถวแรก จาก ' + rows.length + '</div>' : '') : '') + '</details>'
+        : '<div class="mknote">ไม่นำเข้าไฟล์นี้</div>') + '</div>';
+  }
+  function previewAll(stamp, costs, bad) {
+    var stampRows = [].concat.apply([], stamp.map(function (x) { return x.rows; }));
+    var nFiles = function () { return stamp.length + costs.filter(function (c) { return c.on; }).length; };
+    var okText = function () { return 'บันทึกทั้งหมด (' + nFiles() + ' ไฟล์)'; };
+    var drawCosts = function () {
+      costs.forEach(function (it, i) { var el = $('mkCf' + i); if (el) el.outerHTML = costCard(it, i); });
+      $('mOk').textContent = okText();
     };
-    openModal({ title: 'ตรวจก่อนบันทึก — ค่าใช้จ่ายการตลาด', sub: (items.length > 1 ? 'ไฟล์ที่ ' + (k + 1) + ' / ' + items.length + ' · ' : '') + it.name, icon: 'mkcoin', color: '#7C3AED', wide: true, ok: items.length > k + 1 ? 'บันทึก แล้วไปไฟล์ถัดไป' : 'บันทึกเข้าระบบ',
-      body: '<div class="xsub2">ช่องทาง *</div><div class="pchips" id="mkCh">' + CHK.map(function (c) { return '<button type="button" class="chip' + (it.ch === c ? ' on' : '') + '" data-ch="' + c + '">' + CH[c] + '</button>'; }).join('') + '</div>'
-        + '<div class="mkmap"><label>กลุ่ม PMA<select id="mkPm"><option value="">ไม่ระบุ (แบ่งตามยอดขาย)</option><option value="32"' + (it.pma === '32' ? ' selected' : '') + '>PMA 32 น้ำพริก</option><option value="33"' + (it.pma === '33' ? ' selected' : '') + '>PMA 33 ก๋วยเตี๋ยว</option></select></label></div>'
-        + '<details class="gdmore"' + (it.map.date == null || it.map.cost == null ? ' open' : '') + '><summary>คอลัมน์ในไฟล์ (ระบบเลือกให้แล้ว แก้ได้)</summary><div class="mkmap">'
-        + sel('date', 'วันที่ *') + sel('endDate', 'ถึงวันที่') + sel('campaign', 'แคมเปญ / รายการ') + sel('cost', 'ค่าใช้จ่าย (บาท) *') + sel('orders', 'คำสั่งซื้อ') + sel('revenue', 'รายได้') + '</div></details>'
-        + '<div id="mkCp"></div><div class="mknote">นำเข้าไฟล์ช่วงเดิมซ้ำได้ — แถววันเดียวกันของไฟล์เดิมจะถูกแทนที่ ไม่นับซ้ำ</div>',
-      check: function () { if (!it.ch) return 'เลือกช่องทางของไฟล์นี้ (KOL / Ad Facebook / Ad TikTok / ป้ายสื่อ / อื่น ๆ)'; if (!it.rows || !it.rows.length) return 'ยังอ่านแถวค่าใช้จ่ายไม่ได้ — เลือกคอลัมน์วันที่ / ค่าใช้จ่าย'; return ''; },
+    openModal({ title: 'ตรวจก่อนบันทึก — ' + (stamp.length + costs.length) + ' ไฟล์', sub: [stamp.length ? 'ยอดขาย ' + stamp.length + ' ไฟล์' : '', costs.length ? 'ค่าใช้จ่าย ' + costs.length + ' ไฟล์' : ''].filter(String).join(' · '),
+      icon: 'mkup', color: '#B45309', wide: true, ok: okText(),
+      body: (bad.length ? '<div class="mkwarn">อ่านไม่ได้ (ไม่นำเข้า): ' + esc(bad.join(', ')) + '</div>' : '')
+        + (stamp.length ? '<div class="mksec" style="--p:#B45309;margin-top:0">① ยอดขายช่วงโปรโมชั่น + Redemption (' + stamp.length + ' ไฟล์)</div>' + stampHtml(stampRows)
+          + (stampRows.some(function (x) { return !x.pma; }) ? '<div class="mkwarn">มีสินค้าที่ไม่ใช่ PMA 32 / 33 ' + stampRows.filter(function (x) { return !x.pma; }).length + ' รายการ — นับเป็น "อื่น ๆ"</div>' : '') : '')
+        + (costs.length ? '<div class="mksec" style="--p:#7C3AED">② ค่าใช้จ่ายการตลาด (' + costs.length + ' ไฟล์)</div>' + costs.map(costCard).join('')
+          + '<div class="mknote">นำเข้าไฟล์ช่วงเดิมซ้ำได้ — แถววันเดียวกันของไฟล์เดิมจะถูกแทนที่ ไม่นับซ้ำ</div>' : ''),
+      check: function () {
+        if (!nFiles()) return 'ไม่มีไฟล์ที่จะบันทึก — ติ๊กไฟล์ที่ต้องการนำเข้า';
+        var noCh = costs.filter(function (c) { return c.on && !c.ch; }), noRow = costs.filter(function (c) { return c.on && !(c.rows && c.rows.length); });
+        if (noCh.length) { var e = $('mkCf' + costs.indexOf(noCh[0])); if (e) e.scrollIntoView({ block: 'center', behavior: 'smooth' }); return 'เลือกช่องทางของไฟล์: ' + noCh.map(function (c) { return c.name; }).join(', '); }
+        if (noRow.length) return 'ยังอ่านแถวค่าใช้จ่ายไม่ได้: ' + noRow.map(function (c) { return c.name; }).join(', ') + ' — เลือกคอลัมน์ หรือเอาติ๊กออก';
+        return '';
+      },
       submit: function () {
-        return call('mktImportCosts', state.token, { file: it.name, channel: it.ch, pma: it.pma, rows: it.rows }).then(function (r) {
-          if (!r.ok) return r.error;
-          toast('บันทึก ' + CH[it.ch] + ' ' + (r.added + r.replaced) + ' แถว · ' + baht(r.total) + ' บาท');
-          if (items.length > k + 1) { costPreview(items, k + 1); return; }
-          closeModal(); reload();
+        var jobs = stamp.map(function (x) { return { kind: 's', x: x }; }).concat(costs.filter(function (c) { return c.on; }).map(function (c) { return { kind: 'c', x: c }; }));
+        var done = 0, msg = [], seq = Promise.resolve();
+        jobs.forEach(function (j) {
+          seq = seq.then(function () {
+            $('mOk').innerHTML = '<span class="spinner"></span>กำลังบันทึกไฟล์ ' + (done + 1) + ' / ' + jobs.length;
+            var p = j.kind === 's' ? call('mktImportSales', state.token, { file: j.x.name, rows: j.x.rows }) : call('mktImportCosts', state.token, { file: j.x.name, channel: j.x.ch, pma: j.x.pma, rows: j.x.rows });
+            return p.then(function (r) {
+              if (!r.ok) throw new Error(j.x.name + ': ' + (r.error || 'บันทึกไม่ได้'));
+              done++;
+              if (j.kind === 's') { stamp.splice(stamp.indexOf(j.x), 1); msg.push('ยอดขาย ' + (r.added + r.replaced) + ' รายการ'); }
+              else { j.x.on = false; msg.push(CH[j.x.ch] + ' ' + baht(r.total) + ' บาท'); }
+            });
+          });
+        });
+        return seq.then(function () {
+          closeModal(); reload('บันทึกครบ ' + done + ' ไฟล์ · ' + msg.join(' · '));
+        }, function (e) {
+          H.data = null; H.load().then(renderNav);
+          return 'บันทึกแล้ว ' + done + ' ไฟล์ · ' + e.message + ' (ไฟล์ที่บันทึกแล้วจะไม่ถูกบันทึกซ้ำ กดอีกครั้งเพื่อทำต่อ)';
         });
       },
       onOpen: function () {
-        draw();
-        on('[data-ch]', 'click', function (el) { it.ch = el.getAttribute('data-ch'); Array.prototype.forEach.call($('mkCh').children, function (b) { b.classList.toggle('on', b === el); }); }, $('mBody'));
-        $('mkPm').addEventListener('change', function () { it.pma = $('mkPm').value; });
-        on('[data-map]', 'change', function (el) { var v = el.value; it.map[el.getAttribute('data-map')] = v === '' ? undefined : +v; draw(); }, $('mBody'));
+        var body = $('mBody');
+        body.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-ch]'); if (!b || !b.hasAttribute('data-fi')) return;
+          costs[+b.getAttribute('data-fi')].ch = b.getAttribute('data-ch'); drawCosts();
+        });
+        body.addEventListener('change', function (e) {
+          var t = e.target, i = t.getAttribute('data-fi');
+          if (t.hasAttribute('data-fon')) { costs[+t.getAttribute('data-fon')].on = t.checked; drawCosts(); return; }
+          if (i == null) return;
+          var it = costs[+i];
+          if (t.hasAttribute('data-pm')) { it.pma = t.value; return; }
+          if (t.hasAttribute('data-map')) { it.map[t.getAttribute('data-map')] = t.value === '' ? undefined : +t.value; it.rows = costRows(it); drawCosts(); var d2 = $('mkCf' + i).querySelector('details'); if (d2) d2.open = true; }
+        });
       } });
   }
 
