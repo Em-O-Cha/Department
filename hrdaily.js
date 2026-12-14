@@ -174,12 +174,13 @@
     var n = day.roles.reduce(function (s, r) { return s + (r.resigns || []).length; }, 0) + (day.resignNames || []).length;
     return n || (Number(day.resign) || 0);
   }
-  // จับกลุ่มฝ่ายงาน (ผู้ใช้ขอ 23/11/69): ออฟฟิศ / QC / พนักงานฝ่ายผลิต / Job — ฝ่ายงานที่ไม่เข้ากลุ่ม (แม่บ้าน / ผู้บริหาร) ไม่แสดงและไม่นับในรวมทุกกลุ่ม
-  var GRPS = [['office', 'กลุ่มออฟฟิศ'], ['qc', 'กลุ่ม QC'], ['prod', 'กลุ่มพนักงานฝ่ายผลิต'], ['job', 'กลุ่ม Job'], ['other', 'อื่น ๆ (ไม่ได้จัดกลุ่ม)']];
+  // จับกลุ่มฝ่ายงาน (ผู้ใช้ขอ 23/11/69): ออฟฟิศ / QC / พนักงานฝ่ายผลิต / แม่บ้าน (เพิ่ม 14/12/69 ผู้ใช้ขอ) / Job — ฝ่ายงานที่ไม่เข้ากลุ่ม (ผู้บริหาร) ไม่แสดงและไม่นับในรวมทุกกลุ่ม
+  var GRPS = [['office', 'กลุ่มออฟฟิศ'], ['qc', 'กลุ่ม QC'], ['prod', 'กลุ่มพนักงานฝ่ายผลิต'], ['maid', 'กลุ่มแม่บ้าน'], ['job', 'กลุ่ม Job'], ['other', 'อื่น ๆ (ไม่ได้จัดกลุ่ม)']];
   function grpOf(role) {
     var n = String(role || '').toLowerCase().replace(/\s+/g, '');
     if (/^job$/.test(n)) return 'job';
     if (n === 'qc') return 'qc';
+    if (/แม่บ้าน/.test(n)) return 'maid';
     if (/หัวหน้า/.test(n)) return 'office';
     if (/ทดลองงาน|ผลิตประจำ/.test(n)) return 'prod';
     if (/ออฟฟิศ|อ๊อฟฟิศ|อ็อฟฟิศ|office|เช็คเกอร์|คลังสินค้า|ผู้ช่วย|^qa$|ช่าง/.test(n)) return 'office';
