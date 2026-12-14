@@ -238,7 +238,7 @@
     var need = function (k) { var x = v(k); return x === '' ? ' need' : ''; };
     return '<form class="mkcard" data-pid="' + esc(id) + '" data-pkey="' + esc(P.key) + '" data-g="' + g + '" novalidate>'
       + '<div class="mkrow"><span class="mktag" style="--t:' + PMAC[g] + '">PMA ' + g + '</span><span class="mkper">' + esc(rngTxt(P)) + (P.contract ? ' · สัญญา ' + esc(P.contract) : ' · กรอกเอง') + '</span></div>'
-      + '<label>ชื่อ Campaign<input name="name" maxlength="150" class="' + need('name') + '" value="' + esc(v('name') || P.name(g)) + '"></label>'
+      + '<label>ชื่อ Campaign<input name="name" maxlength="300" class="' + need('name') + '" value="' + esc(v('name') || P.name(g)) + '"></label>'
       + '<label>เงื่อนไข<textarea name="condition" maxlength="1000" class="' + need('condition') + '" placeholder="เช่น ซื้อครบ 59 บาท รับ 1 แสตมป์">' + esc(v('condition')) + '</textarea></label>'
       + '<div class="mk2"><label>% Redemption' + (fileRate != null ? ' <span class="mkfrom">ในไฟล์ ' + n2(fileRate) + '%</span>' : '') + '<input name="redeemPct" inputmode="decimal" class="' + need('redeemPct') + '" value="' + esc(v('redeemPct')) + '" placeholder="เช่น 1"></label>'
       + '<label>ค่าใช้จ่าย KOL (บาท)<input name="kolCost" inputmode="decimal" class="' + need('kolCost') + '" value="' + esc(v('kolCost') === '' ? '' : n2(v('kolCost'))) + '" placeholder="ไม่มี = 0"></label></div>'
@@ -281,7 +281,7 @@
       ok: 'บันทึก',
       body: '<div class="mkcard" style="border:0;padding:0">'
         + (manual ? '<label>กลุ่ม PMA<select id="pdG" style="min-height:44px;border:1.5px solid var(--line);border-radius:10px;font:inherit;padding:0 8px"><option value="32"' + (g === '32' ? ' selected' : '') + '>' + PMA['32'] + '</option><option value="33"' + (g === '33' ? ' selected' : '') + '>' + PMA['33'] + '</option></select></label>' : '<div><span class="mktag" style="--t:' + PMAC[g] + '">' + esc(PMA[g] || 'ไม่ระบุกลุ่ม') + '</span></div>')
-        + '<label>ชื่อ Campaign *<input id="pdN" maxlength="150" value="' + esc(p.name || '') + '"></label>'
+        + '<label>ชื่อ Campaign *<input id="pdN" maxlength="300" value="' + esc(p.name || '') + '"></label>'
         + '<div class="mk2"><label>เริ่มโปร *<input type="date" id="pdS" value="' + esc(p.startDate || t) + '"></label><label>สิ้นสุดโปร *<input type="date" id="pdE" value="' + esc(p.endDate || t) + '"></label></div>'
         + '<label>เงื่อนไข<textarea id="pdC" maxlength="1000">' + esc(p.condition || '') + '</textarea></label>'
         + '<div class="mk2"><label>% Redemption<input id="pdR" inputmode="decimal" value="' + esc(p.redeemPct == null ? '' : p.redeemPct) + '"></label><label>ค่าใช้จ่าย KOL (บาท)<input id="pdK" inputmode="decimal" value="' + esc(p.kolCost == null ? '' : p.kolCost) + '"></label></div>'

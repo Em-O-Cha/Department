@@ -40,6 +40,16 @@ The user asked (23/11/69): every time a system is built or changed, evaluate the
    - anything left for them to decide;
    - send the preview screenshot.
 
+## Standing rule: file uploads take many files at once (user asked 14/12/69, every system)
+
+Every place where the user uploads files (Excel / CSV / PDF / images / scans for data import, attachments, photos) must accept **several files in one pick**:
+- `<input type="file" multiple>` and drag-and-drop of several files; the box says "เลือกได้หลายไฟล์พร้อมกัน".
+- Read all the files first, then show **one** review dialog that lists every file (what was read, totals, warnings, a tick to leave a file out, per-file options such as channel / category) and **one** save button "บันทึกทั้งหมด (n ไฟล์)". Do not make the user confirm file by file.
+- When a page has more than one kind of import, any drop box accepts any of them and the system sorts the files by content (e.g. Department `marketing.js` `importAny` / `previewAll`).
+- Saving goes file by file with progress on the button ("กำลังบันทึกไฟล์ 2 / 5"); if one fails, the files already saved are not saved again and the message names the file that failed.
+- Re-importing the same file or period must replace, never double count.
+- Single file only where it truly makes sense (one profile photo, one signature, one logo) — say so in the code comment.
+
 ## The 8 principles: what to check
 
 1. **Usability.** Can a non-technical staff member use it the first time without explanation? Is the main task obvious? Do things work on a phone, which most staff use?
@@ -78,6 +88,7 @@ The user asked (23/11/69): every time a system is built or changed, evaluate the
    - Empty states say why it is empty and what to do.
    - New or changed items are visibly marked.
 6. **Efficiency.**
+   - File uploads accept many files at once with one review and one save (see the standing rule above).
    - Fewest taps for the common task.
    - Sensible defaults: today, last used value, remembered choices.
    - No duplicated boxes or information on the same page (the user often asks to remove duplicates).

@@ -63,7 +63,10 @@ function mktRewrite_(ss, name, list) {
 function mktLoad(token) {
   var dept = requireMkt_(token), ss = mktReadBook_(dept);
   return { ok: true, today: purToday_(),
-    promos: purRead_(ss, 'mkt_promos').map(mktOut_),
+    promos: purRead_(ss, 'mkt_promos').map(mktOut_).map(function (p) {
+      if (p.source === 'ไฟล์' && p.detail && (!p.name || p.name === mktOldShort_(p.detail))) p.name = mktCampName_(p.detail);
+      return p;
+    }),
     sales: purRead_(ss, 'mkt_sales').map(mktOut_),
     costs: purRead_(ss, 'mkt_costs').map(mktOut_) };
 }
@@ -117,10 +120,11 @@ function mktImportSales(token, data) {
     return { ok: true, added: added, replaced: replaced, campaigns: made };
   });
 }
-// ชื่อ Campaign ตั้งต้นจากข้อความในไฟล์: ตัดคำนำหน้า "สนับสนุนแสตมป์(ยอดซื้อ)" และช่วงวันที่ท้ายข้อความ
-function mktCampName_(detail) {
-  var s = String(detail || '').replace(/\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/g, '').replace(/^สนับสนุน\S*\s*/, '').trim();
-  return s.slice(0, 150);
+// ชื่อ Campaign ตั้งต้น = ข้อความ Income Detail ในไฟล์ทั้งหมด (ผู้ใช้ขอ 14/12/69: "ชื่อนี้เอามาให้หมด" — ไม่ตัดคำนำหน้า / ช่วงวันที่)
+function mktCampName_(detail) { return String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 300); }
+// ชื่อเดิมที่ระบบเคยตัดให้สั้น (ก่อน 14/12/69) → แสดงชื่อเต็มแทน ถ้าการตลาดยังไม่ได้แก้ชื่อเอง
+function mktOldShort_(detail) {
+  return String(detail || '').replace(/\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/g, '').replace(/^สนับสนุน\S*\s*/, '').trim().slice(0, 150);
 }
 // ลบข้อมูลยอดขายของสัญญา (ทั้งไฟล์) + แคมเปญที่มาจากไฟล์ของสัญญานั้น
 function mktDeleteContract(token, contract) {
@@ -142,7 +146,7 @@ function mktDeleteContract(token, contract) {
 function mktSavePromo(token, p) {
   var dept = requireMkt_(token);
   p = p || {};
-  var name = purClean_(p.name, 150), pma = mktPma_(p.pma), st = purDate_(p.startDate), en = purDate_(p.endDate);
+  var name = purClean_(p.name, 300), pma = mktPma_(p.pma), st = purDate_(p.startDate), en = purDate_(p.endDate);
   if (!name) return { ok: false, error: 'ใส่ชื่อ Campaign' };
   if (st && en && en < st) return { ok: false, error: 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม' };
   var pct = mktNum_(p.redeemPct), kol = mktNum_(p.kolCost);
