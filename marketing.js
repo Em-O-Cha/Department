@@ -73,7 +73,8 @@
       '.mkbr>span{line-height:1.3}.mkbr>span small{display:block;color:var(--muted);font-size:12.5px}.mkbr>b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.mkbr>b small{display:block;color:var(--muted);font-weight:500;font-size:12px}',
       '.mkbr i{display:flex;height:16px;border-radius:8px;background:#f1f5f9;overflow:hidden}.mkbr i em{display:block;height:100%}.mkbr i em+em{border-left:2px solid #fff}',
       '.mkleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:2px 0 8px}.mkleg span{display:inline-flex;align-items:center;gap:6px}.mkleg i{width:12px;height:12px;border-radius:4px;display:inline-block}',
-      '.mkest{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:8px 12px;font-size:13.5px;margin:8px 0 0;line-height:1.5}.mkkol{border:1.5px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:12px 14px;margin:0 0 14px}.mkkol.bad{border-color:#fca5a5;background:#fef2f2}.mkkolh{display:flex;gap:8px;align-items:center;color:#5b21b6;font-size:15px}.mkkole{color:#b91c1c;font-size:14px;margin:6px 0 0}.mkkoln{margin-top:6px}.mkkoln b{display:block;font-size:17px;color:#1f2937}.mkkoln small{color:#475569;font-size:13px;line-height:1.5}.mkkol a.btn{text-decoration:none}.mkkoli .mkkr{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px}.mkkoli .mkkr span{color:var(--muted);flex:none}.mkkoli .mkkr b{text-align:right;font-weight:500;word-break:break-word}'
+      '.mkkolg{margin-top:10px;display:grid;gap:6px}.mkkolg details{background:#fff;border:1px solid #ddd6fe;border-radius:10px}.mkkolg summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between;padding:10px 12px;cursor:pointer;min-height:44px;box-sizing:border-box}.mkkolg summary::-webkit-details-marker{display:none}.mkkolg summary::after{content:"▾";color:#7c3aed;font-size:14px;margin-left:auto;transition:transform .2s}.mkkolg details[open] summary::after{transform:rotate(180deg)}.mkkolg summary b{font-size:14.5px;color:#1f2937;flex:1 1 60%}.mkkolg summary small{color:#5b21b6;font-size:13px}.mkkolr{display:flex;width:100%;gap:10px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;border-top:1px solid #f1f5f9;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}.mkkolr:hover{background:#faf5ff}.mkkolr span{display:flex;flex-direction:column}.mkkolr small{color:var(--muted);font-size:12.5px}.mkkolr b{white-space:nowrap;font-weight:600}'
+      + '.mkest{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:8px 12px;font-size:13.5px;margin:8px 0 0;line-height:1.5}.mkkol{border:1.5px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:12px 14px;margin:0 0 14px}.mkkol.bad{border-color:#fca5a5;background:#fef2f2}.mkkolh{display:flex;gap:8px;align-items:center;color:#5b21b6;font-size:15px}.mkkole{color:#b91c1c;font-size:14px;margin:6px 0 0}.mkkoln{margin-top:6px}.mkkoln b{display:block;font-size:17px;color:#1f2937}.mkkoln small{color:#475569;font-size:13px;line-height:1.5}.mkkol a.btn{text-decoration:none}.mkkoli .mkkr{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px}.mkkoli .mkkr span{color:var(--muted);flex:none}.mkkoli .mkkr b{text-align:right;font-weight:500;word-break:break-word}'
       + '.mknote{font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.5}.mkhint{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;color:#334155;margin:0 0 14px;line-height:1.5}'
       + '.mkwarn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 12px}',
       '.mkbox{border:2px solid var(--p);border-radius:16px;background:color-mix(in srgb,var(--p) 5%,white);padding:14px;margin:0 0 16px}.mkbox>h4{margin:0 0 10px;display:flex;align-items:center;gap:8px;color:var(--p)}',
@@ -149,10 +150,27 @@
       + (k.err ? '<div class="mkkole">⚠ ' + esc(k.err) + '</div>' : '')
       + '<div class="mkkoln"><b>' + k.n + ' รายการ · ' + n2(k.sum) + ' บาท</b><small>' + (k.at ? 'ตรวจล่าสุด ' + esc(thAt(k.at)) : '') + (last ? '<br>' + esc(last) : '') + (k.skipped ? '<br>แถวที่ยังไม่มีค่าใช้จ่าย ' + k.skipped + ' แถว ยังไม่นับ' : '') + '</small></div>'
       + '<div class="mknote" style="margin:4px 0 8px">ทีมการตลาดกรอกในแท็บ KOL แล้วระบบดึงเข้ามาเองภายใน 1–2 นาที · จะแก้หรือลบ ให้แก้ในชีต</div>'
-      + '<div class="mkrow"><a class="btn btn-line btn-sm" href="' + esc(k.url) + '" target="_blank" rel="noopener">เปิดชีต KOL ↗</a><button type="button" class="btn btn-line btn-sm" id="mkKolNow">↻ ดึงข้อมูลตอนนี้</button></div></div>';
+      + kolList(d)
+      + '<div class="mkrow" style="margin-top:10px"><a class="btn btn-line btn-sm" href="' + esc(k.url) + '" target="_blank" rel="noopener">เปิดชีต KOL ↗</a><button type="button" class="btn btn-line btn-sm" id="mkKolNow">↻ ดึงข้อมูลตอนนี้</button></div></div>';
+  }
+  // รายการ KOL ที่ดึงมาแล้ว แยกตามแคมเปญในชีต (ผู้ใช้ถาม 15/12/69: ดึงแล้วไม่เห็นรายการ)
+  function kolList(d) {
+    var names = campNames(), G = {}, gl = [];
+    d.costs.filter(isKol).forEach(function (c) { var k = c.title || 'ไม่ระบุแคมเปญ', g = G[k]; if (!g) { g = G[k] = { t: k, items: [], sum: 0, to: '' }; gl.push(g); } g.items.push(c); g.sum += Number(c.cost) || 0; var e = c.endDate || c.date; if (e > g.to) g.to = e; });
+    if (!gl.length) return '';
+    gl.sort(function (a, b) { return String(b.to).localeCompare(String(a.to)); });
+    return '<div class="mkkolg">' + gl.map(function (g) {
+      g.items.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || (Number(b.cost) || 0) - (Number(a.cost) || 0); });
+      return '<details><summary><b>' + esc(g.t) + '</b><small>' + g.items.length + ' รายการ · ' + n2(g.sum) + ' บาท</small></summary>'
+        + g.items.map(function (c) {
+          var ln = linksOf(c);
+          return '<button type="button" class="mkkolr" data-kol="' + esc(c.id) + '"><span>' + esc(c.campaign || '-') + '<small>' + esc(rng(c.date, c.endDate || c.date)) + (ln.length ? ' · 🔗 ' + esc(ln.map(function (x) { return names[x] || x; }).join(' / ')) : '') + '</small></span><b>' + n2(c.cost) + '</b></button>';
+        }).join('') + '</details>';
+    }).join('') + '</div>';
   }
   function thAt(v) { v = String(v || ''); return (window.thDay ? window.thDay(v.slice(0, 10)) : v.slice(0, 10)) + ' ' + v.slice(11, 16) + ' น.'; }
   function bindKol() {
+    on('[data-kol]', 'click', function (el) { var c = H.data.costs.filter(function (x) { return x.id === el.getAttribute('data-kol'); })[0]; if (c) kolDlg(c); }, $('main'));
     var b = $('mkKolNow'); if (!b) return;
     b.addEventListener('click', function () {
       b.disabled = true; b.textContent = 'กำลังดึงข้อมูลจากชีต…';
@@ -685,7 +703,7 @@
       + '<div class="mknote" style="margin:0 0 10px">ใส่ทุกรายการที่จ่ายไป เช่น KOL แต่ละคน + ยอดเงิน · ป้าย · ค่าโฆษณา แล้วตอนนำเข้ายอดขาย (ขั้นที่ 2) เลือกว่าแคมเปญนั้นใช้รายการไหน</div>'
       + kolBox(d)
       + '<button type="button" class="btn btn-primary" id="mkNewSet" style="width:100%">＋ กรอกค่าใช้จ่าย (เช่น KOL หลายคน)</button>'
-      + '<div class="xsub2" style="margin-top:14px">ที่กรอกไว้ (' + sets.length + ' ชุด)</div>'
+      + '<div class="xsub2" style="margin-top:14px">ที่กรอกเองไว้ (' + sets.length + ' ชุด)</div>'
       + (sets.length ? sets.slice(0, 30).map(function (g, i) {
         var nl = g.items.filter(function (c) { return linksOf(c).length; }).length;
         return '<div class="mkfile"><span><b><span class="mktag" style="--t:' + CHC[g.channel] + '">' + esc(CH[g.channel]) + '</span> ' + esc(g.title) + '</b><small>' + esc(rng(g.from, g.to)) + ' · ' + g.items.length + ' รายการ · ' + n2(g.sum) + ' บาท · ' + (nl ? '🔗 ผูกแคมเปญแล้ว ' + nl + ' รายการ' : 'ยังไม่ผูกแคมเปญ') + '</small></span>'
