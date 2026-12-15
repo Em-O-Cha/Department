@@ -453,15 +453,43 @@ function accBuildReportSheet_(dept, map, m, title) {
   SpreadsheetApp.flush();
   return { ss: ss, file: file, folder: folder, onePage: onePage, headRows: 4 + H };
 }
+// รูปสินค้าเก็บเป็นไฟล์ส่วนตัวใน Drive (ไม่เปิดแชร์ — ผู้ใช้ปิดแชร์ 6/12/69) → อ่านด้วยบัญชีสคริปต์
+function accImgId_(url) { var m = String(url || '').match(/\/d\/([-\w]{20,})/); return m ? m[1] : ''; }
+function accImgBlob_(url) {
+  var id = accImgId_(url);
+  if (id) { try { return DriveApp.getFileById(id).getBlob(); } catch (e) {} }
+  try { var res = UrlFetchApp.fetch(url + '=w240', { muteHttpExceptions: true }); if (res.getResponseCode() === 200) return res.getBlob(); } catch (e) {}
+  return null;
+}
 function accPlaceImage_(sh, url, row, col, cellW, cellH) {
   try {
-    var res = UrlFetchApp.fetch(url + '=w240', { muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) return;
-    var im = sh.insertImage(res.getBlob(), col, row);
+    var b = accImgBlob_(url);
+    if (!b) return;
+    var im = sh.insertImage(b, col, row);
     var w = im.getWidth(), h = im.getHeight(), k = Math.min((cellW - 6) / w, (cellH - 6) / h);
     w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
     im.setWidth(w).setHeight(h).setAnchorCellXOffset(Math.round((cellW - w) / 2)).setAnchorCellYOffset(Math.round((cellH - h) / 2));
   } catch (e) {}   // รูปเสีย/ลบไปแล้ว → เว้นว่าง ไม่ทำให้สร้างรายงานไม่ได้
+}
+// รูปสินค้าของรายงาน 7-11 เป็น data URL ให้หน้าเว็บ (ฝ่ายบัญชี / ผู้บริหาร) · เฉพาะรูปที่อยู่ในการตั้งค่าสินค้า · แคช 6 ชม.
+function accProductImgs(token) {
+  var me = requireDept_(token), dept = me;
+  if (me.exec) dept = findDept_('ACC');
+  else if (DEPT_MODULES_[me.key] !== 'accounting') throw new Error('แผนกนี้ไม่มีระบบบัญชี');
+  if (!dept) return { ok: false, error: 'ไม่พบฝ่ายบัญชี' };
+  var map = accMap_(accReadBook_(dept)), cache = CacheService.getScriptCache(), out = {};
+  map.products.forEach(function (p) {
+    var id = accImgId_(p.img); if (!id || out[p.img] !== undefined) return;
+    var k = 'ACCIMG_' + id, d = cache.get(k);
+    if (!d) {
+      var b = accImgBlob_(p.img);
+      if (b && b.getBytes().length > 60000) { try { b = DriveApp.getFileById(id).getThumbnail() || b; } catch (e) {} }
+      d = b ? 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()) : '';
+      if (d && d.length < 95000) { try { cache.put(k, d, 21600); } catch (e) {} }
+    }
+    out[p.img] = d || '';
+  });
+  return { ok: true, imgs: out };
 }
 // ไฟล์ Excel (.xlsx) ของรายงาน → โฟลเดอร์รายงาน · ทุกคนที่มีลิงก์ดาวน์โหลดได้ (ปุ่มใน LINE)
 // ไฟล์ Excel ที่ส่งออกใช้ฟอนต์ Angsana New ทุกครั้ง (ผู้ใช้ขอ 19/11/69) — Google Sheets ไม่มีฟอนต์นี้ จึงแก้ในไฟล์ xlsx หลังส่งออก

@@ -163,6 +163,16 @@
 
   // ==================== ตาราง "ต้นแบบรับออเดอร์ 7-11" ====================
   // m = matrix จาก Acc.gs (dcs[{name,cells,cases}], byProduct, cases) · full = ศูนย์ละ 3 แถวเหมือนต้นแบบ (แถวแรก = จำนวนลัง)
+  // รูปสินค้าเป็นไฟล์ส่วนตัวใน Drive → ขอเป็น data URL จากเซิร์ฟเวอร์ (accProductImgs) แล้วใส่ให้ทุก <img data-pu>
+  var PIMG = null, pimgP = null;
+  function pimgSrc(url) { return PIMG && PIMG[url] ? PIMG[url] : ''; }
+  function pimgFill() { if (!PIMG) return; [].forEach.call(document.querySelectorAll('img[data-pu]'), function (im) { var d = PIMG[im.getAttribute('data-pu')]; if (d && im.getAttribute('src') !== d) im.src = d; else if (!d) im.classList.add('a7pix'); }); }
+  function pimgLoad() {
+    if (PIMG) return Promise.resolve(PIMG);
+    if (!pimgP) { call.quiet = true; pimgP = call('accProductImgs', state.token).then(function (r) { PIMG = (r && r.imgs) || {}; pimgFill(); return PIMG; }, function () { pimgP = null; return {}; }); call.quiet = false; }
+    return pimgP;
+  }
+  function pimgTag(url, extra) { var d = pimgSrc(url); if (!d) setTimeout(function () { pimgLoad().then(pimgFill); }, 0); return '<img data-pu="' + esc(url) + '"' + (d ? ' src="' + d + '"' : '') + ' alt=""' + (extra || '') + '>'; }
   H.tplHtml = function (map, m, opt) {
     opt = opt || {};
     var P = map.products, full = opt.full !== false;
@@ -171,7 +181,7 @@
     var h = '<div class="a7wrap"><table class="a7t' + (full ? ' full' : '') + '"><thead>'
       + '<tr><th rowspan="' + RS + '" class="a7no">ที่</th><th rowspan="' + RS + '" class="a7dc">ศูนย์กระจายสินค้า<br>DC</th><th colspan="' + P.length + '" style="background:' + HEAD_BG + '">รายการสินค้า (จำนวนลัง)</th><th rowspan="' + RS + '" class="a7sum">รวม<br>(ลัง)</th></tr>'
       // แถวรูปสินค้า (ตั้งรูปได้ในหน้าตั้งค่า) · crossorigin เพื่อให้ html2canvas ใส่รูปลงภาพ LINE ได้
-      + (hasImg ? '<tr>' + P.map(function (p) { return '<th class="a7pi"' + hc(p) + '>' + (p.img ? '<img src="' + esc(p.img) + '=w160" crossorigin="anonymous" alt="" loading="eager">' : '') + '</th>'; }).join('') + '</tr>' : '')
+      + (hasImg ? '<tr>' + P.map(function (p) { return '<th class="a7pi"' + hc(p) + '>' + (p.img ? pimgTag(p.img, ' loading="eager"') : '') + '</th>'; }).join('') + '</tr>' : '')
       // ชื่อสินค้า 2 บรรทัดอยู่ในช่องเดียว (เหมือน Merge Cells — ผู้ใช้ขอ 23/11/69 ไม่ให้มีเส้นคั่นระหว่างบรรทัด)
       + '<tr>' + P.map(function (p) { return '<th class="a7p" rowspan="2"' + hc(p) + '>' + esc(p.l1) + (p.l2 ? '<br>' + esc(p.l2) : '') + '</th>'; }).join('') + '</tr>'
       + '<tr class="a7pz"></tr></thead><tbody>';
@@ -623,7 +633,7 @@
     }));
   }
   function makeLineImage(map, m) {
-    return loadScript(H2C_URL, function () { return !!window.html2canvas; }).then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () {
+    return loadScript(H2C_URL, function () { return !!window.html2canvas; }).then(function () { return document.fonts ? document.fonts.ready : null; }).then(pimgLoad).then(function () {
       // ภาพ = รายงานแบบเดียวกับที่เห็นในระบบ (ต้นแบบรับออเดอร์) ความกว้างคงที่ 1200px
       // ตัดสินค้าที่ไม่มีออเดอร์ (รวม 0 ลัง) และศูนย์ที่ไม่มีออเดอร์ออกจากภาพ LINE (ผู้ใช้ขอ 23/11/69) — หน้าจอ / PDF / Excel ยังครบทุกคอลัมน์
       // สินค้าแสดงครบทุกตัวแม้ไม่มีออเดอร์ (ผู้ใช้ขอ 24/11/69) · ศูนย์ที่ไม่มีออเดอร์ยังตัดออก
@@ -955,7 +965,7 @@
       + '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('table', 18) + ' สินค้า (คอลัมน์ในรายงาน)</h4><div class="ptable-wrap"><table class="ptable a7set"><thead><tr><th></th><th>สี / รหัสสี</th><th>รูป</th><th>บรรทัด 1</th><th>บรรทัด 2</th><th>รหัสสินค้า 7-11</th><th>คำค้นในชื่อสินค้า</th><th></th></tr></thead><tbody>'
       + cfg.products.map(function (p, i) {
         return '<tr><td>' + mv('p', i, cfg.products.length) + '</td><td class="a7clr"><input type="color" data-p="' + i + '" data-k="color" value="' + esc(p.color) + '" aria-label="สีคอลัมน์"><input class="a7hex" data-hexp="' + i + '" value="' + esc(String(p.color).toUpperCase()) + '" maxlength="7" spellcheck="false" aria-label="รหัสสี"></td>'
-          + '<td class="a7simg"><label class="a7up" title="' + (p.img ? 'เปลี่ยนรูป' : 'ใส่รูปสินค้า') + '" style="background:' + esc(p.color) + '">' + (p.img ? '<img src="' + esc(p.img) + '=w96" alt="">' : '<span>+ รูป</span>') + '<input type="file" accept="image/*" data-pimg="' + i + '" hidden></label>'
+          + '<td class="a7simg"><label class="a7up" title="' + (p.img ? 'เปลี่ยนรูป' : 'ใส่รูปสินค้า') + '" style="background:' + esc(p.color) + '">' + (p.img ? (/^data:/.test(p.img) ? '<img src="' + p.img + '" alt="">' : pimgTag(p.img)) : '<span>+ รูป</span>') + '<input type="file" accept="image/*" data-pimg="' + i + '" hidden></label>'
           + (p.img ? '<button class="a7rmimg" data-pnoimg="' + i + '" type="button">เอารูปออก</button>' : '') + '</td><td><input data-p="' + i + '" data-k="l1" value="' + esc(p.l1) + '"></td><td><input data-p="' + i + '" data-k="l2" value="' + esc(p.l2) + '"></td>'
           + '<td><input data-p="' + i + '" data-k="codes" value="' + list(p.codes) + '"></td><td><input data-p="' + i + '" data-k="keywords" value="' + list(p.keywords) + '"></td><td><button class="icon-btn" data-rm="p' + i + '" aria-label="ลบ">' + icon('x', 16) + '</button></td></tr>';
       }).join('') + '</tbody></table></div><button class="btn btn-line btn-sm" id="sAddP" style="margin-top:8px">+ เพิ่มสินค้า</button></div>'
@@ -984,8 +994,10 @@
     on('input[data-pimg]', 'change', function (el) {
       var p = cfg.products[+el.getAttribute('data-pimg')], f = el.files && el.files[0]; if (!f) return;
       toast('กำลังอัปโหลดรูป…');
-      shrinkImage(f, 400).then(function (b64) { return call('accUploadProductImage', state.token, (p.l1 || p.key) + '.jpg', 'image/jpeg', b64); }).then(function (r) {
+      var b64k = '';
+      shrinkImage(f, 400).then(function (b64) { b64k = b64; return call('accUploadProductImage', state.token, (p.l1 || p.key) + '.jpg', 'image/jpeg', b64); }).then(function (r) {
         if (!r.ok) return toast(r.error);
+        PIMG = PIMG || {}; PIMG[r.url] = 'data:image/jpeg;base64,' + b64k;
         p.img = r.url; p.noImg = false; settings(); toast('ใส่รูปแล้ว — กด "บันทึกการตั้งค่า" เพื่อใช้ในรายงาน');
       }).catch(function (e) { onServerError(e); });
     }, $('main'));
@@ -1155,7 +1167,7 @@
     '.a7rep{background:#fff;border-radius:14px;padding:16px;box-shadow:var(--shadow);color:#0f172a}.a7head{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}.a7logo{height:42px}',
     '.a7title{flex:1;min-width:180px}.a7title b{display:block;font-size:17px}.a7title span{font-size:12.5px;color:#475569}.a7meta{font-size:13px;text-align:right;line-height:1.6}.a7meta b{font-size:14px}',
     '.a7wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #0f172a}.a7t{border-collapse:collapse;width:100%;min-width:760px;font-size:12.5px;table-layout:fixed}',
-    '.a7t th,.a7t td{border:1px solid #334155;padding:3px 2px;text-align:center;vertical-align:middle}.a7t thead th{font-weight:600;line-height:1.25;font-size:11.5px}.a7t th.a7p{height:34px;font-size:10.5px;padding:2px 1px}.a7t th.a7pi{height:58px;padding:3px 2px}.a7t th.a7pi img{display:block;margin:0 auto;max-width:100%;max-height:52px;object-fit:contain}.a7simg{white-space:nowrap}.a7up{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:8px;border:1.5px dashed #94a3b8;cursor:pointer;overflow:hidden;vertical-align:middle;font-size:11px;color:#334155}.a7up img{max-width:100%;max-height:100%;object-fit:contain}.a7rmimg{display:block;margin-top:3px;font-size:11px;border:0;background:none;color:#b91c1c;cursor:pointer;padding:0;text-decoration:underline}',
+    '.a7t th,.a7t td{border:1px solid #334155;padding:3px 2px;text-align:center;vertical-align:middle}.a7t thead th{font-weight:600;line-height:1.25;font-size:11.5px}.a7t th.a7p{height:34px;font-size:10.5px;padding:2px 1px}.a7t th.a7pi{height:58px;padding:3px 2px}.a7t th.a7pi img{display:block;margin:0 auto;max-width:100%;max-height:52px;object-fit:contain}.a7pi img:not([src]),.a7pix{visibility:hidden}.a7simg{white-space:nowrap}.a7up{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:8px;border:1.5px dashed #94a3b8;cursor:pointer;overflow:hidden;vertical-align:middle;font-size:11px;color:#334155}.a7up img{max-width:100%;max-height:100%;object-fit:contain}.a7rmimg{display:block;margin-top:3px;font-size:11px;border:0;background:none;color:#b91c1c;cursor:pointer;padding:0;text-decoration:underline}',
     '.a7t .a7no{width:30px}.a7t .a7dc{width:78px;text-align:left;padding-left:6px;position:sticky;left:0;background:#fff;z-index:1}.a7t thead .a7dc{text-align:center}.a7t .a7sum{width:52px;font-weight:700}',
     '.a7t td.a7dc b{display:block;font-size:13px}.a7t td.a7dc small{display:block;font-size:10.5px;color:#64748b;font-weight:400}.a7t td.a7v{font-weight:700;font-size:14px;height:30px}',
     '.a7t tr.a7blank td{height:9px;padding:0}.a7t tr.none td.a7dc b{color:#94a3b8}.a7t tr[data-dc]{cursor:pointer}.a7t tr[data-dc]:hover td.a7dc,.a7t tr[data-dc]:focus td.a7dc{background:#ecfdf5;outline:none}',
