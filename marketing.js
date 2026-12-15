@@ -74,7 +74,7 @@
       '.mkbr i{display:flex;height:16px;border-radius:8px;background:#f1f5f9;overflow:hidden}.mkbr i em{display:block;height:100%}.mkbr i em+em{border-left:2px solid #fff}',
       '.mkleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:2px 0 8px}.mkleg span{display:inline-flex;align-items:center;gap:6px}.mkleg i{width:12px;height:12px;border-radius:4px;display:inline-block}',
       '.mkkolg{margin-top:10px;display:grid;gap:6px}.mkkolg details{background:#fff;border:1px solid #ddd6fe;border-radius:10px}.mkkolg summary{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between;padding:10px 12px;cursor:pointer;min-height:44px;box-sizing:border-box}.mkkolg summary::-webkit-details-marker{display:none}.mkkolg summary::after{content:"▾";color:#7c3aed;font-size:14px;margin-left:auto;transition:transform .2s}.mkkolg details[open] summary::after{transform:rotate(180deg)}.mkkolg summary b{font-size:14.5px;color:#1f2937;flex:1 1 60%}.mkkolg summary small{color:#5b21b6;font-size:13px}.mkkolr{display:flex;width:100%;gap:10px;justify-content:space-between;align-items:center;text-align:left;background:none;border:0;border-top:1px solid #f1f5f9;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:44px}.mkkolr:hover{background:#faf5ff}.mkkolr span{display:flex;flex-direction:column}.mkkolr small{color:var(--muted);font-size:12.5px}.mkkolr b{white-space:nowrap;font-weight:600}'
-      + '.mkest{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:8px 12px;font-size:13.5px;margin:8px 0 0;line-height:1.5}.mkkol{border:1.5px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:12px 14px;margin:0 0 14px}.mkkol.bad{border-color:#fca5a5;background:#fef2f2}.mkkolh{display:flex;gap:8px;align-items:center;color:#5b21b6;font-size:15px}.mkkole{color:#b91c1c;font-size:14px;margin:6px 0 0}.mkkoln{margin-top:6px}.mkkoln b{display:block;font-size:17px;color:#1f2937}.mkkoln small{color:#475569;font-size:13px;line-height:1.5}.mkkol a.btn{text-decoration:none}.mkkoli .mkkr{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px}.mkkoli .mkkr span{color:var(--muted);flex:none}.mkkoli .mkkr b{text-align:right;font-weight:500;word-break:break-word}'
+      + '.mkest{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:8px 12px;font-size:13.5px;margin:8px 0 0;line-height:1.5}.mkpr{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:flex-end;margin:8px 0 2px}.mkpr label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:#334155}.mkpr input{width:170px;min-height:44px;font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;text-align:right}.mkpr.need input{border-color:#f59e0b;background:#fffbeb}.mkpr small{flex:1 1 220px;color:var(--muted);font-size:13px;line-height:1.5;padding-bottom:4px}.mkkol{border:1.5px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:12px 14px;margin:0 0 14px}.mkkol.bad{border-color:#fca5a5;background:#fef2f2}.mkkolh{display:flex;gap:8px;align-items:center;color:#5b21b6;font-size:15px}.mkkole{color:#b91c1c;font-size:14px;margin:6px 0 0}.mkkoln{margin-top:6px}.mkkoln b{display:block;font-size:17px;color:#1f2937}.mkkoln small{color:#475569;font-size:13px;line-height:1.5}.mkkol a.btn{text-decoration:none}.mkkoli .mkkr{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px}.mkkoli .mkkr span{color:var(--muted);flex:none}.mkkoli .mkkr b{text-align:right;font-weight:500;word-break:break-word}'
       + '.mknote{font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.5}.mkhint{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;color:#334155;margin:0 0 14px;line-height:1.5}'
       + '.mkwarn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 12px}',
       '.mkbox{border:2px solid var(--p);border-radius:16px;background:color-mix(in srgb,var(--p) 5%,white);padding:14px;margin:0 0 16px}.mkbox>h4{margin:0 0 10px;display:flex;align-items:center;gap:8px;color:var(--p)}',
@@ -1024,15 +1024,30 @@
       previewAll(stamp, costs, bad, posts);
     });
   }
+  // ไม่มีราคาในชื่อโปร → ผู้ใช้กรอกราคาขายต่อหน่วยเองได้ (ผู้ใช้ขอ 15/12/69) · ยอดขาย = จำนวน × ราคา (ค่าประมาณ)
+  var EST_AUTO = ' · ยอดขายประมาณการ (จำนวน × ราคาโปร)', EST_MAN = ' · ยอดขายประมาณการ (จำนวน × ราคาที่กรอก)';
+  function baseKind(x) { return x._src === 'star' ? ST_KIND : 'ค่า REDEMPTION'; }
+  function setPrice(rows, price, man) {
+    rows.forEach(function (x) {
+      if (x._auto == null) x._auto = x._man ? '' : (x._price || '');
+      var p = price > 0 ? Math.round(price * 100) / 100 : 0;
+      if (!p && x._auto) { p = x._auto; man = false; }   // ล้างช่อง = กลับไปใช้ราคาจากชื่อโปร
+      x._price = p || ''; x._man = !!(p && man);
+      x.volume = p && x.qty ? Math.round(x.qty * p * 100) / 100 : '';
+      x.kindText = baseKind(x) + (p ? (x._man ? EST_MAN : EST_AUTO) : '');
+    });
+  }
   function stampHtml(rows) {
     var C = {}, have = {};
     H.data.sales.forEach(function (s) { have[s.contract] = 1; });
-    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file, rd: x.qty != null, src: x._src, est: /ประมาณการ/.test(x.kindText || ''), price: x._price, qty: 0 }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; c.qty += Number(x.qty) || 0; });
+    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file, rd: x.qty != null, src: x._src, est: /ประมาณการ/.test(x.kindText || ''), price: x._price, man: !!x._man, auto: x._auto == null ? (x._man ? '' : x._price) : x._auto, qty: 0 }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; c.qty += Number(x.qty) || 0; });
     return Object.keys(C).map(function (k) { return C[k]; }).map(function (c) {
       var red = c.red['32'] + c.red['33'] + c.red[''], match = c.total === '' || Math.abs(red - c.total) < 1;
-      return '<div class="panel pbox mkpv"><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b>'
+      return '<div class="panel pbox mkpv" data-stc="' + esc(c.contract) + '"><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b>'
         + '<div class="mknote">📄 ' + esc(c.file) + ' · ' + (c.src === 'star' ? 'ไฟล์แสตมป์ / ดาว · Scheme ' : c.rd ? 'ไฟล์ค่า REDEMPTION · Event ' : 'สัญญา ') + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · ' + (c.rd ? 'ขายได้ ' + n2(c.qty) + ' หน่วย · สนับสนุน ' + n2(c.rate) + ' บาท/หน่วย' : 'อัตรา ' + n2(c.rate) + esc(c.unit)) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
-        + (c.rd ? (c.est ? '<div class="mkest">≈ ยอดขายเป็นค่าประมาณ: ไฟล์นี้ไม่มียอดขายเป็นบาท ระบบคิดจาก จำนวน × ราคาโปร ' + n2(c.price) + ' บาท/หน่วย (จากชื่อโปร)</div>' : '<div class="mkwarn">ไฟล์นี้ไม่มียอดขายเป็นบาท และไม่มีราคาโปรในชื่อโปร — นับเฉพาะ' + (c.src === 'star' ? 'ยอดเรียกเก็บ (เป็น Redemption)' : ' Redemption') + ' และจำนวนชิ้น</div>') : '')
+        + (c.rd ? (c.est ? '<div class="mkest">≈ ยอดขายเป็นค่าประมาณ: ไฟล์นี้ไม่มียอดขายเป็นบาท ระบบคิดจาก จำนวน ' + n2(c.qty) + ' × ราคา ' + n2(c.price) + ' บาท/หน่วย ' + (c.man ? '(ราคาที่กรอกเอง)' : '(จากชื่อโปร)') + '</div>' : '<div class="mkwarn">ไฟล์นี้ไม่มียอดขายเป็นบาท และไม่มีราคาในชื่อโปร — กรอก "ราคาขายต่อหน่วย" ด้านล่าง ระบบจะคำนวณยอดขายให้ (ไม่กรอกก็บันทึกได้ นับเฉพาะ' + (c.src === 'star' ? 'ยอดเรียกเก็บ (เป็น Redemption)' : ' Redemption') + ' และจำนวนชิ้น)</div>')
+          + '<div class="mkpr' + (c.est ? '' : ' need') + '"><label>ราคาขายต่อหน่วย (บาท)<input type="number" inputmode="decimal" min="0" step="0.01" data-spr="' + esc(c.contract) + '" value="' + (c.price || '') + '" placeholder="เช่น 30"></label>'
+          + '<small>' + (c.n > 1 ? 'ใช้ราคานี้กับทุกสินค้าในโปรนี้ (' + c.n + ' สินค้า) · ' : '') + (c.auto ? 'ราคาจากชื่อโปร ' + n2(c.auto) + ' บาท · แก้ได้ ลบช่องนี้ = กลับไปใช้ราคาจากชื่อโปร' : 'ราคาที่ลูกค้าจ่ายต่อ 1 หน่วย (ราคาโปร) · พิมพ์แล้วกดออกจากช่อง ยอดขายจะคำนวณใหม่') + '</small></div>' : '')
         + '<table class="mktbl" style="margin-top:6px"><thead><tr><th>กลุ่ม</th><th class="r">ยอดขาย' + (c.est ? ' ≈' : '') + ' (บาท)</th><th class="r">Redemption (บาท)</th></tr></thead><tbody>'
         + ['32', '33', ''].filter(function (k) { return c.vol[k] || c.red[k]; }).map(function (k) { return '<tr><td><span class="mktag" style="--t:' + PMAC[k] + '">' + (k ? 'PMA ' + k + ' ' + PMAS[k] : 'อื่น ๆ') + '</span></td><td class="r">' + (c.rd && !c.est ? '<span class="muted">ไม่มีในไฟล์</span>' : n2(c.vol[k])) + '</td><td class="r">' + n2(c.red[k]) + '</td></tr>'; }).join('')
         + '</tbody></table><div class="mknote">' + (match ? '<span class="mkok">✓ Redemption รวม ' + n2(red) + ' ตรงกับยอดรวมในไฟล์</span>' : '<span class="mkbad">⚠ Redemption รวม ' + n2(red) + ' ไม่ตรงกับยอดรวมในไฟล์ ' + n2(c.total) + '</span>') + '</div></div>';
@@ -1066,6 +1081,10 @@
     var keys = [], seenK = {}; stampRows.forEach(function (x) { var k = 'C' + x.contract; if (!seenK[k]) { seenK[k] = 1; keys.push(k); } });
     // ค่าใช้จ่ายแสตมป์เดิมของ Scheme ที่กำลังนำเข้าเป็นแคมเปญ จะถูกลบตอนบันทึก (Mkt.gs) → ไม่ให้เลือก
     var stS = {}; stampRows.forEach(function (x) { if (x._src === 'star') stS[x.contract] = 1; });
+    // นำเข้าไฟล์เดิมซ้ำ → ใช้ราคาที่เคยกรอกไว้ของโปรนั้น
+    var oldP = {}; H.data.sales.forEach(function (s) { if (/ราคาที่กรอก/.test(s.kindText || '') && Number(s.qty) > 0 && Number(s.volume) > 0 && !oldP[s.contract]) oldP[s.contract] = Math.round(s.volume / s.qty * 100) / 100; });
+    var byC = {}; stampRows.forEach(function (x) { if (x.qty != null) (byC[x.contract] = byC[x.contract] || []).push(x); });
+    Object.keys(byC).forEach(function (k) { if (oldP[k] && !byC[k].some(function (x) { return x._price; })) setPrice(byC[k], oldP[k], true); });
     var gs = costGroups(H.data.costs.filter(function (c) { var m = c.channel === 'star' && String(c.note || '').match(/^Scheme\s+(\S+)/); return !(m && stS[m[1]]); })), sel = {}, pend = costs.map(function (c, i) { return { i: i, name: c.name, ch: c.ch, sum: (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0), sel: false }; });
     H.data.costs.forEach(function (c) { if (linksOf(c).some(function (k) { return seenK[k]; })) sel[c.id] = true; });
     var tabNote = stamp.filter(function (x) { return x.tabs && (x.tabs.length > 1 || x.tabs.some(function (t) { return t.pma; })); }).map(function (x) {
@@ -1135,6 +1154,14 @@
       },
       onOpen: function () {
         var body = $('mBody');
+        body.addEventListener('change', function (e) {
+          var t = e.target; if (!t.matches || !t.matches('[data-spr]')) return;
+          var k = t.getAttribute('data-spr'), rs = byC[k] || [], v = Number(String(t.value).replace(/,/g, ''));
+          if (t.value !== '' && !(v > 0)) { t.value = ''; v = 0; toast('ราคาต้องมากกว่า 0'); }
+          setPrice(rs, v, true);
+          var card = body.querySelector('[data-stc="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
+          if (card) card.outerHTML = stampHtml(rs);
+        });
         if ($('mkPick')) bindPick($('mkPick'), gs, sel, pend, function () { $('mkPkSum').innerHTML = pickSum(sel, pend); });
         if ($('mkPkNew')) $('mkPkNew').addEventListener('click', function () {
           ask({ title: 'ไปกรอกค่าใช้จ่ายก่อน?', text: 'หน้าต่างนำเข้านี้จะปิด (ยังไม่บันทึก) — กรอกค่าใช้จ่ายแล้วเลือกไฟล์ยอดขายใหม่อีกครั้ง', ok: 'ไปกรอกค่าใช้จ่าย' }).then(function (yes) { if (yes) { closeModal(); costSetDlg(null); } });
