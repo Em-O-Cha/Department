@@ -62,7 +62,7 @@ function normCode_(code) { return String(code || '').toUpperCase().replace(/[^A-
 // ==================== แผนก (ทำเองในหน้าเว็บ) ====================
 
 // ตั้ง/รีเซ็ตรหัสผ่านด้วยรหัสตั้งค่าจากผู้ดูแลระบบ แล้วเข้าระบบเลย
-function deptSetPasswordWithCode(deptKey, code, newPassword) {
+function deptSetPasswordWithCode(deptKey, code, newPassword, by, dev) {
   var dept = findDept_(deptKey);
   if (!dept) return { ok: false, error: 'ไม่พบแผนก' };
   var cache = CacheService.getScriptCache();
@@ -85,13 +85,14 @@ function deptSetPasswordWithCode(deptKey, code, newPassword) {
   var err = newPasswordError_(newPassword);
   if (err) return { ok: false, error: err };
   setPasswordHash_(dept.key, newPassword);
+  pwLog_(dept.key, 'code', by, dev);
   props_().deleteProperty('CODE_' + dept.key);
   cache.remove('codefail_' + dept.key);
   return { ok: true, token: createSession_(dept.key), dept: deptView_(dept) };
 }
 
 // แผนกเปลี่ยนรหัสผ่านเอง (ต้องใส่รหัสเดิม) — คืนตั๋วใหม่ (ตั๋วเดิมใช้ไม่ได้แล้ว)
-function changeMyPassword(token, currentPassword, newPassword) {
+function changeMyPassword(token, currentPassword, newPassword, by, dev) {
   var dept = requireDept_(token);
   var stored = props_().getProperty(pwPropKey_(dept.key));
   if (!stored || !verifyPassword_(String(currentPassword || ''), stored)) return { ok: false, error: 'รหัสผ่านเดิมไม่ถูกต้อง' };
@@ -99,6 +100,7 @@ function changeMyPassword(token, currentPassword, newPassword) {
   if (err) return { ok: false, error: err };
   if (String(newPassword) === String(currentPassword)) return { ok: false, error: 'รหัสใหม่ต้องไม่ซ้ำกับรหัสเดิม' };
   setPasswordHash_(dept.key, newPassword);
+  pwLog_(dept.key, 'change', by, dev);
   return { ok: true, token: createSession_(dept.key) };
 }
 
@@ -125,7 +127,7 @@ function adminSendEmailCode() {
   return { ok: true, email: maskEmail_(email) };
 }
 
-function adminSetPasswordWithEmailCode(code, newPassword) {
+function adminSetPasswordWithEmailCode(code, newPassword, by, dev) {
   var cache = CacheService.getScriptCache();
   var stored = cache.get('admin_code');
   if (!stored) return { ok: false, error: 'รหัสยืนยันหมดอายุหรือยังไม่ได้ขอ กดส่งรหัสใหม่' };
@@ -138,6 +140,7 @@ function adminSetPasswordWithEmailCode(code, newPassword) {
   var err = newPasswordError_(newPassword);
   if (err) return { ok: false, error: err };
   setPasswordHash_(ADMIN_KEY_, newPassword);
+  pwLog_(ADMIN_KEY_, 'email', by, dev);
   cache.removeAll(['admin_code', 'admin_code_fail']);
   return { ok: true, token: createSession_(ADMIN_KEY_) };
 }
@@ -149,7 +152,7 @@ function adminLogin(password) {
   if (!stored) return { ok: false, error: 'ยังไม่ได้ตั้งรหัสผู้ดูแลระบบ' };
   if (!verifyPassword_(String(password || ''), stored)) {
     var fails = Number(cache.get('fail_' + ADMIN_KEY_) || 0) + 1;
-    if (fails >= MAX_FAILS_) { cache.put('lock_' + ADMIN_KEY_, '1', LOCK_SEC_); cache.remove('fail_' + ADMIN_KEY_); return { ok: false, error: 'ใส่รหัสผิด ' + MAX_FAILS_ + ' ครั้ง ถูกล็อก 10 นาที' }; }
+    if (fails >= MAX_FAILS_) { pwLog_(ADMIN_KEY_, 'lock'); cache.put('lock_' + ADMIN_KEY_, '1', LOCK_SEC_); cache.remove('fail_' + ADMIN_KEY_); return { ok: false, error: 'ใส่รหัสผิด ' + MAX_FAILS_ + ' ครั้ง ถูกล็อก 10 นาที' }; }
     cache.put('fail_' + ADMIN_KEY_, String(fails), LOCK_SEC_);
     return { ok: false, error: 'รหัสผ่านไม่ถูกต้อง (เหลือ ' + (MAX_FAILS_ - fails) + ' ครั้ง)' };
   }
@@ -157,32 +160,33 @@ function adminLogin(password) {
   return { ok: true, token: createSession_(ADMIN_KEY_) };
 }
 
-function adminChangePassword(token, currentPassword, newPassword) {
+function adminChangePassword(token, currentPassword, newPassword, by, dev) {
   requireAdmin_(token);
   var stored = props_().getProperty(pwPropKey_(ADMIN_KEY_));
   if (!stored || !verifyPassword_(String(currentPassword || ''), stored)) return { ok: false, error: 'รหัสผ่านเดิมไม่ถูกต้อง' };
   var err = newPasswordError_(newPassword);
   if (err) return { ok: false, error: err };
   setPasswordHash_(ADMIN_KEY_, newPassword);
+  pwLog_(ADMIN_KEY_, 'change', by, dev);
   return { ok: true, token: createSession_(ADMIN_KEY_) };
 }
 
 // สถานะแต่ละแผนก (ไม่มีรหัสผ่าน/ค่าแฮชออกไป)
 function adminOverview(token) {
   requireAdmin_(token);
-  var cache = CacheService.getScriptCache(), p = props_();
+  var cache = CacheService.getScriptCache(), p = props_(), plog = pwLogRead_();
   return { ok: true, depts: activeDepartments_().map(function (d) {
     var managed = !!findDept_(d.key);
     var rec = p.getProperty('CODE_' + d.key); rec = rec ? JSON.parse(rec) : null;
     return { key: d.key, name: d.name, en: d.en, color: d.color, managed: managed, appUrl: d.appUrl || '',
-      hasPassword: !!p.getProperty(pwPropKey_(d.key)), locked: !!cache.get('lock_' + d.key),
+      hasPassword: !!p.getProperty(pwPropKey_(d.key)), pwAt: Number(p.getProperty('PWV_' + d.key) || 0) || 0, pwLast: pwLastSet_(plog, d.key), locked: !!cache.get('lock_' + d.key),
       codeExpires: rec && rec.exp > Date.now() ? rec.exp : 0, exec: !!d.exec, links: managed && !d.exec ? deptLinksStatus_(d.key) : null };
   }) };
 }
 
 // ออกรหัสตั้งค่าให้แผนก (ใช้ครั้งเดียว) — ผู้ดูแลส่งให้หัวหน้าแผนกเอง · ออกใหม่ = รหัสเก่ายกเลิก
 // รหัสผ่านเดิมของแผนก (ถ้ามี) ยังใช้ได้จนกว่าแผนกจะใช้รหัสตั้งค่านี้ตั้งรหัสใหม่
-function adminIssueDeptCode(token, deptKey) {
+function adminIssueDeptCode(token, deptKey, by, dev) {
   requireAdmin_(token);
   var dept = findDept_(deptKey);
   if (!dept) return { ok: false, error: 'ไม่พบแผนก' };
@@ -190,17 +194,20 @@ function adminIssueDeptCode(token, deptKey) {
   var salt = Utilities.getUuid(), exp = Date.now() + DEPT_CODE_TTL_MS_;
   props_().setProperty('CODE_' + dept.key, JSON.stringify({ h: salt + '$' + hashPassword_(code, salt), exp: exp }));
   CacheService.getScriptCache().remove('codefail_' + dept.key);
+  pwLog_(dept.key, 'issue', by, dev);
   return { ok: true, code: code.slice(0, 4) + '-' + code.slice(4), expires: exp };
 }
 
-function adminCancelDeptCode(token, deptKey) {
+function adminCancelDeptCode(token, deptKey, by, dev) {
   requireAdmin_(token);
+  if (props_().getProperty('CODE_' + String(deptKey))) pwLog_(String(deptKey), 'cancel', by, dev);
   props_().deleteProperty('CODE_' + String(deptKey));
   return { ok: true };
 }
 
-function adminUnlockDept(token, deptKey) {
+function adminUnlockDept(token, deptKey, by, dev) {
   requireAdmin_(token);
+  pwLog_(String(deptKey), 'unlock', by, dev);
   CacheService.getScriptCache().removeAll(['fail_' + deptKey, 'lock_' + deptKey]);
   return { ok: true };
 }

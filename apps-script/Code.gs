@@ -121,6 +121,7 @@ function login(deptKey, password) {
     if (fails >= MAX_FAILS_) {
       cache.put(lockKey, '1', LOCK_SEC_);
       cache.remove(failKey);
+      pwLog_(dept.key, 'lock');
       return { ok: false, error: 'ใส่รหัสผิด ' + MAX_FAILS_ + ' ครั้ง แผนกนี้ถูกล็อก 10 นาที' };
     }
     cache.put(failKey, String(fails), LOCK_SEC_);

@@ -12,7 +12,7 @@ function apiFunctions_() {
     getDepartments: getDepartments, deptTranslate: deptTranslate, login: login, logout: logout, getDepartmentHome: getDepartmentHome, salesInfo: salesInfo, scLoad: scLoad, scSave: scSave, scDelete: scDelete, scUpload: scUpload, scRemovePhoto: scRemovePhoto, scPhotos: scPhotos, scSaveSettings: scSaveSettings, scLog: scLog, itInfo: itInfo, itTicketCheck: itTicketCheck, itMasterLoad: itMasterLoad, itMasterSave: itMasterSave,
     deptSetPasswordWithCode: deptSetPasswordWithCode, changeMyPassword: changeMyPassword,
     getAdminStatus: getAdminStatus, adminSendEmailCode: adminSendEmailCode, adminSetPasswordWithEmailCode: adminSetPasswordWithEmailCode,
-    adminLogin: adminLogin, adminChangePassword: adminChangePassword, adminOverview: adminOverview,
+    adminLogin: adminLogin, adminChangePassword: adminChangePassword, adminOverview: adminOverview, adminPwLog: adminPwLog,
     adminIssueDeptCode: adminIssueDeptCode, adminCancelDeptCode: adminCancelDeptCode, adminUnlockDept: adminUnlockDept,
     adminSetDeptLinks: adminSetDeptLinks, adminDbStatus: adminDbStatus, adminSetDb: adminSetDb, adminBackupStatus: adminBackupStatus, adminBackupShare: adminBackupShare,
     // แบบสอบถามความพึงพอใจ (Survey.gs) — surveyInfo / surveySubmit เปิดสาธารณะ, ผลดูได้เฉพาะผู้ดูแล

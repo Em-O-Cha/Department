@@ -428,6 +428,16 @@
 .bkrow{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;font-size:14px}
 .bkrow.ok{background:#f0fdf4;color:#14532d}.bkrow.no{background:#fef2f2;color:#7f1d1d}
 .bkrow>span{font-weight:700;width:16px;flex:none}.bkrow small{display:block;font-size:12.5px;margin-top:2px}
+/* ประวัติเปลี่ยนรหัสผ่าน (หน้าแอดมิน admpl) */
+.plbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.plbar select { min-height: 44px; flex: 1 1 180px; }
+.pllist { display: flex; flex-direction: column; gap: 8px; }
+.plrow { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid #e5e7eb; border-left: 5px solid #94a3b8; border-radius: 10px; background: #fff; }
+.plrow.pwc { border-left-color: #2563eb; } .plrow.pwl { border-left-color: #dc2626; background: #fef2f2; }
+.plt { min-width: 128px; font-size: 14px; } .pli { flex: 1; min-width: 0; font-size: 15px; }
+.pldot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.plby { color: #374151; font-size: 14px; margin-top: 3px; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .plrow { flex-direction: column; gap: 4px; } }
 /* แบบสอบถามความพึงพอใจ (หน้าแอดมิน admsv) */
 .svshare{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}.svqr{width:176px;height:176px;padding:8px;border:1px solid #e0e4ea;border-radius:12px;background:#fff;flex:none}
 .svqr img,.svqr canvas{width:158px!important;height:158px!important}.svsh{flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px}
@@ -1067,7 +1077,7 @@
   }
   function renderNav() {
     var items = state.admin
-      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }, { id: 'admsv', label: 'แบบแสดงความคิดเห็น', ic: 'form' }]
+      ? [{ id: 'adm', label: 'แผนก / รหัสตั้งค่า', ic: 'home' }, { id: 'admpw', label: 'เปลี่ยนรหัสผู้ดูแล', ic: 'key' }, { id: 'admpl', label: 'ประวัติเปลี่ยนรหัสผ่าน', ic: 'key' }, { id: 'admdb', label: 'ฐานข้อมูลสำเนา', ic: 'key' }, { id: 'admbk', label: 'สำรองข้อมูล', ic: 'copy' }, { id: 'admsv', label: 'แบบแสดงความคิดเห็น', ic: 'form' }]
       : (deptModule() ? deptModule().menus() : [{ id: 'home', label: 'หน้าหลัก', ic: 'home' }].concat(state.dept.menus.map(function (m, i) {
           return { id: 'm' + i, label: m, ic: 'form' };
         }))).concat([{ id: 'pw', label: 'เปลี่ยนรหัสผ่าน', ic: 'key' }]);
@@ -1501,6 +1511,16 @@
       $('mErr').textContent = 'เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง';
     }).then(function () { btn.disabled = false; if (modalCfg === cfg) btn.textContent = label; });
   });
+  // ใครเปลี่ยนรหัส (ผู้ใช้ขอ 15/12/69): ชื่อที่กรอก + เครื่องที่ใช้ → บันทึกในประวัติเปลี่ยนรหัสผ่าน (หน้าผู้ดูแลระบบ)
+  function pwBy() { try { return localStorage.getItem('pw_by') || ''; } catch (e) { return ''; } }
+  function pwByField(id) { return field(id, 'ชื่อของคุณ (บันทึกไว้ว่าใครเปลี่ยนรหัส) *', 'text', 'เช่น ชื่อ-นามสกุล หรือชื่อเล่น + ตำแหน่ง'); }
+  function pwByFill(id) { var i = $(id); if (i && !i.value) i.value = pwBy(); }
+  function pwByErr(id) { var v = val(id).trim(); if (v.length < 2) { var i = $(id); if (i) i.focus(); return 'กรอกชื่อของคุณก่อน (ระบบบันทึกไว้ว่าใครเปลี่ยนรหัส)'; } try { localStorage.setItem('pw_by', v); } catch (e) {} return ''; }
+  function devName() {
+    var u = navigator.userAgent || '', os = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'อื่น ๆ';
+    var br = /Line\//.test(u) ? 'LINE' : /Edg\//.test(u) ? 'Edge' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : '';
+    return os + (br ? ' · ' + br : '');
+  }
   function pwPairError(a, b) {
     if (String(a).length < 6) return 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';
     if (a !== b) return 'รหัสผ่านใหม่ 2 ช่องไม่ตรงกัน';
@@ -1515,14 +1535,15 @@
           + 'ขอ <b>รหัสตั้งค่า 8 ตัว</b> (หน้าตาแบบ ABCD-2345) จากผู้ดูแลระบบ ใส่ในช่องแรก แล้วตั้งรหัสผ่านของ' + (d.exec ? 'ตัวเอง' : 'แผนกเอง') + 'ในช่องถัดไป</div>'
         + field('mCode', 'รหัสตั้งค่า 8 ตัว จากผู้ดูแลระบบ (ไม่ใช่รหัสผ่าน)', 'text', 'เช่น ABCD-2345', 'code')
         + field('mPw1', 'รหัสผ่านใหม่' + (d.exec ? '' : 'ของแผนก') + ' (อย่างน้อย 6 ตัวอักษร)')
-        + field('mPw2', 'พิมพ์รหัสผ่านใหม่อีกครั้ง'),
+        + field('mPw2', 'พิมพ์รหัสผ่านใหม่อีกครั้ง') + pwByField('mBy'),
+      onOpen: function () { pwByFill('mBy'); },
       foot: '<div class="hint">' + icon('lock') + 'รหัสผ่านนี้รู้เฉพาะคนในแผนก ผู้ดูแลระบบไม่เห็นและตั้งแทนไม่ได้ · รหัสตั้งค่าใช้ได้ครั้งเดียว</div>',
       ok: 'ตั้งรหัสและเข้าสู่ระบบ', sticky: state.single,
       noCancel: state.single && d.ready === false,
       onCancel: function () { if (state.single || (d.ready !== false && !first)) openLogin(d.key); },
-      check: function () { return val('mCode').replace(/[^A-Za-z0-9]/g, '').length !== 8 ? 'ช่องแรกต้องเป็นรหัสตั้งค่า 8 ตัว (เช่น ABCD-2345) ที่ผู้ดูแลระบบออกให้ — ยังไม่มี ให้ขอจากผู้ดูแลระบบก่อน' : pwPairError(val('mPw1'), val('mPw2')); },
+      check: function () { return val('mCode').replace(/[^A-Za-z0-9]/g, '').length !== 8 ? 'ช่องแรกต้องเป็นรหัสตั้งค่า 8 ตัว (เช่น ABCD-2345) ที่ผู้ดูแลระบบออกให้ — ยังไม่มี ให้ขอจากผู้ดูแลระบบก่อน' : pwPairError(val('mPw1'), val('mPw2')) || pwByErr('mBy'); },
       submit: function () {
-        return call('deptSetPasswordWithCode', d.key, val('mCode'), val('mPw1')).then(function (r) {
+        return call('deptSetPasswordWithCode', d.key, val('mCode'), val('mPw1'), val('mBy').trim(), devName()).then(function (r) {
           if (!r.ok) return r.error;
           d.ready = true; state.token = r.token; state.dept = r.dept;
           closeModal(); $('loginOverlay').classList.add('hidden');
@@ -1537,15 +1558,16 @@
   function renderChangePw() {
     var d = state.dept;
     $('main').innerHTML = '<h3>เปลี่ยนรหัสผ่าน</h3><p class="lead">' + esc(d.name) + ' · รหัสผ่านรู้เฉพาะคนในแผนก ผู้ดูแลระบบไม่เห็น</p>'
-      + '<form class="panel form-panel" id="cpForm" autocomplete="off">' + field('cpOld', 'รหัสผ่านปัจจุบัน') + field('cpNew1', 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)') + field('cpNew2', 'พิมพ์รหัสผ่านใหม่อีกครั้ง')
+      + '<form class="panel form-panel" id="cpForm" autocomplete="off">' + field('cpOld', 'รหัสผ่านปัจจุบัน') + field('cpNew1', 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)') + field('cpNew2', 'พิมพ์รหัสผ่านใหม่อีกครั้ง') + pwByField('cpBy')
       + '<div class="err" id="cpErr"></div><div class="actions"><button type="submit" class="btn btn-primary" id="cpBtn">บันทึกรหัสผ่านใหม่</button></div>'
-      + '<div class="hint">' + icon('warn') + 'เปลี่ยนแล้ว เครื่องอื่นที่เข้าแผนกนี้ค้างไว้จะถูกออกจากระบบ ต้องใช้รหัสใหม่</div></form>';
+      + '<div class="hint">' + icon('warn') + 'เปลี่ยนแล้ว เครื่องอื่นที่เข้าแผนกนี้ค้างไว้จะถูกออกจากระบบ ต้องใช้รหัสใหม่<br>' + icon('lock') + 'ระบบบันทึกชื่อของคุณ เวลา และเครื่องที่ใช้ ไว้ในประวัติเปลี่ยนรหัสผ่าน</div></form>';
+    pwByFill('cpBy');
     $('cpForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      var err = val('cpOld') ? pwPairError(val('cpNew1'), val('cpNew2')) : 'กรอกรหัสผ่านปัจจุบัน';
+      var err = val('cpOld') ? pwPairError(val('cpNew1'), val('cpNew2')) || pwByErr('cpBy') : 'กรอกรหัสผ่านปัจจุบัน';
       if (err) { $('cpErr').textContent = err; return; }
       var btn = $('cpBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>กำลังบันทึก'; $('cpErr').textContent = '';
-      call('changeMyPassword', state.token, val('cpOld'), val('cpNew1')).then(function (r) {
+      call('changeMyPassword', state.token, val('cpOld'), val('cpNew1'), val('cpBy').trim(), devName()).then(function (r) {
         if (!r.ok) { $('cpErr').textContent = r.error; return; }
         state.token = r.token; toast('เปลี่ยนรหัสผ่านแล้ว'); go('home');
       }).catch(onServerError).then(function () { if ($('cpBtn')) { btn.disabled = false; btn.textContent = 'บันทึกรหัสผ่านใหม่'; } });
@@ -1582,13 +1604,13 @@
   function openAdminCodeStep(st, first) {
     openModal({
       icon: 'gear', title: first ? 'ตั้งรหัสผู้ดูแลระบบครั้งแรก' : 'รีเซ็ตรหัสผู้ดูแลระบบ', sub: 'ส่งรหัสยืนยันไปที่ ' + st.email + ' แล้ว',
-      body: field('adCode', 'รหัสยืนยัน 6 หลักจากอีเมล', 'text', '123456', 'code') + field('adPw1', 'รหัสผู้ดูแลระบบใหม่ (อย่างน้อย 6 ตัวอักษร)') + field('adPw2', 'พิมพ์รหัสใหม่อีกครั้ง'),
+      body: field('adCode', 'รหัสยืนยัน 6 หลักจากอีเมล', 'text', '123456', 'code') + field('adPw1', 'รหัสผู้ดูแลระบบใหม่ (อย่างน้อย 6 ตัวอักษร)') + field('adPw2', 'พิมพ์รหัสใหม่อีกครั้ง') + pwByField('adBy'),
       ok: 'บันทึกและเข้าสู่ระบบ',
       foot: '<button type="button" class="link-btn" id="adResend">' + icon('key') + 'ไม่ได้รับอีเมล? ส่งรหัสใหม่</button>',
-      onOpen: function () { $('adResend').addEventListener('click', function () { openAdminEmailStep(st, first); }); },
-      check: function () { return val('adCode').replace(/\D/g, '').length !== 6 ? 'กรอกรหัสยืนยัน 6 หลัก' : pwPairError(val('adPw1'), val('adPw2')); },
+      onOpen: function () { pwByFill('adBy'); $('adResend').addEventListener('click', function () { openAdminEmailStep(st, first); }); },
+      check: function () { return val('adCode').replace(/\D/g, '').length !== 6 ? 'กรอกรหัสยืนยัน 6 หลัก' : pwPairError(val('adPw1'), val('adPw2')) || pwByErr('adBy'); },
       submit: function () {
-        return call('adminSetPasswordWithEmailCode', val('adCode'), val('adPw1')).then(function (r) {
+        return call('adminSetPasswordWithEmailCode', val('adCode'), val('adPw1'), val('adBy').trim(), devName()).then(function (r) {
           if (!r.ok) return r.error; closeModal(); openAdmin(r.token); toast('ตั้งรหัสผู้ดูแลระบบแล้ว');
         });
       }
@@ -1836,16 +1858,18 @@
       call('adminSurveyList', state.token).then(function (r) { if (state.page !== 'admsv') return; D = r; stat(); draw(); }).catch(onServerError);
       return;
     }
+    if (state.page === 'admpl') { renderPwLog(); return; }
     if (state.page === 'admpw') {
       $('main').innerHTML = '<h3>เปลี่ยนรหัสผู้ดูแลระบบ</h3><p class="lead">ลืมรหัส: หน้าแรก → ผู้ดูแลระบบ → ส่งรหัสยืนยันทางอีเมล</p>'
-        + '<form class="panel form-panel" id="apForm" autocomplete="off">' + field('apOld', 'รหัสปัจจุบัน') + field('apNew1', 'รหัสใหม่ (อย่างน้อย 6 ตัวอักษร)') + field('apNew2', 'พิมพ์รหัสใหม่อีกครั้ง')
+        + '<form class="panel form-panel" id="apForm" autocomplete="off">' + field('apOld', 'รหัสปัจจุบัน') + field('apNew1', 'รหัสใหม่ (อย่างน้อย 6 ตัวอักษร)') + field('apNew2', 'พิมพ์รหัสใหม่อีกครั้ง') + pwByField('apBy')
         + '<div class="err" id="apErr"></div><div class="actions"><button type="submit" class="btn btn-primary" id="apBtn">บันทึกรหัสใหม่</button></div></form>';
+      pwByFill('apBy');
       $('apForm').addEventListener('submit', function (e) {
         e.preventDefault();
-        var err = val('apOld') ? pwPairError(val('apNew1'), val('apNew2')) : 'กรอกรหัสปัจจุบัน';
+        var err = val('apOld') ? pwPairError(val('apNew1'), val('apNew2')) || pwByErr('apBy') : 'กรอกรหัสปัจจุบัน';
         if (err) { $('apErr').textContent = err; return; }
         var btn = $('apBtn'); btn.disabled = true; $('apErr').textContent = '';
-        call('adminChangePassword', state.token, val('apOld'), val('apNew1')).then(function (r) {
+        call('adminChangePassword', state.token, val('apOld'), val('apNew1'), val('apBy').trim(), devName()).then(function (r) {
           if (!r.ok) { $('apErr').textContent = r.error; return; }
           state.token = r.token; toast('เปลี่ยนรหัสผู้ดูแลระบบแล้ว'); go('adm');
         }).catch(onServerError).then(function () { if ($('apBtn')) btn.disabled = false; });
@@ -1858,6 +1882,7 @@
     html += '<div class="panel">' + list.map(function (d) {
       var tags = !d.managed ? '<span class="tag code">ย้ายไปใช้ระบบของแผนกเองแล้ว</span>'
         : (d.hasPassword ? '<span class="tag ok">ตั้งรหัสผ่านแล้ว</span>' : '<span class="tag no">ยังไม่ตั้งรหัสผ่าน</span>')
+          + (d.pwAt ? '<span class="tag code">เปลี่ยนรหัสล่าสุด ' + fmtDate(d.pwAt) + (d.pwLast && Math.abs(d.pwLast.t - d.pwAt) < 60000 ? ' · ' + esc(d.pwLast.b || 'ไม่ระบุชื่อ') : ' · ไม่มีบันทึกชื่อ') + '</span>' : '')
           + (d.locked ? '<span class="tag lock">ล็อกอยู่ (ใส่รหัสผิดหลายครั้ง)</span>' : '')
           + (d.codeExpires ? '<span class="tag code">มีรหัสตั้งค่ารอใช้ ถึง ' + fmtDate(d.codeExpires) + '</span>' : '')
           + (!d.links ? '' : d.links.sheetId
@@ -1875,20 +1900,55 @@
       b.addEventListener('click', function () { adminAction(b.getAttribute('data-act'), b.getAttribute('data-key')); });
     });
   }
+  // ประวัติเปลี่ยนรหัสผ่าน: ใคร เวลาไหน การ์ดไหน วิธีไหน เครื่องอะไร (ผู้ใช้ขอ 15/12/69)
+  var PW_HOW = { change: ['เปลี่ยนรหัสเอง (ใส่รหัสเดิม)', 'pwc'], code: ['ตั้งรหัสใหม่ด้วยรหัสตั้งค่า', 'pwc'], email: ['ตั้งรหัสผู้ดูแลด้วยรหัสทางอีเมล', 'pwc'],
+    issue: ['ผู้ดูแลออกรหัสตั้งค่า', 'pwi'], cancel: ['ผู้ดูแลยกเลิกรหัสตั้งค่า', 'pwi'], lock: ['ใส่รหัสผิดหลายครั้ง ถูกล็อก 10 นาที', 'pwl'], unlock: ['ผู้ดูแลปลดล็อก', 'pwi'] };
+  function renderPwLog() {
+    var q = state.pwq || (state.pwq = { k: '', h: '' });
+    $('main').innerHTML = '<h3>ประวัติเปลี่ยนรหัสผ่าน</h3><div class="panel" id="plOut">กำลังโหลด…</div>';
+    call('adminPwLog', state.token).then(function (r) {
+      if (state.page !== 'admpl') return;
+      var cards = r.cards || [], name = {}, col = {};
+      cards.forEach(function (c) { name[c.key] = c.name; col[c.key] = c.color; });
+      var draw = function () {
+        var L = (r.log || []).filter(function (e) { return (!q.k || e.k === q.k) && (!q.h || (q.h === 'set' ? /^(change|code|email)$/.test(e.h) : e.h === q.h)); });
+        var html = '<div class="plbar"><select id="plK" class="hsel" aria-label="การ์ด"><option value="">ทุกการ์ด</option>' + cards.map(function (c) { return '<option value="' + c.key + '"' + (q.k === c.key ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>'
+          + '<select id="plH" class="hsel" aria-label="ประเภท"><option value="">ทุกเหตุการณ์</option><option value="set"' + (q.h === 'set' ? ' selected' : '') + '>เฉพาะการเปลี่ยนรหัส</option><option value="lock"' + (q.h === 'lock' ? ' selected' : '') + '>ใส่รหัสผิดจนถูกล็อก</option><option value="issue"' + (q.h === 'issue' ? ' selected' : '') + '>ออกรหัสตั้งค่า</option></select></div>';
+        html += !L.length ? '<div class="note">' + ((r.log || []).length ? 'ไม่มีรายการตามที่เลือก' : 'ยังไม่มีใครเปลี่ยนรหัสผ่านตั้งแต่เริ่มบันทึก — ครั้งต่อไปที่มีคนเปลี่ยน จะขึ้นที่นี่พร้อมชื่อและเวลา') + '</div>'
+          : '<div class="pllist">' + L.map(function (e) {
+            var h = PW_HOW[e.h] || [e.h, 'pwi'];
+            return '<div class="plrow ' + h[1] + '"><div class="plt"><b>' + esc(thDay(e.t, true)) + '</b></div>'
+              + '<div class="pli"><span class="pldot" style="background:' + esc(col[e.k] || '#64748b') + '"></span><b>' + esc(name[e.k] || e.k) + '</b> · ' + esc(h[0])
+              + '<div class="plby">👤 ' + (e.b ? esc(e.b) : (e.h === 'lock' ? 'ไม่ทราบ (ใส่รหัสผิด)' : 'ไม่ระบุชื่อ')) + (e.d ? ' · 📱 ' + esc(e.d) : '') + '</div></div></div>';
+          }).join('') + '</div>';
+        html += '<h4 style="margin:18px 0 8px">เปลี่ยนรหัสล่าสุดของแต่ละการ์ด</h4><div class="pllist">' + cards.map(function (c) {
+          var last = null; (r.log || []).some(function (e) { if (e.k === c.key && /^(change|code|email)$/.test(e.h)) { last = e; return true; } });
+          var who = last && Math.abs(last.t - c.setAt) < 60000 ? esc(last.b || 'ไม่ระบุชื่อ') + (last.d ? ' · ' + esc(last.d) : '') : (c.setAt ? 'ไม่มีบันทึกชื่อ (เปลี่ยนก่อนเริ่มเก็บประวัติ)' : '');
+          return '<div class="plrow pwi"><div class="pli"><span class="pldot" style="background:' + esc(c.color || '#64748b') + '"></span><b>' + esc(c.name) + '</b><div class="plby">' + (c.setAt ? esc(thDay(c.setAt, true)) + ' · ' + who : 'ไม่มีข้อมูลเวลา') + '</div></div></div>';
+        }).join('') + '</div>';
+        $('plOut').innerHTML = html;
+        $('plK').addEventListener('change', function () { q.k = this.value; draw(); });
+        $('plH').addEventListener('change', function () { q.h = this.value; draw(); });
+      };
+      draw();
+    }).catch(onServerError);
+  }
   function adminAction(act, key) {
     var d = (state.adminData || []).filter(function (x) { return x.key === key; })[0];
     if (!d) return;
-    if (act === 'unlock') { call('adminUnlockDept', state.token, key).then(function () { toast('ปลดล็อก ' + d.name + ' แล้ว'); loadAdmin(); }).catch(onServerError); return; }
+    if (act === 'unlock') { call('adminUnlockDept', state.token, key, pwBy(), devName()).then(function () { toast('ปลดล็อก ' + d.name + ' แล้ว'); loadAdmin(); }).catch(onServerError); return; }
     if (act === 'links') { openDeptLinks(d); return; }
-    if (act === 'cancel') { call('adminCancelDeptCode', state.token, key).then(function () { toast('ยกเลิกรหัสตั้งค่าแล้ว'); loadAdmin(); }).catch(onServerError); return; }
+    if (act === 'cancel') { call('adminCancelDeptCode', state.token, key, pwBy(), devName()).then(function () { toast('ยกเลิกรหัสตั้งค่าแล้ว'); loadAdmin(); }).catch(onServerError); return; }
     openModal({
       color: d.color, icon: d.key, title: (d.hasPassword ? 'ออกรหัสรีเซ็ต · ' : 'ออกรหัสตั้งค่า · ') + d.name, sub: d.en,
       body: '<div class="note">' + (d.hasPassword
         ? 'ใช้เมื่อแผนกลืมรหัสผ่าน — แผนกเอารหัสนี้ไปตั้งรหัสผ่านใหม่เอง รหัสผ่านเดิมยังใช้ได้จนกว่าแผนกจะตั้งใหม่'
-        : 'แผนกเอารหัสนี้ไปตั้งรหัสผ่านของตัวเองในหน้าเว็บ') + (d.codeExpires ? '<br><b>รหัสตั้งค่าเดิมที่ยังไม่ได้ใช้จะถูกยกเลิก</b>' : '') + '</div>',
+        : 'แผนกเอารหัสนี้ไปตั้งรหัสผ่านของตัวเองในหน้าเว็บ') + (d.codeExpires ? '<br><b>รหัสตั้งค่าเดิมที่ยังไม่ได้ใช้จะถูกยกเลิก</b>' : '') + '</div>' + pwByField('isBy'),
+      onOpen: function () { pwByFill('isBy'); },
+      check: function () { return pwByErr('isBy'); },
       ok: 'ออกรหัส',
       submit: function () {
-        return call('adminIssueDeptCode', state.token, key).then(function (r) {
+        return call('adminIssueDeptCode', state.token, key, val('isBy').trim(), devName()).then(function (r) {
           if (!r.ok) return r.error;
           loadAdmin();
           openModal({
