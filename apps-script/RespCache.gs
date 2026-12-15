@@ -10,11 +10,11 @@ var RC_READ_ = {
   purLoad: 'own', purMoves: 'own', purReport: 'own', purStockReport: 'own', purPriceReport: 'own', purPriceHistory: 'own', purVendorMetrics: 'own', purVendorReport: 'own',
   sheLoad: 'own', sheChecks: 'own', sheMonthReport: 'own', sheFindingReport: 'own', sheDashboard: 'own', sheMonthly: 'own', sheDocs: 'own',
   hrLoad: 'own', hrPhotos: 'own', hrDailyLoad: 'own', hrDashboard: 'own', hrLeaves: 'own', hrLeaveYear: 'own', hrEvalLoad: 'own', hrTimeList: 'own', hrJobs: 'own',
-  qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', mktLoad: 'own', logLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
+  qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', scLoad: 'own', mktLoad: 'own', logLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
   costLoad: 'all', execOverview: 'all', execDashboard: 'target', execPart: 'target'
 };
 // คำสั่งที่ไม่แก้ข้อมูล (ไม่ต้องเปลี่ยนตรา) นอกเหนือจาก RC_READ_
-var RC_NOWRITE_ = /^(shePhotos|getDepartments|getDepartmentHome|login|logout|getAdminStatus|adminOverview|adminDbStatus|adminSetDb|adminBackupShare|deptPerfLog|deptTranslate|execVerify|.*Log|.*Info|.*Test|.*Diag|.*Preview|.*Status|.*List|.*Check|costPurPrices|purPoSigs|purPoFile|purPeakPdf|purPeakGet|hrFormInit|mntFormInit|mntFormMine|mntFormMineLine|accPurPos|accPurPoFile|mntTechView|hrFormFind|hrFormPhotos|hrFormBalance|hrLiffView|hrLiffLoad|hrLiffStatus|hrLiffInfo|hrClockInit|hrClockStamp|hrClockNotify|hrClockPerf|hrClockPhoto|hrClockMyPhoto|hrClockMyTime|hrClockMe|hrClockAdmin|apAiRead|sheAbView|sheAbSigImgs)$/;
+var RC_NOWRITE_ = /^(shePhotos|scPhotos|getDepartments|getDepartmentHome|login|logout|getAdminStatus|adminOverview|adminDbStatus|adminSetDb|adminBackupShare|deptPerfLog|deptTranslate|execVerify|.*Log|.*Info|.*Test|.*Diag|.*Preview|.*Status|.*List|.*Check|costPurPrices|purPoSigs|purPoFile|purPeakPdf|purPeakGet|hrFormInit|mntFormInit|mntFormMine|mntFormMineLine|accPurPos|accPurPoFile|mntTechView|hrFormFind|hrFormPhotos|hrFormBalance|hrLiffView|hrLiffLoad|hrLiffStatus|hrLiffInfo|hrClockInit|hrClockStamp|hrClockNotify|hrClockPerf|hrClockPhoto|hrClockMyPhoto|hrClockMyTime|hrClockMe|hrClockAdmin|apAiRead|sheAbView|sheAbSigImgs)$/;
 var RC_TTL_ = 1800;
 var RC_ALL_KEYS_ = null;
 var RC_TARGET_EXTRA_ = { COST: ['PUR', 'RD'], ACC: [] };   // ต้นทุนสินค้าอ่านราคาจากจัดซื้อ + สูตรจาก R&D

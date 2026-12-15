@@ -53,7 +53,8 @@
     // ช่องชี้ดูค่าทุกช่วง (title)
     var cols = L.map(function (l, i) {
       var w = n === 1 ? 100 : 96 / (n - 1), tip = l + S.map(function (s) { var v = s.values[i]; return '\n' + s.name + ': ' + (v == null ? '–' : f(v) + unit); }).join('');
-      return '<b class="dch-col" style="left:' + (px(i) - w / 2) + '%;width:' + w + '%" title="' + esc(tip) + '"></b>';
+      var l0 = Math.max(0, px(i) - w / 2), r0 = Math.min(100, px(i) + w / 2);   // ไม่ให้ช่องชี้เลยขอบกราฟ (มือถือเลื่อนข้างได้ · 15/12/69)
+      return '<b class="dch-col" style="left:' + l0 + '%;width:' + (r0 - l0) + '%" title="' + esc(tip) + '"></b>';
     }).join('');
     // ป้ายค่าของจุดล่าสุด (เส้นแรก)
     var s0 = S[0], li = -1; for (var j = n - 1; j >= 0; j--) if (s0.values[j] != null && isFinite(s0.values[j])) { li = j; break; }

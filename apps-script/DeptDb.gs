@@ -267,6 +267,7 @@ function dbTouchOwner_(sheetId) {
   var owner = '';
   try {
     DEPARTMENTS.some(function (d) { if (!d.exec && deptConfig_(d.key).sheetId === sheetId) { owner = d.key; return true; } return false; });
+    if (!owner && PropertiesService.getScriptProperties().getProperty('SALES_CPL_SHEET') === sheetId) owner = 'SALES';   // ชีตเรื่องร้องเรียนสินค้า (SalesCpl.gs)
   } catch (e) {}
   try { CacheService.getScriptCache().put('RCD_' + (owner || 'ACC'), Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (e) {}
   if (owner === 'PUR' || owner === 'RD' || owner === 'COST') try { CacheService.getScriptCache().put('RCD__ALL', Date.now() + '-' + Math.random().toString(36).slice(2, 8), 21600); } catch (e) {}   // อ่านข้ามฝ่าย (ต้นทุน)

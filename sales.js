@@ -32,15 +32,34 @@
     { id: 'st_urgent', app: 'stock', tab: 'urgent', label: 'เบิกด่วน', ic: 'bolt' },
     { id: 'st_req', app: 'stock', tab: 'requisition', label: 'สร้างใบเบิกสินค้า', ic: 'form' },
     { id: 'st_hist', app: 'stock', tab: 'history', label: 'ประวัติรับ-จ่าย', ic: 'clock2' },
-    { id: 'st_line', app: 'stock', tab: 'settings', label: 'ตั้งค่า LINE (สต๊อก)', ic: 'gear' }
+    { id: 'st_line', app: 'stock', tab: 'settings', label: 'ตั้งค่า LINE (สต๊อก)', ic: 'gear' },
+    // เรื่องร้องเรียนสินค้า (ผู้ใช้ขอ 15/12/69) — หน้าของระบบองค์กรเอง (salescpl.js) ไม่ใช่กรอบ
+    { section: '📣 เรื่องร้องเรียนสินค้า', tone: 'gold' },
+    { id: 'sc_dash_c', app: 'cpl', label: 'Dashboard เรื่องร้องเรียน', ic: 'chart2' },
+    { id: 'sc_list', app: 'cpl', label: 'เรื่องร้องเรียนสินค้า', ic: 'warn' },
+    { id: 'sc_set', app: 'cpl', label: 'ตั้งค่าเรื่องร้องเรียน', ic: 'gear' },
+    { id: 'sc_log', app: 'cpl', label: 'ประวัติการแก้ไข (ร้องเรียน)', ic: 'clock2' }
   ];
   var PAGES = TABS.filter(function (t) { return t.id; });
   var APP = { rev: { title: 'Revenue Spunky Online', key: 'url' }, stock: { title: 'ระบบสต๊อก (Stock Flow)', key: 'stockUrl' } };
   var W = { rev: { win: null, ready: false }, stock: { win: null, ready: false } };
   function pageOf(id) { return PAGES.filter(function (t) { return t.id === id; })[0] || PAGES[0]; }
-  S.menus = function () { return TABS.map(function (t) { return t.section ? { section: t.section, tone: t.tone } : { id: t.id, label: t.label, ic: t.ic }; }); };
-  S.reset = function () { W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false }; };
+  function isCpl(id) { return /^sc_/.test(String(id || '')); }
+  function C() { return window.SALESC; }
+  S.menus = function () {
+    var b = C() && C().badge ? C().badge() : '';
+    return TABS.map(function (t) { return t.section ? { section: t.section, tone: t.tone } : { id: t.id, label: t.label + (t.id === 'sc_list' && b ? ' ' + b : ''), ic: t.ic }; });
+  };
+  S.reset = function () { W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false }; if (C()) { C().data = null; C().cur = null; } };
   S.exportFile = function () { return null; };
+  // หน้าเรื่องร้องเรียน: ให้ตัวรีเฟรชกลาง (index.html liveTick / dashAuto / ปุ่ม Excel) ทำงานกับข้อมูลของ salescpl.js
+  S.q = C() ? C().q : {};
+  Object.defineProperty(S, 'data', { get: function () { return isCpl(state.page) && C() ? C().data : null; }, set: function (v) { if (C()) C().data = v; } });
+  Object.defineProperty(S, 'cur', { get: function () { return C() ? C().cur : null; } });
+  Object.defineProperty(S, 'loading', { get: function () { return C() ? C().loading : null; }, set: function (v) { if (C()) C().loading = v; } });
+  S.load = function () { return C().load(); };
+  S.autoRefresh = function (done) { if (isCpl(state.page) && C()) C().autoRefresh(done); else done(false); };
+  S.exportData = function (page) { return isCpl(page) && C() ? C().exportData(page) : null; };
 
   // ข้อความจากระบบในกรอบ: ready = โหลดเสร็จ · tab = ระบบเปลี่ยนหน้าเอง (ให้เมนูซ้ายตรงกัน) · app = stock สำหรับ Stock Flow
   window.addEventListener('message', function (e) {
@@ -51,10 +70,10 @@
     if (m.rev === 'ready') {
       w.ready = true;
       var wt = $('slWait_' + app); if (wt) wt.classList.add('hidden');
-      var cur = pageOf(state.page); if (cur.app === app) send(app, cur.tab);
+      var cur = pageOf(state.page); if (cur.app === app && !isCpl(state.page)) send(app, cur.tab);
     } else if (m.rev === 'tab') {
       var t = PAGES.filter(function (x) { return x.app === app && x.tab === m.tab; })[0];
-      if (t && state.page !== t.id && pageOf(state.page).app === app) { state.page = t.id; renderNav(); keepSave(); }
+      if (t && state.page !== t.id && !isCpl(state.page) && pageOf(state.page).app === app) { state.page = t.id; renderNav(); keepSave(); }
     }
   });
   function send(app, tab) { try { if (W[app].win) W[app].win.postMessage({ rev: 'go', tab: tab }, '*'); } catch (e) {} }
@@ -74,13 +93,17 @@
     return b;
   }
   S.render = function (page) {
-    xpShowSales();
     var p = pageOf(page), wrap = $('slWrap');
     if (!wrap || !$('main').contains(wrap)) {   // สร้างใหม่ (ครั้งแรก หรือกลับจากหน้าเปลี่ยนรหัสผ่าน)
       W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false };
-      $('main').innerHTML = '<div id="slWrap"></div>';
+      $('main').innerHTML = '<div id="slWrap"></div><div id="scWrap" class="hidden"></div>';
       wrap = $('slWrap');
     }
+    // หน้าเรื่องร้องเรียน: ซ่อนกรอบระบบขาย (ไม่ลบ กลับมาเร็ว) แล้ววาดใน #scWrap
+    wrap.classList.toggle('hidden', isCpl(page)); $('scWrap').classList.toggle('hidden', !isCpl(page));
+    if (isCpl(page)) { if (C()) C().render(page); else $('scWrap').innerHTML = '<div class="panel">โหลดหน้าไม่ครบ — รีเฟรชหน้าเว็บ</div>'; return; }
+    $('scWrap').innerHTML = '';
+    xpShowSales();
     var show = function () {
       if (!$('slWrap')) return;
       var url = S.info[APP[p.app].key];
@@ -103,7 +126,7 @@
   function xpShowSales() { ['xlsBtn', 'pdfBtn'].forEach(function (id) { var b = $(id); if (b) b.classList.add('hidden'); }); }
 
   var css = document.createElement('style');
-  css.textContent = '.main:has(#slWrap){padding:12px 14px}.slbox.hidden{display:none}.slbox{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 100px);min-height:560px}'
+  css.textContent = '.main:has(#slWrap:not(.hidden)){padding:12px 14px}#slWrap.hidden,#scWrap.hidden,.slbox.hidden{display:none}.slbox{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 100px);min-height:560px}'
     + '.slbox iframe{display:block;width:100%;height:100%;border:0}'
     + '.slwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;z-index:1;padding:20px;text-align:left}'
     + '.slwait div{display:flex;flex-direction:column;gap:4px}.slwait span:last-child{color:#64748b;font-size:13px}'

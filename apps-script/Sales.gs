@@ -9,5 +9,8 @@ function salesInfo(token) {
   return { ok: true, url: url, ticket: deptTicket_('SALES'), stockUrl: typeof SALES_STOCK_URL_ !== 'undefined' ? SALES_STOCK_URL_ : '' };
 }
 function salesSheetLinks_() {
-  return typeof SALES_SHEETS_ !== 'undefined' ? SALES_SHEETS_.map(function (s) { return { label: s.label, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' }; }) : [];
+  var out = typeof SALES_SHEETS_ !== 'undefined' ? SALES_SHEETS_.map(function (s) { return { label: s.label, url: 'https://docs.google.com/spreadsheets/d/' + s.id + '/edit' }; }) : [];
+  var cid = typeof scSheetId_ === 'function' ? scSheetId_(false) : '';   // ชีตเรื่องร้องเรียนสินค้า (SalesCpl.gs) — มีหลังเปิดหน้าครั้งแรก
+  if (cid) out.push({ label: 'เรื่องร้องเรียนสินค้า', url: 'https://docs.google.com/spreadsheets/d/' + cid + '/edit' });
+  return out;
 }

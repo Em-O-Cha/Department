@@ -9,7 +9,7 @@ var APP_PAGE_URL = 'https://em-o-cha.github.io/Department/';
 
 function apiFunctions_() {
   return {
-    getDepartments: getDepartments, deptTranslate: deptTranslate, login: login, logout: logout, getDepartmentHome: getDepartmentHome, salesInfo: salesInfo, itInfo: itInfo, itTicketCheck: itTicketCheck, itMasterLoad: itMasterLoad, itMasterSave: itMasterSave,
+    getDepartments: getDepartments, deptTranslate: deptTranslate, login: login, logout: logout, getDepartmentHome: getDepartmentHome, salesInfo: salesInfo, scLoad: scLoad, scSave: scSave, scDelete: scDelete, scUpload: scUpload, scRemovePhoto: scRemovePhoto, scPhotos: scPhotos, scSaveSettings: scSaveSettings, scLog: scLog, itInfo: itInfo, itTicketCheck: itTicketCheck, itMasterLoad: itMasterLoad, itMasterSave: itMasterSave,
     deptSetPasswordWithCode: deptSetPasswordWithCode, changeMyPassword: changeMyPassword,
     getAdminStatus: getAdminStatus, adminSendEmailCode: adminSendEmailCode, adminSetPasswordWithEmailCode: adminSetPasswordWithEmailCode,
     adminLogin: adminLogin, adminChangePassword: adminChangePassword, adminOverview: adminOverview,
