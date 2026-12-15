@@ -73,9 +73,13 @@ function execOverview(token) {
 }
 
 // ใช้โดย Meeting Dashboard (ฝั่ง Apps Script) ตรวจว่าตั๋วนี้เป็นของผู้บริหารที่ยังเข้าระบบอยู่
-function execVerify(token) {
-  requireExec_(token);
-  return { ok: true };
+// target (15/12/69, ผู้ใช้ขอ): การ์ดฝ่ายขาย / ฝ่ายการตลาดเปิด Dashboard ชุดเดียวกับการ์ดผู้บริหารได้ด้วยตั๋วของการ์ดตัวเอง
+// SALES = Meeting Dashboard · MKT = Marketing Command Center · ไม่มี target = ผู้บริหารเท่านั้น (เหมือนเดิม)
+function execVerify(token, target) {
+  var d = requireDept_(token);
+  if (d.exec) return { ok: true, dept: 'EXEC' };
+  if ((target === 'SALES' || target === 'MKT') && d.key === target) return { ok: true, dept: d.key };
+  throw new Error('สำหรับผู้บริหารเท่านั้น');
 }
 
 // Dashboard ของฝ่ายที่เลือก ในช่วงวันที่

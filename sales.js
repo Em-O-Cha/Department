@@ -16,8 +16,11 @@
     box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'
   });
   // app: rev = Revenue Spunky Online · stock = Stock Flow (ระบบสต๊อก Sales & Marketing, ผู้ใช้ขอ 27/11/69 ให้อยู่เฉพาะการ์ดฝ่ายขาย)
+  // เมนูจัดแบบเดียวกับฝ่ายอื่น (ผู้ใช้ขอ 15/12/69): Dashboard บนสุด → แถบงานของฝ่าย (กลุ่มสี) → แถบ รายงาน & ตั้งค่า
   var TABS = [
-    { section: '💰 ยอดขาย (Revenue)', tone: 'gold' },
+    { id: 'sl_dash', app: 'emb', label: 'Dashboard ฝ่ายขาย (ภาพรวม)', ic: 'chart2' },
+    { section: 'งานฝ่ายขาย', tone: 'main' },
+    { group: '💰 ยอดขาย (Revenue)', color: '#2563EB' },
     { id: 'sl_rdash', app: 'rev', tab: 'dashboard', label: 'Dashboard ยอดขาย', ic: 'chart2' },
     { id: 'sl_add', app: 'rev', tab: 'add', label: 'เพิ่มยอดขาย', ic: 'plus' },
     { id: 'sl_search', app: 'rev', tab: 'search', label: 'ค้นหา / แก้ไข', ic: 'search' },
@@ -25,18 +28,19 @@
     { id: 'sl_aff', app: 'rev', tab: 'affiliate', label: 'Affiliate', ic: 'people' },
     { id: 'sl_labels', app: 'rev', tab: 'labels', label: 'ใบจัดส่ง', ic: 'printer' },
     { id: 'sl_stock', app: 'rev', tab: 'stock', label: 'ตัดสต๊อกอัตโนมัติ', ic: 'box' },
-    { section: '📦 สต๊อกสินค้า (Stock Flow)', tone: 'gold' },
+    { group: '📦 สต๊อกสินค้า (Stock Flow)', color: '#16A34A' },
     { id: 'st_over', app: 'stock', tab: 'dashboard', label: 'ภาพรวมสต๊อก', ic: 'box' },
     { id: 'st_receive', app: 'stock', tab: 'receive', label: 'รับเข้า', ic: 'plus' },
     { id: 'st_issue', app: 'stock', tab: 'issue', label: 'จ่ายออก', ic: 'minus' },
     { id: 'st_urgent', app: 'stock', tab: 'urgent', label: 'เบิกด่วน', ic: 'bolt' },
     { id: 'st_req', app: 'stock', tab: 'requisition', label: 'สร้างใบเบิกสินค้า', ic: 'form' },
     { id: 'st_hist', app: 'stock', tab: 'history', label: 'ประวัติรับ-จ่าย', ic: 'clock2' },
-    { id: 'st_line', app: 'stock', tab: 'settings', label: 'ตั้งค่า LINE (สต๊อก)', ic: 'gear' },
     // เรื่องร้องเรียนสินค้า (ผู้ใช้ขอ 15/12/69) — หน้าของระบบองค์กรเอง (salescpl.js) ไม่ใช่กรอบ
-    { section: '📣 เรื่องร้องเรียนสินค้า', tone: 'gold' },
+    { group: '📣 เรื่องร้องเรียนสินค้า', color: '#EA580C' },
     { id: 'sc_dash_c', app: 'cpl', label: 'Dashboard เรื่องร้องเรียน', ic: 'chart2' },
     { id: 'sc_list', app: 'cpl', label: 'เรื่องร้องเรียนสินค้า', ic: 'warn' },
+    { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
+    { id: 'st_line', app: 'stock', tab: 'settings', label: 'ตั้งค่า LINE (สต๊อก)', ic: 'gear' },
     { id: 'sc_set', app: 'cpl', label: 'ตั้งค่าเรื่องร้องเรียน', ic: 'gear' },
     { id: 'sc_log', app: 'cpl', label: 'ประวัติการแก้ไข (ร้องเรียน)', ic: 'clock2' }
   ];
@@ -48,7 +52,7 @@
   function C() { return window.SALESC; }
   S.menus = function () {
     var b = C() && C().badge ? C().badge() : '';
-    return TABS.map(function (t) { return t.section ? { section: t.section, tone: t.tone } : { id: t.id, label: t.label + (t.id === 'sc_list' && b ? ' ' + b : ''), ic: t.ic }; });
+    return TABS.map(function (t) { return t.section ? { section: t.section, tone: t.tone } : t.group ? { group: t.group, color: t.color } : { id: t.id, label: t.label + (t.id === 'sc_list' && b ? ' ' + b : ''), ic: t.ic }; });
   };
   S.reset = function () { W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false }; if (C()) { C().data = null; C().cur = null; } };
   S.exportFile = function () { return null; };
@@ -96,11 +100,14 @@
     var p = pageOf(page), wrap = $('slWrap');
     if (!wrap || !$('main').contains(wrap)) {   // สร้างใหม่ (ครั้งแรก หรือกลับจากหน้าเปลี่ยนรหัสผ่าน)
       W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false };
-      $('main').innerHTML = '<div id="slWrap"></div><div id="scWrap" class="hidden"></div>';
+      $('main').innerHTML = '<div id="slWrap"></div><div id="scWrap" class="hidden"></div><div id="emWrap" class="hidden"></div>';
       wrap = $('slWrap');
     }
     // หน้าเรื่องร้องเรียน: ซ่อนกรอบระบบขาย (ไม่ลบ กลับมาเร็ว) แล้ววาดใน #scWrap
-    wrap.classList.toggle('hidden', isCpl(page)); $('scWrap').classList.toggle('hidden', !isCpl(page));
+    var isEmb = p.app === 'emb';
+    wrap.classList.toggle('hidden', isCpl(page) || isEmb); $('scWrap').classList.toggle('hidden', !isCpl(page)); $('emWrap').classList.toggle('hidden', !isEmb);
+    // Dashboard ฝ่ายขาย (ภาพรวม) = หน้าเดียวกับแท็บฝ่ายขายในการ์ดผู้บริหาร · เข้าด้วยตั๋วการ์ดฝ่ายขาย (ผู้ใช้ขอ 15/12/69)
+    if (isEmb) { $('scWrap').innerHTML = ''; xpShowSales(); if (!$('embFrame')) embedDash($('emWrap'), 'sales'); return; }
     if (isCpl(page)) { if (C()) C().render(page); else $('scWrap').innerHTML = '<div class="panel">โหลดหน้าไม่ครบ — รีเฟรชหน้าเว็บ</div>'; return; }
     $('scWrap').innerHTML = '';
     xpShowSales();
@@ -126,7 +133,7 @@
   function xpShowSales() { ['xlsBtn', 'pdfBtn'].forEach(function (id) { var b = $(id); if (b) b.classList.add('hidden'); }); }
 
   var css = document.createElement('style');
-  css.textContent = '.main:has(#slWrap:not(.hidden)){padding:12px 14px}#slWrap.hidden,#scWrap.hidden,.slbox.hidden{display:none}.slbox{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 100px);min-height:560px}'
+  css.textContent = '.main:has(#slWrap:not(.hidden)){padding:12px 14px}#slWrap.hidden,#scWrap.hidden,#emWrap.hidden,.slbox.hidden{display:none}.slbox{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);height:calc(100vh - 100px);min-height:560px}'
     + '.slbox iframe{display:block;width:100%;height:100%;border:0}'
     + '.slwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;z-index:1;padding:20px;text-align:left}'
     + '.slwait div{display:flex;flex-direction:column;gap:4px}.slwait span:last-child{color:#64748b;font-size:13px}'

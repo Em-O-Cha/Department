@@ -18,7 +18,10 @@
   });
   var MENUS = [
     { id: 'mk_dash', label: 'Dashboard แคมเปญ', ic: 'mkchart' },
-    { section: 'Campaign Promotion', tone: 'main' },
+    // Marketing Command Center ชุดเดียวกับแท็บฝ่ายการตลาดในการ์ดผู้บริหาร · เข้าด้วยตั๋วการ์ดฝ่ายการตลาด (ผู้ใช้ขอ 15/12/69)
+    { id: 'mk_cc', label: 'Dashboard การตลาด (ภาพรวม)', ic: 'mkchart' },
+    { section: 'งานฝ่ายการตลาด', tone: 'main' },
+    { group: '🎯 Campaign Promotion', color: '#2563EB' },
     { id: 'mk_imp', label: 'นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย', ic: 'mkup' },
     { id: 'mk_camp', label: 'รายละเอียดแคมเปญ', ic: 'mktag' },
     { id: 'mk_cost', label: 'ค่าใช้จ่ายการตลาด', ic: 'mkcoin' },
@@ -122,6 +125,11 @@
   };
   H.render = function (page) {
     css();
+    if (page === 'mk_cc') {   // ไม่ต้องรอ mktLoad · ปุ่ม Excel / PDF ด้านบนใช้กับหน้าในกรอบไม่ได้ (หน้านั้นมีปุ่มของตัวเอง)
+      $('main').innerHTML = '<h3>Marketing Command Center</h3><div id="mkCC"></div>'; embedDash($('mkCC'), 'mkt');
+      ['xlsBtn', 'pdfBtn'].forEach(function (id) { var b = $(id); if (b) b.classList.add('hidden'); });
+      return;
+    }
     if (!H.data) {
       $('main').innerHTML = '<h3>' + esc(state.dept.name) + '</h3><div class="panel"><span class="spinner dark"></span> กำลังโหลด</div>';
       H.load().then(function () { renderNav(); if (state.page === page) H.render(page); }).catch(function (e) {
