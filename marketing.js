@@ -413,8 +413,8 @@
       + tile(bshort(tot.red), 'Redemption (บาท)', RED, tot.vol ? (Math.round(tot.red / tot.vol * 10000) / 100) + '% ของยอดขาย' : '')
       + tile(roas ? n2(Math.round(roas * 100) / 100) : '-', 'ยอดขาย ต่อค่าใช้จ่าย 1 บาท', roas >= 5 ? '#16A34A' : roas >= 2 ? '#D97706' : '#DC2626', 'ค่าใช้จ่ายรวม Redemption ' + bshort(tot.cost) + ' บาท')
       + '</div>';
-    var estN = F.filter(function (x) { return x.P.items.some(function (s) { return s.kindText === RD_EST && (!g || (s.pma || '') === g); }); }).length;
-    if (estN) h += '<div class="mkhint">≈ ยอดขาย ' + estN + ' ช่วงโปรมาจากไฟล์ค่า REDEMPTION ซึ่งไม่มียอดขายเป็นบาท — ระบบประมาณจาก จำนวนที่ขาย × ราคาโปร</div>';
+    var estN = F.filter(function (x) { return x.P.items.some(function (s) { return /ประมาณการ/.test(s.kindText || '') && (!g || (s.pma || '') === g); }); }).length;
+    if (estN) h += '<div class="mkhint">≈ ยอดขาย ' + estN + ' ช่วงโปรมาจากไฟล์ค่า REDEMPTION / แสตมป์ ซึ่งไม่มียอดขายเป็นบาท — ระบบประมาณจาก จำนวนที่ขาย × ราคาโปร</div>';
     if (outTot > 0 && !opt.per) h += '<div class="mkhint">ℹ️ ค่าใช้จ่ายที่อยู่นอกช่วงโปรโมชั่น ' + baht(outTot) + ' บาท ไม่ได้นับในตัวเลขด้านบน</div>';
     // เทียบแต่ละแคมเปญ: ยอดขาย · Redemption · ค่าใช้จ่ายการตลาด + วิเคราะห์ (ผู้ใช้ขอ 14/12/69)
     h += cmpBox(F, g, !!opt.click) + insightBox(F, g, tot);
@@ -722,7 +722,7 @@
       }).join('') : '') + '</div>';
     var salesPanel = '<div class="panel pbox" style="--p:#B45309"><h4><span class="mkstep" style="background:#B45309">2</span> นำเข้ายอดขาย + Redemption (ไฟล์ 7-Eleven)</h4>'
       + '<label class="mkdrop" id="mkDropS" tabindex="0"><input type="file" id="mkFileS" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 30)
-      + '<b>เลือกไฟล์ยอดขาย 7-Eleven</b><span>Report Stamp หรือ ค่า REDEMPTION (CRR6040) · .xls / .xlsx · แยกแท็บตาม PMA ได้ (ตั้งชื่อแท็บ เช่น "PMA 32" / "น้ำพริก" / "33 ก๋วยเตี๋ยว") · เลือกได้หลายไฟล์</span></label>'
+      + '<b>เลือกไฟล์ยอดขาย 7-Eleven</b><span>Report Stamp · ค่า REDEMPTION (CRR6040) · แสตมป์ / ดาว (CRR1208) · .xls / .xlsx · แยกแท็บตาม PMA ได้ (ตั้งชื่อแท็บ เช่น "PMA 32" / "น้ำพริก" / "33 ก๋วยเตี๋ยว") · เลือกได้หลายไฟล์</span></label>'
       + '<div class="mknote">ก่อนบันทึก ระบบให้เลือกค่าใช้จ่ายการตลาดที่ใช้กับแคมเปญนี้จากรายการในขั้นที่ 1</div>'
       + '<div class="xsub2" style="margin-top:14px">นำเข้าแล้ว (' + cl.length + ' สัญญา)</div>'
       + (cl.length ? cl.map(function (c) {
@@ -792,12 +792,14 @@
   // ไฟล์ไม่มียอดขายเป็นบาท → ประมาณจาก จำนวน × ราคาโปรต่อหน่วย (ราคาพิเศษ ÷ จำนวนชิ้นในโปร จากชื่อ Event; จำนวนชิ้น = (ปกติ − พิเศษ) ÷ Support/@)
   var RD_EST = 'ค่า REDEMPTION · ยอดขายประมาณการ (จำนวน × ราคาโปร)';
   function redeemPrice(name, sup) {
-    var t = String(name || '').replace(/\s+/g, ''), sp = t.match(/พิเศษ([\d.,]+)บาท/), no = t.match(/ปกติ([\d.,]+)บาท/);
+    var t = String(name || '').replace(/\s+/g, ''), sp = t.match(/พิเศษ([\d.,]+)(?:บาท|บ)/), no = t.match(/ปกติ([\d.,]+)(?:บาท|บ)/);
     if (!sp) return null;
-    var S = num(sp[1]), N = no ? num(no[1]) : '', k = 0;
+    var S = num(sp[1].replace(/\.$/, '')), N = no ? num(no[1].replace(/\.$/, '')) : '', k = 0;
     if (S === '' || S <= 0) return null;
-    if (N !== '' && N > S && sup > 0) { var q = (N - S) / sup; if (q >= 1 && Math.abs(q - Math.round(q)) < 0.05) k = Math.round(q); }
-    if (!k) { var c = t.match(/(\d+)(?:ชิ้น|ซอง|แพ็ก|แพ็ค|กระปุก|ถ้วย)พิเศษ/); k = c ? +c[1] : 1; }
+    var c = t.match(/(\d+)(?:ชิ้น|ซอง|แพ็ก|แพ็ค|กระปุก|ถ้วย)พิเศษ/);
+    if (c) k = +c[1];
+    else if (N !== '' && N > S && sup > 0) { var q = (N - S) / sup; if (q >= 1 && Math.abs(q - Math.round(q)) < 0.05) k = Math.round(q); }
+    if (!k) k = 1;
     return Math.round(S / k * 10000) / 10000;
   }
   function parseRedeem(aoa) {
@@ -927,6 +929,33 @@
     it.rows = starRows(it);
     return it;
   }
+  // ไฟล์แสตมป์ / ดาว (CRR1208) = แคมเปญ (ผู้ใช้ถาม 15/12/69: นำเข้าแล้วต้องเลือกค่าใช้จ่ายการตลาด / KOL รายคนได้ เหมือนไฟล์ยอดขาย)
+  // 1 Scheme = 1 แคมเปญ · ยอดเรียกเก็บ = Redemption (แบ่งให้สินค้าตามจำนวนชิ้น) · ยอดขายประมาณจากราคาโปรในชื่อโปร (ถ้ามี)
+  var ST_KIND = 'แสตมป์ / ดาว 7-Eleven';
+  function beD(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + (+m[1] + 543) : ''; }
+  function starSales(it) {
+    var rows = [], tabs = [];
+    it.sheets.forEach(function (sh) {
+      var tp = tabPma(sh.sheet), n = 0;   // ชื่อแท็บบอก PMA ได้ · ไม่บอก = ดูจากรหัสสินค้าทีละตัว (แท็บเดียวมีทั้ง 32 / 33 ได้)
+      sh.schemes.forEach(function (x) {
+        if (!x.amount) return;
+        var price = redeemPrice(x.promo, x.support), kind = price ? ST_KIND + ' · ยอดขายประมาณการ (จำนวน × ราคาโปร)' : ST_KIND;
+        var prods = x.prods.length ? x.prods : [{ code: 'S' + x.scheme, name: x.promo, qty: x.qty }];
+        var pq = prods.reduce(function (s, p) { return s + (p.qty || 0); }, 0), left = x.amount;
+        var det = (x.promo || 'Scheme ' + x.scheme) + (x.start ? ' (' + beD(x.start) + '-' + beD(x.end || x.start) + ')' : '');
+        prods.forEach(function (p, i) {
+          var a = i === prods.length - 1 ? Math.round(left * 100) / 100 : Math.round((pq ? x.amount * (p.qty || 0) / pq : x.amount / prods.length) * 100) / 100;
+          left -= a;
+          rows.push({ contract: String(x.scheme), detail: det, kindText: kind, startDate: x.start, endDate: x.end || x.start, settleDate: '', code: String(p.code || 'S' + x.scheme), product: p.name || '',
+            pma: tp || pmaOf(p.code, p.name) || pmaOf('', x.promo) || sh.pma, volume: price && p.qty ? Math.round(p.qty * price * 100) / 100 : '', qty: p.qty || 0, rate: x.support, unit: 'บาท', amount: a, fiDoc: '', total: x.amount,
+            _file: it.name, _tab: sh.sheet, _price: price, _src: 'star' });
+          n++;
+        });
+      });
+      tabs.push({ name: sh.sheet, pma: tp, n: n });
+    });
+    return { name: it.name, rows: rows, tabs: tabs };
+  }
   function starRows(it) {
     var rows = [];
     it.sheets.forEach(function (sh) {
@@ -978,7 +1007,7 @@
         var po = null;
         sheets.some(function (sh) { po = parsePosts(sh.aoa); return po; });
         if (po) { if (po.length) posts.push({ name: f.name, rows: po, on: true }); else bad.push(f.name + ' (ไม่พบโพสต์)'); return; }
-        var st = parseStar(sheets, f.name); if (st) { costs.push(st); return; }
+        var st = parseStar(sheets, f.name); if (st) { var ss2 = starSales(st); if (ss2.rows.length) stamp.push(ss2); else bad.push(f.name + ' (ไม่พบยอดเรียกเก็บ)'); return; }
         var hr = 0, best = -1, aoa = sheets[0] ? sheets[0].aoa : [];
         sheets.forEach(function (sh) {
           for (var i = 0; i < Math.min(20, sh.aoa.length); i++) { var m = findCols(sh.aoa[i]), sc = Object.keys(m).length + (m.cost != null ? 2 : 0) + (m.date != null ? 2 : 0); if (sc > best) { best = sc; hr = i; aoa = sh.aoa; } }
@@ -998,14 +1027,14 @@
   function stampHtml(rows) {
     var C = {}, have = {};
     H.data.sales.forEach(function (s) { have[s.contract] = 1; });
-    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file, rd: x.qty != null, est: x.kindText === RD_EST, price: x._price, qty: 0 }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; c.qty += Number(x.qty) || 0; });
+    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file, rd: x.qty != null, src: x._src, est: /ประมาณการ/.test(x.kindText || ''), price: x._price, qty: 0 }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; c.qty += Number(x.qty) || 0; });
     return Object.keys(C).map(function (k) { return C[k]; }).map(function (c) {
       var red = c.red['32'] + c.red['33'] + c.red[''], match = c.total === '' || Math.abs(red - c.total) < 1;
       return '<div class="panel pbox mkpv"><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b>'
-        + '<div class="mknote">📄 ' + esc(c.file) + ' · ' + (c.rd ? 'ไฟล์ค่า REDEMPTION · Event ' : 'สัญญา ') + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · ' + (c.rd ? 'ขายได้ ' + n2(c.qty) + ' หน่วย · สนับสนุน ' + n2(c.rate) + ' บาท/หน่วย' : 'อัตรา ' + n2(c.rate) + esc(c.unit)) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
-        + (c.rd ? (c.est ? '<div class="mkest">≈ ยอดขายเป็นค่าประมาณ: ไฟล์นี้ไม่มียอดขายเป็นบาท ระบบคิดจาก จำนวน × ราคาโปร ' + n2(c.price) + ' บาท/หน่วย (จากชื่อ Event)</div>' : '<div class="mkwarn">ไฟล์นี้ไม่มียอดขายเป็นบาท และหาราคาโปรในชื่อ Event ไม่เจอ — จะนับเฉพาะ Redemption</div>') : '')
+        + '<div class="mknote">📄 ' + esc(c.file) + ' · ' + (c.src === 'star' ? 'ไฟล์แสตมป์ / ดาว · Scheme ' : c.rd ? 'ไฟล์ค่า REDEMPTION · Event ' : 'สัญญา ') + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · ' + (c.rd ? 'ขายได้ ' + n2(c.qty) + ' หน่วย · สนับสนุน ' + n2(c.rate) + ' บาท/หน่วย' : 'อัตรา ' + n2(c.rate) + esc(c.unit)) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
+        + (c.rd ? (c.est ? '<div class="mkest">≈ ยอดขายเป็นค่าประมาณ: ไฟล์นี้ไม่มียอดขายเป็นบาท ระบบคิดจาก จำนวน × ราคาโปร ' + n2(c.price) + ' บาท/หน่วย (จากชื่อโปร)</div>' : '<div class="mkwarn">ไฟล์นี้ไม่มียอดขายเป็นบาท และไม่มีราคาโปรในชื่อโปร — นับเฉพาะ' + (c.src === 'star' ? 'ยอดเรียกเก็บ (เป็น Redemption)' : ' Redemption') + ' และจำนวนชิ้น</div>') : '')
         + '<table class="mktbl" style="margin-top:6px"><thead><tr><th>กลุ่ม</th><th class="r">ยอดขาย' + (c.est ? ' ≈' : '') + ' (บาท)</th><th class="r">Redemption (บาท)</th></tr></thead><tbody>'
-        + ['32', '33', ''].filter(function (k) { return c.vol[k] || c.red[k]; }).map(function (k) { return '<tr><td><span class="mktag" style="--t:' + PMAC[k] + '">' + (k ? 'PMA ' + k + ' ' + PMAS[k] : 'อื่น ๆ') + '</span></td><td class="r">' + n2(c.vol[k]) + '</td><td class="r">' + n2(c.red[k]) + '</td></tr>'; }).join('')
+        + ['32', '33', ''].filter(function (k) { return c.vol[k] || c.red[k]; }).map(function (k) { return '<tr><td><span class="mktag" style="--t:' + PMAC[k] + '">' + (k ? 'PMA ' + k + ' ' + PMAS[k] : 'อื่น ๆ') + '</span></td><td class="r">' + (c.rd && !c.est ? '<span class="muted">ไม่มีในไฟล์</span>' : n2(c.vol[k])) + '</td><td class="r">' + n2(c.red[k]) + '</td></tr>'; }).join('')
         + '</tbody></table><div class="mknote">' + (match ? '<span class="mkok">✓ Redemption รวม ' + n2(red) + ' ตรงกับยอดรวมในไฟล์</span>' : '<span class="mkbad">⚠ Redemption รวม ' + n2(red) + ' ไม่ตรงกับยอดรวมในไฟล์ ' + n2(c.total) + '</span>') + '</div></div>';
     }).join('');
   }
@@ -1035,7 +1064,9 @@
     var stampRows = [].concat.apply([], stamp.map(function (x) { return x.rows; }));
     // เลือกค่าใช้จ่ายการตลาดของแคมเปญในไฟล์ยอดขาย (ผู้ใช้ขอ 14/12/69)
     var keys = [], seenK = {}; stampRows.forEach(function (x) { var k = 'C' + x.contract; if (!seenK[k]) { seenK[k] = 1; keys.push(k); } });
-    var gs = costGroups(H.data.costs), sel = {}, pend = costs.map(function (c, i) { return { i: i, name: c.name, ch: c.ch, sum: (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0), sel: false }; });
+    // ค่าใช้จ่ายแสตมป์เดิมของ Scheme ที่กำลังนำเข้าเป็นแคมเปญ จะถูกลบตอนบันทึก (Mkt.gs) → ไม่ให้เลือก
+    var stS = {}; stampRows.forEach(function (x) { if (x._src === 'star') stS[x.contract] = 1; });
+    var gs = costGroups(H.data.costs.filter(function (c) { var m = c.channel === 'star' && String(c.note || '').match(/^Scheme\s+(\S+)/); return !(m && stS[m[1]]); })), sel = {}, pend = costs.map(function (c, i) { return { i: i, name: c.name, ch: c.ch, sum: (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0), sel: false }; });
     H.data.costs.forEach(function (c) { if (linksOf(c).some(function (k) { return seenK[k]; })) sel[c.id] = true; });
     var tabNote = stamp.filter(function (x) { return x.tabs && (x.tabs.length > 1 || x.tabs.some(function (t) { return t.pma; })); }).map(function (x) {
       return '<div class="mknote">📑 ' + esc(x.name) + ': ' + x.tabs.map(function (t) { return 'แท็บ "' + esc(t.name) + '" → ' + (t.pma ? 'PMA ' + t.pma + ' ' + PMAS[t.pma] : 'ดูจากรหัสสินค้า') + ' (' + t.n + ')'; }).join(' · ') + '</div>';

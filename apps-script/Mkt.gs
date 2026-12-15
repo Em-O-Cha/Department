@@ -107,7 +107,14 @@ function mktImportSales(token, data) {
     added = clean.length - replaced;
     clean.forEach(function (x) { x.id = purId_('MS'); });
     mktRewrite_(ss, 'mkt_sales', keep.concat(clean));
-    // แคมเปญของแต่ละสัญญา × PMA
+    // ไฟล์แสตมป์ / ดาว (CRR1208) เคยนำเข้าเป็นค่าใช้จ่ายช่องทาง star (@429) → ตอนนี้เป็นแคมเปญ: ลบแถวค่าใช้จ่ายเดิมของ Scheme เดียวกัน (ไม่นับซ้ำ)
+    var stc = {}; clean.forEach(function (x) { if (/^แสตมป์/.test(x.kindText)) stc[x.contract] = 1; });
+    var oldStar = 0;
+    if (Object.keys(stc).length) {
+      var costs = purRead_(ss, 'mkt_costs').map(mktOut_), kept = costs.filter(function (c) { var m = c.channel === 'star' && String(c.note || '').match(/^Scheme\s+(\S+)/); return !(m && stc[m[1]]); });
+      oldStar = costs.length - kept.length;
+      if (oldStar) mktRewrite_(ss, 'mkt_costs', kept);
+    }
     var groups = {}, made = 0;
     clean.forEach(function (x) { var g = x.contract + '|' + (x.pma || ''); if (!groups[g]) groups[g] = x; });
     Object.keys(groups).forEach(function (g) {
@@ -126,8 +133,8 @@ function mktImportSales(token, data) {
         kolCost: '', note: '', source: 'ไฟล์', createdAt: now, updatedAt: now });
       made++;
     });
-    purLogWrite_(ss, 'นำเข้ายอดขายโปรโมชั่น', 'mkt_sales', Object.keys(groups).join(','), file + ' · เพิ่ม ' + added + ' · แทนที่ ' + replaced + ' รายการ · แคมเปญใหม่ ' + made);
-    return { ok: true, added: added, replaced: replaced, campaigns: made };
+    purLogWrite_(ss, 'นำเข้ายอดขายโปรโมชั่น', 'mkt_sales', Object.keys(groups).join(','), file + ' · เพิ่ม ' + added + ' · แทนที่ ' + replaced + ' รายการ · แคมเปญใหม่ ' + made + (oldStar ? ' · ลบค่าใช้จ่ายแสตมป์เดิม ' + oldStar : ''));
+    return { ok: true, added: added, replaced: replaced, campaigns: made, oldStar: oldStar };
   });
 }
 // ชื่อ Campaign ตั้งต้น = ข้อความ Income Detail ในไฟล์ทั้งหมด (ผู้ใช้ขอ 14/12/69: "ชื่อนี้เอามาให้หมด" — ไม่ตัดคำนำหน้า / ช่วงวันที่)
