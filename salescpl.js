@@ -200,7 +200,7 @@
     var trend = window.DCH && months.length ? DCH.area({ labels: months.map(mLab), unit: ' เรื่อง', height: 200, series: [
       { name: 'รับเรื่อง', color: GOLD, values: months.map(function (ym) { return all.filter(function (c) { return String(c.recvDate).slice(0, 7) === ym; }).length; }) },
       { name: 'ปิดเรื่อง', color: '#16a34a', fill: false, values: months.map(function (ym) { return all.filter(function (c) { return c.status === 'done' && String(c.closeDate).slice(0, 7) === ym; }).length; }) }] }) : '<div class="muted">ยังไม่มีข้อมูล</div>';
-    var issues = cnt(recv, function (c) { return c.issueType; });
+    var issues = cnt(recv, function (c) { return baseV(c.issueType); });
     var rem = {}; recv.forEach(function (c) { if (!c.remedy) return; var r0 = rem[c.remedy] = rem[c.remedy] || { name: c.remedy, n: 0, cost: 0 }; r0.n++; r0.cost += Number(c.remedyCost) || 0; });
     var remA = Object.keys(rem).map(function (k) { var x = rem[k]; x.sub = x.cost ? baht(x.cost) + ' บาท' : ''; return x; }).sort(function (a, b) { return b.n - a.n; });
     var row = function (c) {
@@ -227,7 +227,7 @@
       + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' เรื่องร้องเรียนรายเดือน</h4>' + trend + '</div>'
       + '<div class="panel pbox"><h4>' + icon('warn', 18) + ' ประเภทปัญหา (' + recv.length + ' เรื่อง)</h4>' + (window.DCH && issues.length ? DCH.donut(issues, { sub: 'เรื่องทั้งหมด', unit: ' เรื่อง', max: 7, title: 'ประเภทปัญหา' }) + '<div class="xsep" style="margin:12px 0 4px"></div>' : '') + bars(issues, '#d97706', ' เรื่อง') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('box', 18) + ' สินค้าที่ถูกร้องเรียนมากที่สุด</h4>' + bars(cnt(recv, function (c) { return c.product; }).slice(0, 10), GOLD, ' เรื่อง') + '</div>'
-      + '<div class="panel pbox"><h4>' + icon('people', 18) + ' ช่องทางที่ลูกค้าแจ้ง</h4>' + bars(cnt(recv, function (c) { return c.channel; }), '#2563eb', ' เรื่อง') + '</div>'
+      + '<div class="panel pbox"><h4>' + icon('people', 18) + ' ช่องทางที่ลูกค้าแจ้ง</h4>' + bars(cnt(recv, function (c) { return baseV(c.channel); }), '#2563eb', ' เรื่อง') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('check', 18) + ' การชดเชยลูกค้า</h4>' + bars(remA, '#be123c', ' เรื่อง') + '</div>'
       + '</div>';
     on('[data-cid]', 'click', function (el) { openItem(el.getAttribute('data-cid')); }, root);
@@ -289,16 +289,31 @@
   }
 
   // ==================== ฟอร์มเรื่องร้องเรียน ====================
+  // ตัวเลือก "อื่น ๆ" = พิมพ์ระบุได้ · เก็บเป็น "อื่น ๆ: <ข้อความ>" (ผู้ใช้ขอ 15/12/69)
+  function isOth(v) { return /^อื่น/.test(v || ''); }
+  function baseV(v) { v = String(v || ''); return isOth(v) ? v.split(':')[0].trim() : v; }
   function chipsHtml(id, opts, cur) {
-    opts = opts.slice(); if (cur && opts.indexOf(cur) < 0) opts.push(cur);
-    return '<div class="scchips" id="' + id + '">' + opts.map(function (o) { return '<button type="button" class="scc' + (o === cur ? ' on' : '') + '" data-v="' + esc(o) + '" aria-pressed="' + (o === cur) + '">' + esc(o) + '</button>'; }).join('') + '</div>';
+    opts = opts.slice(); cur = cur || '';
+    var oth = opts.filter(isOth)[0], curB = cur, txt = '';
+    if (isOth(cur) && cur.indexOf(':') > 0) { curB = cur.split(':')[0].trim(); txt = cur.slice(cur.indexOf(':') + 1).trim(); if (oth) curB = oth; }
+    if (curB && opts.indexOf(curB) < 0) opts.push(curB);
+    oth = opts.filter(isOth)[0];
+    var on1 = oth && curB === oth;
+    return '<div class="scchips" id="' + id + '">' + opts.map(function (o) { return '<button type="button" class="scc' + (o === curB ? ' on' : '') + '" data-v="' + esc(o) + '" aria-pressed="' + (o === curB) + '">' + esc(o) + '</button>'; }).join('') + '</div>'
+      + (oth ? '<div class="scoth' + (on1 ? '' : ' hide') + '" id="' + id + '_ow"><input id="' + id + '_o" type="text" maxlength="90" value="' + esc(txt) + '" placeholder="' + (id === 'scIss' ? 'ระบุเหตุผล / ปัญหาที่พบ' : 'ระบุ') + '" aria-label="ระบุ ' + esc(oth) + '"></div>' : '');
   }
-  function chipVal(id) { var b = $(id) && $(id).querySelector('.scc.on'); return b ? b.getAttribute('data-v') : ''; }
+  function chipVal(id) {
+    var b = $(id) && $(id).querySelector('.scc.on'); if (!b) return '';
+    var v = b.getAttribute('data-v'), o = $(id + '_o');
+    return isOth(v) && o && o.value.trim() ? v + ': ' + o.value.trim().replace(/\s+/g, ' ') : v;
+  }
   function openItem(id) {
     var old = id ? itemOf(id) : null, s = S_(), t = H.data.today;
     var c = old ? JSON.parse(JSON.stringify(old)) : { recvDate: t, status: 'new', receiver: localStorage.getItem('sc_me') || '', files: [] };
-    var pend = [], pk = 0, isOther = function (v) { return /^อื่น/.test(v || ''); };
-    var people = list(s.people), prods = list(s.products);
+    var pend = [], pk = 0;
+    var people = list(s.people), stk = H.data.stock || [], prods = stk.map(function (p) { return p.name; });
+    list(s.products).forEach(function (p) { if (prods.indexOf(p) < 0) prods.push(p); });
+    var skuOf = {}; stk.forEach(function (p) { skuOf[p.name] = p.sku + (p.pack ? ' · ' + p.pack : ''); });
     H.data.items.forEach(function (x) { if (x.product && prods.indexOf(x.product) < 0) prods.push(x.product); [x.owner, x.receiver].forEach(function (p) { if (p && people.indexOf(p) < 0) people.push(p); }); });
     var sec = function (n, title, inner, cls) { return '<section class="scsec' + (cls ? ' ' + cls : '') + '"><h5><i>' + n + '</i>' + title + '</h5>' + inner + '</section>'; };
     var fld = function (id, label, inner, req, full) { return '<label class="scf' + (full ? ' full' : '') + '" id="w_' + id + '"><span>' + label + (req ? ' <b class="screq">*</b>' : '') + '</span>' + inner + '</label>'; };
@@ -326,7 +341,7 @@
         + fld('scCust', 'ชื่อลูกค้า', inp('scCust', c.custName, 'ชื่อ / ชื่อร้าน'))
         + fld('scTel', 'เบอร์โทรลูกค้า', inp('scTel', c.custPhone, '08x-xxx-xxxx', 'tel')) + '</div>')
       + sec(2, 'สินค้าและปัญหา', '<div class="scgrid">'
-        + fld('scProd', 'สินค้า', inp('scProd', c.product, 'พิมพ์หรือเลือกชื่อสินค้า', 'text', ' list="scProds"'), true)
+        + fld('scProd', 'สินค้า', inp('scProd', c.product, stk.length ? 'แตะเพื่อเลือกจาก Stock Flow หรือพิมพ์ค้นหา' : 'พิมพ์หรือเลือกชื่อสินค้า', 'text', ' list="scProds" autocomplete="off"'), true)
         + fld('scQty', 'จำนวนที่มีปัญหา', inp('scQty', c.qty, 'เช่น 2 กระปุก'))
         + fld('scLot', 'LOT / วันหมดอายุ', inp('scLot', c.lot, 'ดูจากฉลาก (ถ้ามี)')) + '</div>'
         + fld('scIss', 'ประเภทปัญหา', chipsHtml('scIss', list(s.issueTypes), c.issueType), true, true)
@@ -346,7 +361,7 @@
         + fld('scRes', '<span id="scResL">สรุปผล</span>', '<textarea id="scRes" rows="2" placeholder="ลูกค้าพอใจ / แก้ไขอย่างไร / เหตุผลที่ยกเลิก">' + esc(c.result || '') + '</textarea>', false, true) + '</div>'
         + '<div id="scCloseHint" class="muted">เลือกสถานะ "✓ ปิดเรื่องแล้ว" เมื่อจัดการเรื่องนี้เสร็จ แล้วใส่สรุปผล</div>', 'scclose')
       + '<datalist id="scPeople">' + people.map(function (p) { return '<option value="' + esc(p) + '">'; }).join('') + '</datalist>'
-      + '<datalist id="scProds">' + prods.map(function (p) { return '<option value="' + esc(p) + '">'; }).join('') + '</datalist>';
+      + '<datalist id="scProds">' + prods.map(function (p) { return '<option value="' + esc(p) + '">' + (skuOf[p] ? esc(skuOf[p]) : '') + '</option>'; }).join('') + '</datalist>';
     var stNow = function () { var b = $('scSt').querySelector('.scsg.on'); return b ? b.getAttribute('data-st') : 'new'; };
     var closeVis = function () {
       var st = stNow(), shut = st === 'done' || st === 'cancel';
@@ -410,6 +425,8 @@
           Array.prototype.forEach.call(b.parentNode.querySelectorAll('.scc'), function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
           if (!was) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); }
           if (b.parentNode.id === 'scIss') bad('scIss', false);
+          var ow = $(b.parentNode.id + '_ow');
+          if (ow) { var sh = b.classList.contains('on') && isOth(b.getAttribute('data-v')); ow.classList.toggle('hide', !sh); if (sh) $(b.parentNode.id + '_o').focus(); }
           if (b.parentNode.id === 'scRem' && !was && /ไม่มีการชดเชย/.test(b.getAttribute('data-v'))) $('scCost').value = '';
         }, $('mBody'));
         on('#scSt .scsg', 'click', function (b) {
@@ -418,6 +435,7 @@
           if (b.getAttribute('data-st') !== 'new' && !$('scOwn').value) $('scOwn').value = $('scRcv').value;
           closeVis();
         }, $('mBody'));
+        on('#scIss_o', 'input', function () { bad('scIss', false); }, $('mBody'));
         on('#scRecv,#scProd,#scDet,#scRes', 'input', function (el) { bad(el.id, false); }, $('mBody'));
         closeVis(); bindGal();
         if ($('scDel')) $('scDel').addEventListener('click', function () {
@@ -436,6 +454,7 @@
         if (!$('scRecv').value) miss.push(['scRecv', 'วันที่รับเรื่อง']);
         if (!$('scProd').value.trim()) miss.push(['scProd', 'สินค้า']);
         if (!chipVal('scIss')) miss.push(['scIss', 'ประเภทปัญหา']);
+        else if (isOth(chipVal('scIss')) && chipVal('scIss').indexOf(':') < 0) miss.push(['scIss', 'เหตุผลของ "อื่น ๆ"']);
         if (!$('scDet').value.trim()) miss.push(['scDet', 'รายละเอียดปัญหา']);
         if (st === 'done' && !$('scRes').value.trim()) miss.push(['scRes', 'สรุปผล (ก่อนปิดเรื่อง)']);
         miss.forEach(function (m) { bad(m[0], true); });
@@ -544,7 +563,7 @@
     + '.scf{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:14px}.scf>span{font-weight:600;color:#334155}.scf input,.scf textarea{min-height:44px;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;font:inherit;font-size:16px;background:#fff;width:100%;box-sizing:border-box}'
     + '.screq{color:#dc2626}.scbadf input,.scbadf textarea,.scbadf .scchips{outline:2px solid #ef4444;outline-offset:1px;border-radius:10px}'
     + '.scchips{display:flex;flex-wrap:wrap;gap:6px}.scc{min-height:40px;padding:6px 12px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;font:inherit;font-size:14px;cursor:pointer;color:#334155}'
-    + '.scc.on{background:#B8860B;border-color:#B8860B;color:#fff;font-weight:600}.scc.on::before{content:"✓ "}'
+    + '.scoth{margin-top:8px}.scoth.hide{display:none}.scoth input{width:100%;min-height:44px;font-size:16px}.scc.on{background:#B8860B;border-color:#B8860B;color:#fff;font-weight:600}.scc.on::before{content:"✓ "}'
     + '.scseg{display:flex;flex-wrap:wrap;gap:6px}.scsg{min-height:44px;padding:6px 12px;border:1.5px solid color-mix(in srgb,var(--s) 40%,#fff);border-radius:10px;background:#fff;color:var(--s);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.scsg.on{background:var(--s);color:#fff;border-color:var(--s)}'
     + '.scgal{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.scg{position:relative;width:96px;height:96px;border-radius:10px;overflow:hidden;background:#f1f5f9}.scg img{width:100%;height:100%;object-fit:cover;display:block}'
     + '.scgv{position:absolute;inset:0;background:transparent;border:0;cursor:zoom-in}.scgx{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(15,23,42,.75);color:#fff;cursor:pointer;font-size:14px}'

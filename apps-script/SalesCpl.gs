@@ -99,8 +99,31 @@ function scLoad(token) {
   requireSales_(token);
   var sid = scSheetId_(true), ss = scBook_(sid), today = purToday_(), s = scSettings_(ss), cd = Number(s.closeDays) || 0;
   return { ok: true, today: today, settings: s, statuses: SC_STATUS_, sheetUrl: 'https://docs.google.com/spreadsheets/d/' + sid + '/edit',
+    stock: scStockProducts_(),
     items: purRead_(ss, 'sc_complaints').map(function (c) { return scOut_(c, today, cd); })
       .sort(function (a, b) { return String(b.recvDate + b.code).localeCompare(String(a.recvDate + a.code)); }) };
+}
+
+// รายชื่อสินค้าจาก Stock Flow (แท็บ Inventory: A = SKU, B = ชื่อสินค้า) ให้เลือกในช่องสินค้า (ผู้ใช้ขอ 15/12/69) · เก็บไว้ 30 นาที
+function scStockProducts_() {
+  var cache = CacheService.getScriptCache(), hit = cache.get('SC_STOCK_P');
+  if (hit) try { return JSON.parse(hit); } catch (e) {}
+  var out = [];
+  try {
+    var id = '';
+    if (typeof SALES_SHEETS_ !== 'undefined') SALES_SHEETS_.forEach(function (x) { if (/Stock Flow/.test(x.label)) id = x.id; });
+    if (!id) return [];
+    var sh = SpreadsheetApp.openById(id).getSheetByName('Inventory');
+    if (!sh || sh.getLastRow() < 2) return [];
+    var seen = {};
+    sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues().forEach(function (r) {
+      var sku = String(r[0] || '').trim(), name = String(r[1] || '').replace(/\s+/g, ' ').trim();
+      if (!sku || !name || seen[name]) return;
+      seen[name] = 1; out.push({ sku: sku.slice(0, 30), name: name.slice(0, 150), pack: String(r[2] || '').trim().slice(0, 60) });
+    });
+    cache.put('SC_STOCK_P', JSON.stringify(out), 1800);
+  } catch (e) { return []; }
+  return out;
 }
 
 // ---------- บันทึก ----------
