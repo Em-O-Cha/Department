@@ -173,6 +173,14 @@
   // ==================== ตาราง (หน้าตาเหมือนไฟล์ Excel) ====================
   // rows เรียงตามวันส่ง · opt.preview = แสดงสถานะ ใหม่/มีแล้ว/เปลี่ยน · opt.edit = แตะแถวเพื่อแก้สถานะ
   // ชิ้น → ลัง (เหมือน cpCase_ ใน AccCpram.gs): สินค้าที่ตั้ง "ชิ้นต่อ 1 ลัง" ไว้ แสดงเป็นลัง + จำนวนชิ้นตามใบ PO
+  function cpShrink(file) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () { var k = Math.min(1, 400 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.88).split(',')[1]); };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('อ่านไฟล์รูปไม่ได้')); };
+      im.src = u;
+    });
+  }
   function curMap() { return (C.imp && C.imp.preview && C.imp.preview.map) || (C.data && C.data.map) || { products: [] }; }
   function isCase(u) { return /^(ลัง|CAS|CTN|CT)$/i.test(String(u || '').trim()); }
   function caseRows(rows) {
@@ -218,7 +226,8 @@
     return '<div class="cpwrap"><table class="cptab"><thead><tr><th>วัน</th><th>วันที่</th><th>สินค้า</th><th>PO</th><th>คลัง</th><th>จำนวนสินค้า</th><th>หน่วย</th><th>Total</th><th>สถานที่ส่ง</th>' + (opt.noNote ? '' : '<th>' + (opt.preview ? 'สถานะ' : 'หมายเหตุ') + '</th>') + '</tr></thead>'
       + '<tbody>' + body + '</tbody><tfoot><tr><td colspan="4"></td><td class="cpy">Total</td><td class="cpy">' + nq(total) + '</td><td class="cpy">' + unitOf(rows.filter(function (r) { return r.status !== 'cancel'; })) + '</td><td colspan="' + (opt.noNote ? 2 : 3) + '"></td></tr></tfoot></table></div>';
   }
-  function pname(r) { return r.product ? esc(r.product) : '<span class="cpq0">รหัส ' + esc(r.itemCode) + '</span>'; }
+  function pimgOf(r) { var code = String(r.itemCode || ''), p = (curMap().products || []).filter(function (x) { return (code && x.code === code) || (!code && r.product && x.name === r.product); })[0]; return (p && p.img) || ''; }
+  function pname(r) { var u = pimgOf(r); return (u && window.ACC && ACC.pimgTag ? '<span class="cppi">' + ACC.pimgTag(u) + '</span>' : '') + (r.product ? esc(r.product) : '<span class="cpq0">รหัส ' + esc(r.itemCode) + '</span>'); }
   function histText(h) { var t = String(h).split(' | ').pop().replace(/^[\d-]+: /, ''); return /^เลื่อนส่ง/.test(t) ? '📅 ' + t : /^แยกส่ง/.test(t) ? '✂️ ' + t : /^(เพิ่ม|ลด)จำนวน/.test(t) ? (/^เพิ่ม/.test(t) ? '➕ ' : '➖ ') + t : 'เปลี่ยน: ' + t; }
   function stateTag(r) {
     if (r.state === 'new') return '<span class="cptag new">ใหม่</span>';
@@ -371,10 +380,10 @@
       + '</div>'
       + '<div class="panel pbox" style="margin-top:14px"><h4>' + icon('table', 18) + ' สินค้า</h4>'
       + '<p class="cphow">จับคู่จาก<b>รหัสสินค้า</b>ในใบ PO (ตัวเลข 8 หลัก เช่น 72400524) กับชื่อที่ใช้ในตารางส่งสินค้า · ใบ PO สั่งเป็น<b>ชิ้น</b>แต่อยากดูเป็น<b>ลัง</b> ให้ใส่ <b>ชิ้นต่อ 1 ลัง</b> — ตาราง ไฟล์ และ LINE จะแสดงเป็นลัง พร้อมจำนวนชิ้นตามใบ PO</p>'
-      + '<div class="ptable-wrap"><table class="ptable a7set cpset"><thead><tr><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>ชิ้นต่อ 1 ลัง</th><th><span class="sr">ลบ</span></th></tr></thead><tbody>'
+      + '<div class="ptable-wrap"><table class="ptable a7set cpset"><thead><tr><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>ชิ้นต่อ 1 ลัง</th><th>รูปสินค้า</th><th><span class="sr">ลบ</span></th></tr></thead><tbody>'
       + cfg.products.map(function (r, i) {
-        return '<tr><td data-l="รหัสสินค้า"><input data-sp="' + i + '" data-k="code" value="' + esc(r.code) + '" inputmode="numeric" placeholder="เช่น 72400524" aria-label="รหัสสินค้า"></td><td data-l="ชื่อสินค้า"><input data-sp="' + i + '" data-k="name" value="' + esc(r.name) + '" placeholder="ชื่อสินค้า" aria-label="ชื่อสินค้า"></td><td data-l="ชิ้นต่อ 1 ลัง"><input data-sp="' + i + '" data-k="perCase" value="' + esc(r.perCase || '') + '" inputmode="numeric" placeholder="เช่น 200 (ว่าง = หน่วยตามใบ PO)" aria-label="ชิ้นต่อ 1 ลัง"></td><td><button class="icon-btn" data-rmp="' + i + '" aria-label="ลบแถวนี้">' + icon('x', 16) + '</button></td></tr>';
-      }).join('') + (cfg.products.length ? '' : '<tr><td colspan="4" class="muted">ยังไม่มี</td></tr>')
+        return '<tr><td data-l="รหัสสินค้า"><input data-sp="' + i + '" data-k="code" value="' + esc(r.code) + '" inputmode="numeric" placeholder="เช่น 72400524" aria-label="รหัสสินค้า"></td><td data-l="ชื่อสินค้า"><input data-sp="' + i + '" data-k="name" value="' + esc(r.name) + '" placeholder="ชื่อสินค้า" aria-label="ชื่อสินค้า"></td><td data-l="ชิ้นต่อ 1 ลัง"><input data-sp="' + i + '" data-k="perCase" value="' + esc(r.perCase || '') + '" inputmode="numeric" placeholder="เช่น 200 (ว่าง = หน่วยตามใบ PO)" aria-label="ชิ้นต่อ 1 ลัง"></td><td data-l="รูปสินค้า" class="cpsimg"><label class="cpup" title="' + (r.img ? 'เปลี่ยนรูป' : 'ใส่รูปสินค้า') + '">' + (r.img && window.ACC && ACC.pimgTag ? ACC.pimgTag(r.img) : '<span>+ รูป</span>') + '<input type="file" accept="image/*" data-cpimg="' + i + '" hidden></label>' + (r.img ? '<button type="button" class="btn btn-line btn-sm" data-cpnoimg="' + i + '">เอารูปออก</button>' : '') + '</td><td><button class="icon-btn" data-rmp="' + i + '" aria-label="ลบแถวนี้">' + icon('x', 16) + '</button></td></tr>';
+      }).join('') + (cfg.products.length ? '' : '<tr><td colspan="5" class="muted">ยังไม่มี</td></tr>')
       + '</tbody></table></div><button class="btn btn-line btn-sm" id="cpAddP" style="margin-top:8px">+ เพิ่มสินค้า</button></div>'
       + '<p class="muted cpnote">กดบันทึกแล้ว ระบบเปลี่ยนคลัง / สถานที่ส่งของรายการเดิมที่ตรงกับรหัสให้ด้วย (ชื่อสินค้าใช้กับใบ PO ที่นำเข้าครั้งต่อไป)</p>'
       + '<div class="a7bar"><button class="btn btn-line" id="cpSUndo">ยกเลิกการแก้ไข</button><button class="btn btn-primary" id="cpSSave">' + icon('check', 18) + ' บันทึกการตั้งค่า</button></div>';
@@ -382,6 +391,18 @@
     on('input[data-sp]', 'input', function (el) { cfg.products[+el.getAttribute('data-sp')][el.getAttribute('data-k')] = el.value; el.classList.remove('bad'); });
     on('[data-rms]', 'click', function (el) { cfg.ships.splice(+el.getAttribute('data-rms'), 1); C.settingsPage(); });
     on('[data-rmp]', 'click', function (el) { cfg.products.splice(+el.getAttribute('data-rmp'), 1); C.settingsPage(); });
+    on('[data-cpnoimg]', 'click', function (el) { cfg.products[+el.getAttribute('data-cpnoimg')].img = ''; C.settingsPage(); });
+    on('input[data-cpimg]', 'change', function (el) {
+      var r = cfg.products[+el.getAttribute('data-cpimg')], f = el.files && el.files[0]; if (!f) return;
+      var lab = el.parentNode; lab.innerHTML = '<span class="spinner"></span>';
+      cpShrink(f).then(function (b64) {
+        return call('accUploadProductImage', state.token, 'CP Ram ' + (r.code || '') + ' ' + (r.name || '') + '.jpg', 'image/jpeg', b64).then(function (x) {
+          if (!x.ok) throw new Error(x.error);
+          if (window.ACC && ACC.pimgPut) ACC.pimgPut(x.url, 'data:image/jpeg;base64,' + b64);
+          r.img = x.url; C.settingsPage(); toast('ใส่รูปแล้ว — กด "บันทึกการตั้งค่า" เพื่อใช้ในตารางส่งสินค้า');
+        });
+      }).catch(function (e) { toast(e.message || 'อัปโหลดรูปไม่สำเร็จ'); C.settingsPage(); });
+    });
     $('cpAddS').addEventListener('click', function () { cfg.ships.push({ key: seen[0] || '', wh: '-', place: '' }); C.settingsPage(); focusLast('data-ss', 'place'); });
     $('cpAddP').addEventListener('click', function () { cfg.products.push({ code: '', name: '' }); C.settingsPage(); focusLast('data-sp', 'code'); });
     $('cpSUndo').addEventListener('click', function () { C.set = null; C.settingsPage(); toast('กลับเป็นค่าที่บันทึกไว้'); });
@@ -402,7 +423,7 @@
         toast('ช่องสีแดง: ยังไม่ได้ใส่ / รหัสซ้ำกัน / ชิ้นต่อลังต้องเป็นตัวเลขมากกว่า 0'); return;
       }
       var btn = this; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> กำลังบันทึก';
-      call('cpSaveMap', state.token, JSON.stringify({ full: 1, ships: ships.map(function (r) { return { key: r.key, wh: r.wh, place: r.place }; }), products: prods.map(function (r) { return { code: r.code, name: r.name, perCase: r.perCase || '' }; }) })).then(function (x) {
+      call('cpSaveMap', state.token, JSON.stringify({ full: 1, ships: ships.map(function (r) { return { key: r.key, wh: r.wh, place: r.place }; }), products: prods.map(function (r) { return { code: r.code, name: r.name, perCase: r.perCase || '', img: cfg.products[r.i].img || '' }; }) })).then(function (x) {
         if (!x.ok) throw new Error(x.error);
         C.data.map = x.map; C.set = null; if (C.imp && C.imp.preview) C.imp.stale = 1; if (x.months) C.data = null; C.settingsPage(); toast(x.months ? 'บันทึกแล้ว · อัปเดตคลัง / สถานที่ส่งของรายการเดิม ' + x.months + ' เดือน' : 'บันทึกการตั้งค่าแล้ว');
       }).catch(function (e) { btn.disabled = false; btn.innerHTML = icon('check', 18) + ' บันทึกการตั้งค่า'; toast(e.message || 'บันทึกไม่สำเร็จ'); });
@@ -533,7 +554,7 @@
     o = o || {};
     if (!lines.length) return Promise.resolve(null);
     var ready = window.html2canvas ? Promise.resolve() : new Promise(function (ok, fail) { var sc = document.createElement('script'); sc.src = H2C_URL; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
-    return ready.then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () {
+    return ready.then(function () { return document.fonts ? document.fonts.ready : null; }).then(function () { return window.ACC && ACC.pimgLoad ? ACC.pimgLoad() : null; }).then(function () {
       var rows = lines.slice().sort(function (a, b) { return String(a.deliveryDate).localeCompare(String(b.deliveryDate)) || String(a.poNo).localeCompare(String(b.poNo)) || a.lineNo - b.lineNo; });
       var dates = uniq(rows.map(function (r) { return r.deliveryDate; })), pos = uniq(rows.map(function (r) { return r.poNo; }));
       var box = document.createElement('div'); box.className = 'cpimgbox';
@@ -776,7 +797,7 @@
     '.cptab th{background:#C6E0B4;font-weight:700;padding:7px 6px;border:1px solid #1f2937;white-space:nowrap}',
     '.cptab td{border:1px solid #1f2937;padding:6px;text-align:center;vertical-align:middle}',
     '.cptab tfoot td{border:0;padding-top:10px}.cptab td.cpy{background:#FFFF00;font-weight:700}',
-    '.cptab .cpp{white-space:nowrap}.cptab .cpt{font-weight:700;font-size:16px}.cptab .cpq{font-variant-numeric:tabular-nums}.cptab .cpo{font-variant-numeric:tabular-nums;white-space:nowrap}',
+    '.cptab .cpp{white-space:nowrap}.cppi{display:block;margin:2px auto 3px}.cppi img{display:block;margin:0 auto;width:44px;height:44px;object-fit:contain}.cppi img:not([src]){visibility:hidden}.cpsimg{white-space:nowrap}.cpup{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border:1px dashed #94a3b8;border-radius:8px;cursor:pointer;vertical-align:middle;margin-right:6px;background:#f8fafc;color:#64748b;font-size:13px}.cpup img{max-width:52px;max-height:52px;object-fit:contain}.cptab .cpt{font-weight:700;font-size:16px}.cptab .cpq{font-variant-numeric:tabular-nums}.cptab .cpo{font-variant-numeric:tabular-nums;white-space:nowrap}',
     '.cptab .cpn{text-align:left;min-width:150px}.cptab .cpn small{display:block;color:#64748b;font-size:12.5px;line-height:1.35}.cptab .cpn small.cph{color:#b45309}.cptab .cpn small.cpu{color:#334155;font-weight:600}.cptab .cpn small.cpu.new{color:#dc2626;font-weight:700}',
     '.cp2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:420px){.cp2{grid-template-columns:1fr}}.cpqin{display:flex;align-items:center;gap:6px}.cpqin input{flex:1;min-width:0}.cpqin em{font-style:normal;color:var(--muted);font-size:14px}.cpqp{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.cpmh div+div{margin-top:4px}',
     '.cptab tr.cphi td{background:#FEF08A}.cptab tr.cpx td{color:#9ca3af}.cptab tr.cpx .cpq{text-decoration:line-through}',

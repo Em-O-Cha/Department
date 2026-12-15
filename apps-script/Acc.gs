@@ -478,7 +478,9 @@ function accProductImgs(token) {
   else if (DEPT_MODULES_[me.key] !== 'accounting') throw new Error('แผนกนี้ไม่มีระบบบัญชี');
   if (!dept) return { ok: false, error: 'ไม่พบฝ่ายบัญชี' };
   var map = accMap_(accReadBook_(dept)), cache = CacheService.getScriptCache(), out = {};
-  map.products.forEach(function (p) {
+  var prods = map.products.slice();
+  try { cpRegister_(); prods = prods.concat(cpMap_(accReadBook_(dept)).products || []); } catch (e) {}   // รูปสินค้า CP Ram ด้วย
+  prods.forEach(function (p) {
     var id = accImgId_(p.img); if (!id || out[p.img] !== undefined) return;
     var k = 'ACCIMG_' + id, d = cache.get(k);
     if (!d) {

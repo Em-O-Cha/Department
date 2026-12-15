@@ -168,11 +168,12 @@
   function pimgSrc(url) { return PIMG && PIMG[url] ? PIMG[url] : ''; }
   function pimgFill() { if (!PIMG) return; [].forEach.call(document.querySelectorAll('img[data-pu]'), function (im) { var d = PIMG[im.getAttribute('data-pu')]; if (d && im.getAttribute('src') !== d) im.src = d; else if (!d) im.classList.add('a7pix'); }); }
   function pimgLoad() {
-    if (PIMG) return Promise.resolve(PIMG);
-    if (!pimgP) { call.quiet = true; pimgP = call('accProductImgs', state.token).then(function (r) { PIMG = (r && r.imgs) || {}; pimgFill(); return PIMG; }, function () { pimgP = null; return {}; }); call.quiet = false; }
+    if (!pimgP) { call.quiet = true; pimgP = call('accProductImgs', state.token).then(function (r) { var got = (r && r.imgs) || {}; PIMG = PIMG || {}; Object.keys(got).forEach(function (k) { if (got[k] || !PIMG[k]) PIMG[k] = got[k]; }); pimgFill(); return PIMG; }, function () { pimgP = null; return {}; }); call.quiet = false; }
     return pimgP;
   }
-  function pimgTag(url, extra) { var d = pimgSrc(url); if (!d) setTimeout(function () { pimgLoad().then(pimgFill); }, 0); return '<img data-pu="' + esc(url) + '"' + (d ? ' src="' + d + '"' : '') + ' alt=""' + (extra || '') + '>'; }
+  function pimgTag(url, extra) { var d = pimgSrc(url); if (!d) setTimeout(function () { pimgLoad().then(pimgFill); }, 0); else if (!pimgP) setTimeout(pimgLoad, 0); return '<img data-pu="' + esc(url) + '"' + (d ? ' src="' + d + '"' : '') + ' alt=""' + (extra || '') + '>'; }
+  H.pimgTag = pimgTag; H.pimgLoad = pimgLoad; H.pimgPut = function (url, d) { PIMG = PIMG || {}; PIMG[url] = d; };
+  H.pimgReset = function () { PIMG = null; pimgP = null; };
   H.tplHtml = function (map, m, opt) {
     opt = opt || {};
     var P = map.products, full = opt.full !== false;

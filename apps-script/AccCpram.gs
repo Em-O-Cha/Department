@@ -55,7 +55,9 @@ function cpMap_(ss) {
   return CP_MAP_;
 }
 function cpMapFull_(ss) { var r = cpSettingRow_(ss, 'cpramMap'); try { return !!(r && JSON.parse(r.value || '{}').full); } catch (e) { return false; } }
-function cpCleanProduct_(p) { var o = { code: accClean_(p && p.code, 20).replace(/\D/g, ''), name: accClean_(p && p.name, 80) }, n = Number(purNum_(p && p.perCase)) || 0; if (n > 0) o.perCase = n; return o; }
+function cpCleanProduct_(p) { var o = { code: accClean_(p && p.code, 20).replace(/\D/g, ''), name: accClean_(p && p.name, 80) }, n = Number(purNum_(p && p.perCase)) || 0; if (n > 0) o.perCase = n; if (/^https:\/\/lh3\.googleusercontent\.com\/d\/[-\w]{20,}$/.test(String((p && p.img) || ''))) o.img = String(p.img); return o; }
+// รูปสินค้า CP Ram (ตั้งในหน้าตั้งค่า) ของแถวนั้น
+function cpImgOf_(r) { var ps = (CP_MAP_ && CP_MAP_.products) || [], code = String(r.itemCode || '').replace(/^'/, ''); var p = ps.filter(function (x) { return (code && x.code === code) || (!code && r.product && x.name === r.product); })[0]; return (p && p.img) || ''; }
 // แปลงชิ้น → ลัง สำหรับแสดงผล (ข้อมูลในชีตเก็บตามใบ PO): สินค้าที่ตั้ง "ชิ้นต่อ 1 ลัง" ไว้ (ผู้ใช้ขอ 23/11/69)
 // คืนสำเนา: qty = ลัง, unit = ลัง, price = ราคาต่อลัง, pcs / pcsUnit = จำนวนเดิมตามใบ PO
 var CP_MAP_ = null;
@@ -429,6 +431,7 @@ function cpBuildMonth_(ss, ym, rows) {
 // วาดตารางส่งสินค้าลงแท็บ (แท็บรายเดือน = มีตารางรอบเงินเข้า · ไฟล์ PDF/Excel ที่ส่ง LINE = เฉพาะออเดอร์)
 function cpDraw_(sh, rows, title, withRounds, redDate) {
   sh.clear(); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
+  try { sh.getImages().forEach(function (im) { im.remove(); }); } catch (e) {}
   try { sh.setHiddenGridlines(true); } catch (e) {}
   rows = cpCase_(cpShipNow_(rows));
   rows.forEach(function (r) { r.dueDate = cpDue_(r.deliveryDate) || r.dueDate; });
@@ -439,7 +442,7 @@ function cpDraw_(sh, rows, title, withRounds, redDate) {
   sh.getRange(4, 1, 1, 10).setValues([head]).setFontWeight('bold').setBackground(CP_HEAD_BG_);
   var groups = [], g = null;
   rows.forEach(function (r) { if (!g || g.date !== r.deliveryDate) { g = { date: r.deliveryDate, rows: [] }; groups.push(g); } g.rows.push(r); });
-  var vals = [], merges = [], row = 5, cancelRows = [], total = 0, redCells = [];
+  var vals = [], merges = [], row = 5, cancelRows = [], total = 0, redCells = [], picCells = [];
   // วันที่อัพเดทล่าสุดของตาราง → ข้อความ "อัพเดท …" ของแถวนั้นเป็นสีแดง (ผู้ใช้ขอ 24/11/69)
   // สีแดง = อัพเดทวันนี้เท่านั้น (ผู้ใช้ขอ 24/11/69: เช่น PO ใหม่วันที่ 24/11 → แดงเฉพาะ 24/11)
   // redDate = วันที่นำเข้า (ไฟล์ที่ส่ง LINE ทั้งเดือน ผู้ใช้ขอ 26/11/69) · ไม่ระบุ = วันนี้
@@ -472,6 +475,9 @@ function cpDraw_(sh, rows, title, withRounds, redDate) {
       var same = gr.rows.every(function (r) { return String(r.product) === String(gr.rows[0].product); });   // สินค้า: รวมช่องเมื่อเหมือนกันทั้งวัน
       if (same) { merges.push('C' + row + ':C' + (row + n - 1)); for (var k = 1; k < n; k++) vals[base + k][2] = ''; }
     }
+    // รูปสินค้าในช่องสินค้า (ผู้ใช้ขอ 15/12/69) — แถวแรกของช่องสูงพอให้รูปอยู่ด้านบน ชื่อสินค้าอยู่ด้านล่าง
+    var sameC = n > 1 && !vals[base + 1][2];
+    gr.rows.forEach(function (r, i) { if (sameC && i) return; var u = cpImgOf_(r); if (u) picCells.push({ r: row + i, n: sameC ? n : 1, url: u }); });
     row += n;
   });
   var last = row - 1;
@@ -482,7 +488,20 @@ function cpDraw_(sh, rows, title, withRounds, redDate) {
   sh.getRange(4, 1, last - 3, 10).setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID)
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sh.getRange(5, 10, vals.length, 1).setFontSize(11).setWrap(true);
-  sh.getRange(5, 3, vals.length, 1).setWrap(true);   // ชื่อสินค้ายาว (เช่น พริกผัดน้ำมันมะกอกอัลมอนด์ 15g.) ขึ้นบรรทัดใหม่ ไม่โดนตัด
+  sh.getRange(5, 3, vals.length, 1).setWrap(true);
+  if (vals.length) sh.setRowHeights(5, vals.length, 21);
+  var blobs = {};
+  picCells.forEach(function (c) {
+    try {
+      if (!(c.url in blobs)) blobs[c.url] = accImgBlob_(c.url);
+      if (!blobs[c.url]) return;
+      if (c.n * 21 < 78) sh.setRowHeight(c.r, 78 - (c.n - 1) * 21);
+      sh.getRange(c.r, 3).setVerticalAlignment('bottom');
+      var im = sh.insertImage(blobs[c.url], 3, c.r), w = im.getWidth(), h = im.getHeight(), k = Math.min(44 / w, 44 / h);
+      w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+      im.setWidth(w).setHeight(h).setAnchorCellXOffset(Math.round((200 - w) / 2)).setAnchorCellYOffset(4);
+    } catch (e) {}
+  });   // ชื่อสินค้ายาว (เช่น พริกผัดน้ำมันมะกอกอัลมอนด์ 15g.) ขึ้นบรรทัดใหม่ ไม่โดนตัด
   var red = SpreadsheetApp.newTextStyle().setForegroundColor('#DC2626').setBold(true).build();
   redCells.forEach(function (c) { try { sh.getRange(c.r, 10).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(c.text).setTextStyle(0, c.len, red).build()); } catch (e) {} });
   var tr = last + 2;
