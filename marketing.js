@@ -73,7 +73,7 @@
       '.mkbr>span{line-height:1.3}.mkbr>span small{display:block;color:var(--muted);font-size:12.5px}.mkbr>b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.mkbr>b small{display:block;color:var(--muted);font-weight:500;font-size:12px}',
       '.mkbr i{display:flex;height:16px;border-radius:8px;background:#f1f5f9;overflow:hidden}.mkbr i em{display:block;height:100%}.mkbr i em+em{border-left:2px solid #fff}',
       '.mkleg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:2px 0 8px}.mkleg span{display:inline-flex;align-items:center;gap:6px}.mkleg i{width:12px;height:12px;border-radius:4px;display:inline-block}',
-      '.mkkol{border:1.5px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:12px 14px;margin:0 0 14px}.mkkol.bad{border-color:#fca5a5;background:#fef2f2}.mkkolh{display:flex;gap:8px;align-items:center;color:#5b21b6;font-size:15px}.mkkole{color:#b91c1c;font-size:14px;margin:6px 0 0}.mkkoln{margin-top:6px}.mkkoln b{display:block;font-size:17px;color:#1f2937}.mkkoln small{color:#475569;font-size:13px;line-height:1.5}.mkkol a.btn{text-decoration:none}.mkkoli .mkkr{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px}.mkkoli .mkkr span{color:var(--muted);flex:none}.mkkoli .mkkr b{text-align:right;font-weight:500;word-break:break-word}'
+      '.mkest{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:8px 12px;font-size:13.5px;margin:8px 0 0;line-height:1.5}.mkkol{border:1.5px solid #c4b5fd;background:#f5f3ff;border-radius:12px;padding:12px 14px;margin:0 0 14px}.mkkol.bad{border-color:#fca5a5;background:#fef2f2}.mkkolh{display:flex;gap:8px;align-items:center;color:#5b21b6;font-size:15px}.mkkole{color:#b91c1c;font-size:14px;margin:6px 0 0}.mkkoln{margin-top:6px}.mkkoln b{display:block;font-size:17px;color:#1f2937}.mkkoln small{color:#475569;font-size:13px;line-height:1.5}.mkkol a.btn{text-decoration:none}.mkkoli .mkkr{display:flex;gap:12px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eef2f7;font-size:14px}.mkkoli .mkkr span{color:var(--muted);flex:none}.mkkoli .mkkr b{text-align:right;font-weight:500;word-break:break-word}'
       + '.mknote{font-size:13px;color:var(--muted);margin:6px 0 0;line-height:1.5}.mkhint{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;color:#334155;margin:0 0 14px;line-height:1.5}'
       + '.mkwarn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 12px}',
       '.mkbox{border:2px solid var(--p);border-radius:16px;background:color-mix(in srgb,var(--p) 5%,white);padding:14px;margin:0 0 16px}.mkbox>h4{margin:0 0 10px;display:flex;align-items:center;gap:8px;color:var(--p)}',
@@ -395,6 +395,8 @@
       + tile(bshort(tot.red), 'Redemption (บาท)', RED, tot.vol ? (Math.round(tot.red / tot.vol * 10000) / 100) + '% ของยอดขาย' : '')
       + tile(roas ? n2(Math.round(roas * 100) / 100) : '-', 'ยอดขาย ต่อค่าใช้จ่าย 1 บาท', roas >= 5 ? '#16A34A' : roas >= 2 ? '#D97706' : '#DC2626', 'ค่าใช้จ่ายรวม Redemption ' + bshort(tot.cost) + ' บาท')
       + '</div>';
+    var estN = F.filter(function (x) { return x.P.items.some(function (s) { return s.kindText === RD_EST && (!g || (s.pma || '') === g); }); }).length;
+    if (estN) h += '<div class="mkhint">≈ ยอดขาย ' + estN + ' ช่วงโปรมาจากไฟล์ค่า REDEMPTION ซึ่งไม่มียอดขายเป็นบาท — ระบบประมาณจาก จำนวนที่ขาย × ราคาโปร</div>';
     if (outTot > 0 && !opt.per) h += '<div class="mkhint">ℹ️ ค่าใช้จ่ายที่อยู่นอกช่วงโปรโมชั่น ' + baht(outTot) + ' บาท ไม่ได้นับในตัวเลขด้านบน</div>';
     // เทียบแต่ละแคมเปญ: ยอดขาย · Redemption · ค่าใช้จ่ายการตลาด + วิเคราะห์ (ผู้ใช้ขอ 14/12/69)
     h += cmpBox(F, g, !!opt.click) + insightBox(F, g, tot);
@@ -700,9 +702,9 @@
       + (pl.length ? '<div class="xsub2" style="margin-top:14px">สถิติโพสต์ Facebook (' + pl.length + ' ไฟล์)</div>' + pl.map(function (f) {
         return '<div class="mkfile"><span><b>' + esc(f.file) + '</b><small>' + esc(rng(f.from, f.to)) + ' · ' + f.n + ' โพสต์ · ยอดดู ' + baht(f.views) + '</small></span><button type="button" class="btn btn-line btn-sm" data-delp="' + esc(f.file) + '" style="width:auto">ลบ</button></div>';
       }).join('') : '') + '</div>';
-    var salesPanel = '<div class="panel pbox" style="--p:#B45309"><h4><span class="mkstep" style="background:#B45309">2</span> นำเข้ายอดขาย + Redemption (Report Stamp 7-Eleven)</h4>'
+    var salesPanel = '<div class="panel pbox" style="--p:#B45309"><h4><span class="mkstep" style="background:#B45309">2</span> นำเข้ายอดขาย + Redemption (ไฟล์ 7-Eleven)</h4>'
       + '<label class="mkdrop" id="mkDropS" tabindex="0"><input type="file" id="mkFileS" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 30)
-      + '<b>เลือกไฟล์ Report Stamp</b><span>.xls / .xlsx · แยกแท็บตาม PMA ได้ (ตั้งชื่อแท็บ เช่น "PMA 32" / "น้ำพริก" / "33 ก๋วยเตี๋ยว") · เลือกได้หลายไฟล์</span></label>'
+      + '<b>เลือกไฟล์ยอดขาย 7-Eleven</b><span>Report Stamp หรือ ค่า REDEMPTION (CRR6040) · .xls / .xlsx · แยกแท็บตาม PMA ได้ (ตั้งชื่อแท็บ เช่น "PMA 32" / "น้ำพริก" / "33 ก๋วยเตี๋ยว") · เลือกได้หลายไฟล์</span></label>'
       + '<div class="mknote">ก่อนบันทึก ระบบให้เลือกค่าใช้จ่ายการตลาดที่ใช้กับแคมเปญนี้จากรายการในขั้นที่ 1</div>'
       + '<div class="xsub2" style="margin-top:14px">นำเข้าแล้ว (' + cl.length + ' สัญญา)</div>'
       + (cl.length ? cl.map(function (c) {
@@ -766,6 +768,37 @@
         amount: num(cell('amount')), fiDoc: String(cell('fiDoc')).trim(), total: num(cell('total')) });
     }
     return out;
+  }
+  // ---------- ①ข ไฟล์ "ค่า REDEMPTION" ของ 7-Eleven (CRR6040, ผู้ใช้ส่งมา 15/12/69) ----------
+  // 1 แท็บ = 1 กลุ่ม PMA · หลาย Event ต่อแท็บ: หัวแต่ละ Event มี ช่วงวันที่ / EVENT CODE/NAME แล้วตาราง Product Code · Support/@ · Quantity · Amount
+  // ไฟล์ไม่มียอดขายเป็นบาท → ประมาณจาก จำนวน × ราคาโปรต่อหน่วย (ราคาพิเศษ ÷ จำนวนชิ้นในโปร จากชื่อ Event; จำนวนชิ้น = (ปกติ − พิเศษ) ÷ Support/@)
+  var RD_EST = 'ค่า REDEMPTION · ยอดขายประมาณการ (จำนวน × ราคาโปร)';
+  function redeemPrice(name, sup) {
+    var t = String(name || '').replace(/\s+/g, ''), sp = t.match(/พิเศษ([\d.,]+)บาท/), no = t.match(/ปกติ([\d.,]+)บาท/);
+    if (!sp) return null;
+    var S = num(sp[1]), N = no ? num(no[1]) : '', k = 0;
+    if (S === '' || S <= 0) return null;
+    if (N !== '' && N > S && sup > 0) { var q = (N - S) / sup; if (q >= 1 && Math.abs(q - Math.round(q)) < 0.05) k = Math.round(q); }
+    if (!k) { var c = t.match(/(\d+)(?:ชิ้น|ซอง|แพ็ก|แพ็ค|กระปุก|ถ้วย)พิเศษ/); k = c ? +c[1] : 1; }
+    return Math.round(S / k * 10000) / 10000;
+  }
+  function parseRedeem(aoa) {
+    var out = [], ev = null, per = null, idx = null;
+    for (var r = 0; r < aoa.length; r++) {
+      var row = aoa[r].map(function (x) { return String(x == null ? '' : x).trim(); }), first = row.filter(String)[0] || '', m;
+      if ((m = first.match(/REDEMPTION\s*\(?\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4})/i))) { per = { a: m[1], b: m[2] }; idx = null; continue; }
+      if ((m = first.match(/^EVENT\s*CODE\s*\/?\s*NAME\s*:\s*(\d+)\s*(.*)$/i))) { ev = { code: m[1], name: m[2].trim() }; idx = null; continue; }
+      var pc = row.findIndex(function (c) { return /^product\s*code$/i.test(c); }), qt = row.findIndex(function (c) { return /^quantity$/i.test(c); }), am = row.findIndex(function (c) { return /^amount$/i.test(c); });
+      if (pc >= 0 && qt >= 0 && am >= 0) { idx = { code: pc, qty: qt, amt: am, name: row.findIndex(function (c) { return /^product\s*name$/i.test(c); }), sup: row.findIndex(function (c) { return /support/i.test(c); }) }; continue; }
+      if (!idx || !ev) continue;
+      if (/^total$/i.test(first)) { var tot = num(row[idx.amt]); out.forEach(function (x) { if (x.contract === ev.code && x.total === '') x.total = tot; }); idx = null; continue; }
+      var code = row[idx.code]; if (!/^\d{5,}$/.test(code)) continue;
+      var sup = idx.sup >= 0 ? num(row[idx.sup]) : '', qty = num(row[idx.qty]), product = idx.name >= 0 ? row[idx.name] : '', price = redeemPrice(ev.name, sup);
+      out.push({ contract: ev.code, detail: ev.name + (per ? ' (' + per.a + '-' + per.b + ')' : ''), kindText: price ? RD_EST : 'ค่า REDEMPTION',
+        startDate: per ? toIso(per.a) : '', endDate: per ? toIso(per.b) : '', settleDate: '', code: code, product: product, pma: pmaOf(code, product),
+        volume: price && qty !== '' ? Math.round(qty * price * 100) / 100 : '', qty: qty, rate: sup, unit: 'บาท', amount: num(row[idx.amt]), fiDoc: '', total: '', _price: price });
+    }
+    return out.length ? out : null;
   }
   // ---------- ② ค่าใช้จ่าย ----------
   var CCOL = {
@@ -918,7 +951,7 @@
         // ยอดขาย: อ่านทุกแท็บ · ชื่อแท็บบอก PMA ได้ (แทนการเดาจากรหัสสินค้า)
         var r = [], tabs = [];
         sheets.forEach(function (sh) {
-          var rr = parseStamp(sh.aoa); if (!rr || !rr.length) return;
+          var rr = parseStamp(sh.aoa) || parseRedeem(sh.aoa); if (!rr || !rr.length) return;
           var tp = tabPma(sh.name);
           rr.forEach(function (x) { x._file = f.name; x._tab = sh.name; if (tp) x.pma = tp; });
           tabs.push({ name: sh.name, pma: tp, n: rr.length }); r = r.concat(rr);
@@ -947,12 +980,13 @@
   function stampHtml(rows) {
     var C = {}, have = {};
     H.data.sales.forEach(function (s) { have[s.contract] = 1; });
-    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; });
+    rows.forEach(function (x) { var c = C[x.contract] || (C[x.contract] = { contract: x.contract, detail: x.detail, start: x.startDate, end: x.endDate, total: x.total, n: 0, vol: { '32': 0, '33': 0, '': 0 }, red: { '32': 0, '33': 0, '': 0 }, rate: x.rate, unit: x.unit, file: x._file, rd: x.qty != null, est: x.kindText === RD_EST, price: x._price, qty: 0 }); c.n++; c.vol[x.pma] += Number(x.volume) || 0; c.red[x.pma] += Number(x.amount) || 0; c.qty += Number(x.qty) || 0; });
     return Object.keys(C).map(function (k) { return C[k]; }).map(function (c) {
       var red = c.red['32'] + c.red['33'] + c.red[''], match = c.total === '' || Math.abs(red - c.total) < 1;
       return '<div class="panel pbox mkpv"><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b>'
-        + '<div class="mknote">📄 ' + esc(c.file) + ' · สัญญา ' + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · อัตรา ' + n2(c.rate) + esc(c.unit) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
-        + '<table class="mktbl" style="margin-top:6px"><thead><tr><th>กลุ่ม</th><th class="r">ยอดขาย (บาท)</th><th class="r">Redemption (บาท)</th></tr></thead><tbody>'
+        + '<div class="mknote">📄 ' + esc(c.file) + ' · ' + (c.rd ? 'ไฟล์ค่า REDEMPTION · Event ' : 'สัญญา ') + esc(c.contract) + ' · ' + esc(rng(c.start, c.end)) + ' · ' + c.n + ' สินค้า · ' + (c.rd ? 'ขายได้ ' + n2(c.qty) + ' หน่วย · สนับสนุน ' + n2(c.rate) + ' บาท/หน่วย' : 'อัตรา ' + n2(c.rate) + esc(c.unit)) + (have[c.contract] ? ' · <b class="mkbad">นำเข้าแล้ว — จะแทนที่ข้อมูลเดิม</b>' : '') + '</div>'
+        + (c.rd ? (c.est ? '<div class="mkest">≈ ยอดขายเป็นค่าประมาณ: ไฟล์นี้ไม่มียอดขายเป็นบาท ระบบคิดจาก จำนวน × ราคาโปร ' + n2(c.price) + ' บาท/หน่วย (จากชื่อ Event)</div>' : '<div class="mkwarn">ไฟล์นี้ไม่มียอดขายเป็นบาท และหาราคาโปรในชื่อ Event ไม่เจอ — จะนับเฉพาะ Redemption</div>') : '')
+        + '<table class="mktbl" style="margin-top:6px"><thead><tr><th>กลุ่ม</th><th class="r">ยอดขาย' + (c.est ? ' ≈' : '') + ' (บาท)</th><th class="r">Redemption (บาท)</th></tr></thead><tbody>'
         + ['32', '33', ''].filter(function (k) { return c.vol[k] || c.red[k]; }).map(function (k) { return '<tr><td><span class="mktag" style="--t:' + PMAC[k] + '">' + (k ? 'PMA ' + k + ' ' + PMAS[k] : 'อื่น ๆ') + '</span></td><td class="r">' + n2(c.vol[k]) + '</td><td class="r">' + n2(c.red[k]) + '</td></tr>'; }).join('')
         + '</tbody></table><div class="mknote">' + (match ? '<span class="mkok">✓ Redemption รวม ' + n2(red) + ' ตรงกับยอดรวมในไฟล์</span>' : '<span class="mkbad">⚠ Redemption รวม ' + n2(red) + ' ไม่ตรงกับยอดรวมในไฟล์ ' + n2(c.total) + '</span>') + '</div></div>';
     }).join('');

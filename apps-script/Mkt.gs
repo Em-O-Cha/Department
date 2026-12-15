@@ -1,6 +1,6 @@
 // ==================== ฝ่ายการตลาด (MKT) — Campaign Promotion (ผู้ใช้ขอ 14/12/69) ====================
 // หน้าเว็บ: Department/marketing.js (window.MKTM) · ข้อมูลอยู่ใน Google Sheet + โฟลเดอร์ของฝ่าย (ตั้งลิงก์ในหน้าผู้ดูแล)
-// 1) ยอดขายช่วงโปรโมชั่น + Redemption: นำเข้าไฟล์ Report Stamp ของ 7-Eleven (.xls / .xlsx / .csv) — หน้าเว็บอ่านไฟล์เอง
+// 1) ยอดขายช่วงโปรโมชั่น + Redemption: นำเข้าไฟล์ Report Stamp ของ 7-Eleven (.xls / .xlsx / .csv) หรือไฟล์ "ค่า REDEMPTION" (CRR6040: Event = สัญญา, ยอดขายประมาณจากจำนวน × ราคาโปร) — หน้าเว็บอ่านไฟล์เอง
 //    1 แถว = สินค้า 1 รายการใน 1 สัญญา (Condition Contract No.) · PMA = 2 หลักแรกของรหัสสินค้า (32 น้ำพริก / 33 ก๋วยเตี๋ยว)
 // 2) ค่าใช้จ่ายการตลาด: นำเข้าไฟล์ Ad Facebook / Ad TikTok / KOL / ป้ายสื่อ (Excel / CSV) หรือเพิ่มเอง
 // 3) แคมเปญ = สัญญา × PMA · กล่องรายละเอียด (ชื่อ Campaign · เงื่อนไข · % Redemption · ค่าใช้จ่าย KOL) กรอกในหน้า Dashboard
@@ -16,7 +16,8 @@ var MKT_TABLES_ = {
     ['startDate', 'เริ่มโปร'], ['endDate', 'สิ้นสุดโปร'], ['settleDate', 'วันที่ชำระสัญญา'],
     ['code', 'รหัสสินค้า'], ['product', 'ชื่อสินค้า'], ['pma', 'กลุ่ม PMA'], ['volume', 'ยอดซื้อ (Purchase Volume)'],
     ['rate', 'อัตรา (Condition Rate)'], ['unit', 'หน่วยอัตรา'], ['amount', 'ค่าสนับสนุน (Amount per Product)'],
-    ['fiDoc', 'เลขที่เอกสาร FI'], ['total', 'ยอดรวมทั้งสัญญา'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] },
+    ['fiDoc', 'เลขที่เอกสาร FI'], ['total', 'ยอดรวมทั้งสัญญา'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ'],
+    ['qty', 'จำนวนที่ขาย (ไฟล์ค่า REDEMPTION)']] },
   mkt_costs: { tab: 'ค่าใช้จ่ายการตลาด', cols: [
     ['id', 'รหัส'], ['channel', 'ช่องทาง'], ['date', 'วันที่'], ['endDate', 'ถึงวันที่'], ['campaign', 'แคมเปญ / รายการ'], ['pma', 'กลุ่ม PMA'],
     ['cost', 'ค่าใช้จ่าย (บาท)'], ['orders', 'คำสั่งซื้อ'], ['revenue', 'รายได้'], ['note', 'หมายเหตุ'], ['file', 'ไฟล์'], ['createdAt', 'บันทึกเมื่อ'],
@@ -30,7 +31,7 @@ var MKT_TABLES_ = {
     ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] }
 };
 var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', star: 'แสตมป์ / ดาว 7-Eleven', other: 'อื่น ๆ' };
-var MKT_NUMS_ = ['redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue', 'views', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'paidViews'];
+var MKT_NUMS_ = ['qty', 'redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue', 'views', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'paidViews'];
 
 // ---------- พื้นฐาน ----------
 function requireMkt_(token) {
@@ -95,7 +96,7 @@ function mktImportSales(token, data) {
     clean.push({ contract: contract, detail: mktText_(r.detail, 300), kindText: purClean_(r.kindText, 120),
       startDate: purDate_(r.startDate), endDate: purDate_(r.endDate), settleDate: purDate_(r.settleDate),
       code: code, product: purClean_(r.product, 200), pma: mktPma_(r.pma), volume: mktNum_(r.volume), rate: mktNum_(r.rate),
-      unit: purClean_(r.unit, 10), amount: mktNum_(r.amount), fiDoc: purClean_(r.fiDoc, 40), total: mktNum_(r.total), file: file, importedAt: now });
+      unit: purClean_(r.unit, 10), amount: mktNum_(r.amount), fiDoc: purClean_(r.fiDoc, 40), total: mktNum_(r.total), qty: mktNum_(r.qty), file: file, importedAt: now });
   });
   if (!clean.length) return { ok: false, error: 'ไม่พบรายการสินค้าในไฟล์ (ต้องมีเลขที่สัญญาและรหัสสินค้า)' };
   return purLocked_(function () {
