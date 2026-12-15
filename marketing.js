@@ -747,7 +747,7 @@
     date: /^(ตามวัน|วันที่|วัน|date|day|วันที่เริ่ม.*|เริ่มการรายงาน|reporting\s*starts?|start\s*date)$/i,
     endDate: /^(สิ้นสุดการรายงาน|reporting\s*ends?|ถึงวันที่|วันที่สิ้นสุด|end\s*date)$/i,
     campaign: /(ชื่อแคมเปญ|campaign\s*name|^แคมเปญ$|^campaign$|ชื่อโฆษณา|^ad\s*name|ชื่อชุดโฆษณา|ad\s*set\s*name|^รายการ$|^kol|ชื่อ\s*kol|influencer|^ชื่อ$)/i,
-    cost: /(จำนวนเงินที่ใช้จ่าย|amount\s*spent|^ต้นทุน$|^cost$|^spend$|^ค่าใช้จ่าย(\s*\(.*\))?$|ค่าจ้าง|ราคา|^ยอดเงิน|^จำนวนเงิน)/i,
+    cost: /(จำนวนเงินที่ใช้จ่าย|amount\s*spent|^จำนวนรวม$|^total\s*(amount|cost)$|^ต้นทุน$|^cost$|^spend$|^ค่าใช้จ่าย(\s*\(.*\))?$|ค่าจ้าง|ราคา|^ยอดเงิน|^จำนวนเงิน)/i,
     orders: /(คำสั่งซื้อ|orders?|purchases?|^การซื้อ$)/i,
     revenue: /(รายได้|revenue|gmv|มูลค่า.*(ซื้อ|conversion)|purchase.*value|conversion\s*value|ยอดขาย)/i
   };
@@ -762,7 +762,7 @@
   }
   function guessCh(head, name) {
     var h = head.join(' ') + ' ' + name;
-    if (/ร้านค้าปัจจุบัน|gmv|tiktok/i.test(h)) return 'tiktok';
+    if (/ร้านค้าปัจจุบัน|gmv|tiktok|ค่าใช้จ่ายเครดิตโฆษณา|ad\s*credit\s*cost/i.test(h)) return 'tiktok';
     if (/จำนวนเงินที่ใช้จ่าย|amount\s*spent|facebook|meta|\bfb\b|การเข้าถึง|reach/i.test(h)) return 'fb';
     if (/kol|influencer/i.test(h)) return 'kol';
     if (/ป้าย|billboard|สื่อ/i.test(h)) return 'sign';
@@ -777,7 +777,9 @@
       if (/^(รวม|total|ทั้งหมด|-)$/i.test(camp)) continue;
       out.push({ date: d, endDate: m.endDate != null ? toIso(a[m.endDate]) : '', campaign: camp, cost: c, orders: m.orders != null ? num(a[m.orders]) : '', revenue: m.revenue != null ? num(a[m.revenue]) : '' });
     }
-    return out;
+    // ไฟล์ค่าใช้จ่าย TikTok Ads แสดงเงินที่ใช้เป็นเลขติดลบ (-26.20) → กลับเป็นบวก · แถว 0 บาทไม่นำเข้า (ผู้ใช้ส่งไฟล์ 15/12/69)
+    if (out.some(function (r) { return r.cost < 0; }) && !out.some(function (r) { return r.cost > 0; })) out.forEach(function (r) { r.cost = -r.cost; });
+    return out.filter(function (r) { return r.cost !== 0; });
   }
   // ---------- ③ สถิติโพสต์ของเพจ Facebook (Meta Business Suite → ส่งออกข้อมูลโพสต์) ----------
   // ไฟล์นี้ไม่มีค่าใช้จ่ายโฆษณา · วันที่เผยแพร่เป็นแบบ เดือน/วัน/ปี (สหรัฐ) — ถ้าเจอเลขหน้า > 12 ในไฟล์ = วัน/เดือน/ปี
