@@ -29,7 +29,7 @@ var MKT_TABLES_ = {
     ['comments', 'ความคิดเห็น'], ['shares', 'การแชร์'], ['clicks', 'การคลิกทั้งหมด'], ['paidViews', 'ดูจากโพสต์ที่โปรโมท'],
     ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] }
 };
-var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', other: 'อื่น ๆ' };
+var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', star: 'แสตมป์ / ดาว 7-Eleven', other: 'อื่น ๆ' };
 var MKT_NUMS_ = ['redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue', 'views', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'paidViews'];
 
 // ---------- พื้นฐาน ----------
@@ -198,15 +198,15 @@ function mktImportCosts(token, data) {
   var dept = requireMkt_(token);
   data = data || {};
   var ch = MKT_CH_[data.channel] ? data.channel : '', pma = mktPma_(data.pma), file = purClean_(data.file, 150);
-  if (!ch) return { ok: false, error: 'เลือกช่องทางของไฟล์ (KOL / Ad Facebook / Ad TikTok / ป้ายสื่อ / อื่น ๆ)' };
+  if (!ch) return { ok: false, error: 'เลือกช่องทางของไฟล์ (KOL / Ad Facebook / Ad TikTok / ป้ายสื่อ / แสตมป์ / ดาว 7-Eleven / อื่น ๆ)' };
   var now = purNow_(), clean = [];
   (Array.isArray(data.rows) ? data.rows.slice(0, 5000) : []).forEach(function (r) {
     r = r || {};
     var d = purDate_(r.date), e = purDate_(r.endDate), cost = mktNum_(r.cost);
     if (!d || cost === '') return;
     if (e && e < d) e = '';
-    clean.push({ channel: ch, date: d, endDate: e && e !== d ? e : '', campaign: purClean_(r.campaign, 150), pma: pma,
-      cost: cost, orders: mktNum_(r.orders), revenue: mktNum_(r.revenue), note: '', file: file, createdAt: now });
+    clean.push({ channel: ch, date: d, endDate: e && e !== d ? e : '', campaign: purClean_(r.campaign, 150), pma: 'pma' in r ? mktPma_(r.pma) : pma,
+      cost: cost, orders: mktNum_(r.orders), revenue: mktNum_(r.revenue), note: purClean_(r.note, 500), file: file, createdAt: now });
   });
   if (!clean.length) return { ok: false, error: 'ไม่พบแถวที่มีวันที่และค่าใช้จ่าย' };
   return purLocked_(function () {
