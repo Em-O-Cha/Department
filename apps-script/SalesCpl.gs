@@ -18,7 +18,7 @@ var SC_TABLES_ = {
 };
 var SC_STATUS_ = { new: 'รับเรื่องแล้ว', doing: 'กำลังดำเนินการ', wait: 'รอลูกค้า / รอสินค้า', done: 'ปิดเรื่องแล้ว', cancel: 'ยกเลิก' };
 var SC_SETTINGS_DEFAULT_ = {
-  channels: 'TikTok Shop\nShopee\nLazada\nLINE Shop / LINE OA\nFacebook\n7-Eleven\nหน้าร้าน / บูธ\nตัวแทนจำหน่าย\nโทรศัพท์\nอื่น ๆ',
+  channels: 'TikTok Shop\nShopee\nLazada\nLINE Shop / LINE OA\nFacebook\nInstagram (IG)\n7-Eleven\nหน้าร้าน / บูธ\nตัวแทนจำหน่าย\nโทรศัพท์\nอื่น ๆ',
   issueTypes: 'สินค้าเสียหายจากการขนส่ง\nส่งผิด / ส่งไม่ครบ\nส่งช้า\nบรรจุภัณฑ์รั่ว / แตก\nสิ่งแปลกปลอม\nรสชาติ / กลิ่นผิดปกติ\nเชื้อรา / เน่าเสีย\nหมดอายุ / ใกล้หมดอายุ\nฉลากไม่ถูกต้อง\nอื่น ๆ',
   remedies: 'ส่งสินค้าใหม่ให้\nคืนเงิน\nให้ส่วนลด / คูปอง\nส่งสินค้าชดเชยเพิ่ม\nขอโทษ / ชี้แจง\nไม่มีการชดเชย',
   people: '', products: '', closeDays: '7'
@@ -75,8 +75,26 @@ function scText_(v, max) { return String(v == null ? '' : v).replace(/\r/g, '').
 function scSettings_(ss) {
   var s = {};
   Object.keys(SC_SETTINGS_DEFAULT_).forEach(function (k) { s[k] = SC_SETTINGS_DEFAULT_[k]; });
-  purRead_(ss, 'sc_settings').forEach(function (x) { if (x.id && SC_SETTINGS_DEFAULT_.hasOwnProperty(x.id)) s[x.id] = String(x.value == null ? '' : x.value); });
+  var rows = purRead_(ss, 'sc_settings');
+  rows.forEach(function (x) { if (x.id && SC_SETTINGS_DEFAULT_.hasOwnProperty(x.id)) s[x.id] = String(x.value == null ? '' : x.value); });
+  scAddIg_(ss, rows, s);
   return s;
+}
+// เพิ่ม "Instagram (IG)" ในช่องทางที่บันทึกไว้แล้ว ครั้งเดียว (ผู้ใช้ขอ 15/12/69) — ลบออกเองภายหลังได้ ไม่กลับมาอีก
+function scAddIg_(ss, rows, s) {
+  var P = PropertiesService.getScriptProperties();
+  if (P.getProperty('SC_IG_ADDED')) return;
+  try {
+    var r = rows.filter(function (x) { return x.id === 'channels'; })[0];
+    if (r && !/instagram|(^|\W)ig(\W|$)/i.test(String(r.value))) {
+      var a = String(r.value).split('\n'), i = -1;
+      a.forEach(function (x, k) { if (/facebook/i.test(x)) i = k; });
+      a.splice(i >= 0 ? i + 1 : a.length, 0, 'Instagram (IG)');
+      s.channels = a.join('\n');
+      purWrite_(ss, 'sc_settings', { _row: r._row, id: 'channels', value: s.channels });
+    }
+    P.setProperty('SC_IG_ADDED', '1');
+  } catch (e) {}
 }
 function scNextCode_(list, date) {
   var pre = 'SC' + String(date).slice(2, 4) + String(date).slice(5, 7) + '-', n = 0;
