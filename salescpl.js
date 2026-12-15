@@ -76,10 +76,10 @@
     ov.addEventListener('click', function (e) { if (e.target === ov || e.target.classList.contains('scvx')) close(); });
   }
   // ส่งวิดีโอเป็นชิ้น ๆ (ชิ้นละ 8 MB) — prog(เปอร์เซ็นต์)
-  function sendVideo(cid, file, prog) {
+  function sendVideo(cid, file, prog, slot) {
     var part = function (a, b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1] || ''); }; r.onerror = function () { rej(new Error('อ่านไฟล์วิดีโอไม่ได้')); }; r.readAsDataURL(file.slice(a, b)); }); };
     var mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
-    return call('scVideoStart', state.token, cid, file.name || 'video.mp4', mime, file.size).then(function (st) {
+    return call('scVideoStart', state.token, cid, file.name || 'video.mp4', mime, file.size, slot || '').then(function (st) {
       if (!st.ok) return st;
       var tries = 0;
       var step = function (off) {
@@ -160,10 +160,10 @@
   H.exportData = function (page) {
     if (!H.data || page !== 'sc_list') return null;
     var head = ['เลขที่', 'วันที่รับเรื่อง', 'ผู้รับเรื่อง', 'ช่องทาง', 'เลขที่ออเดอร์', 'ชื่อลูกค้า', 'เบอร์โทร', 'สินค้า', 'จำนวนที่มีปัญหา', 'LOT / วันหมดอายุ', 'ประเภทปัญหา', 'รายละเอียดปัญหา', 'รูป (รูป)',
-      'สถานะ', 'ผู้รับผิดชอบ', 'วันที่ตอบลูกค้า', 'การชดเชย', 'มูลค่าชดเชย (บาท)', 'รายละเอียดการชดเชย', 'วันที่ปิดเรื่อง', 'ระยะเวลา (วัน)', 'สรุปผล'];
+      'สถานะ', 'ผู้รับผิดชอบ', 'วันที่ตอบลูกค้า', 'การชดเชย', 'มูลค่าชดเชย (บาท)', 'รายละเอียดการชดเชย', 'วันที่ QA ตอบกลับ', 'QA ผู้ตอบ', 'QA ตอบกลับลูกค้าอย่างไร', 'วันที่ปิดเรื่อง', 'ระยะเวลา (วัน)', 'สรุปผล'];
     var rows = sortItems(H.data.items).map(function (c) {
       return [c.code, c.recvDate, c.receiver, c.channel, c.orderNo, c.custName, c.custPhone, c.product, c.qty, c.lot, c.issueType, c.detail, (c.files || []).length,
-        ST[c.status], c.owner, c.replyDate, c.remedy, c.remedyCost === '' ? '' : Number(c.remedyCost), c.remedyNote, c.closeDate, c.age, c.result];
+        ST[c.status], c.owner, c.replyDate, c.remedy, c.remedyCost === '' ? '' : Number(c.remedyCost), c.remedyNote, c.qaReplyDate, c.qaBy, c.qaReply, c.closeDate, c.age, c.result];
     });
     return { sheets: [{ name: 'เรื่องร้องเรียนสินค้า', rows: [head].concat(rows) }] };
   };
@@ -283,6 +283,7 @@
       + '<b class="sccp">' + esc(c.product) + (c.qty ? ' <small>(' + esc(c.qty) + ')</small>' : '') + '</b>'
       + '<span class="scct"><span class="sctag">' + esc(c.issueType) + '</span>' + (c.channel ? '<span class="sctag ch">' + esc(c.channel) + '</span>' : '') + '</span>'
       + (c.custName || c.orderNo ? '<small class="sccx">' + esc([c.custName, c.orderNo ? 'ออเดอร์ ' + c.orderNo : ''].filter(String).join(' · ')) + '</small>' : '')
+      + (c.qaReply ? '<small class="sccx scqat">💬 QA ตอบแล้ว' + (c.qaReplyDate ? ' ' + dd(c.qaReplyDate) : '') + ': ' + esc(String(c.qaReply).slice(0, 60)) + (String(c.qaReply).length > 60 ? '…' : '') + '</small>' : '')
       + (c.remedy ? '<small class="sccx">ชดเชย: ' + esc(c.remedy) + (Number(c.remedyCost) > 0 ? ' · ' + baht(c.remedyCost) + ' บาท' : '') + '</small>' : '')
       + '<small class="scca">' + ageTxt(c) + (c.owner ? ' · ผู้รับผิดชอบ ' + esc(c.owner) : '') + '</small></span></button>';
   }
@@ -302,16 +303,20 @@
     var sec = function (n, title, inner, cls) { return '<section class="scsec' + (cls ? ' ' + cls : '') + '"><h5><i>' + n + '</i>' + title + '</h5>' + inner + '</section>'; };
     var fld = function (id, label, inner, req, full) { return '<label class="scf' + (full ? ' full' : '') + '" id="w_' + id + '"><span>' + label + (req ? ' <b class="screq">*</b>' : '') + '</span>' + inner + '</label>'; };
     var inp = function (id, v, ph0, type, extra) { return '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '"' + (ph0 ? ' placeholder="' + esc(ph0) + '"' : '') + (extra || '') + '>'; };
-    var gal = function () {
-      var h = (c.files || []).map(function (f) {
+    // slot '' = รูปปัญหา (c.files) · 'qa' = คำตอบของ QA (c.qaFiles)
+    var FK = function (slot) { return slot === 'qa' ? 'qaFiles' : 'files'; };
+    var GID = function (slot) { return slot === 'qa' ? 'scGalQ' : 'scGal'; };
+    var gal = function (slot) {
+      var mine = c[FK(slot)] || [], pd = pend.filter(function (p) { return p.slot === slot; });
+      var h = mine.map(function (f) {
         var v = isVid(f);
         return '<span class="scg' + (v ? ' vid' : '') + '">' + ph(f, 240, '') + (v ? '<i class="scplay" aria-hidden="true">▶</i>' : '') + '<button type="button" class="scgv" data-view="' + esc(f.id) + '" aria-label="' + (v ? 'เล่นวิดีโอ' : 'ดูรูปใหญ่') + '"></button>' + (c.id ? '<button type="button" class="scgx" data-rm="' + esc(f.id) + '" aria-label="ลบไฟล์นี้">✕</button>' : '') + '</span>';
       }).join('')
-        + pend.map(function (p) { return '<span class="scg pend' + (p.vid ? ' vid' : '') + '">' + (p.vid ? '<video src="' + p.url + '#t=0.5" muted playsinline preload="metadata"></video><i class="scplay" aria-hidden="true">▶</i>' : '<img src="' + p.url + '" alt="">') + '<em>รอบันทึก</em><button type="button" class="scgx" data-unpend="' + p.k + '" aria-label="เอาออก">✕</button></span>'; }).join('');
-      var all = (c.files || []).concat(pend), np = all.filter(function (f) { return !isVid(f); }).length, nv = all.length - np;
+        + pd.map(function (p) { return '<span class="scg pend' + (p.vid ? ' vid' : '') + '">' + (p.vid ? '<video src="' + p.url + '#t=0.5" muted playsinline preload="metadata"></video><i class="scplay" aria-hidden="true">▶</i>' : '<img src="' + p.url + '" alt="">') + '<em>รอบันทึก</em><button type="button" class="scgx" data-unpend="' + p.k + '" aria-label="เอาออก">✕</button></span>'; }).join('');
+      var all = mine.concat(pd), np = all.filter(function (f) { return !isVid(f); }).length, nv = all.length - np;
       return (h ? '<div class="scgal">' + h + '</div>' : '') + '<div class="scgbtn">' + (np < MAXP || nv < MAXV
-        ? '<button type="button" class="btn btn-line btn-sm" id="scCam">📷 ถ่ายรูป / วิดีโอ</button><button type="button" class="btn btn-line btn-sm" id="scPick">🖼 เลือกรูป / วิดีโอ (หลายไฟล์ได้)</button>'
-        : '') + '<small class="muted">รูป ' + np + ' / ' + MAXP + ' · วิดีโอ ' + nv + ' / ' + MAXV + ' (ไม่เกิน ' + VMAX_MB + ' MB)' + (pend.length ? ' · ไฟล์ใหม่จะอัปโหลดตอนกดบันทึก' : '') + '</small></div>';
+        ? '<button type="button" class="btn btn-line btn-sm" data-gpick="' + slot + '|cam">📷 ถ่ายรูป / วิดีโอ</button><button type="button" class="btn btn-line btn-sm" data-gpick="' + slot + '|lib">🖼 เลือกรูป / วิดีโอ (หลายไฟล์ได้)</button>'
+        : '') + '<small class="muted">รูป ' + np + ' / ' + MAXP + ' · วิดีโอ ' + nv + ' / ' + MAXV + ' (ไม่เกิน ' + VMAX_MB + ' MB)' + (pd.length ? ' · ไฟล์ใหม่จะอัปโหลดตอนกดบันทึก' : '') + '</small></div>';
     };
     var body = sec(1, 'รับเรื่อง', '<div class="scgrid">'
         + fld('scRecv', 'วันที่รับเรื่อง', inp('scRecv', c.recvDate, '', 'date', ' max="' + t + '"'), true)
@@ -326,10 +331,14 @@
         + fld('scLot', 'LOT / วันหมดอายุ', inp('scLot', c.lot, 'ดูจากฉลาก (ถ้ามี)')) + '</div>'
         + fld('scIss', 'ประเภทปัญหา', chipsHtml('scIss', list(s.issueTypes), c.issueType), true, true)
         + fld('scDet', 'รายละเอียดปัญหา', '<textarea id="scDet" rows="3" placeholder="ลูกค้าแจ้งว่าอะไร เกิดอะไรขึ้น">' + esc(c.detail || '') + '</textarea>', true, true)
-        + '<div class="scf full"><span>รูป / วิดีโอปัญหา (ไม่บังคับ)</span><div id="scGal">' + gal() + '</div></div>')
+        + '<div class="scf full"><span>รูป / วิดีโอปัญหา (ไม่บังคับ)</span><div id="scGal">' + gal('') + '</div></div>')
       + sec(3, 'การดำเนินการ', '<div class="scf full"><span>สถานะ</span><div class="scseg" id="scSt">' + STK.map(function (k) { return '<button type="button" class="scsg' + (c.status === k ? ' on' : '') + '" data-st="' + k + '" style="--s:' + STC[k] + '" aria-pressed="' + (c.status === k) + '">' + STI[k] + ' ' + ST[k] + '</button>'; }).join('') + '</div></div>'
         + '<div class="scgrid">' + fld('scOwn', 'ผู้รับผิดชอบ', inp('scOwn', c.owner, 'ใครดูแลเรื่องนี้', 'text', ' list="scPeople"'))
         + fld('scRep', 'วันที่ตอบลูกค้าครั้งแรก', inp('scRep', c.replyDate, '', 'date', ' max="' + t + '"')) + '</div>'
+        + '<div class="scqa"><h6>💬 QA ตอบกลับลูกค้าอย่างไร</h6><div class="scgrid">' + fld('scQaD', 'วันที่ QA ตอบกลับ', inp('scQaD', c.qaReplyDate, '', 'date', ' max="' + t + '"'))
+        + fld('scQaBy', 'QA ผู้ตอบ', inp('scQaBy', c.qaBy, 'ชื่อเจ้าหน้าที่ QA', 'text', ' list="scPeople"')) + '</div>'
+        + fld('scQa', 'คำตอบ / คำชี้แจงจาก QA ถึงลูกค้า', '<textarea id="scQa" rows="3" placeholder="เช่น ตรวจแล้วพบว่า… · สาเหตุ… · บริษัทแก้ไขโดย…">' + esc(c.qaReply || '') + '</textarea>', false, true)
+        + '<div class="scf full"><span>รูป / วิดีโอที่ QA ส่งให้ลูกค้า (ไม่บังคับ)</span><div id="scGalQ">' + gal('qa') + '</div></div></div>'
         + fld('scRem', 'การชดเชยลูกค้า', chipsHtml('scRem', list(s.remedies), c.remedy), false, true)
         + '<div class="scgrid">' + fld('scCost', 'มูลค่าชดเชย (บาท)', inp('scCost', c.remedyCost, '0', 'number', ' min="0" step="0.01" inputmode="decimal"'))
         + fld('scRemN', 'รายละเอียดการชดเชย', inp('scRemN', c.remedyNote, 'เช่น ส่งใหม่ 2 กระปุก ทาง Kerry')) + '</div>')
@@ -344,8 +353,8 @@
       $('scCloseBox').classList.toggle('hidden', !shut); $('scCloseHint').classList.toggle('hidden', shut);
       $('scResL').innerHTML = st === 'cancel' ? 'เหตุผลที่ยกเลิก' : 'สรุปผล <b class="screq">*</b>';
     };
-    var redrawGal = function () { $('scGal').innerHTML = gal(); bindGal(); };
-    var pick = function (cam) {
+    var redrawGal = function () { ['', 'qa'].forEach(function (sl) { var g = $(GID(sl)); if (g) g.innerHTML = gal(sl); }); bindGal(); };
+    var pick = function (cam, slot) {
       var el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*,video/*'; el.style.display = 'none';
       if (cam) el.setAttribute('capture', 'environment'); else el.multiple = true;
       document.body.appendChild(el);
@@ -355,36 +364,38 @@
           var v = isVid(f);
           if (!v && !/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) return bad.push(f.name);
           if (v && f.size > VMAX_MB * 1048576) return big.push(f.name);
-          var all = (c.files || []).concat(pend), nv = all.filter(isVid).length;
+          var all = (c[FK(slot)] || []).concat(pend.filter(function (p) { return p.slot === slot; })), nv = all.filter(isVid).length;
           if (v ? nv >= MAXV : all.length - nv >= MAXP) return over++;
-          pend.push({ k: ++pk, file: f, name: f.name, vid: v, type: f.type, url: URL.createObjectURL(f) });
+          pend.push({ k: ++pk, slot: slot, file: f, name: f.name, vid: v, type: f.type, url: URL.createObjectURL(f) });
         });
         el.remove();
         if (bad.length) toast('ข้ามไฟล์ที่ไม่ใช่รูปหรือวิดีโอ: ' + bad.join(', '));
         if (big.length) toast('วิดีโอใหญ่เกิน ' + VMAX_MB + ' MB: ' + big.join(', ') + ' — ตัดให้สั้นลงก่อน');
-        if (over) toast('ใส่ได้สูงสุด ' + MAXP + ' รูป และ ' + MAXV + ' วิดีโอต่อเรื่อง — ไม่ได้เพิ่ม ' + over + ' ไฟล์');
+        if (over) toast('ใส่ได้สูงสุด ' + MAXP + ' รูป และ ' + MAXV + ' วิดีโอต่อช่อง — ไม่ได้เพิ่ม ' + over + ' ไฟล์');
         redrawGal();
       });
       el.click();
     };
     var bindGal = function () {
-      var g = $('scGal'); if (!g) return;
-      if ($('scCam')) $('scCam').addEventListener('click', function () { pick(true); });
-      if ($('scPick')) $('scPick').addEventListener('click', function () { pick(false); });
-      on('[data-view]', 'click', function (b) { var id = b.getAttribute('data-view'), f = (c.files || []).filter(function (x) { return x.id === id; })[0]; if (f && isVid(f)) viewVideo(f); else viewPhoto(id); }, g);
-      on('[data-unpend]', 'click', function (b) { var k = +b.getAttribute('data-unpend'); pend = pend.filter(function (p) { if (p.k === k) URL.revokeObjectURL(p.url); return p.k !== k; }); redrawGal(); }, g);
-      on('[data-rm]', 'click', function (b) {
-        var fid = b.getAttribute('data-rm');
-        var fv = isVid((c.files || []).filter(function (x) { return x.id === fid; })[0]), w = fv ? 'วิดีโอ' : 'รูป';
-        ask({ title: 'ลบ' + w + 'นี้?', text: w + 'จะถูกลบออกจากเรื่องนี้ (ไฟล์ไปอยู่ในถังขยะของ Drive)', ok: 'ลบ' + w, tone: 'danger' }).then(function (yes) {
-          if (!yes) return;
-          call('scRemovePhoto', state.token, c.id, fid).then(function (r) {
-            if (!r.ok) return toast(r.error);
-            c.files = r.files; var o = itemOf(c.id); if (o) o.files = r.files; redrawGal(); toast('ลบ' + w + 'แล้ว');
-          }).catch(onServerError);
-        });
-      }, g);
-      fillPhotos(g);
+      ['', 'qa'].forEach(function (slot) {
+        var g = $(GID(slot)); if (!g) return;
+        var key = FK(slot), fof = function (id) { return (c[key] || []).filter(function (x) { return x.id === id; })[0]; };
+        on('[data-gpick]', 'click', function (b) { var a = b.getAttribute('data-gpick').split('|'); pick(a[1] === 'cam', a[0]); }, g);
+        on('[data-view]', 'click', function (b) { var id = b.getAttribute('data-view'), f = fof(id); if (f && isVid(f)) viewVideo(f); else viewPhoto(id); }, g);
+        on('[data-unpend]', 'click', function (b) { var k = +b.getAttribute('data-unpend'); pend = pend.filter(function (p) { if (p.k === k) URL.revokeObjectURL(p.url); return p.k !== k; }); redrawGal(); }, g);
+        on('[data-rm]', 'click', function (b) {
+          var fid = b.getAttribute('data-rm');
+          var fv = isVid(fof(fid)), w = fv ? 'วิดีโอ' : 'รูป';
+          ask({ title: 'ลบ' + w + 'นี้?', text: w + 'จะถูกลบออกจากเรื่องนี้ (ไฟล์ไปอยู่ในถังขยะของ Drive)', ok: 'ลบ' + w, tone: 'danger' }).then(function (yes) {
+            if (!yes) return;
+            call('scRemovePhoto', state.token, c.id, fid).then(function (r) {
+              if (!r.ok) return toast(r.error);
+              c[key] = r.files; var o = itemOf(c.id); if (o) o[key] = r.files; redrawGal(); toast('ลบ' + w + 'แล้ว');
+            }).catch(onServerError);
+          });
+        }, g);
+        fillPhotos(g);
+      });
     };
     var bad = function (id, on1) { var w = $('w_' + id); if (w) w.classList.toggle('scbadf', !!on1); };
     openModal({
@@ -441,6 +452,7 @@
         var rec = { id: c.id || '', recvDate: $('scRecv').value, receiver: $('scRcv').value, channel: chipVal('scChan'), orderNo: $('scOrd').value, custName: $('scCust').value, custPhone: $('scTel').value,
           product: $('scProd').value, qty: $('scQty').value, lot: $('scLot').value, issueType: chipVal('scIss'), detail: $('scDet').value,
           status: st, owner: $('scOwn').value, replyDate: $('scRep').value, remedy: chipVal('scRem'), remedyCost: $('scCost').value, remedyNote: $('scRemN').value,
+          qaReplyDate: $('scQaD').value, qaBy: $('scQaBy').value, qaReply: $('scQa').value,
           closeDate: st === 'done' || st === 'cancel' ? $('scClose').value : '', result: $('scRes').value };
         if (rec.receiver) try { localStorage.setItem('sc_me', rec.receiver); } catch (e) {}
         return call('scSave', state.token, rec).then(function (r) {
@@ -451,15 +463,15 @@
             if (i >= queue.length) return Promise.resolve();
             var p = queue[i++], lab = (p.vid ? 'กำลังอัปโหลดวิดีโอ ' : 'กำลังอัปโหลดรูป ') + i + ' / ' + queue.length;
             $('mOk').innerHTML = '<span class="spinner"></span>' + lab;
-            var send = p.vid ? sendVideo(it.id, p.file, function (pc) { $('mOk').innerHTML = '<span class="spinner"></span>' + lab + ' · ' + pc + '%'; })
-              : shrink(p.file).then(function (x) { return call('scUpload', state.token, it.id, p.name.replace(/\.\w+$/, '') + '.jpg', x.mime, x.b64); });
+            var send = p.vid ? sendVideo(it.id, p.file, function (pc) { $('mOk').innerHTML = '<span class="spinner"></span>' + lab + ' · ' + pc + '%'; }, p.slot)
+              : shrink(p.file).then(function (x) { return call('scUpload', state.token, it.id, p.name.replace(/\.\w+$/, '') + '.jpg', x.mime, x.b64, p.slot); });
             return send
-              .then(function (u) { if (u && u.ok) { it.files = u.files; pend = pend.filter(function (y) { return y !== p; }); URL.revokeObjectURL(p.url); } else fails++; }, function () { fails++; })
+              .then(function (u) { if (u && u.ok) { it[FK(p.slot)] = u.files; pend = pend.filter(function (y) { return y !== p; }); URL.revokeObjectURL(p.url); } else fails++; }, function () { fails++; })
               .then(next);
           };
           return next().then(function () {
             upsert(it);
-            if (fails) { c.files = it.files; redrawGal(); $('mTitle').textContent = it.code + ' · เรื่องร้องเรียนสินค้า'; $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + it.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไฟล์ไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
+            if (fails) { c.files = it.files; c.qaFiles = it.qaFiles; redrawGal(); $('mTitle').textContent = it.code + ' · เรื่องร้องเรียนสินค้า'; $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + it.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไฟล์ไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
             closeModal(); H.cur = null; renderNav(); H.render(state.page);
             toast(old ? 'บันทึกแล้ว' : 'รับเรื่องแล้ว เลขที่ ' + it.code);
           });
@@ -536,6 +548,8 @@
     + '.scseg{display:flex;flex-wrap:wrap;gap:6px}.scsg{min-height:44px;padding:6px 12px;border:1.5px solid color-mix(in srgb,var(--s) 40%,#fff);border-radius:10px;background:#fff;color:var(--s);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.scsg.on{background:var(--s);color:#fff;border-color:var(--s)}'
     + '.scgal{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.scg{position:relative;width:96px;height:96px;border-radius:10px;overflow:hidden;background:#f1f5f9}.scg img{width:100%;height:100%;object-fit:cover;display:block}'
     + '.scgv{position:absolute;inset:0;background:transparent;border:0;cursor:zoom-in}.scgx{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(15,23,42,.75);color:#fff;cursor:pointer;font-size:14px}'
+    + '.scqa{margin:6px 0 12px;padding:12px;border:1px solid #bfdbfe;border-left:5px solid #2563eb;border-radius:12px;background:#f5f9ff}.scqa h6{margin:0 0 8px;font-size:15px;color:#1d4ed8}'
+    + '.scqat{color:#1d4ed8!important}'
     + '.scg.pend em{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:11.5px;background:#f59e0b;color:#fff;padding:1px 6px;border-radius:6px}'
     + '.scgbtn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.scgbtn .btn{width:auto;min-height:44px}'
     + '.scclose{background:#f8fafc}.scdel{color:#b91c1c;border-color:#fecaca}'
