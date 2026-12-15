@@ -96,11 +96,36 @@
       im.src = url;
     });
   }
+  var VMAX_MB = 300;
+  function isVid(f) { return /^video\//.test((f && (f.mime || f.type)) || '') || /\.(mp4|mov|m4v|webm|3gp)$/i.test((f && f.name) || ''); }
+  // วิดีโอ: ส่งเป็นชิ้น ๆ (ชิ้นละ 8 MB) ผ่าน qaVideoStart / qaVideoChunk
+  function sendVideo(id, slot, file, prog) {
+    var part = function (a, b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1] || ''); }; r.onerror = function () { rej(new Error('อ่านไฟล์วิดีโอไม่ได้')); }; r.readAsDataURL(file.slice(a, b)); }); };
+    var mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
+    return call('qaVideoStart', state.token, id, slot, file.name || 'video.mp4', mime, file.size).then(function (st) {
+      if (!st.ok) return st;
+      var tries = 0;
+      var step = function (off) {
+        prog(Math.round(off / file.size * 100));
+        return part(off, Math.min(file.size, off + st.chunk)).then(function (b64) { return call('qaVideoChunk', state.token, st.up, off, b64); })
+          .then(function (r) { tries = 0; if (!r.ok || r.done) return r; return step(r.next); }, function (e) { if (++tries > 3) throw e; return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return step(off); }); });
+      };
+      return step(0);
+    });
+  }
   function pickPhotos(cb, cam) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,video/*';
     if (cam) inp.setAttribute('capture', 'environment'); else inp.multiple = true;
     inp.style.display = 'none'; document.body.appendChild(inp);
-    inp.addEventListener('change', function () { var files = Array.prototype.slice.call(inp.files || []); document.body.removeChild(inp); Promise.all(files.map(shrink)).then(function (a) { cb(a.filter(Boolean)); }); });
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files || []), big = [];
+      document.body.removeChild(inp);
+      Promise.all(files.map(function (f) {
+        if (!isVid(f)) return shrink(f);
+        if (f.size > VMAX_MB * 1048576) { big.push(f.name); return null; }
+        return { vid: true, file: f, name: f.name, url: URL.createObjectURL(f), tmp: 't' + Math.random().toString(36).slice(2) };
+      })).then(function (a) { if (big.length) toast('วิดีโอใหญ่เกิน ' + VMAX_MB + ' MB: ' + big.join(', ') + ' — ตัดให้สั้นลงก่อน'); cb(a.filter(Boolean)); });
+    });
     inp.click();
   }
 
@@ -222,8 +247,8 @@
   // ==================== แบบบันทึก 1 เรื่อง (รับเรื่อง → สาเหตุ → แก้ไขรอบ → ปิด) ====================
   function caseForm(c) {
     var s = S_(), isNew = !c, t = H.data.today;
-    var x = H.cur = c ? JSON.parse(JSON.stringify(c)) : { recvDate: t, severity: 'M', rounds: [], files: [], fixFiles: [], status: 'open' };
-    x.pending = { files: [], fix: [] };
+    var x = H.cur = c ? JSON.parse(JSON.stringify(c)) : { recvDate: t, severity: 'M', rounds: [], files: [], fixFiles: [], invFiles: [], status: 'open' };
+    x.pending = { files: [], fix: [], inv: [] }; x.invFiles = x.invFiles || [];
     var dirty = false;
     var people = list(s.people);
     var draw = function () {
@@ -263,6 +288,7 @@
           + '<li>ทำไมไม่มีใครเห็น? → ไม่มีการตรวจการแต่งกายก่อนเข้าไลน์ผลิต</li><li>ทำไมไม่มีการตรวจ? → ยังไม่มีขั้นตอนและผู้รับผิดชอบ <b>← ต้นเหตุ</b></li></ol>'
           + '<p>วิธีแก้จึงเป็น "กำหนดจุดตรวจการแต่งกายก่อนเข้าไลน์ + หมวกหลายไซซ์" ไม่ใช่แค่ "ตักเตือนพนักงาน"</p>'
           + '<button type="button" class="btn btn-line btn-sm" id="fWhy">ใส่แบบฟอร์ม ทำไม 1–5 ลงในช่อง</button></details></div></div>'
+          + photoBox('inv', 'รูป / วิดีโอผลการตรวจสอบ (เช่น ตัวอย่างคืน ภาพจากไลน์ผลิต)')
           + '<h5 class="qsub">การชดเชยลูกค้า</h5><div class="pform">' + S('fRemedy', 'วิธีชดเชย', list(s.remedies), x.remedy, false, '', true) + F('fCost', 'มูลค่าชดเชย (บาท)', x.remedyCost, 'number', ' min="0" inputmode="decimal"')
           + T('fRemedyD', 'รายละเอียดการชดเชย', x.remedyDetail) + F('fReply', 'วันที่ตอบลูกค้าครั้งแรก', x.replyDate, 'date', ' max="' + t + '"') + '</div>')
         // ---- 3 แก้ไขเป็นรอบ
@@ -305,13 +331,13 @@
     }
     function rf(i, k, label, val, type) { return '<div class="pf"><label>' + label + '</label><input type="' + type + '" data-r="' + i + '" data-k="' + k + '" value="' + esc(val || '') + '"></div>'; }
     function photoBox(slot, label) {
-      var files = (slot === 'fix' ? x.fixFiles : x.files) || [], pend = x.pending[slot];
+      var files = (slot === 'fix' ? x.fixFiles : slot === 'inv' ? x.invFiles : x.files) || [], pend = x.pending[slot];
       return '<div class="qphotos"><label>' + label + '</label><div class="qph">'
-        + files.map(function (f) { return '<span class="sth"><a href="' + esc(f.url) + '" target="_blank" rel="noopener"><img src="' + img(f.id) + '" alt="" loading="lazy"></a><button type="button" class="sth-x" data-fdel="' + slot + '|' + esc(f.id) + '" title="ลบรูป">' + icon('x', 14) + '</button></span>'; }).join('')
-        + pend.map(function (p) { return '<span class="sth pend"><img src="' + p.dataUrl + '" alt=""><button type="button" class="sth-x" data-pdel="' + slot + '|' + p.tmp + '" title="เอาออก">' + icon('x', 14) + '</button></span>'; }).join('')
-        + (H.data.hasFolder ? '<button type="button" class="sshot" data-shot="' + slot + '" data-src="cam">' + icon('camera', 22) + '<span>ถ่ายรูป</span></button><button type="button" class="sshot lib" data-shot="' + slot + '" data-src="lib">' + icon('image', 22) + '<span>เลือกรูป</span></button>'
+        + files.map(function (f) { var v = isVid(f); return '<span class="sth' + (v ? ' qvid' : '') + '"><a href="' + esc(f.url) + '" target="_blank" rel="noopener" aria-label="' + (v ? 'เล่นวิดีโอ ' : 'ดูรูป ') + esc(f.name || '') + '"><img src="' + img(f.id) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">' + (v ? '<i class="qplay" aria-hidden="true">▶</i>' : '') + '</a><button type="button" class="sth-x" data-fdel="' + slot + '|' + esc(f.id) + '" title="' + (v ? 'ลบวิดีโอ' : 'ลบรูป') + '">' + icon('x', 14) + '</button></span>'; }).join('')
+        + pend.map(function (p) { return '<span class="sth pend' + (p.vid ? ' qvid' : '') + '">' + (p.vid ? '<video src="' + p.url + '#t=0.5" muted playsinline preload="metadata"></video><i class="qplay" aria-hidden="true">▶</i>' : '<img src="' + p.dataUrl + '" alt="">') + '<button type="button" class="sth-x" data-pdel="' + slot + '|' + p.tmp + '" title="เอาออก">' + icon('x', 14) + '</button></span>'; }).join('')
+        + (H.data.hasFolder ? '<button type="button" class="sshot" data-shot="' + slot + '" data-src="cam">' + icon('camera', 22) + '<span>ถ่ายรูป / วิดีโอ</span></button><button type="button" class="sshot lib" data-shot="' + slot + '" data-src="lib">' + icon('image', 22) + '<span>เลือกรูป / วิดีโอ</span></button>'
           : '<span class="muted">ให้ผู้ดูแลระบบตั้งโฟลเดอร์ Drive ของฝ่ายก่อน จึงจะแนบรูปได้</span>') + '</div>'
-        + (pend.length ? '<small class="muted">รูปใหม่ ' + pend.length + ' รูป จะอัปโหลดเมื่อกดบันทึก</small>' : '') + '</div>';
+        + '<small class="muted">' + (pend.length ? 'ไฟล์ใหม่ ' + pend.length + ' ไฟล์ จะอัปโหลดเมื่อกดบันทึก · ' : '') + 'วิดีโอไม่เกิน 3 ไฟล์ต่อช่อง · ไม่เกิน ' + VMAX_MB + ' MB</small></div>';
     }
     function collect() {   // อ่านค่าจากฟอร์มกลับเข้า x (เรียกก่อนวาดใหม่ทุกครั้ง ไม่ให้ข้อมูลที่พิมพ์หาย)
       if (!$('fRecv')) return;
@@ -360,8 +386,9 @@
       on('[data-pdel]', 'click', function (el) { var p = el.getAttribute('data-pdel').split('|'); collect(); x.pending[p[0]] = x.pending[p[0]].filter(function (q) { return q.tmp !== p[1]; }); draw(); }, $('main'));
       on('[data-fdel]', 'click', function (el) {
         var p = el.getAttribute('data-fdel').split('|');
-        ask('ลบรูปนี้?').then(function (ok) { if (!ok) return;
-          call('qaRemoveFile', state.token, x.id, p[0], p[1]).then(function (r) { if (!r.ok) return toast(r.error); collect(); if (p[0] === 'fix') x.fixFiles = r.files; else x.files = r.files; draw(); H.data = null; }).catch(onServerError); });
+        var fv = isVid(((p[0] === 'fix' ? x.fixFiles : p[0] === 'inv' ? x.invFiles : x.files) || []).filter(function (f) { return f.id === p[1]; })[0]);
+        ask({ title: fv ? 'ลบวิดีโอนี้?' : 'ลบรูปนี้?', ok: fv ? 'ลบวิดีโอ' : 'ลบรูป', tone: 'danger' }).then(function (ok) { if (!ok) return;
+          call('qaRemoveFile', state.token, x.id, p[0], p[1]).then(function (r) { if (!r.ok) return toast(r.error); collect(); if (p[0] === 'fix') x.fixFiles = r.files; else if (p[0] === 'inv') x.invFiles = r.files; else x.files = r.files; draw(); H.data = null; }).catch(onServerError); });
       }, $('main'));
       $('cSave').addEventListener('click', save);
       if ($('fWhy')) $('fWhy').addEventListener('click', function () {
@@ -399,21 +426,24 @@
         return;
       }
       var b = $('cSave'); b.disabled = true; b.innerHTML = '<span class="spinner"></span> กำลังบันทึก…';
-      var payload = JSON.parse(JSON.stringify(x)); delete payload.pending; delete payload.files; delete payload.fixFiles;
+      var payload = JSON.parse(JSON.stringify(x)); delete payload.pending; delete payload.files; delete payload.fixFiles; delete payload.invFiles;
       call('qaSave', state.token, payload).then(function (r) {
         if (!r.ok) { b.disabled = false; b.innerHTML = icon('check', 18) + ' บันทึก'; return toast(r.error); }
         var id = r.complaint.id, jobs = [];
-        ['files', 'fix'].forEach(function (slot) { x.pending[slot].forEach(function (p) { jobs.push([slot, p]); }); });
+        ['files', 'inv', 'fix'].forEach(function (slot) { x.pending[slot].forEach(function (p) { jobs.push([slot, p]); }); });
         var i = 0, fails = 0;
         var next = function () {
           if (i >= jobs.length) return Promise.resolve();
-          var j = jobs[i++]; toast('กำลังอัปโหลดรูป ' + i + '/' + jobs.length + '…');
-          return call('qaUploadFile', state.token, id, j[0], j[1].name, 'image/jpeg', j[1].b64).then(function (u) { if (!u.ok) fails++; }, function () { fails++; }).then(next);
+          var j = jobs[i++], lab = (j[1].vid ? 'กำลังอัปโหลดวิดีโอ ' : 'กำลังอัปโหลดรูป ') + i + '/' + jobs.length;
+          b.innerHTML = '<span class="spinner"></span> ' + lab + '…';
+          var go = j[1].vid ? sendVideo(id, j[0], j[1].file, function (pc) { b.innerHTML = '<span class="spinner"></span> ' + lab + ' · ' + pc + '%'; })
+            : call('qaUploadFile', state.token, id, j[0], j[1].name, 'image/jpeg', j[1].b64);
+          return go.then(function (u) { if (!u.ok) { fails++; if (u.error) toast(u.error); } }, function () { fails++; }).then(next);
         };
         return next().then(function () {
           dirty = false;
           return H.load().then(function () {
-            toast((isNew ? 'บันทึกรับเรื่อง ' + r.complaint.code + ' แล้ว' : 'บันทึกแล้ว') + (fails ? ' · อัปโหลดรูปไม่สำเร็จ ' + fails + ' รูป' : ''));
+            toast((isNew ? 'บันทึกรับเรื่อง ' + r.complaint.code + ' แล้ว' : 'บันทึกแล้ว') + (fails ? ' · อัปโหลดไฟล์ไม่สำเร็จ ' + fails + ' ไฟล์' : ''));
             caseForm(H.data.complaints.filter(function (c) { return c.id === id; })[0]);
           });
         });
@@ -811,7 +841,7 @@
     '.qround{border:2px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:#fff}.qround.ok{border-color:#86efac}.qround.fail{border-color:#fca5a5;background:#fffafa}.qround.wait{border-color:#fcd34d}',
     '.qrh{display:flex;align-items:center;gap:8px;margin-bottom:8px}.qrh b{font-size:16px}.qrh .icon-btn{margin-left:auto}',
     '.qaddr{width:100%;border-style:dashed;border-width:2px;padding:14px;font-size:15px}.qhint{margin:6px 0 0}',
-    '.qphotos{margin-top:10px}.qphotos>label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}.qph{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sth.pend img{outline:3px dashed #d97706;outline-offset:-3px}',
+    '.sth.qvid{position:relative;border-radius:10px;background:#1e293b}.sth.qvid a{display:block;position:relative}.sth video{width:96px;height:96px;object-fit:cover;display:block;border-radius:10px}.qplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:rgba(15,23,42,.7);color:#fff;font-style:normal;font-size:14px;display:flex;align-items:center;justify-content:center;pointer-events:none;padding-left:3px}.qphotos{margin-top:10px}.qphotos>label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}.qph{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sth.pend img{outline:3px dashed #d97706;outline-offset:-3px}',
     '.qsave{position:sticky;bottom:0;display:flex;gap:10px;padding:12px 0;background:linear-gradient(transparent,rgba(244,246,250,.96) 30%);z-index:5}.qsave .btn-primary{flex:1;font-size:17px;padding:15px}.qsave .btn-line{flex:none}',
     '.qnext{display:flex;gap:8px;align-items:center;background:#f5f3ff;border:1px dashed #c4b5fd;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;color:#4c1d95}',
     '.qdel{text-align:right;margin-top:6px}.qerr{outline:3px solid #dc2626!important;outline-offset:2px;border-radius:10px}',

@@ -9,7 +9,7 @@ var APP_PAGE_URL = 'https://em-o-cha.github.io/Department/';
 
 function apiFunctions_() {
   return {
-    getDepartments: getDepartments, deptTranslate: deptTranslate, login: login, logout: logout, getDepartmentHome: getDepartmentHome, salesInfo: salesInfo, scLoad: scLoad, scSave: scSave, scDelete: scDelete, scUpload: scUpload, scRemovePhoto: scRemovePhoto, scPhotos: scPhotos, scSaveSettings: scSaveSettings, scLog: scLog, itInfo: itInfo, itTicketCheck: itTicketCheck, itMasterLoad: itMasterLoad, itMasterSave: itMasterSave,
+    getDepartments: getDepartments, deptTranslate: deptTranslate, login: login, logout: logout, getDepartmentHome: getDepartmentHome, salesInfo: salesInfo, scLoad: scLoad, scSave: scSave, scDelete: scDelete, scUpload: scUpload, scVideoStart: scVideoStart, scVideoChunk: scVideoChunk, scRemovePhoto: scRemovePhoto, scPhotos: scPhotos, scSaveSettings: scSaveSettings, scLog: scLog, itInfo: itInfo, itTicketCheck: itTicketCheck, itMasterLoad: itMasterLoad, itMasterSave: itMasterSave,
     deptSetPasswordWithCode: deptSetPasswordWithCode, changeMyPassword: changeMyPassword,
     getAdminStatus: getAdminStatus, adminSendEmailCode: adminSendEmailCode, adminSetPasswordWithEmailCode: adminSetPasswordWithEmailCode,
     adminLogin: adminLogin, adminChangePassword: adminChangePassword, adminOverview: adminOverview, adminPwLog: adminPwLog,
@@ -49,7 +49,7 @@ function apiFunctions_() {
     accLoad: accLoad, cpLoad: cpLoad, cpSetSheet: cpSetSheet, cpPreview: cpPreview, cpSave: cpSave, cpSaveMap: cpSaveMap, cpUpdateLine: cpUpdateLine, cpSplitLine: cpSplitLine, cpRebuild: cpRebuild, cpSendLine: cpSendLine, cpSendMoveLine: cpSendMoveLine, cpSendMovesLine: cpSendMovesLine, cpMakeImportFiles: cpMakeImportFiles, cpMonthFiles: cpMonthFiles, cpAllFiles: cpAllFiles, acc711Preview: acc711Preview, acc711Save: acc711Save, acc711DeleteImport: acc711DeleteImport, acc711Report: acc711Report,
     acc711Pdf: acc711Pdf, acc711SendLine: acc711SendLine, accLineTest: accLineTest, accLineOaInfo: accLineOaInfo, accSwitchOa: accSwitchOa, accLineDiag: accLineDiag, deptPerfLog: deptPerfLog, accSaveMap: accSaveMap, accUploadProductImage: accUploadProductImage, accDashboard: accDashboard,
     // ฝ่ายประกันคุณภาพ — ข้อร้องเรียนลูกค้า (Qa.gs)
-    qaLoad: qaLoad, qaSave: qaSave, qaDelete: qaDelete, qaUploadFile: qaUploadFile, qaRemoveFile: qaRemoveFile, qaSaveSettings: qaSaveSettings,
+    qaLoad: qaLoad, qaSave: qaSave, qaDelete: qaDelete, qaUploadFile: qaUploadFile, qaVideoStart: qaVideoStart, qaVideoChunk: qaVideoChunk, qaRemoveFile: qaRemoveFile, qaSaveSettings: qaSaveSettings,
     qaLog: qaLog, qaDashboard: qaDashboard, qaSaveTest: qaSaveTest, qaDeleteTest: qaDeleteTest, qaSaveNewProd: qaSaveNewProd, qaDeleteNewProd: qaDeleteNewProd,
     // ฝ่ายผลิต (Prod.gs)
     rdLoad: rdLoad, rdSaveProduct: rdSaveProduct, rdDeleteProduct: rdDeleteProduct, rdSavePartner: rdSavePartner, rdDeletePartner: rdDeletePartner,

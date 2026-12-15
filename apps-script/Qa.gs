@@ -18,7 +18,7 @@ var QA_TABLES_ = {
     ['rounds', 'การแก้ไข (ทุกรอบ)'], ['roundCount', 'จำนวนรอบ'], ['lastResult', 'ผลรอบล่าสุด'],
     ['preventive', 'การป้องกันไม่ให้เกิดซ้ำ'], ['replyDate', 'วันที่ตอบลูกค้าครั้งแรก'], ['informDate', 'วันที่แจ้งผลลูกค้า'], ['satisfaction', 'ความพึงพอใจลูกค้า'],
     ['status', 'สถานะ'], ['closeDate', 'วันที่ปิดเรื่อง'], ['closeNote', 'สรุปการปิดเรื่อง'], ['closedBy', 'ผู้ปิดเรื่อง'], ['days', 'ระยะเวลาทั้งเรื่อง (วัน)'],
-    ['files', 'รูปปัญหา'], ['fixFiles', 'รูปหลังแก้ไข'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
+    ['files', 'รูปปัญหา'], ['fixFiles', 'รูปหลังแก้ไข'], ['invFiles', 'รูป / วิดีโอผลตรวจสอบ'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
   qa_settings: { tab: 'ตั้งค่า', cols: [['id', 'รายการ'], ['value', 'ค่า']] },
   // งานตรวจวิเคราะห์ / ค่าใช้จ่าย: 1 แถว = ตัวอย่าง 1 รายการ × รายการตรวจ 1 อย่าง (kind test) หรือค่าใช้จ่ายอื่น 1 รายการ (kind other)
   qa_tests: { tab: 'ตรวจวิเคราะห์', cols: [
@@ -69,7 +69,7 @@ function qaSettings_(ss) {
   return s;
 }
 function qaOut_(c) {
-  c.files = purParseFiles_(c.files); c.fixFiles = purParseFiles_(c.fixFiles);
+  c.files = purParseFiles_(c.files); c.fixFiles = purParseFiles_(c.fixFiles); c.invFiles = purParseFiles_(c.invFiles);
   try { c.rounds = JSON.parse(c.rounds || '[]'); } catch (e) { c.rounds = []; }
   if (!Array.isArray(c.rounds)) c.rounds = [];
   return c;
@@ -126,7 +126,7 @@ function qaSave(token, c) {
     var old = c.id ? list.filter(function (x) { return x.id === c.id; })[0] : null;
     if (c.id && !old) return { ok: false, error: 'ไม่พบเรื่องร้องเรียนนี้' };
     var now = purNow_(), recvDate = purDate_(c.recvDate) || purToday_();
-    var o = old || { id: purId_('CC'), code: qaNextCode_(ss, recvDate), files: '[]', fixFiles: '[]', createdAt: now };
+    var o = old || { id: purId_('CC'), code: qaNextCode_(ss, recvDate), files: '[]', fixFiles: '[]', invFiles: '[]', createdAt: now };
     o.recvDate = recvDate; o.recvTime = purClean_(c.recvTime, 5);
     ['channel', 'receiver', 'custName', 'custPhone', 'custType', 'product', 'lot', 'qty', 'buyFrom', 'issueType', 'sample', 'valid', 'causeCat', 'remedy', 'satisfaction', 'closedBy']
       .forEach(function (k) { o[k] = purClean_(c[k], 150); });
@@ -154,7 +154,7 @@ function qaDelete(token, id) {
   return purLocked_(function () {
     var ss = qaBook_(dept), row = purRead_(ss, 'qa_complaints').filter(function (x) { return x.id === id; })[0];
     if (!row) return { ok: false, error: 'ไม่พบเรื่องร้องเรียนนี้' };
-    purParseFiles_(row.files).concat(purParseFiles_(row.fixFiles)).forEach(function (f) { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) {} });
+    purParseFiles_(row.files).concat(purParseFiles_(row.fixFiles), purParseFiles_(row.invFiles)).forEach(function (f) { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) {} });
     purSheet_(ss, 'qa_complaints').deleteRow(row._row);
     purLogWrite_(ss, 'ลบเรื่องร้องเรียน', 'qa_complaints', id, row.code + ' ' + row.product + ' · ' + row.issueType);
     return { ok: true };
@@ -162,7 +162,7 @@ function qaDelete(token, id) {
 }
 
 // ---------- รูปถ่าย (รูปปัญหา / รูปหลังแก้ไข) ----------
-var QA_SLOTS_ = { files: 'files', fix: 'fixFiles', test: 'files' };
+var QA_SLOTS_ = { files: 'files', fix: 'fixFiles', inv: 'invFiles', test: 'files' };
 function qaSlotTable_(slot) { return slot === 'test' ? 'qa_tests' : 'qa_complaints'; }
 function qaUploadFile(token, id, slot, fileName, mimeType, base64) {
   var dept = requireQa_(token), col = QA_SLOTS_[slot];
@@ -176,7 +176,7 @@ function qaUploadFile(token, id, slot, fileName, mimeType, base64) {
     var tbl = qaSlotTable_(slot), ss = qaBook_(dept), row = purRead_(ss, tbl).filter(function (x) { return x.id === id; })[0];
     if (!row) return { ok: false, error: slot === 'test' ? 'ไม่พบรายการตรวจนี้' : 'ไม่พบเรื่องร้องเรียนนี้' };
     var safe = purClean_(fileName, 100).replace(/[\\/:*?"<>|]/g, '_') || 'photo.jpg';
-    var pre = slot === 'test' ? 'ผลตรวจ_' + row.sample + '_' + (row.testType || '') : row.code + '_' + (slot === 'fix' ? 'หลังแก้ไข' : 'ปัญหา');
+    var pre = slot === 'test' ? 'ผลตรวจ_' + row.sample + '_' + (row.testType || '') : row.code + '_' + (slot === 'fix' ? 'หลังแก้ไข' : slot === 'inv' ? 'ผลตรวจสอบ' : 'ปัญหา');
     var f = DriveApp.getFolderById(folderId).createFile(Utilities.newBlob(bytes, mimeType, pre + '_' + safe));
     try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
     var files = purParseFiles_(row[col]);
@@ -186,6 +186,37 @@ function qaUploadFile(token, id, slot, fileName, mimeType, base64) {
     purWrite_(ss, tbl, row);
     purLogWrite_(ss, 'แนบไฟล์', tbl, id, (row.code || row.sample) + ' ' + slot + ' ' + safe);
     return { ok: true, file: rec, files: files };
+  });
+}
+// วิดีโอ (รูปปัญหา / หลังแก้ไข): เริ่ม → ส่งเป็นชิ้น (VidUpload.gs) · ไม่เกิน 3 วิดีโอต่อช่อง
+function qaVideoStart(token, id, slot, name, mime, size) {
+  var dept = requireQa_(token), col = QA_SLOTS_[slot];
+  if (!col || slot === 'test') return { ok: false, error: 'ไม่รู้ว่าจะแนบกับส่วนไหน' };
+  var folderId = deptConfig_(dept.key).folderId;
+  if (!folderId) return { ok: false, error: 'ผู้ดูแลระบบยังไม่ได้ตั้งโฟลเดอร์เก็บไฟล์ของฝ่าย' };
+  var row = purRead_(qaBook_(dept), 'qa_complaints').filter(function (x) { return x.id === id; })[0];
+  if (!row) return { ok: false, error: 'บันทึกเรื่องก่อน แล้วค่อยแนบวิดีโอ' };
+  if (purParseFiles_(row[col]).filter(function (f) { return /^video\//.test(f.mime || ''); }).length >= 3) return { ok: false, error: 'แนบวิดีโอได้สูงสุด 3 ไฟล์ต่อช่อง' };
+  var safe = purClean_(name, 100).replace(/[\\/:*?"<>|]/g, '_') || 'video.mp4';
+  return vupStart_(folderId, row.code + '_' + (slot === 'fix' ? 'หลังแก้ไข' : slot === 'inv' ? 'ผลตรวจสอบ' : 'ปัญหา') + '_' + safe, String(mime || ''), size, { k: 'qa', dept: dept.key, id: id, slot: slot, name: safe });
+}
+function qaVideoChunk(token, up, offset, b64) {
+  var dept = requireQa_(token);
+  var r = vupChunk_(up, offset, b64);
+  if (!r.ok || !r.done) return r;
+  if (!r.meta || r.meta.k !== 'qa' || r.meta.dept !== dept.key) return { ok: false, error: 'การอัปโหลดนี้ไม่ใช่ของฝ่าย QA' };
+  vupShare_(r.fileId);
+  var m = r.meta, col = QA_SLOTS_[m.slot];
+  return purLocked_(function () {
+    var ss = qaBook_(dept), row = purRead_(ss, 'qa_complaints').filter(function (x) { return x.id === m.id; })[0];
+    if (!row) { try { DriveApp.getFileById(r.fileId).setTrashed(true); } catch (e) {} return { ok: false, error: 'ไม่พบเรื่องร้องเรียนนี้' }; }
+    var files = purParseFiles_(row[col]);
+    var rec = { id: r.fileId, name: m.name, mime: r.mime, url: 'https://drive.google.com/file/d/' + r.fileId + '/view', at: purNow_() };
+    files.push(rec);
+    row[col] = JSON.stringify(files); row.updatedAt = purNow_();
+    purWrite_(ss, 'qa_complaints', row);
+    purLogWrite_(ss, 'แนบวิดีโอ', 'qa_complaints', m.id, row.code + ' ' + m.slot + ' ' + m.name);
+    return { ok: true, done: true, file: rec, files: files };
   });
 }
 function qaRemoveFile(token, id, slot, fileId) {

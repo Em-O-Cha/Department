@@ -8,7 +8,9 @@
   var STK = ['new', 'doing', 'wait', 'done', 'cancel'];
   var STC = { new: '#2563eb', doing: '#d97706', wait: '#7c3aed', done: '#16a34a', cancel: '#64748b' };
   var STI = { new: '📥', doing: '🔧', wait: '⏳', done: '✓', cancel: '✕' };
-  var GOLD = '#B8860B', MAXP = 10, PH = {};
+  var GOLD = '#B8860B', MAXP = 10, MAXV = 3, VMAX_MB = 300, PH = {};
+  var isVid = function (f) { return /^video\//.test((f && (f.mime || f.type)) || '') || /\.(mp4|mov|m4v|webm|3gp)$/i.test((f && f.name) || ''); };
+  var firstPic = function (c) { var a = c.files || []; return a.filter(function (f) { return !isVid(f); })[0] || a[0]; };
 
   // ---------- ตัวช่วย ----------
   function R() { return $('scWrap'); }
@@ -60,6 +62,32 @@
           });
         }).catch(function () {});
       })(want[w].slice(i, i + 16));
+    });
+  }
+  function viewVideo(f) {
+    var ov = document.createElement('div');
+    ov.className = 'scview'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'ดูวิดีโอ');
+    ov.innerHTML = '<button type="button" class="scvx" aria-label="ปิด">✕ ปิด</button><div class="scvin scvv"><iframe src="https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview" allow="autoplay; fullscreen" allowfullscreen title="วิดีโอเรื่องร้องเรียน"></iframe>'
+      + '<small>ถ้าขึ้นว่า "กำลังประมวลผลวิดีโอ" ให้รอสักครู่แล้วเปิดใหม่ · <a href="https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/view" target="_blank" rel="noopener">เปิดใน Google Drive</a></small></div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); document.removeEventListener('keydown', esc1, true); };
+    var esc1 = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    document.addEventListener('keydown', esc1, true);
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.classList.contains('scvx')) close(); });
+  }
+  // ส่งวิดีโอเป็นชิ้น ๆ (ชิ้นละ 8 MB) — prog(เปอร์เซ็นต์)
+  function sendVideo(cid, file, prog) {
+    var part = function (a, b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1] || ''); }; r.onerror = function () { rej(new Error('อ่านไฟล์วิดีโอไม่ได้')); }; r.readAsDataURL(file.slice(a, b)); }); };
+    var mime = file.type || (/\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4');
+    return call('scVideoStart', state.token, cid, file.name || 'video.mp4', mime, file.size).then(function (st) {
+      if (!st.ok) return st;
+      var tries = 0;
+      var step = function (off) {
+        prog(Math.round(off / file.size * 100));
+        return part(off, Math.min(file.size, off + st.chunk)).then(function (b64) { return call('scVideoChunk', state.token, st.up, off, b64); })
+          .then(function (r) { tries = 0; if (!r.ok || r.done) return r; return step(r.next); }, function (e) { if (++tries > 3) throw e; return new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return step(off); }); });
+      };
+      return step(0);
     });
   }
   function viewPhoto(id) {
@@ -176,7 +204,7 @@
     var rem = {}; recv.forEach(function (c) { if (!c.remedy) return; var r0 = rem[c.remedy] = rem[c.remedy] || { name: c.remedy, n: 0, cost: 0 }; r0.n++; r0.cost += Number(c.remedyCost) || 0; });
     var remA = Object.keys(rem).map(function (k) { var x = rem[k]; x.sub = x.cost ? baht(x.cost) + ' บาท' : ''; return x; }).sort(function (a, b) { return b.n - a.n; });
     var row = function (c) {
-      var f = (c.files || [])[0];
+      var f = firstPic(c);
       return '<div class="li scli tap" data-cid="' + esc(c.id) + '" role="button" tabindex="0">' + (f ? ph(f, 160, 'scth') : '<span class="scth scnoph">' + icon('warn', 20) + '</span>')
         + '<span><b>' + esc(c.product) + '</b><small>' + esc([c.code, c.issueType, c.channel].filter(String).join(' · ')) + '</small><small>' + stTag(c.status) + (c.owner ? ' <span class="muted">ผู้รับผิดชอบ ' + esc(c.owner) + '</span>' : '') + '</small></span>'
         + '<b class="scd">รับ ' + dd(c.recvDate) + '<small>' + ageTxt(c) + '</small></b></div>';
@@ -248,7 +276,7 @@
     $('scCh').addEventListener('change', function () { q.ch = $('scCh').value; draw(); });
   }
   function card(c) {
-    var f = (c.files || [])[0], n = (c.files || []).length;
+    var f = firstPic(c), n = (c.files || []).length;
     return '<button type="button" class="sccard' + (c.overdue ? ' over' : '') + '" data-cid="' + esc(c.id) + '" style="--s:' + STC[c.status] + '">'
       + (f ? '<span class="sccimgw">' + ph(f, 320, 'sccimg') + (n > 1 ? '<em>+' + (n - 1) + '</em>' : '') + '</span>' : '<span class="sccimg scnoph">' + icon('warn', 26) + '<small>ไม่มีรูป</small></span>')
       + '<span class="sccb"><span class="scch"><small>' + esc(c.code) + ' · รับ ' + dd(c.recvDate) + '</small>' + stTag(c.status) + '</span>'
@@ -275,12 +303,15 @@
     var fld = function (id, label, inner, req, full) { return '<label class="scf' + (full ? ' full' : '') + '" id="w_' + id + '"><span>' + label + (req ? ' <b class="screq">*</b>' : '') + '</span>' + inner + '</label>'; };
     var inp = function (id, v, ph0, type, extra) { return '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '"' + (ph0 ? ' placeholder="' + esc(ph0) + '"' : '') + (extra || '') + '>'; };
     var gal = function () {
-      var h = (c.files || []).map(function (f) { return '<span class="scg">' + ph(f, 240, '') + '<button type="button" class="scgv" data-view="' + esc(f.id) + '" aria-label="ดูรูปใหญ่"></button>' + (c.id ? '<button type="button" class="scgx" data-rm="' + esc(f.id) + '" aria-label="ลบรูปนี้">✕</button>' : '') + '</span>'; }).join('')
-        + pend.map(function (p) { return '<span class="scg pend"><img src="' + p.url + '" alt=""><em>รอบันทึก</em><button type="button" class="scgx" data-unpend="' + p.k + '" aria-label="เอารูปนี้ออก">✕</button></span>'; }).join('');
-      var n = (c.files || []).length + pend.length;
-      return (h ? '<div class="scgal">' + h + '</div>' : '') + '<div class="scgbtn">' + (n < MAXP
-        ? '<button type="button" class="btn btn-line btn-sm" id="scCam">📷 ถ่ายรูป</button><button type="button" class="btn btn-line btn-sm" id="scPick">🖼 เลือกรูป (หลายรูปได้)</button>'
-        : '') + '<small class="muted">' + n + ' / ' + MAXP + ' รูป' + (pend.length ? ' · รูปใหม่จะอัปโหลดตอนกดบันทึก' : '') + '</small></div>';
+      var h = (c.files || []).map(function (f) {
+        var v = isVid(f);
+        return '<span class="scg' + (v ? ' vid' : '') + '">' + ph(f, 240, '') + (v ? '<i class="scplay" aria-hidden="true">▶</i>' : '') + '<button type="button" class="scgv" data-view="' + esc(f.id) + '" aria-label="' + (v ? 'เล่นวิดีโอ' : 'ดูรูปใหญ่') + '"></button>' + (c.id ? '<button type="button" class="scgx" data-rm="' + esc(f.id) + '" aria-label="ลบไฟล์นี้">✕</button>' : '') + '</span>';
+      }).join('')
+        + pend.map(function (p) { return '<span class="scg pend' + (p.vid ? ' vid' : '') + '">' + (p.vid ? '<video src="' + p.url + '#t=0.5" muted playsinline preload="metadata"></video><i class="scplay" aria-hidden="true">▶</i>' : '<img src="' + p.url + '" alt="">') + '<em>รอบันทึก</em><button type="button" class="scgx" data-unpend="' + p.k + '" aria-label="เอาออก">✕</button></span>'; }).join('');
+      var all = (c.files || []).concat(pend), np = all.filter(function (f) { return !isVid(f); }).length, nv = all.length - np;
+      return (h ? '<div class="scgal">' + h + '</div>' : '') + '<div class="scgbtn">' + (np < MAXP || nv < MAXV
+        ? '<button type="button" class="btn btn-line btn-sm" id="scCam">📷 ถ่ายรูป / วิดีโอ</button><button type="button" class="btn btn-line btn-sm" id="scPick">🖼 เลือกรูป / วิดีโอ (หลายไฟล์ได้)</button>'
+        : '') + '<small class="muted">รูป ' + np + ' / ' + MAXP + ' · วิดีโอ ' + nv + ' / ' + MAXV + ' (ไม่เกิน ' + VMAX_MB + ' MB)' + (pend.length ? ' · ไฟล์ใหม่จะอัปโหลดตอนกดบันทึก' : '') + '</small></div>';
     };
     var body = sec(1, 'รับเรื่อง', '<div class="scgrid">'
         + fld('scRecv', 'วันที่รับเรื่อง', inp('scRecv', c.recvDate, '', 'date', ' max="' + t + '"'), true)
@@ -295,7 +326,7 @@
         + fld('scLot', 'LOT / วันหมดอายุ', inp('scLot', c.lot, 'ดูจากฉลาก (ถ้ามี)')) + '</div>'
         + fld('scIss', 'ประเภทปัญหา', chipsHtml('scIss', list(s.issueTypes), c.issueType), true, true)
         + fld('scDet', 'รายละเอียดปัญหา', '<textarea id="scDet" rows="3" placeholder="ลูกค้าแจ้งว่าอะไร เกิดอะไรขึ้น">' + esc(c.detail || '') + '</textarea>', true, true)
-        + '<div class="scf full"><span>รูปปัญหา (ไม่บังคับ · สูงสุด ' + MAXP + ' รูป)</span><div id="scGal">' + gal() + '</div></div>')
+        + '<div class="scf full"><span>รูป / วิดีโอปัญหา (ไม่บังคับ)</span><div id="scGal">' + gal() + '</div></div>')
       + sec(3, 'การดำเนินการ', '<div class="scf full"><span>สถานะ</span><div class="scseg" id="scSt">' + STK.map(function (k) { return '<button type="button" class="scsg' + (c.status === k ? ' on' : '') + '" data-st="' + k + '" style="--s:' + STC[k] + '" aria-pressed="' + (c.status === k) + '">' + STI[k] + ' ' + ST[k] + '</button>'; }).join('') + '</div></div>'
         + '<div class="scgrid">' + fld('scOwn', 'ผู้รับผิดชอบ', inp('scOwn', c.owner, 'ใครดูแลเรื่องนี้', 'text', ' list="scPeople"'))
         + fld('scRep', 'วันที่ตอบลูกค้าครั้งแรก', inp('scRep', c.replyDate, '', 'date', ' max="' + t + '"')) + '</div>'
@@ -315,19 +346,23 @@
     };
     var redrawGal = function () { $('scGal').innerHTML = gal(); bindGal(); };
     var pick = function (cam) {
-      var el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*'; el.style.display = 'none';
+      var el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*,video/*'; el.style.display = 'none';
       if (cam) el.setAttribute('capture', 'environment'); else el.multiple = true;
       document.body.appendChild(el);
       el.addEventListener('change', function () {
-        var bad = [], over = 0;
+        var bad = [], over = 0, big = [];
         Array.prototype.forEach.call(el.files || [], function (f) {
-          if (!/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) return bad.push(f.name);
-          if ((c.files || []).length + pend.length >= MAXP) return over++;
-          pend.push({ k: ++pk, file: f, name: f.name, url: URL.createObjectURL(f) });
+          var v = isVid(f);
+          if (!v && !/^image\//.test(f.type) && !/\.(heic|heif)$/i.test(f.name)) return bad.push(f.name);
+          if (v && f.size > VMAX_MB * 1048576) return big.push(f.name);
+          var all = (c.files || []).concat(pend), nv = all.filter(isVid).length;
+          if (v ? nv >= MAXV : all.length - nv >= MAXP) return over++;
+          pend.push({ k: ++pk, file: f, name: f.name, vid: v, type: f.type, url: URL.createObjectURL(f) });
         });
         el.remove();
-        if (bad.length) toast('ข้ามไฟล์ที่ไม่ใช่รูป: ' + bad.join(', '));
-        if (over) toast('ใส่ได้สูงสุด ' + MAXP + ' รูปต่อเรื่อง — ไม่ได้เพิ่ม ' + over + ' รูป');
+        if (bad.length) toast('ข้ามไฟล์ที่ไม่ใช่รูปหรือวิดีโอ: ' + bad.join(', '));
+        if (big.length) toast('วิดีโอใหญ่เกิน ' + VMAX_MB + ' MB: ' + big.join(', ') + ' — ตัดให้สั้นลงก่อน');
+        if (over) toast('ใส่ได้สูงสุด ' + MAXP + ' รูป และ ' + MAXV + ' วิดีโอต่อเรื่อง — ไม่ได้เพิ่ม ' + over + ' ไฟล์');
         redrawGal();
       });
       el.click();
@@ -336,15 +371,16 @@
       var g = $('scGal'); if (!g) return;
       if ($('scCam')) $('scCam').addEventListener('click', function () { pick(true); });
       if ($('scPick')) $('scPick').addEventListener('click', function () { pick(false); });
-      on('[data-view]', 'click', function (b) { viewPhoto(b.getAttribute('data-view')); }, g);
+      on('[data-view]', 'click', function (b) { var id = b.getAttribute('data-view'), f = (c.files || []).filter(function (x) { return x.id === id; })[0]; if (f && isVid(f)) viewVideo(f); else viewPhoto(id); }, g);
       on('[data-unpend]', 'click', function (b) { var k = +b.getAttribute('data-unpend'); pend = pend.filter(function (p) { if (p.k === k) URL.revokeObjectURL(p.url); return p.k !== k; }); redrawGal(); }, g);
       on('[data-rm]', 'click', function (b) {
         var fid = b.getAttribute('data-rm');
-        ask({ title: 'ลบรูปนี้?', text: 'รูปจะถูกลบออกจากเรื่องนี้ (ไฟล์ไปอยู่ในถังขยะของ Drive)', ok: 'ลบรูป', tone: 'danger' }).then(function (yes) {
+        var fv = isVid((c.files || []).filter(function (x) { return x.id === fid; })[0]), w = fv ? 'วิดีโอ' : 'รูป';
+        ask({ title: 'ลบ' + w + 'นี้?', text: w + 'จะถูกลบออกจากเรื่องนี้ (ไฟล์ไปอยู่ในถังขยะของ Drive)', ok: 'ลบ' + w, tone: 'danger' }).then(function (yes) {
           if (!yes) return;
           call('scRemovePhoto', state.token, c.id, fid).then(function (r) {
             if (!r.ok) return toast(r.error);
-            c.files = r.files; var o = itemOf(c.id); if (o) o.files = r.files; redrawGal(); toast('ลบรูปแล้ว');
+            c.files = r.files; var o = itemOf(c.id); if (o) o.files = r.files; redrawGal(); toast('ลบ' + w + 'แล้ว');
           }).catch(onServerError);
         });
       }, g);
@@ -413,14 +449,17 @@
           var fails = 0, i = 0, queue = pend.slice();
           var next = function () {
             if (i >= queue.length) return Promise.resolve();
-            var p = queue[i++]; $('mOk').innerHTML = '<span class="spinner"></span>กำลังอัปโหลดรูป ' + i + ' / ' + queue.length;
-            return shrink(p.file).then(function (x) { return call('scUpload', state.token, it.id, p.name.replace(/\.\w+$/, '') + '.jpg', x.mime, x.b64); })
+            var p = queue[i++], lab = (p.vid ? 'กำลังอัปโหลดวิดีโอ ' : 'กำลังอัปโหลดรูป ') + i + ' / ' + queue.length;
+            $('mOk').innerHTML = '<span class="spinner"></span>' + lab;
+            var send = p.vid ? sendVideo(it.id, p.file, function (pc) { $('mOk').innerHTML = '<span class="spinner"></span>' + lab + ' · ' + pc + '%'; })
+              : shrink(p.file).then(function (x) { return call('scUpload', state.token, it.id, p.name.replace(/\.\w+$/, '') + '.jpg', x.mime, x.b64); });
+            return send
               .then(function (u) { if (u && u.ok) { it.files = u.files; pend = pend.filter(function (y) { return y !== p; }); URL.revokeObjectURL(p.url); } else fails++; }, function () { fails++; })
               .then(next);
           };
           return next().then(function () {
             upsert(it);
-            if (fails) { c.files = it.files; redrawGal(); $('mTitle').textContent = it.code + ' · เรื่องร้องเรียนสินค้า'; $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + it.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดรูปไม่สำเร็จ ' + fails + ' รูป — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
+            if (fails) { c.files = it.files; redrawGal(); $('mTitle').textContent = it.code + ' · เรื่องร้องเรียนสินค้า'; $('mSub').textContent = 'บันทึกข้อมูลแล้ว · ' + it.code; return 'บันทึกข้อมูลแล้ว แต่อัปโหลดไฟล์ไม่สำเร็จ ' + fails + ' ไฟล์ — กดบันทึกอีกครั้งเพื่อลองใหม่'; }
             closeModal(); H.cur = null; renderNav(); H.render(state.page);
             toast(old ? 'บันทึกแล้ว' : 'รับเรื่องแล้ว เลขที่ ' + it.code);
           });
@@ -475,7 +514,8 @@
     + '.sccimgw{position:relative;flex:0 0 92px;height:92px;align-self:flex-start}.sccimgw em{position:absolute;right:4px;bottom:4px;background:rgba(15,23,42,.75);color:#fff;font-style:normal;font-size:12px;padding:1px 6px;border-radius:8px}'
     + '.sccimg,.scph{background:#f1f5f9}.sccimg{width:92px;height:92px;border-radius:10px;object-fit:cover;display:block}'
     + '.scnoph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#94a3b8;flex:0 0 92px;align-self:flex-start}.scnoph small{font-size:12px}'
-    + '.scphx{opacity:.4}'
+    + '.scphx{opacity:.4}.scg.vid{background:#1e293b}.scg video{width:100%;height:100%;object-fit:cover;display:block}.scplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;background:rgba(15,23,42,.7);color:#fff;font-style:normal;font-size:15px;display:flex;align-items:center;justify-content:center;pointer-events:none;padding-left:3px}'
+    + '.scvv{width:min(960px,100%);display:flex;flex-direction:column;gap:8px}.scvv iframe{width:100%;aspect-ratio:16/9;max-height:calc(100vh - 120px);border:0;border-radius:8px;background:#000}.scvv small{color:#e2e8f0;font-size:13px}.scvv a{color:#fde68a}'
     + '.sccb{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}.scch{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}.scch small{color:#64748b;font-size:12.5px}'
     + '.sccp{font-size:16px;line-height:1.35}.sccp small{font-weight:400;color:#475569;font-size:13px}'
     + '.scct{display:flex;flex-wrap:wrap;gap:4px}.sctag{font-size:12.5px;padding:2px 8px;border-radius:6px;background:#fef3c7;color:#92400e}.sctag.ch{background:#e0f2fe;color:#075985}'

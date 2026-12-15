@@ -22,7 +22,8 @@ var SC_SETTINGS_DEFAULT_ = {
   remedies: 'ส่งสินค้าใหม่ให้\nคืนเงิน\nให้ส่วนลด / คูปอง\nส่งสินค้าชดเชยเพิ่ม\nขอโทษ / ชี้แจง\nไม่มีการชดเชย',
   people: '', products: '', closeDays: '7'
 };
-var SC_MAX_PHOTOS_ = 10, SC_MAX_MB_ = 10;
+var SC_MAX_PHOTOS_ = 10, SC_MAX_MB_ = 10, SC_MAX_VIDEOS_ = 3;
+function scIsVid_(f) { return /^video\//.test(String((f && f.mime) || '')); }
 
 // ---------- พื้นฐาน ----------
 function requireSales_(token) {
@@ -81,7 +82,7 @@ function scNextCode_(list, date) {
   return pre + ('00' + (n + 1)).slice(-3);
 }
 function scOut_(c, today, closeDays) {
-  c.files = purParseFiles_(c.files).map(function (f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size, at: f.at }; });
+  c.files = purParseFiles_(c.files).map(function (f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size, at: f.at, share: f.share }; });
   c.status = SC_STATUS_[c.status] ? c.status : 'new';
   c.open = c.status === 'new' || c.status === 'doing' || c.status === 'wait';
   c.age = c.recvDate ? Math.max(0, Math.round((purToDate_(c.closeDate || today) - purToDate_(c.recvDate)) / 864e5)) : '';
@@ -174,7 +175,7 @@ function scUpload(token, id, name, mime, b64) {
   var sid = scSheetId_(true);
   var cur = purRead_(scBook_(sid), 'sc_complaints').filter(function (x) { return x.id === id; })[0];
   if (!cur) return { ok: false, error: 'บันทึกเรื่องก่อน แล้วค่อยแนบรูป' };
-  if (purParseFiles_(cur.files).length >= SC_MAX_PHOTOS_) return { ok: false, error: 'แนบรูปได้สูงสุด ' + SC_MAX_PHOTOS_ + ' รูปต่อเรื่อง' };
+  if (purParseFiles_(cur.files).filter(function (f) { return !scIsVid_(f); }).length >= SC_MAX_PHOTOS_) return { ok: false, error: 'แนบรูปได้สูงสุด ' + SC_MAX_PHOTOS_ + ' รูปต่อเรื่อง' };
   var safe = purClean_(name, 80).replace(/[\\/:*?"<>|]/g, '_') || 'photo.jpg';
   var file = scFolder_().createFile(Utilities.newBlob(bytes, mime, cur.code + '_' + safe));
   var f = { id: file.getId(), name: safe, mime: mime, size: bytes.length, at: purNow_() };
@@ -186,6 +187,33 @@ function scUpload(token, id, name, mime, b64) {
     purWrite_(ss, 'sc_complaints', o);
     purLogWrite_(ss, 'แนบรูปเรื่องร้องเรียน', 'sc_complaints', id, o.code + ' · ' + safe);
     return { ok: true, files: files };
+  });
+}
+// วิดีโอ: เริ่ม → ส่งเป็นชิ้น (VidUpload.gs) · วิดีโอแชร์แบบมีลิงก์ดูได้ เพื่อเล่นในหน้าเว็บ (Drive ไม่ให้เล่นไฟล์ส่วนตัวผ่านหน้าเว็บ)
+function scVideoStart(token, id, name, mime, size) {
+  requireSales_(token);
+  var sid = scSheetId_(true);
+  var cur = purRead_(scBook_(sid), 'sc_complaints').filter(function (x) { return x.id === id; })[0];
+  if (!cur) return { ok: false, error: 'บันทึกเรื่องก่อน แล้วค่อยแนบวิดีโอ' };
+  if (purParseFiles_(cur.files).filter(scIsVid_).length >= SC_MAX_VIDEOS_) return { ok: false, error: 'แนบวิดีโอได้สูงสุด ' + SC_MAX_VIDEOS_ + ' ไฟล์ต่อเรื่อง' };
+  var safe = purClean_(name, 80).replace(/[\\/:*?"<>|]/g, '_') || 'video.mp4';
+  return vupStart_(scFolder_().getId(), cur.code + '_' + safe, String(mime || ''), size, { k: 'sc', id: id, name: safe });
+}
+function scVideoChunk(token, up, offset, b64) {
+  requireSales_(token);
+  var r = vupChunk_(up, offset, b64);
+  if (!r.ok || !r.done) return r;
+  if (!r.meta || r.meta.k !== 'sc') return { ok: false, error: 'การอัปโหลดนี้ไม่ใช่ของฝ่ายขาย' };
+  var id = r.meta.id, sid = scSheetId_(true), shared = vupShare_(r.fileId);
+  var f = { id: r.fileId, name: r.meta.name, mime: r.mime, size: r.size, at: purNow_(), share: shared ? 1 : 0 };
+  return purLocked_(function () {
+    var ss = scBook_(sid), o = purRead_(ss, 'sc_complaints').filter(function (x) { return x.id === id; })[0];
+    if (!o) { try { DriveApp.getFileById(r.fileId).setTrashed(true); } catch (e) {} return { ok: false, error: 'ไม่พบเรื่องนี้' }; }
+    var files = purParseFiles_(o.files); files.push(f);
+    o.files = JSON.stringify(files); o.updatedAt = purNow_();
+    purWrite_(ss, 'sc_complaints', o);
+    purLogWrite_(ss, 'แนบวิดีโอเรื่องร้องเรียน', 'sc_complaints', id, o.code + ' · ' + f.name);
+    return { ok: true, done: true, files: files };
   });
 }
 function scRemovePhoto(token, id, fileId) {
@@ -221,7 +249,7 @@ function scPhotos(token, ids, w) {
   var got = sheThumbs_(need, w);
   need.forEach(function (id) {
     var b = got[id];
-    if (!b) { try { var f = DriveApp.getFileById(id); b = f.getSize() <= 900000 ? f.getBlob() : f.getThumbnail(); } catch (e) { b = null; } }
+    if (!b) { try { var f = DriveApp.getFileById(id); b = f.getSize() <= 900000 && !/^video\//.test(f.getMimeType()) ? f.getBlob() : f.getThumbnail(); } catch (e) { b = null; } }
     var d = b ? 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()) : '';
     out[id] = d;
     if (d && d.length < 95000) { try { cache.put(ck(id), d, 21600); } catch (e) {} }
