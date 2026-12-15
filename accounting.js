@@ -167,8 +167,52 @@
   var PIMG = null, pimgP = null;
   function pimgSrc(url) { return PIMG && PIMG[url] ? PIMG[url] : ''; }
   function pimgFill() { if (!PIMG) return; [].forEach.call(document.querySelectorAll('img[data-pu]'), function (im) { var d = PIMG[im.getAttribute('data-pu')]; if (d && im.getAttribute('src') !== d) im.src = d; else if (!d) im.classList.add('a7pix'); }); }
+  // ลบพื้นขาวรอบสินค้า (ผู้ใช้ขอ 15/12/69): เติมจากขอบภาพเข้าไปเฉพาะสีขาว / เกือบขาวที่ต่อกัน (สีขาวในตัวสินค้าไม่หาย) → PNG โปร่งใส ≤ 320 px
+  function cutWhite(src) {
+    return new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () {
+        try {
+          var k = Math.min(1, 320 / Math.max(im.width, im.height)), w = Math.max(1, Math.round(im.width * k)), h = Math.max(1, Math.round(im.height * k));
+          var cv = document.createElement('canvas'); cv.width = w; cv.height = h; var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, w, h);
+          var d = cx.getImageData(0, 0, w, h), px = d.data, seen = new Uint8Array(w * h), st = [];
+          var wh = function (i) { var r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]; return Math.min(r, g, b) >= 228 && Math.max(r, g, b) - Math.min(r, g, b) <= 22; };
+          for (var x = 0; x < w; x++) { st.push(x, (h - 1) * w + x); }
+          for (var y = 0; y < h; y++) { st.push(y * w, y * w + w - 1); }
+          var cnt = 0;
+          while (st.length) { var i = st.pop(); if (seen[i] || !wh(i)) continue; seen[i] = 1; cnt++; var xx = i % w, yy = (i - xx) / w;
+            if (xx > 0) st.push(i - 1); if (xx < w - 1) st.push(i + 1); if (yy > 0) st.push(i - w); if (yy < h - 1) st.push(i + w); }
+          if (cnt < w * h * 0.03) return res(null);   // แทบไม่มีพื้นขาว = ไม่ต้องทำ
+          for (var j = 0; j < w * h; j++) {
+            if (seen[j]) { px[j * 4 + 3] = 0; continue; }
+            var xj = j % w, yj = (j - xj) / w, nb = (xj > 0 && seen[j - 1]) || (xj < w - 1 && seen[j + 1]) || (yj > 0 && seen[j - w]) || (yj < h - 1 && seen[j + w]);
+            if (nb) { var m = Math.min(px[j * 4], px[j * 4 + 1], px[j * 4 + 2]); if (m > 200) px[j * 4 + 3] = Math.round(255 * Math.min(1, (255 - m) / 55)); }   // ขอบนุ่ม
+          }
+          cx.putImageData(d, 0, 0); res(cv.toDataURL('image/png'));
+        } catch (e) { res(null); }
+      };
+      im.onerror = function () { res(null); };
+      im.src = src;
+    });
+  }
   function pimgLoad() {
-    if (!pimgP) { call.quiet = true; pimgP = call('accProductImgs', state.token).then(function (r) { var got = (r && r.imgs) || {}; PIMG = PIMG || {}; Object.keys(got).forEach(function (k) { if (got[k] || !PIMG[k]) PIMG[k] = got[k]; }); pimgFill(); return PIMG; }, function () { pimgP = null; return {}; }); call.quiet = false; }
+    if (!pimgP) {
+      call.quiet = true;
+      pimgP = call('accProductImgs', state.token).then(function (r) {
+        var got = (r && r.imgs) || {}, al = (r && r.alpha) || {}; PIMG = PIMG || {};
+        var todo = Object.keys(got).filter(function (k) { return got[k] && !al[k]; });
+        Object.keys(got).forEach(function (k) { if (got[k] || !PIMG[k]) PIMG[k] = got[k]; });
+        // รูปที่ยังไม่เคยลบพื้น: ลบในเครื่อง แสดงทันที แล้วส่ง PNG ให้เซิร์ฟเวอร์เก็บ (PDF / Excel ใช้รูปเดียวกัน · ทำครั้งเดียว)
+        return Promise.all(todo.map(function (k) { return cutWhite(got[k]).then(function (png) { if (png) PIMG[k] = png; return png ? [k, png] : null; }); })).then(function (done) {
+          pimgFill();
+          var send = done.filter(Boolean), i = 0;
+          var nx = function () { if (i >= send.length) return; var x = send[i++]; call.quiet = true; var pr = call('accProductImgAlpha', state.token, x[0], x[1].split(',')[1]); call.quiet = false; pr.then(nx, nx); };
+          nx();
+          return PIMG;
+        });
+      }, function () { pimgP = null; return {}; });
+      call.quiet = false;
+    }
     return pimgP;
   }
   function pimgTag(url, extra) { var d = pimgSrc(url); if (!d) setTimeout(function () { pimgLoad().then(pimgFill); }, 0); else if (!pimgP) setTimeout(pimgLoad, 0); return '<img data-pu="' + esc(url) + '"' + (d ? ' src="' + d + '"' : '') + ' alt=""' + (extra || '') + '>'; }

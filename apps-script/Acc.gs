@@ -455,8 +455,12 @@ function accBuildReportSheet_(dept, map, m, title) {
 }
 // รูปสินค้าเก็บเป็นไฟล์ส่วนตัวใน Drive (ไม่เปิดแชร์ — ผู้ใช้ปิดแชร์ 6/12/69) → อ่านด้วยบัญชีสคริปต์
 function accImgId_(url) { var m = String(url || '').match(/\/d\/([-\w]{20,})/); return m ? m[1] : ''; }
+// รูปพื้นหลังโปร่งใส (ผู้ใช้ขอ 15/12/69): หน้าเว็บลบพื้นขาวรอบสินค้าแล้วส่ง PNG กลับมาเก็บ (accProductImgAlpha)
+// Script Property ACC_IMG_ALPHA = { รหัสรูปเดิม: รหัส PNG โปร่งใส } · รูปเดิมยังอยู่
+function accAlphaMap_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ACC_IMG_ALPHA') || '{}'); } catch (e) { return {}; } }
 function accImgBlob_(url) {
-  var id = accImgId_(url);
+  var id = accImgId_(url), am = accAlphaMap_();
+  if (id && am[id]) { try { return DriveApp.getFileById(am[id]).getBlob(); } catch (e) {} }
   if (id) { try { return DriveApp.getFileById(id).getBlob(); } catch (e) {} }
   try { var res = UrlFetchApp.fetch(url + '=w240', { muteHttpExceptions: true }); if (res.getResponseCode() === 200) return res.getBlob(); } catch (e) {}
   return null;
@@ -480,18 +484,39 @@ function accProductImgs(token) {
   var map = accMap_(accReadBook_(dept)), cache = CacheService.getScriptCache(), out = {};
   var prods = map.products.slice();
   try { cpRegister_(); prods = prods.concat(cpMap_(accReadBook_(dept)).products || []); } catch (e) {}   // รูปสินค้า CP Ram ด้วย
+  var am = accAlphaMap_(), alpha = {};
   prods.forEach(function (p) {
     var id = accImgId_(p.img); if (!id || out[p.img] !== undefined) return;
-    var k = 'ACCIMG_' + id, d = cache.get(k);
+    if (am[id]) alpha[p.img] = 1;
+    var k = 'ACCIMG2_' + (am[id] || id), d = cache.get(k);
     if (!d) {
       var b = accImgBlob_(p.img);
-      if (b && b.getBytes().length > 60000) { try { b = DriveApp.getFileById(id).getThumbnail() || b; } catch (e) {} }
+      if (b && !am[id] && b.getBytes().length > 60000) { try { b = DriveApp.getFileById(id).getThumbnail() || b; } catch (e) {} }
       d = b ? 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes()) : '';
       if (d && d.length < 95000) { try { cache.put(k, d, 21600); } catch (e) {} }
     }
     out[p.img] = d || '';
   });
-  return { ok: true, imgs: out };
+  return { ok: true, imgs: out, alpha: alpha };
+}
+function accProductImgAlpha(token, url, png) {
+  var me = requireDept_(token), dept = me;
+  if (me.exec) dept = findDept_('ACC');
+  else if (DEPT_MODULES_[me.key] !== 'accounting') throw new Error('แผนกนี้ไม่มีระบบบัญชี');
+  var id = accImgId_(url);
+  if (!id || !png || typeof png !== 'string' || png.length > 700000 || !/^[A-Za-z0-9+\/=]+$/.test(png)) return { ok: false, error: 'ข้อมูลรูปไม่ถูกต้อง' };
+  var map = accMap_(accReadBook_(dept)), prods = map.products.slice();
+  try { cpRegister_(); prods = prods.concat(cpMap_(accReadBook_(dept)).products || []); } catch (e) {}
+  if (!prods.some(function (p) { return accImgId_(p.img) === id; })) return { ok: false, error: 'ไม่ใช่รูปสินค้าในรายงาน' };
+  return purLocked_(function () {
+    var am = accAlphaMap_();
+    if (am[id]) return { ok: true, already: true };
+    var src = DriveApp.getFileById(id), par = src.getParents(), folder = par.hasNext() ? par.next() : DriveApp.getRootFolder();
+    var f = folder.createFile(Utilities.newBlob(Utilities.base64Decode(png), 'image/png', src.getName().replace(/\.\w+$/, '') + ' (พื้นโปร่งใส).png'));
+    am[id] = f.getId();
+    PropertiesService.getScriptProperties().setProperty('ACC_IMG_ALPHA', JSON.stringify(am));
+    return { ok: true };
+  });
 }
 // ไฟล์ Excel (.xlsx) ของรายงาน → โฟลเดอร์รายงาน · ทุกคนที่มีลิงก์ดาวน์โหลดได้ (ปุ่มใน LINE)
 // ไฟล์ Excel ที่ส่งออกใช้ฟอนต์ Angsana New ทุกครั้ง (ผู้ใช้ขอ 19/11/69) — Google Sheets ไม่มีฟอนต์นี้ จึงแก้ในไฟล์ xlsx หลังส่งออก
