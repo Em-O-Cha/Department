@@ -200,8 +200,8 @@
     var trend = window.DCH && months.length ? DCH.area({ labels: months.map(mLab), unit: ' เรื่อง', height: 200, series: [
       { name: 'รับเรื่อง', color: GOLD, values: months.map(function (ym) { return all.filter(function (c) { return String(c.recvDate).slice(0, 7) === ym; }).length; }) },
       { name: 'ปิดเรื่อง', color: '#16a34a', fill: false, values: months.map(function (ym) { return all.filter(function (c) { return c.status === 'done' && String(c.closeDate).slice(0, 7) === ym; }).length; }) }] }) : '<div class="muted">ยังไม่มีข้อมูล</div>';
-    var issues = cnt(recv, function (c) { return baseV(c.issueType); });
-    var rem = {}; recv.forEach(function (c) { if (!c.remedy) return; var r0 = rem[c.remedy] = rem[c.remedy] || { name: c.remedy, n: 0, cost: 0 }; r0.n++; r0.cost += Number(c.remedyCost) || 0; });
+    var issues = cnt(recv, function (c) { return othV(c.issueType); });
+    var rem = {}; recv.forEach(function (c) { if (!c.remedy) return; var rk = othV(c.remedy), r0 = rem[rk] = rem[rk] || { name: rk, n: 0, cost: 0 }; r0.n++; r0.cost += Number(c.remedyCost) || 0; });
     var remA = Object.keys(rem).map(function (k) { var x = rem[k]; x.sub = x.cost ? baht(x.cost) + ' บาท' : ''; return x; }).sort(function (a, b) { return b.n - a.n; });
     var row = function (c) {
       var f = firstPic(c);
@@ -227,7 +227,7 @@
       + '<div class="panel pbox"><h4>' + icon('chart', 18) + ' เรื่องร้องเรียนรายเดือน</h4>' + trend + '</div>'
       + '<div class="panel pbox"><h4>' + icon('warn', 18) + ' ประเภทปัญหา (' + recv.length + ' เรื่อง)</h4>' + (window.DCH && issues.length ? DCH.donut(issues, { sub: 'เรื่องทั้งหมด', unit: ' เรื่อง', max: 7, title: 'ประเภทปัญหา' }) + '<div class="xsep" style="margin:12px 0 4px"></div>' : '') + bars(issues, '#d97706', ' เรื่อง') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('box', 18) + ' สินค้าที่ถูกร้องเรียนมากที่สุด</h4>' + bars(cnt(recv, function (c) { return c.product; }).slice(0, 10), GOLD, ' เรื่อง') + '</div>'
-      + '<div class="panel pbox"><h4>' + icon('people', 18) + ' ช่องทางที่ลูกค้าแจ้ง</h4>' + bars(cnt(recv, function (c) { return baseV(c.channel); }), '#2563eb', ' เรื่อง') + '</div>'
+      + '<div class="panel pbox"><h4>' + icon('people', 18) + ' ช่องทางที่ลูกค้าแจ้ง</h4>' + bars(cnt(recv, function (c) { return othV(c.channel); }), '#2563eb', ' เรื่อง') + '</div>'
       + '<div class="panel pbox"><h4>' + icon('check', 18) + ' การชดเชยลูกค้า</h4>' + bars(remA, '#be123c', ' เรื่อง') + '</div>'
       + '</div>';
     on('[data-cid]', 'click', function (el) { openItem(el.getAttribute('data-cid')); }, root);
@@ -291,6 +291,7 @@
   // ==================== ฟอร์มเรื่องร้องเรียน ====================
   // ตัวเลือก "อื่น ๆ" = พิมพ์ระบุได้ · เก็บเป็น "อื่น ๆ: <ข้อความ>" (ผู้ใช้ขอ 15/12/69)
   function isOth(v) { return /^อื่น/.test(v || ''); }
+  function othV(v) { v = String(v || ''); var i = v.indexOf(':'); return isOth(v) && i > 0 && v.slice(i + 1).trim() ? v.slice(i + 1).trim() : v; }
   function baseV(v) { v = String(v || ''); return isOth(v) ? v.split(':')[0].trim() : v; }
   function chipsHtml(id, opts, cur) {
     opts = opts.slice(); cur = cur || '';
