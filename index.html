@@ -1914,17 +1914,18 @@
         var L = (r.log || []).filter(function (e) { return (!q.k || e.k === q.k) && (!q.h || (q.h === 'set' ? /^(change|code|email)$/.test(e.h) : e.h === q.h)); });
         var html = '<div class="plbar"><select id="plK" class="hsel" aria-label="การ์ด"><option value="">ทุกการ์ด</option>' + cards.map(function (c) { return '<option value="' + c.key + '"' + (q.k === c.key ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>'
           + '<select id="plH" class="hsel" aria-label="ประเภท"><option value="">ทุกเหตุการณ์</option><option value="set"' + (q.h === 'set' ? ' selected' : '') + '>เฉพาะการเปลี่ยนรหัส</option><option value="lock"' + (q.h === 'lock' ? ' selected' : '') + '>ใส่รหัสผิดจนถูกล็อก</option><option value="issue"' + (q.h === 'issue' ? ' selected' : '') + '>ออกรหัสตั้งค่า</option></select></div>';
-        html += !L.length ? '<div class="note">' + ((r.log || []).length ? 'ไม่มีรายการตามที่เลือก' : 'ยังไม่มีใครเปลี่ยนรหัสผ่านตั้งแต่เริ่มบันทึก — ครั้งต่อไปที่มีคนเปลี่ยน จะขึ้นที่นี่พร้อมชื่อและเวลา') + '</div>'
+        var kn = q.k ? (name[q.k] || q.k) : '';
+        html += !L.length ? '<div class="note">' + (kn ? 'ยังไม่มีบันทึกของ <b>' + esc(kn) + '</b>' + (q.h ? ' ตามประเภทที่เลือก' : '') + ' ตั้งแต่เริ่มเก็บประวัติ (15 ธ.ค. 69) — ดูเวลาเปลี่ยนรหัสล่าสุดด้านล่าง' : (r.log || []).length ? 'ไม่มีรายการตามที่เลือก' : 'ยังไม่มีใครเปลี่ยนรหัสผ่านตั้งแต่เริ่มบันทึก — ครั้งต่อไปที่มีคนเปลี่ยน จะขึ้นที่นี่พร้อมชื่อและเวลา') + '</div>'
           : '<div class="pllist">' + L.map(function (e) {
             var h = PW_HOW[e.h] || [e.h, 'pwi'];
             return '<div class="plrow ' + h[1] + '"><div class="plt"><b>' + esc(thDay(e.t, true)) + '</b></div>'
               + '<div class="pli"><span class="pldot" style="background:' + esc(col[e.k] || '#64748b') + '"></span><b>' + esc(name[e.k] || e.k) + '</b> · ' + esc(h[0])
               + '<div class="plby">👤 ' + (e.b ? esc(e.b) : (e.h === 'lock' ? 'ไม่ทราบ (ใส่รหัสผิด)' : 'ไม่ระบุชื่อ')) + (e.d ? ' · 📱 ' + esc(e.d) : '') + '</div></div></div>';
           }).join('') + '</div>';
-        html += '<h4 style="margin:18px 0 8px">เปลี่ยนรหัสล่าสุดของแต่ละการ์ด</h4><div class="pllist">' + cards.map(function (c) {
+        html += '<h4 style="margin:18px 0 8px">' + (kn ? 'เปลี่ยนรหัสล่าสุด · ' + esc(kn) : 'เปลี่ยนรหัสล่าสุดของแต่ละการ์ด') + '</h4><div class="pllist">' + cards.filter(function (c) { return !q.k || c.key === q.k; }).map(function (c) {
           var last = null; (r.log || []).some(function (e) { if (e.k === c.key && /^(change|code|email)$/.test(e.h)) { last = e; return true; } });
           var who = last && Math.abs(last.t - c.setAt) < 60000 ? esc(last.b || 'ไม่ระบุชื่อ') + (last.d ? ' · ' + esc(last.d) : '') : (c.setAt ? 'ไม่มีบันทึกชื่อ (เปลี่ยนก่อนเริ่มเก็บประวัติ)' : '');
-          return '<div class="plrow pwi"><div class="pli"><span class="pldot" style="background:' + esc(c.color || '#64748b') + '"></span><b>' + esc(c.name) + '</b><div class="plby">' + (c.setAt ? esc(thDay(c.setAt, true)) + ' · ' + who : 'ไม่มีข้อมูลเวลา') + '</div></div></div>';
+          return '<div class="plrow pwi"><div class="pli"><span class="pldot" style="background:' + esc(c.color || '#64748b') + '"></span><b>' + esc(c.name) + '</b><div class="plby">' + (c.setAt ? esc(thDay(c.setAt, true)) + ' · ' + who : 'ตั้งรหัสไว้ก่อนระบบเริ่มเก็บเวลา (ไม่ได้เปลี่ยนตั้งแต่นั้น)') + '</div></div></div>';
         }).join('') + '</div>';
         $('plOut').innerHTML = html;
         $('plK').addEventListener('change', function () { q.k = this.value; draw(); });
