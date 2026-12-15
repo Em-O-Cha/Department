@@ -94,7 +94,7 @@
       + '.mkcmp{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 4px}.mkg{flex:1 0 190px;max-width:320px;display:flex;flex-direction:column;gap:4px;border:1px solid #eef2f7;border-radius:14px;padding:10px}'
       + '.mkbars{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:230px;border-bottom:2px solid #e2e8f0;padding-top:4px}.mkb{flex:1;max-width:58px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}'
       + '.mkb i{display:flex;flex-direction:column-reverse;width:100%;border-radius:8px 8px 0 0;overflow:hidden;min-height:0}.mkb i em{display:block;width:100%}.mkb small{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;margin-bottom:3px}.mkb span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--muted);white-space:nowrap}'
-      + '.mkg>b{margin-top:22px;font-size:13.5px;line-height:1.35}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
+      + '.mkg>b,.mkgn>b{font-size:13.5px;line-height:1.35}.mkgn{margin-top:22px;display:flex;gap:6px;align-items:flex-start;justify-content:space-between}.mkren{flex:none;min-height:32px;padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12.5px;color:#334155;cursor:pointer}.mkren:hover{border-color:#B45309;color:#B45309}.mkgtot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border-radius:10px;padding:6px 10px;margin-top:4px;border:1.5px solid}.mkgtot span{font-size:13px;font-weight:600;width:100%}.mkgtot b{font-size:22px;line-height:1.1}.mkgtot small{font-size:12.5px}.mkgtot.ok{background:#f0fdf4;border-color:#86efac;color:#166534}.mkgtot.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}.mkgtot.na{background:#f8fafc;border-color:#e2e8f0;color:#475569}.mkgtot.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
       + '.mkminis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mkmini{background:#f8fafc;border-radius:12px;padding:10px}.mkmini b{display:block;font-size:20px}.mkmini span{font-size:12.5px;color:var(--muted)}'
       + '@media(max-width:640px){.mkminis{grid-template-columns:1fr 1fr}.mkg{flex-basis:170px}}'
       + '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
@@ -282,8 +282,38 @@
     on('[data-pma]', 'click', function (el) { if (dirtyGuard()) return; H.q.pma = el.getAttribute('data-pma'); dash(); }, $('main'));
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
     on('[data-cmode]', 'click', function (el) { if (dirtyGuard()) return; H.q.cmode = el.getAttribute('data-cmode'); dash(); }, $('main'));
+    on('[data-ren]', 'click', function (el) { if (dirtyGuard()) return; renDlg(el.getAttribute('data-ren')); }, $('main'));
     var ps = $('mkPer'); if (ps) ps.addEventListener('change', function () { if (dirtyGuard()) { ps.value = H.q.per || ''; return; } H.q.per = ps.value; dash(); });
     bindInfo($('main'));
+  }
+  // ตั้งชื่อ Campaign จากกล่องเทียบแคมเปญ (ผู้ใช้ขอ 15/12/69) — ช่วงโปรเดียวอาจมีทั้ง PMA 32 / 33
+  function renDlg(key) {
+    var g = H.q.pma || '', P = model(H.data).list.filter(function (x) { return x.key === key; })[0];
+    if (!P) return toast('ไม่พบแคมเปญนี้ — ลองโหลดหน้าใหม่');
+    var ps = ['32', '33', ''].filter(function (k) { return (!g || k === g) && P.promos[k] && P.promos[k].id; }).map(function (k) { return P.promos[k]; });
+    if (!ps.length) return toast('แคมเปญนี้ยังไม่มีรายละเอียด — เลือก PMA ด้านบนแล้วกรอกในกล่องรายละเอียด');
+    openModal({
+      title: 'ตั้งชื่อ Campaign', sub: rngTxt(P) + (P.contract ? ' · สัญญา ' + P.contract : ''), icon: 'mktag', color: '#B45309', ok: 'บันทึกชื่อ',
+      body: '<div class="mkcard" style="border:0;padding:0">' + ps.map(function (p, i) {
+        return '<label>' + (p.pma ? '<span class="mktag" style="--t:' + PMAC[p.pma] + ';margin-right:6px">' + esc(PMA[p.pma]) + '</span>' : '') + 'ชื่อ Campaign *<input id="rnN' + i + '" maxlength="300" value="' + esc(p.name || '') + '" placeholder="เช่น แสตมป์น้ำพริก ส.ค. 69"></label>';
+      }).join('') + (P.detail ? '<div class="mknote">ชื่อจากไฟล์: ' + esc(P.detail) + '</div>' : '') + '<div class="mknote">ชื่อนี้ใช้ทุกที่ในระบบ (กราฟ · ตาราง · หน้าแคมเปญ)</div></div>',
+      check: function () { for (var i = 0; i < ps.length; i++) if (!$('rnN' + i).value.trim()) { $('rnN' + i).focus(); return 'ใส่ชื่อ Campaign'; } return ''; },
+      submit: function () {
+        var todo = ps.filter(function (p, i) { return $('rnN' + i).value.trim() !== (p.name || ''); });
+        if (!todo.length) { closeModal(); return; }
+        var seq = Promise.resolve();
+        todo.forEach(function (p) {
+          var nm = $('rnN' + ps.indexOf(p)).value.trim();
+          seq = seq.then(function () {
+            return call('mktSavePromo', state.token, { id: p.id, pma: p.pma, name: nm, condition: p.condition || '', redeemPct: p.redeemPct == null ? '' : p.redeemPct, kolCost: p.kolCost == null ? '' : p.kolCost, note: p.note || '' }).then(function (r) {
+              if (!r.ok) throw new Error(r.error || 'บันทึกไม่ได้'); upsert(H.data.promos, r.promo);
+            });
+          });
+        });
+        return seq.then(function () { closeModal(); toast('บันทึกชื่อ Campaign แล้ว'); H.render(state.page); }, function (e) { return e.message; });
+      },
+      onOpen: function () { var e = $('rnN0'); if (e) { e.focus(); e.select(); } }
+    });
   }
   function dirtyGuard() {
     var dirty = document.querySelector('#main [data-mkdirty]');
@@ -462,18 +492,19 @@
 
     // ตารางสรุปทุกแคมเปญ
     h += '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mktag', 18) + ' สรุปแต่ละช่วงโปรโมชั่น' + (g ? ' — ' + esc(PMA[g]) : '') + '</h4><div class="mkscroll"><table class="mktbl"><thead><tr><th>ช่วงโปรโมชั่น</th><th>ชื่อ Campaign</th><th class="r">ยอดขาย</th>'
-      + CHK.map(function (c) { return '<th class="r">' + CH[c] + '</th>'; }).join('') + '<th class="r">Redemption</th><th class="r">ค่าใช้จ่ายรวม</th><th class="r">ยอดขาย ÷ ค่าใช้จ่าย</th></tr></thead><tbody>'
+      + CHK.map(function (c) { return '<th class="r">' + CH[c] + '</th>'; }).join('') + '<th class="r">Redemption</th><th class="r">ค่าใช้จ่ายรวม</th><th class="r">% ของยอดขาย</th><th class="r">ยอดขาย ÷ ค่าใช้จ่าย</th></tr></thead><tbody>'
       + F.map(function (x) {
         return '<tr><td>' + esc(rngTxt(x.P)) + '</td><td>' + esc(x.P.name(g)) + '</td><td class="r">' + baht(x.f.vol) + '</td>' + CHK.map(function (c) { return '<td class="r">' + (x.f.ch[c] ? baht(x.f.ch[c]) : '-') + '</td>'; }).join('')
-          + '<td class="r">' + baht(x.f.red) + '</td><td class="r">' + baht(x.f.cost) + '</td><td class="r">' + (x.f.cost ? n2(Math.round(x.f.vol / x.f.cost * 100) / 100) : '-') + '</td></tr>';
+          + '<td class="r">' + baht(x.f.red) + '</td><td class="r">' + baht(x.f.cost) + '</td><td class="r">' + pctOf(x.f.cost, x.f.vol) + '</td><td class="r">' + (x.f.cost ? n2(Math.round(x.f.vol / x.f.cost * 100) / 100) : '-') + '</td></tr>';
       }).join('')
       + '</tbody><tfoot><tr><td colspan="2">รวม</td><td class="r">' + baht(tot.vol) + '</td>' + CHK.map(function (c) { return '<td class="r">' + (tot.ch[c] ? baht(tot.ch[c]) : '-') + '</td>'; }).join('')
-      + '<td class="r">' + baht(tot.red) + '</td><td class="r">' + baht(tot.cost) + '</td><td class="r">' + (tot.cost ? n2(Math.round(roas * 100) / 100) : '-') + '</td></tr></tfoot></table></div>'
+      + '<td class="r">' + baht(tot.red) + '</td><td class="r">' + baht(tot.cost) + '</td><td class="r">' + pctOf(tot.cost, tot.vol) + '</td><td class="r">' + (tot.cost ? n2(Math.round(roas * 100) / 100) : '-') + '</td></tr></tfoot></table></div>'
       + '<div class="mknote">ค่าใช้จ่ายรวม = ค่าใช้จ่ายการตลาดทุกช่องทาง + Redemption · ค่า KOL = ช่องในกล่องรายละเอียด + KOL ที่นำเข้าจากไฟล์ (กรอกที่เดียวพอ)</div></div>';
     return h;
   };
   // ---------- กราฟแท่งเทียบแต่ละแคมเปญ ----------
   // แต่ละแคมเปญ = 3 แท่ง ยอดขาย / Redemption / ค่าใช้จ่ายการตลาด (สเกลเดียวกัน) · "เฉพาะค่าใช้จ่าย" = ขยายสเกลดูค่าใช้จ่ายชัด ๆ (ค่าการตลาดแยกสีตามช่องทาง)
+  function pctOf(a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '-'; }
   function cmpBox(F, g, ck) {
     var mode = H.q.cmode === 'cost' ? 'cost' : 'all', SC = g ? PMAC[g] : '#B45309', MK = '#7C3AED';
     if (!F.length) return '';
@@ -494,7 +525,12 @@
         var bars = mode === 'cost' ? bar(f.red, RED, 'Redemption') + bar(f.mkt, MK, 'การตลาด', f.mkt ? segs : null)
           : bar(f.vol, SC, 'ยอดขาย') + bar(f.red, RED, 'Redemption') + bar(f.mkt, MK, 'การตลาด');
         var pc = function (v) { return f.vol ? (Math.round(v / f.vol * 1000) / 10) + '%' : '-'; };
-        return '<div class="mkg"><div class="mkbars">' + bars + '</div><b>' + esc(x.P.name(g)) + '</b><small>' + esc(rngTxt(x.P)) + '</small>'
+        // ค่าใช้จ่ายรวม (Redemption + การตลาด) เป็น % ของยอดขาย (ผู้ใช้ขอ 15/12/69) · เขียว ≤ 15% · ส้ม ≤ 25% · แดง เกิน 25%
+        var tr = f.vol ? f.cost / f.vol * 100 : null, tl = tr == null ? ' na' : tr > 25 ? ' bad' : tr > 15 ? ' warn' : ' ok';
+        var hasP = ['32', '33', ''].some(function (k) { return (!g || k === g) && x.P.promos[k] && x.P.promos[k].id; });
+        return '<div class="mkg"><div class="mkbars">' + bars + '</div><div class="mkgn"><b>' + esc(x.P.name(g)) + '</b>'
+          + (ck && hasP ? '<button type="button" class="mkren noprint" data-ren="' + esc(x.P.key) + '" aria-label="ตั้งชื่อ Campaign">✎ ตั้งชื่อ</button>' : '') + '</div><small>' + esc(rngTxt(x.P)) + '</small>'
+          + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายรวม</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(f.cost) + ' บาท</small></div>'
           + '<div class="mkgsum">ยอดขาย <b>' + baht(f.vol) + '</b><br>Redemption ' + baht(f.red) + ' (' + pc(f.red) + ')<br>การตลาด ' + baht(f.mkt) + ' (' + pc(f.mkt) + ')<br>ยอดขาย ÷ ค่าใช้จ่าย <b>' + (f.cost ? n2(Math.round(f.vol / f.cost * 100) / 100) + ' เท่า' : '-') + '</b></div></div>';
       }).join('') + '</div>'
       + (mode === 'all' ? '<div class="mknote">แท่งใช้สเกลเดียวกัน — ค่าใช้จ่ายมักเล็กกว่ายอดขายมาก กด "เฉพาะค่าใช้จ่าย" เพื่อดูค่าใช้จ่ายชัด ๆ</div>' : '<div class="mknote">สีของแท่งการตลาดแยกตามช่องทาง (แตะแท่งเพื่อดูตัวเลข)</div>') + '</div>';
