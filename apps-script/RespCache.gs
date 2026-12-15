@@ -93,6 +93,7 @@ function respCall_(fn, f, args) {
   var dept = requireDept_(args[0]);   // ตรวจสิทธิ์ก่อนเสมอ · คีย์แยกตามแผนก จึงไม่เห็นผลของแผนกอื่น
   var tgt = String(args[1] || '').toUpperCase().replace(/[^A-Z_]/g, ''), key = rcKey_(fn, dept.key, args), stamp = rcStamp_(kind, dept.key, tgt);
   if (kind === 'own' || (kind === 'target' && tgt)) stamp += '.' + rcSheetEd_(kind === 'own' ? dept.key : tgt);
+  if (fn === 'mktLoad' && typeof mktKolEd_ === 'function') stamp += '.' + mktKolEd_();   // ชีต KOL ของทีมการตลาดเปลี่ยน → ดึงใหม่
   var hit = rcGet_(key, stamp);
   if (hit !== undefined) { if (typeof PERF_ !== 'undefined' && PERF_) PERF_.rc = 'hit'; return hit; }
   if (typeof PERF_ !== 'undefined' && PERF_) PERF_.rc = 'miss';

@@ -69,8 +69,8 @@ function mktRewrite_(ss, name, list) {
 
 // ---------- โหลด ----------
 function mktLoad(token) {
-  var dept = requireMkt_(token), ss = mktReadBook_(dept);
-  return { ok: true, today: purToday_(),
+  var dept = requireMkt_(token), kol = mktKolSync_(dept, false), ss = mktReadBook_(dept);
+  return { ok: true, today: purToday_(), kol: mktKolOut_(kol),
     promos: purRead_(ss, 'mkt_promos').map(mktOut_).map(function (p) {
       if (p.source === 'ไฟล์' && p.detail && (!p.name || p.name === mktOldShort_(p.detail))) p.name = mktCampName_(p.detail);
       return p;
@@ -235,6 +235,7 @@ function mktSaveCost(token, c) {
     var ss = mktBook_(dept), list = purRead_(ss, 'mkt_costs'), now = purNow_();
     var old = c.id ? list.filter(function (x) { return x.id === c.id; })[0] : null;
     if (c.id && !old) return { ok: false, error: 'ไม่พบรายการนี้ (อาจถูกลบไปแล้ว)' };
+    if (old && old.file === MKT_KOL_FILE_) return { ok: false, error: 'รายการนี้ดึงมาจากชีต KOL — แก้ในชีต KOL แล้วระบบจะอัปเดตเอง' };
     var o = old || { id: purId_('MC'), file: '', createdAt: now };
     o.channel = ch; o.date = d; o.endDate = e && e !== d ? e : ''; o.campaign = purClean_(c.campaign, 150); o.pma = mktPma_(c.pma);
     o.cost = cost; o.orders = mktNum_(c.orders); o.revenue = mktNum_(c.revenue); o.note = mktText_(c.note, 500);
@@ -253,6 +254,7 @@ function mktDeleteCosts(token, ids, file, channel) {
     ids.forEach(function (i) { idm[i] = 1; });
     var gone = costs.filter(function (x) { return idm[x.id] || (file && x.file === file && (!channel || x.channel === channel)); });
     if (!gone.length) return { ok: false, error: 'ไม่พบรายการที่จะลบ' };
+    if (gone.some(function (x) { return x.file === MKT_KOL_FILE_; })) return { ok: false, error: 'รายการจากชีต KOL ลบที่นี่ไม่ได้ — ลบแถวในชีต KOL แล้วระบบจะลบตามเอง' };
     mktRewrite_(ss, 'mkt_costs', costs.filter(function (x) { return gone.indexOf(x) < 0; }));
     purLogWrite_(ss, 'ลบค่าใช้จ่ายการตลาด', 'mkt_costs', file || ids.slice(0, 5).join(','), gone.length + ' รายการ');
     return { ok: true, removed: gone.length };
@@ -371,4 +373,147 @@ function mktDeletePosts(token, file) {
     purLogWrite_(ss, 'ลบผลตอบรับโพสต์', 'mkt_posts', file, (old.length - keep.length) + ' โพสต์');
     return { ok: true, removed: old.length - keep.length };
   });
+}
+
+// ==================== ดึงค่าใช้จ่าย KOL จากชีตของทีมการตลาดอัตโนมัติ (ผู้ใช้ขอ 15/12/69) ====================
+// ชีต "Data base mkt." แท็บ KOL (ไอดีอยู่ใน MktPrivate.gs ซึ่งไม่คัดลอกไป repo สาธารณะ) — ชีตคือต้นทาง: แก้ / ลบในชีต ระบบตามเอง
+// ตรวจเวลาแก้ไขไฟล์ (Drive) ทุกครั้งที่เปิดหน้า (เก็บไว้ 60 วิ) · ข้อมูลไม่เปลี่ยนจริง = ไม่เขียนซ้ำ · ไม่ใช้ตัวตั้งเวลา (ต้องขอสิทธิ์เพิ่ม)
+// 1 แถวในแท็บ = 1 รายการ (ช่องทาง KOL) · Month + Week Start (W1 1–7 / W2 8–14 / W3 15–21 / W4 22–สิ้นเดือน) = ช่วงวันที่
+var MKT_KOL_FILE_ = 'ชีต KOL (Data base mkt.)';
+var MKT_KOL_TAB_ = 'KOL';
+var MKT_KOL_COLS_ = { month: /^month$|^เดือน$/i, week: /^week\s*start$|^week$|^สัปดาห์/i, creator: /creator|^kol$|ชื่อ\s*kol/i, platform: /^platform$|แพลตฟอร์ม/i,
+  campaign: /^campaign$|แคมเปญ/i, cost: /^cost$|ค่าใช้จ่าย|ค่าจ้าง/i, views: /^views?$|ยอดดู/i, engage: /^engagement$/i, status: /content\s*status/i,
+  perf: /performance/i, link: /ลิงก์|link|post\s*id/i };
+var MKT_TH_MON_ = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+var MKT_TH_MS_ = ['มค', 'กพ', 'มีค', 'เมย', 'พค', 'มิย', 'กค', 'สค', 'กย', 'ตค', 'พย', 'ธค'];
+var MKT_EN_MS_ = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function mktKolId_() {
+  var p = PropertiesService.getScriptProperties().getProperty('MKT_KOL_SHEET');
+  return p || (typeof MKT_KOL_SHEET_ !== 'undefined' ? MKT_KOL_SHEET_ : '');
+}
+// เวลาแก้ไขล่าสุดของชีต KOL (ใช้คีย์เดียวกับ DeptDb / RespCache) — ใส่ไว้ในตราผลที่เก็บของ mktLoad ด้วย
+function mktKolEd_() {
+  var id = mktKolId_(); if (!id) return '';
+  var c = CacheService.getScriptCache(), v = c.get('DBE_' + id);
+  if (v) return v;
+  try { v = String(DriveApp.getFileById(id).getLastUpdated().getTime()); } catch (e) { v = 'x'; }
+  c.put('DBE_' + id, v, 60);
+  return v;
+}
+function mktKolState_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('MKT_KOL_STATE') || '{}'); } catch (e) { return {}; } }
+function mktKolSave_(st) { PropertiesService.getScriptProperties().setProperty('MKT_KOL_STATE', JSON.stringify(st)); }
+// เดือน: ไทย (เต็ม / ย่อ) · อังกฤษ · ตัวเลข · วันที่ · มีปีหรือไม่มีก็ได้ → {m, y (0 = ไม่ระบุ)}
+function mktKolMonth_(v) {
+  if (v instanceof Date) { var p = Utilities.formatDate(v, PUR_TZ_, 'yyyy-M').split('-'); return { m: +p[1], y: +p[0] }; }
+  var s = String(v == null ? '' : v).trim(); if (!s) return null;
+  var t = s.replace(/\s+/g, ''), tn = t.replace(/\./g, ''), lo = t.toLowerCase(), m = 0, i;
+  for (i = 0; i < 12 && !m; i++) if (t.indexOf(MKT_TH_MON_[i]) === 0) m = i + 1;
+  for (i = 0; i < 12 && !m; i++) if (tn.indexOf(MKT_TH_MS_[i]) === 0 && !/^[ก-๙]/.test(tn.slice(MKT_TH_MS_[i].length))) m = i + 1;
+  for (i = 0; i < 12 && !m; i++) if (lo.indexOf(MKT_EN_MS_[i]) === 0) m = i + 1;
+  var rest = s, mm;
+  if (!m && (mm = s.match(/^(\d{1,2})(?:\s*[\/\-.]\s*(\d{2,4}))?$/))) { m = +mm[1]; rest = mm[2] || ''; }
+  if (!m || m > 12) return null;
+  var y = 0, y4 = String(rest).match(/(\d{4})/), y2 = String(rest).match(/(?:^|\D)(\d{2})\s*$/);
+  if (y4) y = +y4[1]; else if (y2 && /\D/.test(s)) y = +y2[1] >= 50 ? 1957 + (+y2[1]) : 2000 + (+y2[1]);
+  if (y > 2400) y -= 543;
+  if (y && (y < 2000 || y > 2100)) y = 0;
+  return { m: m, y: y };
+}
+function mktKolMd5_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function mktKolPad_(n) { return (n < 10 ? '0' : '') + n; }
+// อ่านแท็บ KOL → แถวค่าใช้จ่าย · old = แถวเดิมในระบบ (ใช้ปีเดิมของแถวที่เคยดึงแล้ว เพราะในชีตไม่มีปี)
+function mktKolRows_(values, old, today) {
+  if (!values || !values.length) throw new Error('แท็บ ' + MKT_KOL_TAB_ + ' ว่าง');
+  var hr = -1, ix = {};
+  for (var r = 0; r < Math.min(10, values.length) && hr < 0; r++) {
+    var row = values[r].map(function (x) { return String(x == null ? '' : x).trim(); }), m = {};
+    Object.keys(MKT_KOL_COLS_).forEach(function (k) { var i = row.findIndex(function (c) { return c && MKT_KOL_COLS_[k].test(c); }); if (i >= 0) m[k] = i; });
+    if (m.month != null && m.cost != null && m.creator != null) { hr = r; ix = m; }
+  }
+  if (hr < 0) throw new Error('ไม่พบหัวคอลัมน์ Month / Creator / Cost ในแท็บ ' + MKT_KOL_TAB_);
+  var oldY = {}; (old || []).forEach(function (o) { var y = String(o.date || '').slice(0, 4); if (y) oldY[o.id] = +y; });
+  var ty = +today.slice(0, 4), tm = +today.slice(5, 7), seen = {}, out = [], skipped = 0;
+  var cell = function (row, k) { return ix[k] == null ? '' : row[ix[k]]; };
+  var txt = function (v, n) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n || 150); };
+  for (r = hr + 1; r < values.length; r++) {
+    var row2 = values[r], creator = txt(cell(row2, 'creator')), cost = mktNum_(cell(row2, 'cost'));
+    var mo = mktKolMonth_(cell(row2, 'month'));
+    if (!creator && cost === '') continue;
+    if (cost === '' || cost <= 0) { if (creator) skipped++; continue; }
+    if (!mo) { skipped++; continue; }
+    var plat = txt(cell(row2, 'platform'), 40), camp = txt(cell(row2, 'campaign')), wk = (String(cell(row2, 'week')).match(/\d/) || [''])[0];
+    var key = [mo.m, wk, creator, plat, camp].join('|').toLowerCase();
+    seen[key] = (seen[key] || 0) + 1;
+    var id = 'MK' + mktKolMd5_(key).slice(0, 14) + (seen[key] > 1 ? '_' + seen[key] : '');
+    var y = mo.y || oldY[id];
+    if (!y) { var diff = mo.m - tm; y = diff > 2 ? ty - 1 : diff < -9 ? ty + 1 : ty; }
+    var last = new Date(y, mo.m, 0).getDate(), w = +wk || 0;
+    var from = w ? Math.min([1, 8, 15, 22, 29][Math.min(w, 5) - 1], last) : 1, to = !w || w >= 4 ? last : from + 6;
+    var ym = y + '-' + mktKolPad_(mo.m) + '-';
+    var note = [];
+    if (cell(row2, 'views') !== '') note.push('ยอดดู ' + cell(row2, 'views'));
+    if (cell(row2, 'engage') !== '') note.push('Engagement ' + cell(row2, 'engage'));
+    if (txt(cell(row2, 'status'))) note.push(txt(cell(row2, 'status'), 60));
+    if (txt(cell(row2, 'perf'))) note.push(txt(cell(row2, 'perf'), 60));
+    if (txt(cell(row2, 'link'), 300)) note.push(txt(cell(row2, 'link'), 300));
+    out.push({ id: id, channel: 'kol', date: ym + mktKolPad_(from), endDate: to !== from ? ym + mktKolPad_(to) : '',
+      campaign: purClean_(creator + (plat ? ' · ' + plat : ''), 150), pma: /ก๋วยเตี๋ยว|หมี่/.test(camp) ? '33' : /พริก/.test(camp) ? '32' : '',
+      cost: Math.round(cost * 100) / 100, orders: '', revenue: '', note: purClean_(note.join(' · '), 500), title: purClean_(camp, 150), batch: '', sheetRow: r + 1 });
+  }
+  return { rows: out, skipped: skipped };
+}
+// ดึง (force = กดปุ่ม "ดึงตอนนี้") · คืนสถานะ ไม่โยน error ออกไป (หน้าเว็บต้องเปิดได้เสมอ)
+function mktKolSync_(dept, force) {
+  var id = mktKolId_(); if (!id) return null;
+  var st = mktKolState_(), ed = mktKolEd_(), now = purNow_();
+  if (!force && st.ed === ed && st.v === 1 && !(st.err && Date.now() - (st.t || 0) > 600000)) return st;
+  try {
+    var sh = null, ssK = SpreadsheetApp.openById(id);
+    ssK.getSheets().forEach(function (s) { if (!sh && s.getName().trim().toLowerCase() === MKT_KOL_TAB_.toLowerCase()) sh = s; });
+    if (!sh) throw new Error('ไม่พบแท็บ ' + MKT_KOL_TAB_ + ' ในชีต');
+    var values = sh.getDataRange().getValues();
+    var res = purLocked_(function () {
+      var ss = mktBook_(dept), costs = purRead_(ss, 'mkt_costs').map(mktOut_);
+      var old = costs.filter(function (x) { return x.file === MKT_KOL_FILE_; }), byId = {};
+      old.forEach(function (x) { byId[x.id] = x; });
+      var got = mktKolRows_(values, old, purToday_()), rows = got.rows;
+      var cmpK = ['channel', 'date', 'endDate', 'campaign', 'pma', 'cost', 'note', 'title'];
+      var add = 0, chg = 0, same = 0;
+      rows.forEach(function (o) {
+        var p = byId[o.id];
+        o.file = MKT_KOL_FILE_; o.createdAt = p ? p.createdAt : now; o.links = p ? (p.links || '') : '';
+        if (!p) add++; else if (cmpK.some(function (k) { return String(p[k] == null ? '' : p[k]) !== String(o[k] == null ? '' : o[k]); })) chg++; else same++;
+        delete o.sheetRow;
+      });
+      var del = old.length - same - chg;
+      if (add || chg || del) {
+        mktRewrite_(ss, 'mkt_costs', costs.filter(function (x) { return x.file !== MKT_KOL_FILE_; }).concat(rows));
+        purLogWrite_(ss, 'ดึงค่าใช้จ่าย KOL จากชีต', 'mkt_costs', MKT_KOL_FILE_, rows.length + ' รายการ · ใหม่ ' + add + ' · แก้ ' + chg + ' · ลบ ' + del);
+      }
+      return { n: rows.length, sum: Math.round(rows.reduce(function (s, x) { return s + x.cost; }, 0) * 100) / 100, add: add, chg: chg, del: del, skipped: got.skipped };
+    });
+    st = { v: 1, t: Date.now(), ed: ed, at: now, n: res.n, sum: res.sum, skipped: res.skipped, err: '',
+      last: res.add || res.chg || res.del ? { at: now, add: res.add, chg: res.chg, del: res.del } : st.last || null };
+  } catch (e) {
+    st = { v: 1, t: Date.now(), ed: ed, at: now, n: st.n || 0, sum: st.sum || 0, skipped: st.skipped || 0, last: st.last || null,
+      err: /permission|access|denied|สิทธิ์/i.test(String(e.message)) ? 'เปิดชีต KOL ไม่ได้ (ไม่มีสิทธิ์) — ให้เจ้าของชีตแชร์ให้บัญชีระบบเป็นผู้แก้ไข / ผู้มีสิทธิ์ดู' : String(e.message || e).slice(0, 200) };
+  }
+  mktKolSave_(st);
+  return st;
+}
+function mktKolOut_(st) {
+  if (!st) return null;
+  return { at: st.at || '', n: st.n || 0, sum: st.sum || 0, skipped: st.skipped || 0, err: st.err || '', last: st.last || null,
+    url: 'https://docs.google.com/spreadsheets/d/' + mktKolId_() + '/edit', file: MKT_KOL_FILE_ };
+}
+// ปุ่ม "ดึงตอนนี้"
+function mktKolSync(token) {
+  var dept = requireMkt_(token);
+  CacheService.getScriptCache().remove('DBE_' + mktKolId_());
+  var st = mktKolSync_(dept, true);
+  if (!st) return { ok: false, error: 'ยังไม่ได้ตั้งชีต KOL' };
+  return { ok: !st.err, error: st.err, kol: mktKolOut_(st) };
 }
