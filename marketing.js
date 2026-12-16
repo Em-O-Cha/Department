@@ -551,6 +551,11 @@
   function pctOf(a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '-'; }
   // แคมเปญที่รวมไว้ (ผู้ใช้ขอ 16/12/69) — แสดงรายการย่อย + ปุ่มแยกออก
   function mergedList(P, g, ck) {
+    // ผู้ใช้ขอ 16/12/69: Dashboard แสดงเฉพาะยอดที่รวมแล้ว ไม่แสดงแคมเปญเดิม — แยกออกได้ที่หน้า "รายละเอียดแคมเปญ"
+    if (!P.subs) return '';
+    return '<div class="mkmgt">🔗 ยอดรวมจาก ' + P.subs.length + ' ไฟล์</div>';
+  }
+  function mergedListOld(P, g, ck) {
     if (!P.subs) return '';
     return '<details class="mkmg"><summary>🔗 รวม ' + P.subs.length + ' แคมเปญ (ไฟล์แยกกัน)</summary>' + P.subs.map(function (S, i) {
       var v = (g ? S.own.vol[g] : S.own.vol['32'] + S.own.vol['33'] + S.own.vol['']);
@@ -1376,8 +1381,8 @@
     var vol = function (p) { var S = M.sub[campKey(p)]; return S ? S.own.vol[p.pma || ''] : 0; };
     var mtag = function (p) {
       var k = campKey(p), r = M.root(k), T = M.list.filter(function (x) { return x.key === r; })[0];
-      if (r !== k && T) return '<br><span class="mkmgt">🔗 รวมอยู่ใน "' + esc(T.name('')) + '"</span>';
-      if (T && T.subs && T.key === k) return '<br><span class="mkmgt">🔗 แคมเปญหลัก · รวม ' + T.subs.length + ' แคมเปญ</span>';
+      if (r !== k && T) return '<br><span class="mkmgt">🔗 รวมอยู่ใน "' + esc(T.name('')) + '"</span> <button type="button" class="mkren" data-umrg="' + esc(k) + '">แยกออก</button>';
+      if (T && T.subs && T.key === k) return '<br><span class="mkmgt">🔗 แคมเปญหลัก · รวม ' + T.subs.length + ' แคมเปญ</span> <button type="button" class="mkren" data-umrg="' + esc(k) + '" data-all="1">แยกออกทั้งหมด</button>';
       return '';
     };
     var lnkCell = function (p) {
@@ -1395,6 +1400,7 @@
     on('[data-cg]', 'click', function (el) { q.cg = el.getAttribute('data-cg'); campPage(); }, $('main'));
     $('mkNewP').addEventListener('click', function () { promoDlg(null, q.cg || '32'); });
     $('mkMrg').addEventListener('click', function () { mergeDlg(null); });
+    on('[data-umrg]', 'click', function (el, e) { e.stopPropagation(); unmerge(el.getAttribute('data-umrg'), el.hasAttribute('data-all')); }, $('main'));
     on('[data-lnk]', 'click', function (el, e) { e.stopPropagation(); linkDlg(el.getAttribute('data-lnk'), el.getAttribute('data-lt')); }, $('main'));
     on('tr[data-pid]', 'click', function (el) { var p = d.promos.filter(function (x) { return x.id === el.getAttribute('data-pid'); })[0]; if (p) promoDlg(p); }, $('main'));
     on('tr[data-pid]', 'keydown', function (el, e) { if (e.key === 'Enter') el.click(); }, $('main'));
