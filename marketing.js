@@ -309,7 +309,8 @@
       + '<select id="mkPer" aria-label="ช่วงโปรโมชั่น"><option value="">ทุกช่วงโปรโมชั่น (' + M.list.length + ')</option>' + M.list.slice().reverse().map(function (P) { return '<option value="' + esc(P.key) + '"' + (q.per === P.key ? ' selected' : '') + '>' + esc(rngTxt(P) + ' · ' + P.name(g)) + '</option>'; }).join('') + '</select></div>';
     if (!M.list.length) {
       $('main').innerHTML = html + '<div class="panel empty"><div><b>ยังไม่มีข้อมูลโปรโมชั่น</b></div><div style="margin-top:6px">เริ่มที่เมนู "นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย" — นำเข้าไฟล์ Report Stamp ของ 7-Eleven และไฟล์ค่าโฆษณา</div><div style="margin-top:12px"><button class="btn btn-primary" data-go="mk_imp" style="width:auto">นำเข้าไฟล์</button></div></div>';
-      bindDash(); return;
+      $('main').insertAdjacentHTML('beforeend', trendSec());
+      bindDash(); trendPage(); return;
     }
     // แคมเปญชื่อเดียวกัน + ช่วงวันที่เดียวกัน ที่ยังแยกกันอยู่ (ผู้ใช้ขอ 16/12/69) → เสนอรวมทีเดียว
     var dups = dupGroups(M);
@@ -321,9 +322,11 @@
       html += '<div class="mkhint">เลือก <b>PMA 32</b> หรือ <b>PMA 33</b> ด้านบน เพื่อกรอกรายละเอียดโปรโมชั่น (ชื่อ Campaign · เงื่อนไข · % Redemption · ค่าใช้จ่าย KOL)' + (miss ? ' · <b class="mkbad">ยังกรอกไม่ครบ ' + miss + ' แคมเปญ</b>' : '') + '</div>';
     }
     html += H.dashHtml(d, { pma: g, per: q.per, M: M, click: true });
-    $('main').innerHTML = html;
-    bindDash();
+    $('main').innerHTML = html + trendSec();
+    bindDash(); trendPage();
   }
+  // กราฟยอดขายรายวัน (Trend) ท้าย Dashboard แคมเปญ (ผู้ใช้ขอ 16/12/69) — ใช้ตัวเดียวกับหน้า Trend
+  function trendSec() { tCss(); return '<div class="tdsec"><h3>' + icon('mkchart', 20) + ' Trend ยอดขายรายวัน</h3><button type="button" class="btn btn-line btn-sm noprint" data-go="mk_trend" style="width:auto">เปิดหน้า Trend / นำเข้าไฟล์ ›</button></div><div id="mkTrend"></div>'; }
   function dupGroups(M) {
     var nk = function (t) { return String(t || '').replace(/[\s\u0E47-\u0E4C.]/g, '').toLowerCase(); }, G = {}, out = [];
     M.list.forEach(function (P) {
@@ -1965,12 +1968,16 @@
     if (!f || !t || t < f) { f = first; t = last; }
     return { from: f, to: t };
   }
+  // ที่วางกราฟ: หน้า Trend เอง หรือกล่องใน Dashboard แคมเปญ (ผู้ใช้ขอ 16/12/69)
+  function tHost() { return state.page === 'mk_trend' ? $('main') : (/^mk_dash/.test(state.page || '') && $('mkTrend')) || null; }
   function trendPage() {
+    var host = tHost(); if (!host) return;
+    var emb = host.id === 'mkTrend', head = emb ? '' : '<h3>Trend ยอดขายรายวัน</h3>';
     if (!T.data) {
-      $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3><div class="panel"><span class="spinner dark"></span> กำลังโหลดยอดขายรายวัน</div>';
-      tLoad().then(function () { if (state.page === 'mk_trend') trendPage(); }).catch(function (e) {
+      host.innerHTML = head + '<div class="panel"><span class="spinner dark"></span> กำลังโหลดยอดขายรายวัน</div>';
+      tLoad().then(function () { if (tHost()) trendPage(); }).catch(function (e) {
         if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) return onServerError(e);
-        $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3><div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>' + esc(e.message) + '</b><span>ลองเปิดหน้านี้ใหม่อีกครั้ง</span></div></div>';
+        host.innerHTML = head + '<div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>' + esc(e.message) + '</b><span>ลองเปิดหน้านี้ใหม่อีกครั้ง</span></div></div>';
       });
       return;
     }
@@ -1979,7 +1986,7 @@
     var drop = '<label class="mkdrop" id="mkDropT" tabindex="0"' + (d.days.length ? ' style="min-height:96px"' : '') + '><input type="file" id="mkFileT" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 28)
       + '<b>เลือกไฟล์ยอดขายรายวัน (PEAK)</b><span>รายงาน "สรุปยอดขายรายวันตามสินค้า/บริการ" · .xlsx · เลือกได้หลายไฟล์ · วันที่ซ้ำจะแทนที่ข้อมูลเดิม</span></label>';
     if (!d.days.length) {
-      $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3><div class="panel pbox"><div class="mkempty" style="margin-bottom:12px">ยังไม่มียอดขายรายวัน — นำเข้าไฟล์จาก PEAK ก่อน แล้วกราฟจะขึ้นที่หน้านี้</div>' + drop + '</div>';
+      host.innerHTML = head + '<div class="panel pbox"><div class="mkempty" style="margin-bottom:12px">ยังไม่มียอดขายรายวัน — นำเข้าไฟล์จาก PEAK ก่อน แล้วกราฟจะขึ้นที่หน้านี้</div>' + drop + '</div>';
       bindDrop('mkDropT', 'mkFileT', tImport);
       return;
     }
@@ -2009,7 +2016,7 @@
       + '<div class="kpi"><b>' + baht(s.avg) + '</b><span>เฉลี่ยต่อวัน (บาท)</span></div>'
       + '<div class="kpi"><b>' + (best ? bshort(best.v) : '-') + '</b><span>ขายสูงสุด' + (best ? ' · ' + thS(best.d) : '') + '</span></div>'
       + '<div class="kpi"><b>' + inR.length + '</b><span>Campaign ในช่วงนี้</span></div></div>';
-    $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3>'
+    host.innerHTML = head + ''
       + '<div class="mkbar tbar"><div class="pchips">' + chips + '</div>'
       + '<span class="tdates"><input type="date" id="tFrom" value="' + R.from + '" min="' + d.first + '" max="' + d.last + '" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="tTo" value="' + R.to + '" min="' + d.first + '" max="' + d.last + '" aria-label="ถึงวันที่"></span></div>'
       + '<div class="mkbar tbar"><button type="button" class="tselb" id="tSelB" aria-haspopup="dialog"><span class="tsell">สินค้า</span><b>' + esc(tSelName(d, sel)) + '</b><i aria-hidden="true">▾</i></button><div class="pchips">' + vchips + '</div>'
@@ -2023,13 +2030,13 @@
       + '<span><i style="background:#ede9fe;border:1.5px solid #7C3AED"></i>ช่วง Campaign</span><span><i style="background:none;border-left:2px dashed #475569;border-radius:0;width:2px"></i>วันจบ Campaign</span></div>'
       + '<div id="tChart" class="tchart"></div><div class="mknote">แตะหรือชี้ที่กราฟเพื่อดูยอดแต่ละวัน · แตะชื่อ Campaign เพื่อซูมดูช่วงก่อน–หลัง</div></div>'
       + '<div class="panel pbox" style="margin-top:16px"><div class="mkhd"><h4>' + icon('mktag', 18) + ' ยอดขายหลังจบ Campaign (เฉลี่ยต่อวัน)</h4></div>' + tTable(d, camps, sel) + '</div>'
-      + '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mkup', 18) + ' ไฟล์ยอดขายรายวัน</h4>' + tFiles(d) + '<div style="margin-top:12px">' + drop + '</div></div>';
+      + (emb ? '' : '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mkup', 18) + ' ไฟล์ยอดขายรายวัน</h4>' + tFiles(d) + '<div style="margin-top:12px">' + drop + '</div></div>');
     var draw = function () { tDraw(d, R, sel, view, camps); };
     draw();
     if (T.ro) T.ro.disconnect();
     if (window.ResizeObserver) { var w0 = $('tChart').clientWidth; T.ro = new ResizeObserver(function () { var c = $('tChart'); if (!c) { T.ro.disconnect(); return; } if (Math.abs(c.clientWidth - w0) > 4) { w0 = c.clientWidth; draw(); } }); T.ro.observe($('tChart')); }
-    on('[data-tr]', 'click', function (el) { q.tR = el.getAttribute('data-tr'); q.tFrom = q.tTo = ''; trendPage(); }, $('main'));
-    on('[data-tv]', 'click', function (el) { q.tV = el.getAttribute('data-tv'); trendPage(); }, $('main'));
+    on('[data-tr]', 'click', function (el) { q.tR = el.getAttribute('data-tr'); q.tFrom = q.tTo = ''; trendPage(); }, host);
+    on('[data-tv]', 'click', function (el) { q.tV = el.getAttribute('data-tv'); trendPage(); }, host);
     ['tFrom', 'tTo'].forEach(function (id) {
       $(id).addEventListener('change', function () {
         var f = $('tFrom').value, t = $('tTo').value;
@@ -2040,19 +2047,19 @@
     });
     $('tSelB').addEventListener('click', function () { tSelDlg(d); });
     $('t711').addEventListener('change', function () { q.t711 = this.checked; trendPage(); });
-    on('[data-tml]', 'click', function (el) { q.tML = el.getAttribute('data-tml'); trendPage(); }, $('main'));
-    on('[data-tcf]', 'click', function (el) { q.tCF = el.getAttribute('data-tcf'); trendPage(); }, $('main'));
+    on('[data-tml]', 'click', function (el) { q.tML = el.getAttribute('data-tml'); trendPage(); }, host);
+    on('[data-tcf]', 'click', function (el) { q.tCF = el.getAttribute('data-tcf'); trendPage(); }, host);
     $('tAdd').addEventListener('click', function () { tCampDlg(null); });
-    on('button[data-tz]', 'click', function (el) { tZoom(camps.filter(function (c) { return c.id === el.getAttribute('data-tz'); })[0]); }, $('main'));
-    on('[data-te]', 'click', function (el) { tCampDlg(d.camps.filter(function (c) { return c.id === el.getAttribute('data-te'); })[0]); }, $('main'));
+    on('button[data-tz]', 'click', function (el) { tZoom(camps.filter(function (c) { return c.id === el.getAttribute('data-tz'); })[0]); }, host);
+    on('[data-te]', 'click', function (el) { tCampDlg(d.camps.filter(function (c) { return c.id === el.getAttribute('data-te'); })[0]); }, host);
     on('[data-tdel]', 'click', function (el) {
       var f = el.getAttribute('data-tdel');
       ask({ title: 'ลบยอดขายรายวันจากไฟล์นี้?', text: f, ok: 'ลบข้อมูล', tone: 'danger' }).then(function (yes) {
         if (!yes) return;
         call('mktDeleteDaily', state.token, f).then(function (r) { if (!r.ok) return toast(r.error); T.data = null; toast('ลบยอดขาย ' + r.removed + ' วันแล้ว'); trendPage(); }).catch(onServerError);
       });
-    }, $('main'));
-    bindDrop('mkDropT', 'mkFileT', tImport);
+    }, host);
+    if (!emb) bindDrop('mkDropT', 'mkFileT', tImport);
   }
   // ซูมกราฟไปที่ 30 วันก่อนเริ่ม – 30 วันหลังจบ Campaign
   function tZoom(c) {
@@ -2420,7 +2427,7 @@
       + '.ttip{position:absolute;z-index:3;pointer-events:none;background:#0f172a;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;max-width:260px;box-shadow:0 6px 18px rgba(15,23,42,.25)}.ttip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}'
       + '.ttbl td{vertical-align:top}.ttbl td.r b{display:block;font-size:14.5px}.ttbl td.r small{display:block;color:#92400e;font-size:12px}.tna{color:var(--muted)}.tpc{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-top:2px}.tpc.up{background:#dcfce7;color:#166534}.tpc.dn{background:#fee2e2;color:#991b1b}'
       + '.tcn2{min-width:220px}.tcn2 b{font-size:14.5px}.tcn2 small{display:block;color:var(--muted);font-size:12.5px}.tsw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}.tvd{margin-top:6px;font-size:13px;font-weight:600;border-radius:8px;padding:4px 8px;display:inline-block}.tvd.up{background:#f0fdf4;color:#166534}.tvd.dn{background:#fef2f2;color:#991b1b}.tvd.na{background:#f8fafc;color:#475569}'
-      + '.tscroll{max-height:none}.ttip .trw{display:flex;align-items:center;gap:6px;min-width:0}.ttip .trw span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ttip .trw b{white-space:nowrap}.ttip .trw i{flex:none}.tlnote{color:#64748b;font-size:12.5px}.ttip .tsm{color:#cbd5e1;font-size:12px}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
+      + '.tscroll{max-height:none}.ttip .trw{display:flex;align-items:center;gap:6px;min-width:0}.ttip .trw span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ttip .trw b{white-space:nowrap}.ttip .trw i{flex:none}.tdsec{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 12px;padding-top:18px;border-top:2px solid var(--line)}.tdsec h3{margin:0;display:flex;align-items:center;gap:8px}.tlnote{color:#64748b;font-size:12.5px}.ttip .tsm{color:#cbd5e1;font-size:12px}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
       + '@media(max-width:640px){.tdates{width:100%}.tdates input{flex:1;min-width:0}.tbar select{flex-basis:100%;max-width:none}.ttbl thead{display:none}.ttbl,.ttbl tbody{display:block}.ttbl tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-bottom:1px solid #e2e8f0;padding:8px 0}.ttbl td{border:0;padding:4px 10px}.ttbl td.tcn2{grid-column:1/-1;min-width:0}.ttbl td.r{text-align:left}.ttbl td.r::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:500}}';
     document.head.appendChild(st);
   }
