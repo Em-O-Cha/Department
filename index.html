@@ -337,6 +337,23 @@
   .main.dash .stbars em { border-radius: 6px 6px 2px 2px; }
   .main.dash .chip { border-radius: 99px; padding: 6px 14px; font-size: 13.5px; border-color: #e5e7eb; }
   .main.dash .pbar { border-radius: 16px; box-shadow: var(--dsh); border: 1px solid var(--dline); background: #fff; }
+  /* ปุ่มเต็มจอ Dashboard ทุกฝ่าย (ผู้ใช้ขอ 16/12/69) — ผู้บริหารใช้ปุ่ม Present ของตัวเอง */
+  .page-head.hasfs { display: flex; align-items: center; gap: 12px; }
+  .page-head.hasfs > h3 { flex: 1; min-width: 0; }
+  .dfsbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  .dfsb { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 14px; border-radius: 11px; border: 1.5px solid var(--c); background: #fff; color: var(--c); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .dfsb:hover { background: color-mix(in srgb, var(--c) 10%, white); }
+  .dfsb:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+  .dfsb svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #app.lightc .dfsb { border-color: #5c5200; color: #5c5200; }
+  body.dfull .topbar, body.dfull .side, body.dfull .navback { display: none !important; }
+  body.dfull .app { grid-template-columns: 1fr !important; }
+  body.dfull .main { padding: 18px 26px 90px; }
+  #dfsOut { position: fixed; right: 18px; bottom: 18px; z-index: 80; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 10px 18px; border: 0; border-radius: 99px; background: rgba(15,23,42,.88); color: #fff; font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; box-shadow: 0 10px 28px rgba(15,23,42,.3); transition: opacity .4s; }
+  #dfsOut.dim { opacity: .25; }
+  #dfsOut svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  @media (max-width: 560px) { .dfsb { padding: 8px 12px; } body.dfull .main { padding: 12px 12px 86px; } }
+  @media print { .dfsb, #dfsOut { display: none !important; } }
   .main.dash table th { color: #64748b; font-weight: 600; }
   .main.dash .xhead, .main.dash .xsec { border-radius: 14px; }
   /* เมนูปุ่มเลือก (chip) บนมือถือ: คอลัมน์เท่ากัน (chipTidy) */
@@ -1174,7 +1191,8 @@
   function renderPage() {
     xpShow();
     $('main').classList.toggle('dash', !state.admin && /(^|_)dash(_|$)/.test(String(state.page)));   // หน้า Dashboard ทุกฝ่ายใช้การ์ดแบบใหม่
-    $('main').classList.toggle('wide', !state.admin && !!state.dept);   // ทุกหน้าของทุกฝ่ายใช้ความกว้างเต็มจอคอม (ผู้ใช้ขอ 26/11/69: ข้อมูลเยอะ) — เดิมเฉพาะรายงานจ่ายตามรอบ
+    $('main').classList.toggle('wide', !state.admin && !!state.dept);
+    if (!dfsOk()) dfsOff(true);   // ออกจากหน้า Dashboard → ออกจากโหมดเต็มจอ   // ทุกหน้าของทุกฝ่ายใช้ความกว้างเต็มจอคอม (ผู้ใช้ขอ 26/11/69: ข้อมูลเยอะ) — เดิมเฉพาะรายงานจ่ายตามรอบ
     if (state.admin) { renderAdminPage(); return; }
     var d = state.dept, html;
     if (state.page === 'pw') { renderChangePw(); return; }
@@ -2035,7 +2053,66 @@
     m.insertBefore(box, h); box.appendChild(h);
     var next = box.nextElementSibling;
     if (next && next.classList.contains('lead')) next.remove();   // ไม่แสดงคำอธิบายใต้หัวข้อทุกฝ่าย (ผู้ใช้ขอ 22/11/69)
+    dfsAdd();
   }).observe($('main'), { childList: true });
+
+  // ---------- ปุ่ม "เต็มจอ" บน Dashboard ทุกฝ่าย (ผู้ใช้ขอ 16/12/69) ----------
+  // ซ่อนแถบบน + เมนูซ้าย + ขยายเต็มจอของเบราว์เซอร์ (iPhone ไม่รองรับ → ซ่อนแถบอย่างเดียว) · Esc / ปุ่มลอย "ออกจากเต็มจอ" = ออก
+  var DFS_IN = '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  var DFS_OUT = '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  function dfsIs() { return document.body.classList.contains('dfull'); }
+  function dfsOk() { var m = $('main'); return (m.classList.contains('dash') || state.page === 'mk_cc') && !state.admin && !!state.dept && state.dept.module !== 'executive'; }
+  function dfsBtnHtml() {
+    var on = dfsIs();
+    return (on ? DFS_OUT : DFS_IN) + '<span>' + (on ? 'ออกจากเต็มจอ' : 'เต็มจอ') + '</span>';
+  }
+  function dfsAdd() {
+    if (!dfsOk()) return;
+    if (document.querySelector('#main .dfsb')) return;
+    var h = document.querySelector('#main > .page-head');
+    if (!h) { h = document.createElement('div'); h.className = 'dfsbar'; $('main').insertBefore(h, $('main').firstChild); }   // หน้าที่ไม่มีหัวข้อ → แถบปุ่มชิดขวาด้านบน
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'dfsb';
+    b.setAttribute('aria-pressed', dfsIs()); b.title = dfsIs() ? 'ออกจากเต็มจอ (Esc)' : 'ขยาย Dashboard เต็มจอ';
+    b.innerHTML = dfsBtnHtml(); b.addEventListener('click', function () { if (dfsIs()) dfsOff(true); else dfsOn(); });
+    h.classList.add('hasfs'); h.appendChild(b);
+  }
+  function dfsSync() {
+    var b = document.querySelector('#main .dfsb');
+    if (b) { b.innerHTML = dfsBtnHtml(); b.setAttribute('aria-pressed', dfsIs()); b.title = dfsIs() ? 'ออกจากเต็มจอ (Esc)' : 'ขยาย Dashboard เต็มจอ'; }
+    var o = $('dfsOut');
+    if (!dfsIs()) { if (o) o.remove(); return; }
+    if (!o) {
+      o = document.createElement('button'); o.type = 'button'; o.id = 'dfsOut';
+      o.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>ออกจากเต็มจอ</span>';
+      o.addEventListener('click', function () { dfsOff(true); });
+      document.body.appendChild(o);
+    }
+    dfsWake();
+  }
+  var dfsT = null;
+  function dfsWake() {
+    var o = $('dfsOut'); if (!o) return; o.classList.remove('dim'); clearTimeout(dfsT);
+    dfsT = setTimeout(function () { var o2 = $('dfsOut'); if (o2 && !o2.matches(':hover')) o2.classList.add('dim'); }, 3000);
+  }
+  function dfsOn() {
+    document.body.classList.add('dfull'); navClose();
+    var el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rq) { try { var p = rq.call(el); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    dfsSync(); window.scrollTo(0, 0);
+  }
+  function dfsOff(byUser) {
+    if (!dfsIs()) return;
+    document.body.classList.remove('dfull');
+    var fe = document.fullscreenElement || document.webkitFullscreenElement, ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (byUser && fe && ex) { try { var p = ex.call(document); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    dfsSync();
+  }
+  function dfsFs() { if (!(document.fullscreenElement || document.webkitFullscreenElement) && dfsIs()) dfsOff(false); }
+  document.addEventListener('fullscreenchange', dfsFs);
+  document.addEventListener('webkitfullscreenchange', dfsFs);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dfsIs() && $('modalOverlay').classList.contains('hidden') && !document.querySelector('.askov')) dfsOff(true); });
+  document.addEventListener('mousemove', function () { if (dfsIs()) dfsWake(); });
+  document.addEventListener('touchstart', function () { if (dfsIs()) dfsWake(); }, { passive: true });
 
   // เมนูปุ่มเลือก (chip) ทุกฝ่าย: บนมือถือจัดเป็นคอลัมน์ ปุ่มกว้างเท่ากัน (ผู้ใช้ขอ 3/12/69 "ทุกเมนูในระบบองค์กรเรียงให้เรียบร้อย")
   // แถวที่มีแต่ปุ่ม .chip ≥ 2 ปุ่ม → 2 คอลัมน์ (ชื่อสั้นทุกปุ่ม ≤ 10 ตัวอักษร และจำนวนปุ่มลงตัว 3 หรือเป็นเลขคี่ → 3 คอลัมน์) · ปุ่มเศษท้ายแถวกว้างเต็ม
