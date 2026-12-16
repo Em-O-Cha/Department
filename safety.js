@@ -1405,6 +1405,7 @@
       + (!term && (path.length === 1 || (path.length === 2 && m)) ? '<button class="btn btn-sm btn-line" id="dNewDir">' + icon('folder', 15) + ' สร้างโฟลเดอร์</button>' : '')
       + (!path.length && !term ? '<button class="btn btn-sm btn-primary" id="dNewRoot">' + icon('folder', 15) + ' สร้างโฟลเดอร์</button>' : '') + (path.length === 1 && !isNamed ? '<button class="btn btn-sm btn-line" id="dCats">' + icon('pen', 15) + ' แก้หมวด</button>' : '')
       + (!term && path.length === 1 ? '<button class="btn btn-sm btn-line" id="dRename">' + icon('pen', 15) + ' เปลี่ยนชื่อโฟลเดอร์</button>' : '')
+      + (!term && m && path[1] !== -1 ? '<button class="btn btn-sm btn-line" id="dRenDir">' + icon('pen', 15) + ' เปลี่ยนชื่อโฟลเดอร์</button>' : '')
       + (delKind ? '<button class="btn btn-sm btn-line sddel" id="dDelDir">' + icon('trash', 15) + ' ลบโฟลเดอร์นี้</button>' : '')
       + '<span class="sxcount">' + items.length + ' รายการ</span>'
       + '<div class="sxview" role="group" aria-label="มุมมอง"><button data-xv="icon" aria-pressed="' + (view === 'icon') + '" title="ไอคอน">▦</button><button data-xv="list" aria-pressed="' + (view === 'list') + '" title="รายละเอียด">☰</button></div></div>'
@@ -1431,6 +1432,42 @@
     }
     if ($('dNewRoot')) $('dNewRoot').addEventListener('click', function () { newRoot(); });
     if ($('dRename')) $('dRename').addEventListener('click', function () { renameRoot(y); });
+    // เปลี่ยนชื่อโฟลเดอร์หมวด / หมวดย่อย (ผู้ใช้ขอ 16/12/69): ไฟล์ข้างในย้ายตามชื่อใหม่ (เซิร์ฟเวอร์ย้ายให้)
+    if ($('dRenDir')) $('dRenDir').addEventListener('click', function () {
+      var isSub = sub != null, cur = isSub ? sub : m.name, sibs = isSub ? m.subs : tree.map(function (x) { return x.name; });
+      var keys = isSub ? [m.name + ' › ' + sub] : m.leaves.map(function (l) { return l.key; });
+      var nFiles = D.docs.filter(function (d) { return (isNamed ? d.year === y : typeof d.year === 'number') && keys.indexOf(d.category) >= 0; }).length;
+      var norm = function (v) { return String(v || '').replace(/\s+/g, ''); };
+      openModal({ title: 'เปลี่ยนชื่อโฟลเดอร์ "' + cur + '"', icon: 'pen', color: state.dept.color, ok: 'เปลี่ยนชื่อ',
+        sub: nFiles ? 'ไฟล์ข้างใน ' + nFiles + ' ไฟล์' + (isNamed ? '' : ' (รวมทุกปี)') + ' ย้ายตามไปด้วย' : 'โฟลเดอร์นี้ยังไม่มีไฟล์',
+        body: F('dRenTo', 'ชื่อใหม่ *', cur, 'text', ' maxlength="80" autocomplete="off"')
+          + (isNamed ? '' : '<p class="muted" style="font-size:13px;margin:8px 0 0">ชื่อโฟลเดอร์นี้เปลี่ยนในทุกปี</p>'),
+        submit: function () {
+          var to = String($('dRenTo').value || '').replace(/\s+/g, ' ').trim();
+          if (!to) return 'ใส่ชื่อใหม่';
+          if (to.indexOf('›') >= 0) return 'ชื่อโฟลเดอร์ใช้เครื่องหมาย › ไม่ได้';
+          if (to === cur) { closeModal(); return; }
+          if (sibs.some(function (x) { return x !== cur && norm(x) === norm(to); })) return 'มีโฟลเดอร์ชื่อนี้อยู่แล้ว';
+          if (!isNamed) {
+            if (isSub && /^หมวด/.test(to)) return 'ชื่อโฟลเดอร์ย่อยขึ้นต้นด้วยคำว่า "หมวด" ไม่ได้';
+            if (!isSub && path[1] > 0 && !/^หมวด/.test(to)) return 'ชื่อโฟลเดอร์หลักต้องขึ้นต้นด้วยคำว่า "หมวด" (เช่น หมวด 17 …)';
+          }
+          var done = function (r) {
+            if (!r.ok) return r.error;
+            if (r.docs) D.docs = r.docs;
+            closeModal(); toast('เปลี่ยนชื่อโฟลเดอร์แล้ว' + (r.moved ? ' · ย้ายไฟล์ ' + r.moved + ' ไฟล์' : '')); docsPage();
+          };
+          if (isNamed) {
+            var rs = JSON.parse(JSON.stringify(roots)), ro = rs.filter(function (x) { return x.name === y; })[0], c = ro.cats[path[1]];
+            if (isSub) c.subs[path[2]] = to; else c.name = to;
+            return call('sheDocRoots', state.token, rs).then(function (r) { if (r.ok) D.roots = r.roots; return done(r); });
+          }
+          var lines = [];
+          tree.forEach(function (x, i) { lines.push(!isSub && i === path[1] ? to : x.name); x.subs.forEach(function (s2, j) { lines.push(isSub && i === path[1] && j === path[2] ? to : s2); }); });
+          return call('sheDocCats', state.token, lines.join('\n')).then(function (r) { if (r.ok) D.cats = r.cats; return done(r); });
+        } });
+      setTimeout(function () { var el = $('dRenTo'); if (el) { el.focus(); el.select(); } }, 50);
+    });
     if ($('dDelDir')) $('dDelDir').addEventListener('click', function () {
       var label = crumbs[crumbs.length - 1][0], everyYear = delKind === 'dir' && !isNamed, nYears = {};
       delDocs.forEach(function (d) { nYears[d.year] = 1; });
@@ -1461,9 +1498,9 @@
     if ($('dNewDir')) $('dNewDir').addEventListener('click', function () { newFolder(tree, y, path.length === 2 ? path[1] : null); });
     if ($('dCats')) $('dCats').addEventListener('click', function () {
       openModal({ title: 'แก้หมวดเอกสาร', icon: 'folder', color: state.dept.color, ok: 'บันทึก',
-        body: '<p class="muted">1 บรรทัด = 1 โฟลเดอร์ · บรรทัดที่ขึ้นต้นด้วย "หมวด" เป็นโฟลเดอร์หลัก บรรทัดถัดไปเป็นโฟลเดอร์ย่อยของหมวดนั้น (เช่น 1.1 …) · ทุกปีใช้หมวดชุดเดียวกัน</p><textarea id="dCatText" rows="10" style="width:100%;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:10px">' + esc(D.cats) + '</textarea><p class="muted">ถ้าเปลี่ยนชื่อหมวดที่มีไฟล์อยู่ ไฟล์เดิมจะไปอยู่ในโฟลเดอร์ "อื่น ๆ" ให้ย้ายเข้าหมวดใหม่ด้วยปุ่ม ⋮ → แก้ไข</p>',
+        body: '<p class="muted">1 บรรทัด = 1 โฟลเดอร์ · บรรทัดที่ขึ้นต้นด้วย "หมวด" เป็นโฟลเดอร์หลัก บรรทัดถัดไปเป็นโฟลเดอร์ย่อยของหมวดนั้น (เช่น 1.1 …) · ทุกปีใช้หมวดชุดเดียวกัน</p><textarea id="dCatText" rows="10" style="width:100%;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:10px">' + esc(D.cats) + '</textarea><p class="muted">แก้ชื่อหมวดในนี้ได้ ไฟล์ข้างในย้ายตามชื่อใหม่ให้เอง · ถ้าจะเปลี่ยนชื่อ อย่าเพิ่ม / ลบหมวดในการบันทึกครั้งเดียวกัน (หรือใช้ปุ่ม "เปลี่ยนชื่อโฟลเดอร์" ในโฟลเดอร์นั้นแทน)</p>',
         submit: function () {
-          return call('sheDocCats', state.token, $('dCatText').value).then(function (r) { if (!r.ok) return r.error; D.cats = r.cats; closeModal(); toast('บันทึกหมวดแล้ว'); docsPage(); });
+          return call('sheDocCats', state.token, $('dCatText').value).then(function (r) { if (!r.ok) return r.error; D.cats = r.cats; if (r.docs) D.docs = r.docs; closeModal(); toast('บันทึกหมวดแล้ว' + (r.moved ? ' · ย้ายไฟล์ตามชื่อใหม่ ' + r.moved + ' ไฟล์' : '')); docsPage(); });
         } });
     });
     on('[data-xmore]', 'click', function (el, e) {

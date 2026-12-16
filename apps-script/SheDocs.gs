@@ -151,22 +151,60 @@ function sheDocRoots(token, roots) {
     var ss = sheBook_(dept), docs = purRead_(ss, 'she_docs');
     var lost = shedRoots_(ss).filter(function (r) { return names.indexOf(r.name) < 0 && docs.some(function (d) { return String(d.year) === r.name; }); });
     if (lost.length) return { ok: false, error: 'โฟลเดอร์ "' + lost[0].name + '" ยังมีไฟล์อยู่ ลบไม่ได้' };
+    // โฟลเดอร์ย่อยที่เปลี่ยนชื่อ → ไฟล์ข้างในย้ายตาม (ผู้ใช้ขอ 16/12/69)
+    var moved = 0, oldRoots = shedRoots_(ss);
+    list.forEach(function (r) {
+      var o = oldRoots.filter(function (x) { return x.name === r.name; })[0];
+      if (o) moved += shedMoveDocs_(ss, docs, shedRenameMap_(o.cats || [], r.cats), function (y) { return String(y) === r.name; });
+    });
     var sr = purRead_(ss, 'she_settings').filter(function (x) { return x.id === 'docRoots'; })[0], val = JSON.stringify(list);
     purWrite_(ss, 'she_settings', sr ? Object.assign(sr, { value: val }) : { id: 'docRoots', value: val });
-    purLogWrite_(ss, 'แก้โฟลเดอร์แฟ้มเอกสาร', 'she_settings', 'docRoots', names.join(' | '));
-    return { ok: true, roots: list };
+    purLogWrite_(ss, 'แก้โฟลเดอร์แฟ้มเอกสาร', 'she_settings', 'docRoots', names.join(' | ') + (moved ? ' · ย้ายไฟล์ตามชื่อใหม่ ' + moved + ' ไฟล์' : ''));
+    return moved ? { ok: true, roots: list, moved: moved, docs: docs.map(shedOut_) } : { ok: true, roots: list };
   });
 }
 function sheDocCats(token, text) {
   var dept = requireShe_(token);
-  text = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(String).join('\n').slice(0, 3000);
+  text = String(text || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(String).join('\n').slice(0, 8000);
   if (!text) return { ok: false, error: 'ต้องมีอย่างน้อย 1 หมวด' };
   return purLocked_(function () {
     var ss = sheBook_(dept), sr = purRead_(ss, 'she_settings').filter(function (x) { return x.id === 'docCats'; })[0];
+    // หมวดที่เปลี่ยนชื่อ → ไฟล์ในโฟลเดอร์ปี (ทุกปี) ย้ายตามชื่อใหม่ (ผู้ใช้ขอ 16/12/69)
+    var docs = purRead_(ss, 'she_docs');
+    var moved = shedMoveDocs_(ss, docs, shedRenameMap_(shedCatsFromText_(sheSettings_(ss).docCats || SHED_CATS_DEFAULT_), shedCatsFromText_(text)), function (y) { return typeof shedYearVal_(y) === 'number'; });
     purWrite_(ss, 'she_settings', sr ? Object.assign(sr, { value: text }) : { id: 'docCats', value: text });
-    purLogWrite_(ss, 'แก้หมวดแฟ้มเอกสาร', 'she_settings', 'docCats', text.replace(/\n/g, ' | '));
-    return { ok: true, cats: text };
+    purLogWrite_(ss, 'แก้หมวดแฟ้มเอกสาร', 'she_settings', 'docCats', text.replace(/\n/g, ' | ') + (moved ? ' · ย้ายไฟล์ตามชื่อใหม่ ' + moved + ' ไฟล์' : ''));
+    return moved ? { ok: true, cats: text, moved: moved, docs: docs.map(shedOut_) } : { ok: true, cats: text };
   });
+}
+
+// จับคู่ชื่อเก่า → ชื่อใหม่: ชื่อที่หายไปกับชื่อที่เพิ่มมา จำนวนเท่ากัน = เปลี่ยนชื่อ (จับคู่ตามลำดับ) · ไม่เท่ากัน = ไม่ถือว่าเปลี่ยนชื่อ
+function shedPair_(olds, news) {
+  var gone = olds.filter(function (n) { return news.indexOf(n) < 0; }), add = news.filter(function (n) { return olds.indexOf(n) < 0; }), m = {};
+  olds.forEach(function (n) { if (news.indexOf(n) >= 0) m[n] = n; });
+  if (gone.length && gone.length === add.length) gone.forEach(function (n, i) { m[n] = add[i]; });
+  return m;
+}
+// หมวดเก่า / ใหม่ ([{name, subs}]) → { 'เก่า' หรือ 'เก่า › ย่อย': 'ใหม่…' } เฉพาะที่ชื่อเปลี่ยน
+function shedRenameMap_(oldCats, newCats) {
+  var nm = function (a) { return a.map(function (c) { return String(c.name); }); }, mm = shedPair_(nm(oldCats), nm(newCats)), out = {};
+  oldCats.forEach(function (o) {
+    var nn = mm[o.name]; if (!nn) return;
+    var n = newCats.filter(function (c) { return c.name === nn; })[0]; if (!n) return;
+    if (nn !== o.name) out[o.name] = nn;
+    var sm = shedPair_((o.subs || []).map(String), (n.subs || []).map(String));
+    (o.subs || []).forEach(function (s) { var t = sm[s]; if (t && (t !== s || nn !== o.name)) out[o.name + ' › ' + s] = nn + ' › ' + t; });
+  });
+  return out;
+}
+function shedMoveDocs_(ss, docs, map, inScope) {
+  if (!Object.keys(map).length) return 0;
+  var n = 0, now = purNow_();
+  docs.forEach(function (d) {
+    var c = String(d.category || ''); if (!map.hasOwnProperty(c) || !inScope(d.year)) return;
+    d.category = map[c]; d.updatedAt = now; purWrite_(ss, 'she_docs', d); n++;
+  });
+  return n;
 }
 
 // เปลี่ยนชื่อโฟลเดอร์ชั้นบน (ผู้ใช้ขอ 23/11/69): ปี → ปีอื่น / ชื่ออื่น (หมวดของปีติดไปเป็นโฟลเดอร์ย่อย) · ชื่อ → ชื่ออื่น
