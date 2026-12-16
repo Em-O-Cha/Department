@@ -14,7 +14,7 @@ function mktDailyLoad(token) {
     });
     return { date: purDate_(r.date), total: Number(r.total) || 0, v: v, file: String(r.file || '') };
   }).filter(function (x) { return x.date; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-  var camps = purRead_(ss, 'mkt_tcamps').map(mktOut_).filter(function (c) { return c.startDate && c.endDate; });
+  var camps = purRead_(ss, 'mkt_tcamps').map(mktOut_).filter(function (c) { return c.startDate && c.endDate; }).map(mktTcProd_);
   return { ok: true, today: purToday_(), products: prods, days: days, camps: camps };
 }
 
@@ -72,12 +72,16 @@ function mktSaveTCamp(token, c) {
     if (c.id && !old) return { ok: false, error: 'ไม่พบ Campaign นี้ (อาจถูกลบไปแล้ว)' };
     var o = old || { id: purId_('MT'), createdAt: now };
     o.name = name; o.startDate = st; o.endDate = en; o.note = mktText_(c.note, 500);
+    // สินค้าที่ร่วม Campaign (ผู้ใช้ขอ 16/12/69) — รายชื่อสินค้าตามไฟล์ PEAK · ว่าง = ทุกสินค้า
+    var pr = Array.isArray(c.products) ? c.products.map(function (x) { return purClean_(x, 200); }).filter(String) : [];
+    var seen = {}; pr = pr.filter(function (x) { if (seen[x]) return false; seen[x] = 1; return true; }).slice(0, 100);
+    o.products = pr.length ? JSON.stringify(pr) : '';
     o.color = color || o.color || MKT_TCOLORS_[list.length % MKT_TCOLORS_.length];
     o.updatedAt = now;
     purWrite_(ss, 'mkt_tcamps', o);
     purLogWrite_(ss, old ? 'แก้ Campaign บนกราฟ' : 'เพิ่ม Campaign บนกราฟ', 'mkt_tcamps', o.id, name + ' · ' + st + ' – ' + en);
     var row = purRead_(ss, 'mkt_tcamps').filter(function (x) { return x.id === o.id; })[0];
-    return { ok: true, camp: mktOut_(row) };
+    return { ok: true, camp: mktTcProd_(mktOut_(row)) };
   });
 }
 function mktDeleteTCamp(token, id) {
@@ -89,4 +93,11 @@ function mktDeleteTCamp(token, id) {
     purLogWrite_(ss, 'ลบ Campaign บนกราฟ', 'mkt_tcamps', id, row.name);
     return { ok: true };
   });
+}
+
+function mktTcProd_(c) {
+  var p = [];
+  try { p = c.products ? JSON.parse(c.products) : []; } catch (e) { p = []; }
+  c.products = Array.isArray(p) ? p : [];
+  return c;
 }

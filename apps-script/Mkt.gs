@@ -38,7 +38,7 @@ var MKT_TABLES_ = {
     ['id', 'รหัส'], ['date', 'วันที่'], ['total', 'ยอดขายรวม (บาท)'], ['items', 'ยอดขายแยกสินค้า (JSON)'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] },
   // Campaign ที่วาดบนกราฟยอดขายรายวัน (กรอกเอง)
   mkt_tcamps: { tab: 'Campaign บนกราฟยอดขาย', cols: [
-    ['id', 'รหัส'], ['name', 'ชื่อ Campaign'], ['startDate', 'เริ่ม'], ['endDate', 'สิ้นสุด'], ['color', 'สี'], ['note', 'หมายเหตุ'],
+    ['id', 'รหัส'], ['name', 'ชื่อ Campaign'], ['startDate', 'เริ่ม'], ['endDate', 'สิ้นสุด'], ['color', 'สี'], ['note', 'หมายเหตุ'], ['products', 'สินค้าที่ร่วม (ว่าง = ทุกสินค้า)'],
     ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] }
 };
 var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', star: 'แสตมป์ / ดาว 7-Eleven', other: 'อื่น ๆ' };
