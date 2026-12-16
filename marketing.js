@@ -1807,7 +1807,8 @@
   var T = H.trend = { data: null, loading: null };
   var TLC = ['#1D4ED8', '#DC2626', '#059669', '#D97706', '#7C3AED', '#DB2777', '#0891B2', '#65A30D', '#475569', '#92400E'];
   // แยกเส้นตามสินค้า (ผู้ใช้ขอ 16/12/69) เมื่อเลือกหลายสินค้า · H.q.tML = 'sum' = รวมเป็นเส้นเดียว
-  function tMulti(d, sel) { return sel && sel.charAt(0) === 'm' && H.q.tML !== 'sum' ? tSelIdx(d, sel) : null; }
+  function tMultiOk(d, sel) { var c = sel ? sel.charAt(0) : ''; return (c === 'm' || c === 'p') && (tSelIdx(d, sel) || []).length > 1; }
+  function tMulti(d, sel) { return tMultiOk(d, sel) && H.q.tML !== 'sum' ? tSelIdx(d, sel) : null; }
   function tShortName(n) { n = String(n || '').replace(/\s*ตราเอมโอชา\s*|\s*เอมโอชา\s*/g, ' ').replace(/\s+/g, ' ').trim(); return n.length > 38 ? n.slice(0, 37) + '…' : n; }
   var TCOL = ['#7C3AED', '#EA580C', '#0D9488', '#DB2777', '#CA8A04', '#2563EB'], C711 = '#B45309';
   var TM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -1984,6 +1985,7 @@
       + '<span class="tdates"><input type="date" id="tFrom" value="' + R.from + '" min="' + d.first + '" max="' + d.last + '" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="tTo" value="' + R.to + '" min="' + d.first + '" max="' + d.last + '" aria-label="ถึงวันที่"></span></div>'
       + '<div class="mkbar tbar"><button type="button" class="tselb" id="tSelB" aria-haspopup="dialog"><span class="tsell">สินค้า</span><b>' + esc(tSelName(d, sel)) + '</b><i aria-hidden="true">▾</i></button><div class="pchips">' + vchips + '</div>'
       + '<label class="mkon" style="min-height:44px"><input type="checkbox" id="t711"' + (q.t711 ? ' checked' : '') + '> แสดงแคมเปญ 7-Eleven</label></div>'
+      + (tMultiOk(d, sel) && sel.charAt(0) === 'p' ? '<div class="mkbar tbar tcf"><span class="tcfl">เส้นบนกราฟ</span><div class="pchips">' + [['sep', 'แยกเส้นตามสินค้า (' + tSelIdx(d, sel).length + ')'], ['sum', 'รวมเป็นเส้นเดียว']].map(function (c) { var on = (q.tML === 'sum' ? 'sum' : 'sep') === c[0]; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-tml="' + c[0] + '" aria-pressed="' + on + '">' + c[1] + '</button>'; }).join('') + '</div></div>' : '')
       + (sel.charAt(0) === 'm' ? '<div class="tselx"><b>สินค้าที่เลือก (' + tSelIdx(d, sel).length + '):</b> ' + tSelIdx(d, sel).map(function (i) { return '<span>' + esc(d.products[i]) + '</span>'; }).join('') + '</div>'
         + '<div class="mkbar tbar tcf"><span class="tcfl">เส้นบนกราฟ</span><div class="pchips">' + [['sep', 'แยกเส้นตามสินค้า'], ['sum', 'รวมเป็นเส้นเดียว']].map(function (c) { var on = (q.tML === 'sum' ? 'sum' : 'sep') === c[0]; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-tml="' + c[0] + '" aria-pressed="' + on + '">' + c[1] + '</button>'; }).join('') + '</div></div>' : '')
       + cfBar + kpi
