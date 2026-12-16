@@ -323,10 +323,46 @@
     }
     html += H.dashHtml(d, { pma: g, per: q.per, M: M, click: true });
     $('main').innerHTML = html + trendSec();
-    bindDash(); trendPage();
+    bindDash(); trendPage(); tDashReload();
   }
   // กราฟยอดขายรายวัน (Trend) ท้าย Dashboard แคมเปญ (ผู้ใช้ขอ 16/12/69) — ใช้ตัวเดียวกับหน้า Trend
+  // ยอดรายวันยังไม่โหลด → โหลดเงียบ ๆ แล้ววาด Dashboard ใหม่ (คงตำแหน่งเลื่อน · ไม่ทับช่องที่กำลังแก้)
+  function tDashReload() {
+    if (T.data) return;
+    tLoad(true).then(function () {
+      if (!/^mk_dash/.test(state.page || '') || document.querySelector('#main [data-mkdirty]')) return;
+      if (!T.data || !T.data.days || !T.data.days.length) return;
+      var y = window.scrollY; dash(); window.scrollTo(0, y);
+    }, function () {});
+  }
   function trendSec() { tCss(); return '<div class="tdsec"><h3>' + icon('mkchart', 20) + ' Trend ยอดขายรายวัน</h3><button type="button" class="btn btn-line btn-sm noprint" data-go="mk_trend" style="width:auto">เปิดหน้า Trend / นำเข้าไฟล์ ›</button></div><div id="mkTrend"></div>'; }
+  // ยอดขายจากไฟล์ยอดขายรายวัน (PEAK) ของแคมเปญ: สินค้าที่ตรงกับรายการในไฟล์โปร (ไม่พบ = ทั้งกลุ่ม PMA) × วันที่ในช่วงโปร (แคมเปญที่รวมไว้ = ทุกช่วงย่อย ไม่นับวันซ้ำ)
+  function tCampVol(P, g) {
+    var d = T.data; if (!d || !d.days || !d.days.length || !d.first) return null;
+    var idx = [], how = '';
+    (P.items || []).forEach(function (s) {
+      if (g && (s.pma || '') !== g) return;
+      var k = tKey(s.product);
+      d.products.forEach(function (n, i) { if (idx.indexOf(i) < 0 && tKeyHit(d.pkey[i], k)) idx.push(i); });
+    });
+    if (idx.length) how = idx.length + ' สินค้าในแคมเปญ';
+    else {
+      (g ? [g] : ['32', '33'].filter(function (k) { return P.vol[k] || P.promos[k]; })).forEach(function (k) { tSelIdx(d, 'p' + k).forEach(function (i) { if (idx.indexOf(i) < 0) idx.push(i); }); });
+      if (!idx.length) return null;
+      how = 'ทั้งกลุ่ม ' + (g ? 'PMA ' + g : 'PMA ที่ร่วม') + ' (' + idx.length + ' สินค้า)';
+    }
+    var sel = 'm' + idx.sort(function (a, b) { return a - b; }).join(','), seen = {}, v = 0, nIn = 0, nAll = 0;
+    (P.subs || [P]).forEach(function (S) {
+      var o = S.own || S, a = o.start, b = o.end || a; if (!a) return;
+      for (var i = 0, n = dayN(a, b) + 1; i < n && i < 400; i++) {
+        var iso = addD(a, i); if (seen[iso]) continue; seen[iso] = 1; nAll++;
+        if (iso < d.first || iso > d.last) continue;
+        nIn++; v += tVal(d, iso, sel) || 0;
+      }
+    });
+    if (!nIn) return null;
+    return { v: v, how: how, part: nIn < nAll, last: d.last, idx: idx, days: Object.keys(seen) };
+  }
   function dupGroups(M) {
     var nk = function (t) { return String(t || '').replace(/[\s\u0E47-\u0E4C.]/g, '').toLowerCase(); }, G = {}, out = [];
     M.list.forEach(function (P) {
@@ -510,8 +546,19 @@
     opt = opt || {};
     var M = opt.M || model(d), g = opt.pma || '', sel = M.list.filter(function (P) { return (!opt.per || P.key === opt.per) && (!g || P.vol[g] || P.promos[g]); });
     var F = sel.map(function (P) { return { P: P, f: figs(P, g) }; });
+    // ยอดขายช่วงโปร = ยอดขายจากไฟล์ยอดขายรายวัน (PEAK) ในช่วงวันที่โปร (ผู้ใช้ขอ 16/12/69) · ไม่มีข้อมูลรายวันช่วงนั้น = ใช้ยอดจากไฟล์โปรเหมือนเดิม
+    var nTv = 0;
+    F.forEach(function (x) { var r = tCampVol(x.P, g); if (r) { x.f.fileVol = x.f.vol; x.f.vol = r.v; x.f.cost = x.f.mkt + x.f.red; x.f.tv = r; nTv++; } });
     var tot = { vol: 0, red: 0, mkt: 0, cost: 0, ch: {} };
-    F.forEach(function (x) { tot.vol += x.f.vol; tot.red += x.f.red; tot.mkt += x.f.mkt; tot.cost += x.f.cost; CHK.forEach(function (c) { tot.ch[c] = (tot.ch[c] || 0) + (x.f.ch[c] || 0); }); });
+    var dup = 0;
+    if (nTv) {
+      // ยอดรวม: วัน × สินค้าเดียวกันนับครั้งเดียว (แคมเปญที่ช่วงวันซ้อนกันใช้ยอดรายวันชุดเดียวกัน)
+      var U = {}, td = T.data, uv = 0;
+      F.forEach(function (x) { if (!x.f.tv) return; x.f.tv.days.forEach(function (iso) { var o = U[iso] || (U[iso] = {}); x.f.tv.idx.forEach(function (i) { if (o[i]) dup = 1; o[i] = 1; }); }); });
+      Object.keys(U).forEach(function (iso) { var r0 = td.map[iso]; if (r0) Object.keys(U[iso]).forEach(function (i) { uv += r0.v[i] || 0; }); });
+    }
+    F.forEach(function (x) { tot.vol += x.f.tv ? 0 : x.f.vol; tot.red += x.f.red; tot.mkt += x.f.mkt; tot.cost += x.f.cost; CHK.forEach(function (c) { tot.ch[c] = (tot.ch[c] || 0) + (x.f.ch[c] || 0); }); });
+    if (nTv) tot.vol += uv;
     var roas = tot.cost ? tot.vol / tot.cost : 0;
     var tile = function (v, label, color, sub) { return '<div class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
     var mx = function (arr) { return Math.max.apply(null, arr.concat([1])); };
@@ -520,12 +567,13 @@
     if (!g && F.some(function (x) { return x.P.vol['']; })) gl.push('');
     var outTot = CHK.reduce(function (s, c) { return s + (M.outside[c] || 0); }, 0);
     var h = '<div class="kpis">'
-      + tile(bshort(tot.vol), 'ยอดขายช่วงโปร (บาท)', g ? PMAC[g] : '#B45309', sel.length + ' ช่วงโปรโมชั่น' + (g ? ' · ' + PMAS[g] : ''))
+      + tile(bshort(tot.vol), 'ยอดขายช่วงโปร (บาท)', g ? PMAC[g] : '#B45309', sel.length + ' ช่วงโปรโมชั่น' + (g ? ' · ' + PMAS[g] : '') + (nTv ? ' · จากยอดขายรายวัน' : ''))
       + tile(bshort(tot.mkt), 'ค่าใช้จ่ายการตลาด (บาท)', '#7C3AED', CHK.filter(function (c) { return tot.ch[c] > 0; }).map(function (c) { return CH[c] + ' ' + bshort(tot.ch[c]); }).join(' · ') || 'ยังไม่มีค่าใช้จ่าย')
       + tile(bshort(tot.red), 'Redemption (บาท)', RED, tot.vol ? (Math.round(tot.red / tot.vol * 10000) / 100) + '% ของยอดขาย' : '')
       + tile(roas ? n2(Math.round(roas * 100) / 100) : '-', 'ยอดขาย ต่อค่าใช้จ่าย 1 บาท', roas >= 5 ? '#16A34A' : roas >= 2 ? '#D97706' : '#DC2626', 'ค่าใช้จ่ายรวม Redemption ' + bshort(tot.cost) + ' บาท')
       + '</div>';
-    var estN = F.filter(function (x) { return x.P.items.some(function (s) { return /ประมาณการ/.test(s.kindText || '') && (!g || (s.pma || '') === g); }); }).length;
+    if (nTv) h += '<div class="mkhint">📈 ยอดขายช่วงโปร (การ์ดด้านบน · กราฟเทียบแต่ละแคมเปญ · วิเคราะห์) ใช้<b>ยอดขายจากไฟล์ยอดขายรายวัน (PEAK)</b> ของสินค้าในแคมเปญ ตามวันที่เริ่ม–จบโปร' + (dup ? ' · แคมเปญที่ช่วงวันซ้อนกันและมีสินค้าเดียวกัน จะเห็นยอดขายเท่ากัน (ยอดรายวันแยกตามแคมเปญไม่ได้) — การ์ดยอดรวมนับแต่ละวันครั้งเดียว' : '') + (nTv < F.length ? ' · ' + (F.length - nTv) + ' แคมเปญไม่มียอดรายวันในช่วงนั้น จึงใช้ยอดจากไฟล์โปร' : '') + '</div>';
+    var estN = F.filter(function (x) { return !x.f.tv && x.P.items.some(function (s) { return /ประมาณการ/.test(s.kindText || '') && (!g || (s.pma || '') === g); }); }).length;
     if (estN) h += '<div class="mkhint">≈ ยอดขาย ' + estN + ' ช่วงโปรมาจากไฟล์ค่า REDEMPTION / แสตมป์ ซึ่งไม่มียอดขายเป็นบาท — ระบบประมาณจาก จำนวนที่ขาย × ราคาโปร</div>';
     if (outTot > 0 && !opt.per) h += '<div class="mkhint">ℹ️ ค่าใช้จ่ายที่อยู่นอกช่วงโปรโมชั่น ' + baht(outTot) + ' บาท ไม่ได้นับในตัวเลขด้านบน</div>';
     // เทียบแต่ละแคมเปญ: ยอดขาย · Redemption · ค่าใช้จ่ายการตลาด + วิเคราะห์ (ผู้ใช้ขอ 14/12/69)
@@ -826,7 +874,7 @@
           + (ck ? '<span class="mkgbt noprint">' + (hasP ? '<button type="button" class="mkren" data-ren="' + esc(x.P.key) + '" aria-label="ตั้งชื่อ Campaign">✎ ตั้งชื่อ</button>' : '') + '<button type="button" class="mkren" data-mrg="' + esc(x.P.key) + '" aria-label="รวมยอดกับแคมเปญอื่น">🔗 รวม</button>' + (srcContracts(x.P).length ? '<button type="button" class="mkren" data-src="' + esc(x.P.key) + '" aria-label="ดูไฟล์ยอดขาย">📄 ไฟล์</button>' : '') + '</span>' : '') + '</div><small>' + esc(rngTxt(x.P)) + '</small>'
           + mergedList(x.P, g, ck)
           + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายรวม</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(f.cost) + ' บาท</small></div>'
-          + '<div class="mkgsum">ยอดขาย <b>' + baht(f.vol) + '</b><br>Redemption ' + baht(f.red) + ' (' + pc(f.red) + ')<br>การตลาด ' + baht(f.mkt) + ' (' + pc(f.mkt) + ')<br>ยอดขาย ÷ ค่าใช้จ่าย <b>' + (f.cost ? n2(Math.round(f.vol / f.cost * 100) / 100) + ' เท่า' : '-') + '</b></div></div>';
+          + '<div class="mkgsum">ยอดขาย <b>' + baht(f.vol) + '</b>' + (f.tv ? '<br><small class="mktvs">📈 ยอดรายวัน PEAK ' + esc(f.tv.how) + (f.tv.part ? ' · มีข้อมูลถึง ' + esc(thS(f.tv.last)) : '') + '<br>ยอดในไฟล์โปร ' + baht(f.fileVol) + '</small>' : '<br><small class="mktvs">ยอดจากไฟล์โปร (ไม่มียอดรายวันช่วงนี้)</small>') + '<br>Redemption ' + baht(f.red) + ' (' + pc(f.red) + ')<br>การตลาด ' + baht(f.mkt) + ' (' + pc(f.mkt) + ')<br>ยอดขาย ÷ ค่าใช้จ่าย <b>' + (f.cost ? n2(Math.round(f.vol / f.cost * 100) / 100) + ' เท่า' : '-') + '</b></div></div>';
       }).join('') + '</div>'
       + (mode === 'all' ? '<div class="mknote">แท่งใช้สเกลเดียวกัน — ค่าใช้จ่ายมักเล็กกว่ายอดขายมาก กด "เฉพาะค่าใช้จ่าย" เพื่อดูค่าใช้จ่ายชัด ๆ</div>' : '<div class="mknote">สีของแท่งการตลาดแยกตามช่องทาง (แตะแท่งเพื่อดูตัวเลข)</div>') + '</div>';
   }
@@ -2427,7 +2475,7 @@
       + '.ttip{position:absolute;z-index:3;pointer-events:none;background:#0f172a;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;max-width:260px;box-shadow:0 6px 18px rgba(15,23,42,.25)}.ttip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}'
       + '.ttbl td{vertical-align:top}.ttbl td.r b{display:block;font-size:14.5px}.ttbl td.r small{display:block;color:#92400e;font-size:12px}.tna{color:var(--muted)}.tpc{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-top:2px}.tpc.up{background:#dcfce7;color:#166534}.tpc.dn{background:#fee2e2;color:#991b1b}'
       + '.tcn2{min-width:220px}.tcn2 b{font-size:14.5px}.tcn2 small{display:block;color:var(--muted);font-size:12.5px}.tsw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}.tvd{margin-top:6px;font-size:13px;font-weight:600;border-radius:8px;padding:4px 8px;display:inline-block}.tvd.up{background:#f0fdf4;color:#166534}.tvd.dn{background:#fef2f2;color:#991b1b}.tvd.na{background:#f8fafc;color:#475569}'
-      + '.tscroll{max-height:none}.ttip .trw{display:flex;align-items:center;gap:6px;min-width:0}.ttip .trw span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ttip .trw b{white-space:nowrap}.ttip .trw i{flex:none}.tdsec{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 12px;padding-top:18px;border-top:2px solid var(--line)}.tdsec h3{margin:0;display:flex;align-items:center;gap:8px}.tlnote{color:#64748b;font-size:12.5px}.ttip .tsm{color:#cbd5e1;font-size:12px}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
+      + '.tscroll{max-height:none}.ttip .trw{display:flex;align-items:center;gap:6px;min-width:0}.ttip .trw span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ttip .trw b{white-space:nowrap}.ttip .trw i{flex:none}.mktvs{color:#64748b;font-size:12px;line-height:1.45}.tdsec{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 12px;padding-top:18px;border-top:2px solid var(--line)}.tdsec h3{margin:0;display:flex;align-items:center;gap:8px}.tlnote{color:#64748b;font-size:12.5px}.ttip .tsm{color:#cbd5e1;font-size:12px}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
       + '@media(max-width:640px){.tdates{width:100%}.tdates input{flex:1;min-width:0}.tbar select{flex-basis:100%;max-width:none}.ttbl thead{display:none}.ttbl,.ttbl tbody{display:block}.ttbl tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-bottom:1px solid #e2e8f0;padding:8px 0}.ttbl td{border:0;padding:4px 10px}.ttbl td.tcn2{grid-column:1/-1;min-width:0}.ttbl td.r{text-align:left}.ttbl td.r::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:500}}';
     document.head.appendChild(st);
   }
