@@ -1136,6 +1136,21 @@
     }
     // เปิด Dashboard ค้างไว้ดู = ยังใช้งานอยู่ · ต่ออายุการเข้าระบบทุก 10 นาที (ไม่หลุดระหว่างดู)
     setInterval(function () { if ($('embFrame') && state.token && document.visibilityState === 'visible') embCheck().catch(function () {}); }, 600000);
+    // บอกกรอบ Dashboard ฝ่ายขาย (ในการ์ดฝ่ายขาย + หน้าผู้บริหาร) ว่าตอนนี้มองเห็นส่วนไหนของกรอบ
+    // → กล่องหน้าต่าง (เช่น AI วิเคราะห์ภาพรวม) ขึ้นตรงที่กำลังดู ไม่ใช่บนสุดของกรอบ (ผู้ใช้แจ้ง 16/12/69: กดแล้วจอมืดค้าง)
+    var viewT = 0;
+    function sendView() {
+      viewT = 0;
+      ['embFrame', 'xFrame'].forEach(function (id) {
+        var f = $(id); if (!f || !f.contentWindow || String(f.src).indexOf(ME + '/') !== 0) return;
+        var r = f.getBoundingClientRect();
+        try { f.contentWindow.postMessage({ type: 'emb-view', top: Math.max(0, Math.round(-r.top)), h: window.innerHeight }, ME); } catch (e) {}
+      });
+    }
+    function queueView() { if (!viewT) viewT = requestAnimationFrame(sendView); }
+    window.addEventListener('scroll', queueView, { passive: true });
+    window.addEventListener('resize', queueView);
+    setInterval(sendView, 1500);
     window.addEventListener('deptlang', function () { var f = $('embFrame'); if (f && embedDash.kind) embedDash(f.parentNode.parentNode, embedDash.kind); });
   })();
 
