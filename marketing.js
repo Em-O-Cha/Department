@@ -104,6 +104,7 @@
       '.mkpg{border:1px solid var(--line);border-radius:12px;padding:2px 10px;margin:0 0 8px;background:#fff}.mkpg.on{border-color:#7C3AED;background:#faf5ff}.mkpgh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:44px;cursor:pointer;padding:4px 0}.mkpgh small{color:var(--muted);font-size:12.5px;width:100%;padding-left:30px}'
       + '.mkpgh input,.mkpk input{width:22px;height:22px;flex:none;accent-color:#7C3AED}.mkpk{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;min-height:44px;padding:4px 0 4px 22px;border-top:1px dashed #eef2f7;cursor:pointer;font-size:14px}.mkpk small{display:block;color:var(--muted);font-size:12.5px}.mkpk b{font-variant-numeric:tabular-nums}'
       + '.mkpg details summary{cursor:pointer;font-size:13px;color:#6D28D9;font-weight:600;min-height:36px;display:flex;align-items:center}'
+      + '.mkcpk{border:1px solid #ddd6fe;border-left:5px solid #7C3AED;border-radius:12px;padding:0 10px 8px;margin:0 0 10px;background:#fff}.mkcpk>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:52px;cursor:pointer;list-style:none;padding:6px 0}.mkcpk>summary::-webkit-details-marker{display:none}.mkcpk[open]>summary{border-bottom:1px solid #ede9fe;margin-bottom:8px}.mkcpn{flex:none;width:28px;height:28px;border-radius:50%;background:#7C3AED;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}.mkcpt{flex:1 1 200px;min-width:0}.mkcpt b{display:block;font-size:14px}.mkcpt small{display:block;color:var(--muted);font-size:12.5px}.mkcps{flex:none;font-size:12.5px;font-weight:600;color:#92400e;background:#fef3c7;border-radius:999px;padding:3px 10px}.mkcps.on{color:#166534;background:#dcfce7}'
       + '.mksum{position:sticky;bottom:-1px;margin-top:10px;background:#fefce8;border:1px solid #fde68a;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;z-index:2}.mksum small{color:#713f12;font-size:12.5px}'
       + '.mkit{display:grid;grid-template-columns:1fr 130px 44px;gap:6px;margin:0 0 6px}.mkit input{font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-width:0}.mkit input.need{border-color:#f59e0b;background:#fffbeb}.mkit .btn{min-height:44px;width:44px;padding:0}'
       + '.mkstep{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--p,#7C3AED);color:#fff;font-size:14px}',
@@ -1129,19 +1130,31 @@
     var oldP = {}; H.data.sales.forEach(function (s) { if (/ราคาที่กรอก/.test(s.kindText || '') && Number(s.qty) > 0 && Number(s.volume) > 0 && !oldP[s.contract]) oldP[s.contract] = Math.round(s.volume / s.qty * 100) / 100; });
     var byC = {}; stampRows.forEach(function (x) { if (x.qty != null) (byC[x.contract] = byC[x.contract] || []).push(x); });
     Object.keys(byC).forEach(function (k) { if (oldP[k] && !byC[k].some(function (x) { return x._price; })) setPrice(byC[k], oldP[k], true); });
-    var gs = costGroups(H.data.costs.filter(function (c) { var m = c.channel === 'star' && String(c.note || '').match(/^Scheme\s+(\S+)/); return !(m && stS[m[1]]); })), sel = {}, pend = costs.map(function (c, i) { return { i: i, name: c.name, ch: c.ch, sum: (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0), sel: false }; });
-    H.data.costs.forEach(function (c) { if (linksOf(c).some(function (k) { return seenK[k]; })) sel[c.id] = true; });
+    var gs = costGroups(H.data.costs.filter(function (c) { var m = c.channel === 'star' && String(c.note || '').match(/^Scheme\s+(\S+)/); return !(m && stS[m[1]]); }));
+    // ค่าใช้จ่ายแยกทีละยอดขาย (ผู้ใช้ขอ 16/12/69): 1 แคมเปญ = 1 กล่องเลือกของตัวเอง
+    var mkPend = function () { return costs.map(function (c, i) { return { i: i, name: c.name, ch: c.ch, sum: (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0), sel: false }; }); };
+    var KS = keys.map(function (k, n) {
+      var x = stampRows.filter(function (r) { return 'C' + r.contract === k; })[0] || {}, o = { k: k, n: n, sel: {}, pend: mkPend(), title: x.detail || 'สัญญา ' + x.contract, sub: rng(x.startDate, x.endDate) + (x._file ? ' · 📄 ' + x._file : '') };
+      H.data.costs.forEach(function (c) { if (linksOf(c).indexOf(k) >= 0) o.sel[c.id] = true; });
+      o.had = Object.keys(o.sel).length > 0; return o;
+    });
     var tabNote = stamp.filter(function (x) { return x.tabs && (x.tabs.length > 1 || x.tabs.some(function (t) { return t.pma; })); }).map(function (x) {
       return '<div class="mknote">📑 ' + esc(x.name) + ': ' + x.tabs.map(function (t) { return 'แท็บ "' + esc(t.name) + '" → ' + (t.pma ? 'PMA ' + t.pma + ' ' + PMAS[t.pma] : 'ดูจากรหัสสินค้า') + ' (' + t.n + ')'; }).join(' · ') + '</div>';
     }).join('');
     var nFiles = function () { return stamp.length + costs.filter(function (c) { return c.on; }).length + posts.filter(function (c) { return c.on; }).length; };
     var okText = function () { return 'บันทึกทั้งหมด (' + nFiles() + ' ไฟล์)'; };
     var syncPend = function () {
-      if (!$('mkPick')) return;
-      pend.forEach(function (p) { var c = costs[p.i]; p.ch = c.ch; p.sum = (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0); if (!c.on) p.sel = false; });
-      var live = pend.filter(function (p) { return costs[p.i].on; });
-      $('mkPick').innerHTML = pickHtml(gs, sel, keys, live); $('mkPkSum').innerHTML = pickSum(sel, pend);
-      Array.prototype.forEach.call($('mkPick').querySelectorAll('[data-mixed]'), function (x) { x.indeterminate = true; });
+      KS.forEach(function (K) {
+        var box = $('mkPick' + K.n); if (!box) return;
+        K.pend.forEach(function (p) { var c = costs[p.i]; p.ch = c.ch; p.sum = (c.rows || []).reduce(function (a, r) { return a + (Number(r.cost) || 0); }, 0); if (!c.on) p.sel = false; });
+        box.innerHTML = pickHtml(gs, K.sel, [K.k], K.pend.filter(function (p) { return costs[p.i].on; })); kSum(K);
+        Array.prototype.forEach.call(box.querySelectorAll('[data-mixed]'), function (x) { x.indeterminate = true; });
+      });
+    };
+    var kSum = function (K) {
+      var a = $('mkPkSum' + K.n), b = $('mkPkS' + K.n); if (a) a.innerHTML = pickSum(K.sel, K.pend);
+      var s = 0, n = 0; H.data.costs.forEach(function (c) { if (K.sel[c.id]) { s += Number(c.cost) || 0; n++; } }); K.pend.forEach(function (p) { if (p.sel) { s += p.sum; n++; } });
+      if (b) { b.className = 'mkcps' + (n ? ' on' : ''); b.textContent = n ? '✓ ' + n + ' รายการ · ' + n2(s) + ' บาท' : 'ยังไม่เลือก'; }
     };
     var drawCosts = function () {
       costs.forEach(function (it, i) { var el = $('mkCf' + i); if (el) el.outerHTML = costCard(it, i); });
@@ -1152,11 +1165,14 @@
       body: (bad.length ? '<div class="mkwarn">อ่านไม่ได้ (ไม่นำเข้า): ' + esc(bad.join(', ')) + '</div>' : '')
         + (stamp.length ? '<div class="mksec" style="--p:#B45309;margin-top:0">① ยอดขายช่วงโปรโมชั่น + Redemption (' + stamp.length + ' ไฟล์)</div>' + tabNote + stampHtml(stampRows)
           + (stampRows.some(function (x) { return !x.pma; }) ? '<div class="mkwarn">มีสินค้าที่ไม่ใช่ PMA 32 / 33 ' + stampRows.filter(function (x) { return !x.pma; }).length + ' รายการ — นับเป็น "อื่น ๆ"</div>' : '') : '')
-        + (stamp.length ? '<div class="mksec" style="--p:#6D28D9">💰 เลือกค่าใช้จ่ายการตลาดของแคมเปญนี้</div>'
-          + '<div class="mkhint">ติ๊กทุกรายการที่ใช้กับแคมเปญ' + (keys.length > 1 ? 'ในไฟล์ (' + keys.length + ' แคมเปญ — ระบบแบ่งตามยอดขาย)' : 'นี้') + ' · ไม่มีในรายการ? กดเพิ่มด้านล่าง</div>'
-          + '<div id="mkPick">' + pickHtml(gs, sel, keys, pend) + '</div>'
-          + '<button type="button" class="btn btn-line btn-sm" id="mkPkNew" style="width:auto;margin-top:4px">＋ กรอกค่าใช้จ่ายเพิ่ม (ปิดหน้านี้ไปกรอกก่อน)</button>'
-          + '<div class="mksum" id="mkPkSum">' + pickSum(sel, pend) + '</div>' : '')
+        + (stamp.length ? '<div class="mksec" style="--p:#6D28D9">💰 ค่าใช้จ่ายการตลาด แยกทีละยอดขาย (' + KS.length + ' แคมเปญ)</div>'
+          + '<div class="mkhint">' + (KS.length > 1 ? 'แตะแต่ละแคมเปญ แล้วติ๊กค่าใช้จ่ายของแคมเปญนั้น — ระบบนับให้เฉพาะแคมเปญที่ติ๊ก (ติ๊กรายการเดียวกันหลายแคมเปญ = แบ่งตามยอดขาย)' : 'ติ๊กทุกรายการที่ใช้กับแคมเปญนี้') + ' · ไม่มีในรายการ? กดเพิ่มด้านล่าง</div>'
+          + KS.map(function (K) {
+            return '<details class="mkcpk"' + (KS.length === 1 ? ' open' : '') + '><summary><span class="mkcpn">' + (K.n + 1) + '</span><span class="mkcpt"><b>' + esc(K.title) + '</b><small>' + esc(K.sub) + '</small></span><span class="mkcps" id="mkPkS' + K.n + '"></span></summary>'
+              + (KS.length > 1 && K.n ? '<button type="button" class="btn btn-line btn-sm" data-cpy="' + K.n + '" style="width:auto;margin:2px 0 8px">⧉ ใช้เหมือนแคมเปญที่ ' + K.n + '</button>' : '')
+              + '<div id="mkPick' + K.n + '">' + pickHtml(gs, K.sel, [K.k], K.pend) + '</div><div class="mksum" id="mkPkSum' + K.n + '"></div></details>';
+          }).join('')
+          + '<button type="button" class="btn btn-line btn-sm" id="mkPkNew" style="width:auto;margin-top:4px">＋ กรอกค่าใช้จ่ายเพิ่ม (ปิดหน้านี้ไปกรอกก่อน)</button>' : '')
         + (costs.length ? '<div class="mksec" style="--p:#7C3AED">② ค่าใช้จ่ายการตลาด (' + costs.length + ' ไฟล์)</div>' + costs.map(costCard).join('')
           + '<div class="mknote">นำเข้าไฟล์ช่วงเดิมซ้ำได้ — แถววันเดียวกันของไฟล์เดิมจะถูกแทนที่ ไม่นับซ้ำ</div>' : '')
         + (posts.length ? '<div class="mksec" style="--p:#1877F2">③ ผลตอบรับโพสต์ Facebook (' + posts.length + ' ไฟล์)</div>' + posts.map(postCard).join('') : ''),
@@ -1183,12 +1199,17 @@
             });
           });
         });
-        if (keys.length) seq = seq.then(function () {
-          $('mOk').innerHTML = '<span class="spinner"></span>กำลังผูกค่าใช้จ่ายกับแคมเปญ…';
-          var ids = Object.keys(sel);
-          pend.forEach(function (p) { if (p.sel) ids = ids.concat(costs[p.i]._ids || []); });
-          return call('mktLinkCosts', state.token, keys, ids).then(function (r) { if (!r.ok) throw new Error(r.error || 'ผูกค่าใช้จ่ายไม่ได้'); msg.push('ผูกค่าใช้จ่าย ' + r.linked + ' รายการ'); });
+        var linked = 0;
+        KS.forEach(function (K) {
+          seq = seq.then(function () {
+            var ids = Object.keys(K.sel);
+            K.pend.forEach(function (p) { if (p.sel) ids = ids.concat(costs[p.i]._ids || []); });
+            if (!ids.length && !K.had) return;
+            $('mOk').innerHTML = '<span class="spinner"></span>กำลังผูกค่าใช้จ่าย แคมเปญ ' + (K.n + 1) + ' / ' + KS.length + '…';
+            return call('mktLinkCosts', state.token, [K.k], ids).then(function (r) { if (!r.ok) throw new Error(r.error || 'ผูกค่าใช้จ่ายไม่ได้'); linked += r.linked; K.had = ids.length > 0; });
+          });
         });
+        if (KS.length) seq = seq.then(function () { if (linked) msg.push('ผูกค่าใช้จ่าย ' + linked + ' รายการ'); });
         return seq.then(function () {
           closeModal(); reload('บันทึกครบ ' + done + ' ไฟล์ · ' + msg.join(' · '));
         }, function (e) {
@@ -1206,7 +1227,15 @@
           var card = body.querySelector('[data-stc="' + (window.CSS && CSS.escape ? CSS.escape(k) : k) + '"]');
           if (card) card.outerHTML = stampHtml(rs);
         });
-        if ($('mkPick')) bindPick($('mkPick'), gs, sel, pend, function () { $('mkPkSum').innerHTML = pickSum(sel, pend); });
+        KS.forEach(function (K) { kSum(K); bindPick($('mkPick' + K.n), gs, K.sel, K.pend, function () { kSum(K); }); });
+        body.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-cpy]'); if (!b) return;
+          var K = KS[+b.getAttribute('data-cpy')], P = KS[K.n - 1];
+          K.sel = {}; Object.keys(P.sel).forEach(function (id) { K.sel[id] = true; });
+          K.pend.forEach(function (p, j) { p.sel = P.pend[j].sel; });
+          var box = $('mkPick' + K.n), nb = box.cloneNode(false); box.parentNode.replaceChild(nb, box);
+          bindPick(nb, gs, K.sel, K.pend, function () { kSum(K); }); syncPend(); toast('ใช้รายการเดียวกับแคมเปญที่ ' + (P.n + 1));
+        });
         if ($('mkPkNew')) $('mkPkNew').addEventListener('click', function () {
           ask({ title: 'ไปกรอกค่าใช้จ่ายก่อน?', text: 'หน้าต่างนำเข้านี้จะปิด (ยังไม่บันทึก) — กรอกค่าใช้จ่ายแล้วเลือกไฟล์ยอดขายใหม่อีกครั้ง', ok: 'ไปกรอกค่าใช้จ่าย' }).then(function (yes) { if (yes) { closeModal(); costSetDlg(null); } });
         });
