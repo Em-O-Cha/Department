@@ -99,7 +99,7 @@
       + '.mkb i{display:flex;flex-direction:column-reverse;width:100%;border-radius:8px 8px 0 0;overflow:hidden;min-height:0}.mkb i em{display:block;width:100%}.mkb small{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;margin-bottom:3px}.mkb span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--muted);white-space:nowrap}'
       + '.mkg>b,.mkgn>b{font-size:13.5px;line-height:1.35}.mkgn{margin-top:22px;display:flex;gap:6px;align-items:flex-start;justify-content:space-between}.mkren{flex:none;min-height:32px;padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12.5px;color:#334155;cursor:pointer}.mkren:hover{border-color:#B45309;color:#B45309}.mkgtot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border-radius:10px;padding:6px 10px;margin-top:4px;border:1.5px solid}.mkgtot span{font-size:13px;font-weight:600;width:100%}.mkgtot b{font-size:22px;line-height:1.1}.mkgtot small{font-size:12.5px}.mkgtot.ok{background:#f0fdf4;border-color:#86efac;color:#166534}.mkgtot.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}.mkgtot.na{background:#f8fafc;border-color:#e2e8f0;color:#475569}.mkgtot.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
       + '.mkgbt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.mkmg{margin-top:4px;font-size:12.5px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:4px 8px}.mkmg summary{cursor:pointer;font-weight:600;color:#9a3412;min-height:28px;display:flex;align-items:center}.mkmgr{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px dashed #fed7aa}.mkmgr span{min-width:0}.mkmgr small{display:block;color:#475569}.mkmain{background:#B45309;color:#fff;border-radius:6px;padding:0 6px;font-size:11.5px}.mkmgt{display:inline-block;margin-top:3px;font-size:12px;color:#9a3412;background:#fff7ed;border-radius:6px;padding:1px 6px}'
-      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mkdup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff7ed;border:1.5px solid #fdba74;border-radius:14px;padding:12px 14px;margin:0 0 14px}.mkdup b{color:#9a3412;font-size:15px}.mkdup small{display:block;color:#475569;font-size:13px;margin-top:2px}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
+      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mkrr{font-size:12.5px;line-height:1.45;border-radius:8px;padding:3px 8px;margin-top:4px}.mkrr.ok{background:#f0fdf4;color:#166534}.mkrr.diff{background:#fef2f2;color:#991b1b}.mkdup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff7ed;border:1.5px solid #fdba74;border-radius:14px;padding:12px 14px;margin:0 0 14px}.mkdup b{color:#9a3412;font-size:15px}.mkdup small{display:block;color:#475569;font-size:13px;margin-top:2px}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
       + '.mkminis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mkmini{background:#f8fafc;border-radius:12px;padding:10px}.mkmini b{display:block;font-size:20px}.mkmini span{font-size:12.5px;color:var(--muted)}'
       + '@media(max-width:640px){.mkminis{grid-template-columns:1fr 1fr}.mkg{flex-basis:170px}}'
       + '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
@@ -229,7 +229,7 @@
     });
     // รวมแคมเปญ (ผู้ใช้ขอ 16/12/69): ค่าใช้จ่ายคิดรายแคมเปญย่อยก่อน แล้วรวมตัวเลขทั้งหมดเข้าแคมเปญหลัก (ไม่นับวันที่ว่างระหว่างช่วง)
     var sub = {};
-    list.forEach(function (P) { sub[P.key] = P; P.own = { vol: Object.assign({}, P.vol), red: Object.assign({}, P.red), promos: Object.assign({}, P.promos), start: P.start, end: P.end, key: P.key, contract: P.contract, detail: P.detail, files: Object.assign({}, P.files) }; });
+    list.forEach(function (P) { sub[P.key] = P; P.own = { vol: Object.assign({}, P.vol), red: Object.assign({}, P.red), promos: Object.assign({}, P.promos), rate: Object.assign({}, P.rate), start: P.start, end: P.end, key: P.key, contract: P.contract, detail: P.detail, files: Object.assign({}, P.files) }; });
     var alias = {};
     d.promos.forEach(function (p) { var own = p.contract ? 'C' + p.contract : 'M' + p.id, to = String(p.mergeTo || ''); if (to && to !== own && per[to]) alias[own] = to; });
     var root = function (k) { for (var i = 0; i < 8 && alias[k] && alias[k] !== k; i++) k = alias[k]; return k; };
@@ -582,7 +582,25 @@
   function mergedList(P, g, ck) {
     // ผู้ใช้ขอ 16/12/69: Dashboard แสดงเฉพาะยอดที่รวมแล้ว ไม่แสดงแคมเปญเดิม — แยกออกได้ที่หน้า "รายละเอียดแคมเปญ"
     if (!P.subs) return '';
-    return '<div class="mkmgt">🔗 ยอดรวมจาก ' + P.subs.length + ' ไฟล์</div>';
+    return '<div class="mkmgt">🔗 ยอดรวมจาก ' + P.subs.length + ' ไฟล์</div>' + redRemark(P.subs, g);
+  }
+  // % Redemption ของแต่ละไฟล์ที่รวมกัน เท่ากันหรือต่างกัน (ผู้ใช้ขอ 16/12/69)
+  // ใช้ % ที่กรอก / ในไฟล์ · ถ้าไม่มี ใช้ Redemption ÷ ยอดขายจริงของไฟล์นั้น
+  function subPct(S, g) {
+    var o = S.own || S, gs = g ? [g] : ['32', '33', ''], out = [];
+    gs.forEach(function (k) {
+      if (!o.vol[k] && !o.promos[k]) return;
+      var p = o.promos[k], v = p && p.redeemPct !== '' && p.redeemPct != null ? Number(p.redeemPct) : o.rate && o.rate[k] != null ? Number(o.rate[k]) : o.vol[k] ? Math.round(o.red[k] / o.vol[k] * 10000) / 100 : null;
+      if (v != null) out.push([k, n2(v) + '%']);
+    });
+    return out.map(function (x) { return (out.length > 1 ? 'PMA ' + (x[0] || '-') + ' ' : '') + x[1]; }).join(' · ') || 'ไม่มีข้อมูล';
+  }
+  function redRemark(subs, g) {
+    if (!subs || subs.length < 2) return '';
+    var L = subs.map(function (S) { return { n: S.ownName ? S.ownName(g) : S.name(g), c: (S.own || S).contract, v: subPct(S, g) }; });
+    var same = L.every(function (x) { return x.v === L[0].v; });
+    if (same) return '<div class="mkrr ok">✓ Redemption เท่ากันทุกไฟล์: ' + esc(L[0].v) + '</div>';
+    return '<div class="mkrr diff">⚠ Redemption ต่างกัน: ' + L.map(function (x) { return esc((x.c ? 'สัญญา ' + x.c : x.n) + ' ' + x.v); }).join(' · ') + '</div>';
   }
   function mergedListOld(P, g, ck) {
     if (!P.subs) return '';
@@ -635,7 +653,7 @@
           ks.forEach(function (k) { t.vol += F[k].vol; t.red += F[k].red; t.mkt += F[k].mkt; });
           var c = t.red + t.mkt;
           $('mgSum').innerHTML = ks.length < 2 ? 'ติ๊กอีก ' + (2 - ks.length) + ' แคมเปญ เพื่อดูยอดหลังรวม'
-            : '<b>หลังรวม ' + ks.length + ' แคมเปญ</b><br>ยอดขาย ' + baht(t.vol) + ' · Redemption ' + baht(t.red) + ' · การตลาด ' + baht(t.mkt) + '<br>ค่าใช้จ่ายรวม ' + baht(c) + ' บาท = <b>' + pctOf(c, t.vol) + '</b> ของยอดขาย' + (main ? '' : '<br><span class="mkbad">เลือกแคมเปญหลัก</span>');
+            : '<b>หลังรวม ' + ks.length + ' แคมเปญ</b>' + redRemark(ks.map(function (k) { return all.filter(function (P) { return P.key === k; })[0]; }).reduce(function (a, P) { return a.concat(P.subs || [P]); }, []), g) + 'ยอดขาย ' + baht(t.vol) + ' · Redemption ' + baht(t.red) + ' · การตลาด ' + baht(t.mkt) + '<br>ค่าใช้จ่ายรวม ' + baht(c) + ' บาท = <b>' + pctOf(c, t.vol) + '</b> ของยอดขาย' + (main ? '' : '<br><span class="mkbad">เลือกแคมเปญหลัก</span>');
         };
         box.addEventListener('change', function (e) {
           var t = e.target;
@@ -1411,7 +1429,7 @@
     var mtag = function (p) {
       var k = campKey(p), r = M.root(k), T = M.list.filter(function (x) { return x.key === r; })[0];
       if (r !== k && T) return '<br><span class="mkmgt">🔗 รวมอยู่ใน "' + esc(T.name('')) + '"</span> <button type="button" class="mkren" data-umrg="' + esc(k) + '">แยกออก</button>';
-      if (T && T.subs && T.key === k) return '<br><span class="mkmgt">🔗 แคมเปญหลัก · รวม ' + T.subs.length + ' แคมเปญ</span> <button type="button" class="mkren" data-umrg="' + esc(k) + '" data-all="1">แยกออกทั้งหมด</button>';
+      if (T && T.subs && T.key === k) return '<br><span class="mkmgt">🔗 แคมเปญหลัก · รวม ' + T.subs.length + ' แคมเปญ</span>' + redRemark(T.subs, p.pma || '') + ' <button type="button" class="mkren" data-umrg="' + esc(k) + '" data-all="1">แยกออกทั้งหมด</button>';
       return '';
     };
     var lnkCell = function (p) {
