@@ -99,7 +99,7 @@
       + '.mkb i{display:flex;flex-direction:column-reverse;width:100%;border-radius:8px 8px 0 0;overflow:hidden;min-height:0}.mkb i em{display:block;width:100%}.mkb small{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;margin-bottom:3px}.mkb span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--muted);white-space:nowrap}'
       + '.mkg>b,.mkgn>b{font-size:13.5px;line-height:1.35}.mkgn{margin-top:22px;display:flex;gap:6px;align-items:flex-start;justify-content:space-between}.mkren{flex:none;min-height:32px;padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12.5px;color:#334155;cursor:pointer}.mkren:hover{border-color:#B45309;color:#B45309}.mkgtot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border-radius:10px;padding:6px 10px;margin-top:4px;border:1.5px solid}.mkgtot span{font-size:13px;font-weight:600;width:100%}.mkgtot b{font-size:22px;line-height:1.1}.mkgtot small{font-size:12.5px}.mkgtot.ok{background:#f0fdf4;border-color:#86efac;color:#166534}.mkgtot.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}.mkgtot.na{background:#f8fafc;border-color:#e2e8f0;color:#475569}.mkgtot.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
       + '.mkgbt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.mkmg{margin-top:4px;font-size:12.5px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:4px 8px}.mkmg summary{cursor:pointer;font-weight:600;color:#9a3412;min-height:28px;display:flex;align-items:center}.mkmgr{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px dashed #fed7aa}.mkmgr span{min-width:0}.mkmgr small{display:block;color:#475569}.mkmain{background:#B45309;color:#fff;border-radius:6px;padding:0 6px;font-size:11.5px}.mkmgt{display:inline-block;margin-top:3px;font-size:12px;color:#9a3412;background:#fff7ed;border-radius:6px;padding:1px 6px}'
-      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
+      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mkdup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff7ed;border:1.5px solid #fdba74;border-radius:14px;padding:12px 14px;margin:0 0 14px}.mkdup b{color:#9a3412;font-size:15px}.mkdup small{display:block;color:#475569;font-size:13px;margin-top:2px}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
       + '.mkminis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mkmini{background:#f8fafc;border-radius:12px;padding:10px}.mkmini b{display:block;font-size:20px}.mkmini span{font-size:12.5px;color:var(--muted)}'
       + '@media(max-width:640px){.mkminis{grid-template-columns:1fr 1fr}.mkg{flex-basis:170px}}'
       + '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
@@ -309,6 +309,9 @@
       $('main').innerHTML = html + '<div class="panel empty"><div><b>ยังไม่มีข้อมูลโปรโมชั่น</b></div><div style="margin-top:6px">เริ่มที่เมนู "นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย" — นำเข้าไฟล์ Report Stamp ของ 7-Eleven และไฟล์ค่าโฆษณา</div><div style="margin-top:12px"><button class="btn btn-primary" data-go="mk_imp" style="width:auto">นำเข้าไฟล์</button></div></div>';
       bindDash(); return;
     }
+    // แคมเปญชื่อเดียวกัน + ช่วงวันที่เดียวกัน ที่ยังแยกกันอยู่ (ผู้ใช้ขอ 16/12/69) → เสนอรวมทีเดียว
+    var dups = dupGroups(M);
+    if (dups.length) html += '<div class="mkdup noprint"><div><b>🔗 พบแคมเปญเดียวกันที่ยังแยกกันอยู่ ' + dups.length + ' ชุด</b><small>' + dups.map(function (x) { return esc(x[0].name('')) + ' (' + x.length + ' ไฟล์)'; }).join(' · ') + '</small></div><button type="button" class="btn btn-primary" id="mkDupAll" style="width:auto">รวมให้ทั้งหมด</button></div>';
     // กล่องรายละเอียดโปรโมชั่น (ข้อ 6) — ขึ้นเมื่อเลือกกลุ่ม PMA
     if (g) html += infoBox(sel, g);
     else {
@@ -319,6 +322,31 @@
     $('main').innerHTML = html;
     bindDash();
   }
+  function dupGroups(M) {
+    var nk = function (t) { return String(t || '').replace(/[\s\u0E47-\u0E4C.]/g, '').toLowerCase(); }, G = {}, out = [];
+    M.list.forEach(function (P) {
+      var pm = Object.keys(P.promos).filter(function (k) { return P.promos[k]; }).sort().join(','), k = nk(P.name('')) + '|' + pm + '|' + P.start + '|' + P.end;
+      (G[k] = G[k] || []).push(P);
+    });
+    Object.keys(G).forEach(function (k) { if (G[k].length > 1) out.push(G[k].sort(function (a, b) { return figs(b, '').vol - figs(a, '').vol; })); });
+    return out;
+  }
+  function mergeDups() {
+    var dups = dupGroups(model(H.data)), b = $('mkDupAll');
+    if (!dups.length) return;
+    ask({ title: 'รวมแคมเปญที่ชื่อและวันที่ตรงกัน ' + dups.length + ' ชุด?', text: dups.map(function (x) { return '• ' + x[0].name('') + ' — ' + x.length + ' ไฟล์ · ' + rngTxt(x[0]); }).join('\n') + '\n\nยอดขาย Redemption ค่าใช้จ่าย จะรวมกันและคำนวณใหม่ · แยกออกได้ที่หน้า "รายละเอียดแคมเปญ"', ok: 'รวมให้ทั้งหมด', cancel: 'ยกเลิก' }).then(function (yes) {
+      if (!yes) return;
+      if (b) { b.disabled = true; b.textContent = 'กำลังรวม…'; }
+      var seq = Promise.resolve(), last = null;
+      dups.forEach(function (x, i) {
+        seq = seq.then(function () {
+          if (b) b.textContent = 'กำลังรวม ' + (i + 1) + ' / ' + dups.length + '…';
+          return call('mktMergeCamps', state.token, x.map(function (P) { return P.key; }), x[0].key).then(function (r) { if (!r.ok) throw new Error(r.error || 'รวมไม่สำเร็จ'); last = r; });
+        });
+      });
+      seq.then(function () { H.data.promos = last.promos; H.q.per = ''; toast('รวมแล้ว ' + dups.length + ' ชุด — คำนวณยอดใหม่ทั้งหมด'); dash(); }, function (e) { toast(e.message); reload(); });
+    });
+  }
   function rngTxt(P) { return P.start ? (window.thDay ? window.thDay(P.start) : P.start) + (P.end && P.end !== P.start ? ' – ' + (window.thDay ? window.thDay(P.end) : P.end) : '') : 'ไม่มีวันที่'; }
   function bindDash() {
     on('[data-pma]', 'click', function (el) { if (dirtyGuard()) return; H.q.pma = el.getAttribute('data-pma'); dash(); }, $('main'));
@@ -326,6 +354,7 @@
     on('[data-cmode]', 'click', function (el) { if (dirtyGuard()) return; H.q.cmode = el.getAttribute('data-cmode'); dash(); }, $('main'));
     on('[data-ren]', 'click', function (el) { if (dirtyGuard()) return; renDlg(el.getAttribute('data-ren')); }, $('main'));
     on('[data-mrg]', 'click', function (el) { if (dirtyGuard()) return; mergeDlg(el.getAttribute('data-mrg')); }, $('main'));
+    var dpb = $('mkDupAll'); if (dpb) dpb.addEventListener('click', function () { if (dirtyGuard()) return; mergeDups(); });
     on('[data-umrg]', 'click', function (el) { if (dirtyGuard()) return; unmerge(el.getAttribute('data-umrg'), el.hasAttribute('data-all')); }, $('main'));
     var ps = $('mkPer'); if (ps) ps.addEventListener('change', function () { if (dirtyGuard()) { ps.value = H.q.per || ''; return; } H.q.per = ps.value; dash(); });
     bindInfo($('main'));
