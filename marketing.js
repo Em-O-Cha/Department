@@ -99,7 +99,7 @@
       + '.mkb i{display:flex;flex-direction:column-reverse;width:100%;border-radius:8px 8px 0 0;overflow:hidden;min-height:0}.mkb i em{display:block;width:100%}.mkb small{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;margin-bottom:3px}.mkb span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--muted);white-space:nowrap}'
       + '.mkg>b,.mkgn>b{font-size:13.5px;line-height:1.35}.mkgn{margin-top:22px;display:flex;gap:6px;align-items:flex-start;justify-content:space-between}.mkren{flex:none;min-height:32px;padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12.5px;color:#334155;cursor:pointer}.mkren:hover{border-color:#B45309;color:#B45309}.mkgtot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border-radius:10px;padding:6px 10px;margin-top:4px;border:1.5px solid}.mkgtot span{font-size:13px;font-weight:600;width:100%}.mkgtot b{font-size:22px;line-height:1.1}.mkgtot small{font-size:12.5px}.mkgtot.ok{background:#f0fdf4;border-color:#86efac;color:#166534}.mkgtot.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}.mkgtot.na{background:#f8fafc;border-color:#e2e8f0;color:#475569}.mkgtot.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
       + '.mkgbt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.mkmg{margin-top:4px;font-size:12.5px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:4px 8px}.mkmg summary{cursor:pointer;font-weight:600;color:#9a3412;min-height:28px;display:flex;align-items:center}.mkmgr{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px dashed #fed7aa}.mkmgr span{min-width:0}.mkmgr small{display:block;color:#475569}.mkmain{background:#B45309;color:#fff;border-radius:6px;padding:0 6px;font-size:11.5px}.mkmgt{display:inline-block;margin-top:3px;font-size:12px;color:#9a3412;background:#fff7ed;border-radius:6px;padding:1px 6px}'
-      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mkrr{font-size:12.5px;line-height:1.45;border-radius:8px;padding:3px 8px;margin-top:4px}.mkrr.ok{background:#f0fdf4;color:#166534}.mkrr.diff{background:#fef2f2;color:#991b1b}.mkdup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff7ed;border:1.5px solid #fdba74;border-radius:14px;padding:12px 14px;margin:0 0 14px}.mkdup b{color:#9a3412;font-size:15px}.mkdup small{display:block;color:#475569;font-size:13px;margin-top:2px}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
+      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mksi{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px}.mksi b{display:block;font-size:14.5px;word-break:break-all}.mksi small{color:#475569;font-size:13px}.mksx{overflow:auto;max-height:58vh;border:1px solid var(--line);border-radius:10px;background:#fff}.mksx table{border-collapse:collapse;font-size:13px;min-width:100%}.mksx th,.mksx td{border:1px solid #e2e8f0;padding:4px 8px;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;text-align:left}.mksx thead th{position:sticky;top:0;background:#f1f5f9;color:#334155;z-index:2;text-align:center}.mksx tbody th{position:sticky;left:0;background:#f8fafc;color:#64748b;font-weight:500;text-align:right;z-index:1}.mksx td.n{text-align:right;font-variant-numeric:tabular-nums}.mksd td.w{white-space:normal;min-width:180px}.mksd tfoot td{background:#fffbeb;position:sticky;bottom:0}.mkempty{padding:18px;text-align:center;color:#475569;line-height:1.6;background:#f8fafc;border-radius:10px}.mkrr{font-size:12.5px;line-height:1.45;border-radius:8px;padding:3px 8px;margin-top:4px}.mkrr.ok{background:#f0fdf4;color:#166534}.mkrr.diff{background:#fef2f2;color:#991b1b}.mkdup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff7ed;border:1.5px solid #fdba74;border-radius:14px;padding:12px 14px;margin:0 0 14px}.mkdup b{color:#9a3412;font-size:15px}.mkdup small{display:block;color:#475569;font-size:13px;margin-top:2px}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
       + '.mkminis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mkmini{background:#f8fafc;border-radius:12px;padding:10px}.mkmini b{display:block;font-size:20px}.mkmini span{font-size:12.5px;color:var(--muted)}'
       + '@media(max-width:640px){.mkminis{grid-template-columns:1fr 1fr}.mkg{flex-basis:170px}}'
       + '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
@@ -354,6 +354,10 @@
     on('[data-cmode]', 'click', function (el) { if (dirtyGuard()) return; H.q.cmode = el.getAttribute('data-cmode'); dash(); }, $('main'));
     on('[data-ren]', 'click', function (el) { if (dirtyGuard()) return; renDlg(el.getAttribute('data-ren')); }, $('main'));
     on('[data-mrg]', 'click', function (el) { if (dirtyGuard()) return; mergeDlg(el.getAttribute('data-mrg')); }, $('main'));
+    on('[data-src]', 'click', function (el) {
+      var k = el.getAttribute('data-src'), P = model(H.data).list.filter(function (x) { return x.key === k; })[0];
+      if (P) srcDlg(srcContracts(P), P.name(H.q.pma || ''));
+    }, $('main'));
     var dpb = $('mkDupAll'); if (dpb) dpb.addEventListener('click', function () { if (dirtyGuard()) return; mergeDups(); });
     on('[data-umrg]', 'click', function (el) { if (dirtyGuard()) return; unmerge(el.getAttribute('data-umrg'), el.hasAttribute('data-all')); }, $('main'));
     var ps = $('mkPer'); if (ps) ps.addEventListener('change', function () { if (dirtyGuard()) { ps.value = H.q.per || ''; return; } H.q.per = ps.value; dash(); });
@@ -582,7 +586,120 @@
   function mergedList(P, g, ck) {
     // ผู้ใช้ขอ 16/12/69: Dashboard แสดงเฉพาะยอดที่รวมแล้ว ไม่แสดงแคมเปญเดิม — แยกออกได้ที่หน้า "รายละเอียดแคมเปญ"
     if (!P.subs) return '';
-    return '<div class="mkmgt">🔗 ยอดรวมจาก ' + P.subs.length + ' ไฟล์</div>' + redRemark(P.subs, g);
+    // ผู้ใช้ขอ 16/12/69: เอาหมายเหตุ Redemption เท่ากัน / ต่างกันออกจาก Dashboard (ยังมีในหน้ารายละเอียดแคมเปญ + หน้าต่างรวม)
+    return '<div class="mkmgt">🔗 ยอดรวมจาก ' + P.subs.length + ' ไฟล์</div>';
+  }
+  // ---------- ดูไฟล์ยอดขายที่นำเข้า (ผู้ใช้ขอ 16/12/69) ----------
+  // ไฟล์ต้นฉบับเก็บใน Drive ของฝ่าย (ไม่แชร์ลิงก์) ตอนนำเข้า → เปิดผ่าน mktSrcFile แล้วแสดงทุกแท็บเป็นตารางในหน้าเว็บ
+  // ไฟล์ที่นำเข้าก่อน 16/12/69 ไม่มีต้นฉบับ → แสดงข้อมูลที่ระบบอ่านได้ + บอกให้นำเข้าไฟล์เดิมอีกครั้ง
+  var SRC = {};
+  function srcContracts(P) {
+    var out = [];
+    (P.subs || [P]).forEach(function (S) { var c = (S.own || S).contract; if (c && out.indexOf(c) < 0) out.push(String(c)); });
+    return out.filter(function (c) { return H.data.sales.some(function (x) { return String(x.contract) === c; }); });
+  }
+  function b64Of(f) {
+    return new Promise(function (ok, fail) {
+      var fr = new FileReader();
+      fr.onerror = function () { fail(new Error('อ่านไฟล์ไม่ได้')); };
+      fr.onload = function () { ok(String(fr.result).replace(/^data:[^,]*,/, '')); };
+      fr.readAsDataURL(f);
+    });
+  }
+  // เก็บไฟล์ต้นฉบับก่อนบันทึกยอดขาย · เก็บไม่ได้ = นำเข้าข้อมูลต่อ (แค่ไม่มีไฟล์ให้เปิด)
+  function keepSrc(x) {
+    if (!x.f) return Promise.resolve('');
+    if (x.srcId) return Promise.resolve(x.srcId);
+    if (x.f.size > 15 * 1048576) { toast('ไฟล์ ' + x.name + ' ใหญ่เกิน 15 MB — นำเข้าข้อมูลได้ แต่ไม่ได้เก็บไฟล์ต้นฉบับ'); return Promise.resolve(''); }
+    return b64Of(x.f).then(function (b) { return call('mktUploadSrc', state.token, x.name, b); })
+      .then(function (r) { if (r && r.ok) { x.srcId = r.id; return r.id; } toast((r && r.error) || 'เก็บไฟล์ต้นฉบับไม่ได้'); return ''; })
+      .catch(function () { toast('เก็บไฟล์ต้นฉบับไม่ได้ — นำเข้าข้อมูลต่อ'); return ''; });
+  }
+  function srcLoad(id) {
+    if (SRC[id]) return SRC[id];
+    SRC[id] = call('mktSrcFile', state.token, id).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'เปิดไฟล์ไม่ได้');
+      var bin = atob(r.b64), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      return readBytes(u8, r.name).then(function (sheets) { return { name: r.name, u8: u8, sheets: sheets }; });
+    });
+    SRC[id].catch(function () { delete SRC[id]; });
+    return SRC[id];
+  }
+  function colName(i) { var s = ''; i++; while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+  function cellTxt(v) {
+    if (v == null || v === '') return '';
+    if (v instanceof Date && !isNaN(v)) return dd(toIso(v));
+    if (typeof v === 'number') return Math.abs(v) >= 1000 || v % 1 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(v);
+    return String(v);
+  }
+  function sheetHtml(aoa) {
+    var MAXR = 600, MAXC = 40, nc = 0;
+    aoa.slice(0, MAXR).forEach(function (r) { var k = r.length; while (k > 0 && (r[k - 1] === '' || r[k - 1] == null)) k--; nc = Math.max(nc, k); });
+    nc = Math.min(nc, MAXC);
+    if (!nc) return '<div class="muted">แท็บนี้ไม่มีข้อมูล</div>';
+    var h = '<div class="mksx"><table><thead><tr><th></th>';
+    for (var c = 0; c < nc; c++) h += '<th>' + colName(c) + '</th>';
+    h += '</tr></thead><tbody>';
+    aoa.slice(0, MAXR).forEach(function (r, i) {
+      h += '<tr><th>' + (i + 1) + '</th>';
+      for (var c2 = 0; c2 < nc; c2++) { var v = r[c2], t = cellTxt(v); h += '<td' + (typeof v === 'number' ? ' class="n"' : '') + (t.length > 40 ? ' title="' + esc(t) + '"' : '') + '>' + esc(t) + '</td>'; }
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div>' + (aoa.length > MAXR ? '<div class="mknote">แสดง ' + MAXR + ' แถวแรกจาก ' + aoa.length + ' แถว — ดาวน์โหลดไฟล์เพื่อดูทั้งหมด</div>' : '');
+  }
+  function dataHtml(rows) {
+    var rd = rows.some(function (x) { return x.qty !== '' && x.qty != null; });
+    var tv = 0, ta = 0, tq = 0;
+    var h = '<div class="mksx mksd"><table><thead><tr><th>รหัสสินค้า</th><th>ชื่อสินค้า</th><th>PMA</th>' + (rd ? '<th>จำนวน</th>' : '') + '<th>ยอดขาย (บาท)</th><th>อัตรา</th><th>Redemption (บาท)</th></tr></thead><tbody>';
+    rows.forEach(function (x) {
+      tv += Number(x.volume) || 0; ta += Number(x.amount) || 0; tq += Number(x.qty) || 0;
+      h += '<tr><td>' + esc(x.code) + '</td><td class="w">' + esc(x.product) + '</td><td>' + esc(x.pma || '-') + '</td>' + (rd ? '<td class="n">' + (x.qty === '' ? '-' : n2(x.qty)) + '</td>' : '')
+        + '<td class="n">' + (x.volume === '' ? '-' : baht(x.volume)) + '</td><td class="n">' + (x.rate === '' ? '-' : n2(x.rate) + ' ' + esc(x.unit || '')) + '</td><td class="n">' + baht(x.amount) + '</td></tr>';
+    });
+    return h + '</tbody><tfoot><tr><td colspan="3"><b>รวม ' + rows.length + ' สินค้า</b></td>' + (rd ? '<td class="n"><b>' + n2(tq) + '</b></td>' : '') + '<td class="n"><b>' + baht(tv) + '</b></td><td></td><td class="n"><b>' + baht(ta) + '</b></td></tr></tfoot></table></div>';
+  }
+  function srcDlg(contracts, title) {
+    var st = { ci: 0, view: '', si: 0 };
+    var info = function () {
+      var c = contracts[st.ci], rows = H.data.sales.filter(function (x) { return String(x.contract) === c; });
+      var ids = []; rows.forEach(function (x) { if (x.srcId && ids.indexOf(x.srcId) < 0) ids.push(x.srcId); });
+      var files = []; rows.forEach(function (x) { if (x.file && files.indexOf(x.file) < 0) files.push(x.file); });
+      return { c: c, rows: rows, id: ids[0] || '', files: files, at: rows.reduce(function (a, x) { return x.importedAt > a ? x.importedAt : a; }, ''), r0: rows[0] || {} };
+    };
+    var draw = function () {
+      var I = info(), box = $('mkSrcBox'); if (!box) return;
+      if (!st.view) st.view = I.id ? 'src' : 'data';
+      var h = contracts.length > 1 ? '<div class="pchips" style="margin:0 0 10px">' + contracts.map(function (c, i) { return '<button type="button" class="chip' + (i === st.ci ? ' on' : '') + '" data-sci="' + i + '"' + (i === st.ci ? ' aria-pressed="true"' : '') + '>สัญญา ' + esc(c) + '</button>'; }).join('') + '</div>' : '';
+      h += '<div class="mksi"><b>📄 ' + esc(I.files.join(', ') || 'ไม่ทราบชื่อไฟล์') + '</b><small>สัญญา ' + esc(I.c) + ' · ' + esc(rng(I.r0.startDate, I.r0.endDate)) + ' · ' + I.rows.length + ' สินค้า' + (I.at ? ' · นำเข้าเมื่อ ' + dd(I.at) : '') + '</small></div>';
+      h += '<div class="pchips" style="margin:8px 0">' + [['src', 'ไฟล์ต้นฉบับ'], ['data', 'ข้อมูลที่ระบบอ่านได้']].map(function (v) { return '<button type="button" class="chip' + (st.view === v[0] ? ' on' : '') + '" data-sview="' + v[0] + '"' + (st.view === v[0] ? ' aria-pressed="true"' : '') + '>' + v[1] + '</button>'; }).join('') + '</div><div id="mkSrcIn"></div>';
+      box.innerHTML = h;
+      on('[data-sci]', 'click', function (el) { st.ci = +el.getAttribute('data-sci'); st.view = ''; st.si = 0; draw(); }, box);
+      on('[data-sview]', 'click', function (el) { st.view = el.getAttribute('data-sview'); draw(); }, box);
+      var inn = $('mkSrcIn');
+      if (st.view === 'data') { inn.innerHTML = dataHtml(I.rows); return; }
+      if (!I.id) { inn.innerHTML = '<div class="mkempty">ไฟล์นี้นำเข้าก่อน 16 ธ.ค. 69 ระบบยังไม่ได้เก็บไฟล์ต้นฉบับไว้<br><small>ถ้าต้องการเปิดไฟล์ ให้นำเข้าไฟล์เดิมอีกครั้งที่หน้า "นำเข้าไฟล์" — ข้อมูลจะแทนที่ของเดิม ไม่นับซ้ำ · ดูตัวเลขที่ระบบอ่านได้ที่ "ข้อมูลที่ระบบอ่านได้"</small></div>'; return; }
+      inn.innerHTML = '<div class="mkempty"><span class="spinner"></span> กำลังเปิดไฟล์…</div>';
+      var id = I.id;
+      srcLoad(id).then(function (F) {
+        if (!$('mkSrcIn') || info().id !== id || st.view !== 'src') return;
+        if (st.si >= F.sheets.length) st.si = 0;
+        var sh = F.sheets[st.si] || { aoa: [] };
+        $('mkSrcIn').innerHTML = '<div class="mkrow" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">'
+          + (F.sheets.length > 1 ? '<div class="pchips" style="margin:0">' + F.sheets.map(function (x, i) { return '<button type="button" class="chip' + (i === st.si ? ' on' : '') + '" data-ssi="' + i + '">' + esc(x.name || 'แท็บ ' + (i + 1)) + '</button>'; }).join('') + '</div>' : '<span class="muted">' + esc(sh.name || '') + '</span>')
+          + '<button type="button" class="btn btn-line btn-sm" id="mkSrcDl" style="width:auto">⬇ ดาวน์โหลดไฟล์</button></div>' + sheetHtml(sh.aoa);
+        on('[data-ssi]', 'click', function (el) { st.si = +el.getAttribute('data-ssi'); draw(); }, $('mkSrcIn'));
+        $('mkSrcDl').addEventListener('click', function () {
+          var a = document.createElement('a'), u = URL.createObjectURL(new Blob([F.u8], { type: 'application/octet-stream' }));
+          a.href = u; a.download = F.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+        });
+      }).catch(function (e) {
+        if ($('mkSrcIn') && st.view === 'src') $('mkSrcIn').innerHTML = '<div class="mkempty">' + esc(e.message || 'เปิดไฟล์ไม่ได้') + '<br><button type="button" class="btn btn-line btn-sm" id="mkSrcRe" style="width:auto;margin-top:8px">ลองอีกครั้ง</button></div>';
+        var b = $('mkSrcRe'); if (b) b.addEventListener('click', draw);
+      });
+    };
+    openModal({ title: 'ไฟล์ยอดขายที่นำเข้า', sub: title || '', icon: 'mkup', color: '#B45309', ok: 'ปิด', noCancel: true, wide: true,
+      body: '<div id="mkSrcBox"></div>', onOpen: draw });
   }
   // % Redemption ของแต่ละไฟล์ที่รวมกัน เท่ากันหรือต่างกัน (ผู้ใช้ขอ 16/12/69)
   // ใช้ % ที่กรอก / ในไฟล์ · ถ้าไม่มี ใช้ Redemption ÷ ยอดขายจริงของไฟล์นั้น
@@ -701,7 +818,7 @@
         var tr = f.vol ? f.cost / f.vol * 100 : null, tl = tr == null ? ' na' : tr > 25 ? ' bad' : tr > 15 ? ' warn' : ' ok';
         var hasP = ['32', '33', ''].some(function (k) { return (!g || k === g) && x.P.promos[k] && x.P.promos[k].id; });
         return '<div class="mkg"><div class="mkbars">' + bars + '</div><div class="mkgn"><b>' + esc(x.P.name(g)) + '</b>'
-          + (ck ? '<span class="mkgbt noprint">' + (hasP ? '<button type="button" class="mkren" data-ren="' + esc(x.P.key) + '" aria-label="ตั้งชื่อ Campaign">✎ ตั้งชื่อ</button>' : '') + '<button type="button" class="mkren" data-mrg="' + esc(x.P.key) + '" aria-label="รวมยอดกับแคมเปญอื่น">🔗 รวม</button></span>' : '') + '</div><small>' + esc(rngTxt(x.P)) + '</small>'
+          + (ck ? '<span class="mkgbt noprint">' + (hasP ? '<button type="button" class="mkren" data-ren="' + esc(x.P.key) + '" aria-label="ตั้งชื่อ Campaign">✎ ตั้งชื่อ</button>' : '') + '<button type="button" class="mkren" data-mrg="' + esc(x.P.key) + '" aria-label="รวมยอดกับแคมเปญอื่น">🔗 รวม</button>' + (srcContracts(x.P).length ? '<button type="button" class="mkren" data-src="' + esc(x.P.key) + '" aria-label="ดูไฟล์ยอดขาย">📄 ไฟล์</button>' : '') + '</span>' : '') + '</div><small>' + esc(rngTxt(x.P)) + '</small>'
           + mergedList(x.P, g, ck)
           + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายรวม</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(f.cost) + ' บาท</small></div>'
           + '<div class="mkgsum">ยอดขาย <b>' + baht(f.vol) + '</b><br>Redemption ' + baht(f.red) + ' (' + pc(f.red) + ')<br>การตลาด ' + baht(f.mkt) + ' (' + pc(f.mkt) + ')<br>ยอดขาย ÷ ค่าใช้จ่าย <b>' + (f.cost ? n2(Math.round(f.vol / f.cost * 100) / 100) + ' เท่า' : '-') + '</b></div></div>';
@@ -866,7 +983,11 @@
       fr.onerror = function () { fail(bad()); };
       fr.onload = function () { ok(new Uint8Array(fr.result)); };
       fr.readAsArrayBuffer(f);
-    }).then(function (u8) {
+    }).then(function (u8) { return readBytes(u8, f.name); });
+  }
+  function readBytes(u8, fname) {
+    var f = { name: fname }, bad = function () { return new Error('อ่านไฟล์ "' + fname + '" ไม่ได้ — ใช้ไฟล์ .xls / .xlsx / .csv'); };
+    return Promise.resolve(u8).then(function (u8) {
       var head = new TextDecoder('utf-8').decode(u8.slice(0, 600)).replace(/^\uFEFF/, '');
       if (/^\s*<\?xml/.test(head) && /office:spreadsheet/.test(head)) {
         var a = xmlSheet(new TextDecoder('utf-8').decode(u8));
@@ -937,13 +1058,14 @@
       + (cl.length ? cl.map(function (c) {
         var key = 'C' + c.contract, nl = d.costs.filter(function (x) { return linksOf(x).indexOf(key) >= 0; });
         return '<div class="mkfile"><span><b>' + esc(c.detail || 'สัญญา ' + c.contract) + '</b><small>' + esc(rng(c.start, c.end)) + ' · สัญญา ' + esc(c.contract) + ' · ' + c.n + ' สินค้า · ยอดขาย ' + baht(c.vol) + ' · Redemption ' + baht(c.red) + ' บาท · ' + (nl.length ? '🔗 ค่าใช้จ่าย ' + nl.length + ' รายการ ' + baht(nl.reduce(function (a, x) { return a + (Number(x.cost) || 0); }, 0)) + ' บาท' : 'ยังไม่ได้เลือกค่าใช้จ่าย') + '</small></span>'
-          + '<span class="mkrow" style="flex:none"><button type="button" class="btn btn-line btn-sm" data-lnk="' + esc(key) + '" data-lt="' + esc(c.detail || 'สัญญา ' + c.contract) + '">ค่าใช้จ่าย</button><button type="button" class="btn btn-line btn-sm" data-delc="' + esc(c.contract) + '">ลบ</button></span></div>';
+          + '<span class="mkrow" style="flex:none"><button type="button" class="btn btn-line btn-sm" data-srcc="' + esc(c.contract) + '" data-lt="' + esc(c.detail || 'สัญญา ' + c.contract) + '">📄 ดูไฟล์</button><button type="button" class="btn btn-line btn-sm" data-lnk="' + esc(key) + '" data-lt="' + esc(c.detail || 'สัญญา ' + c.contract) + '">ค่าใช้จ่าย</button><button type="button" class="btn btn-line btn-sm" data-delc="' + esc(c.contract) + '">ลบ</button></span></div>';
       }).join('') : '<div class="muted">ยังไม่มี</div>') + '</div>';
     $('main').innerHTML = '<h3>นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย</h3><div class="pgrid">' + costPanel + salesPanel + '</div>';
     $('mkNewSet').addEventListener('click', function () { costSetDlg(null); });
     bindKol();
     on('[data-eset]', 'click', function (el) { costSetDlg(sets[+el.getAttribute('data-eset')]); }, $('main'));
     on('[data-lnk]', 'click', function (el) { linkDlg(el.getAttribute('data-lnk'), el.getAttribute('data-lt')); }, $('main'));
+    on('[data-srcc]', 'click', function (el) { srcDlg([el.getAttribute('data-srcc')], el.getAttribute('data-lt')); }, $('main'));
     bindDrop('mkDropS', 'mkFileS', importAny);
     bindDrop('mkDropC', 'mkFileC', importAny);
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
@@ -1212,11 +1334,11 @@
           rr.forEach(function (x) { x._file = f.name; x._tab = sh.name; if (tp) x.pma = tp; });
           tabs.push({ name: sh.name, pma: tp, n: rr.length }); r = r.concat(rr);
         });
-        if (r.length) { stamp.push({ name: f.name, rows: r, tabs: tabs }); return; }
+        if (r.length) { stamp.push({ name: f.name, rows: r, tabs: tabs, f: f }); return; }
         var po = null;
         sheets.some(function (sh) { po = parsePosts(sh.aoa); return po; });
         if (po) { if (po.length) posts.push({ name: f.name, rows: po, on: true }); else bad.push(f.name + ' (ไม่พบโพสต์)'); return; }
-        var st = parseStar(sheets, f.name); if (st) { var ss2 = starSales(st); if (ss2.rows.length) stamp.push(ss2); else bad.push(f.name + ' (ไม่พบยอดเรียกเก็บ)'); return; }
+        var st = parseStar(sheets, f.name); if (st) { var ss2 = starSales(st); ss2.f = f; if (ss2.rows.length) stamp.push(ss2); else bad.push(f.name + ' (ไม่พบยอดเรียกเก็บ)'); return; }
         var hr = 0, best = -1, aoa = sheets[0] ? sheets[0].aoa : [];
         sheets.forEach(function (sh) {
           for (var i = 0; i < Math.min(20, sh.aoa.length); i++) { var m = findCols(sh.aoa[i]), sc = Object.keys(m).length + (m.cost != null ? 2 : 0) + (m.date != null ? 2 : 0); if (sc > best) { best = sc; hr = i; aoa = sh.aoa; } }
@@ -1353,7 +1475,7 @@
         jobs.forEach(function (j) {
           seq = seq.then(function () {
             $('mOk').innerHTML = '<span class="spinner"></span>กำลังบันทึกไฟล์ ' + (done + 1) + ' / ' + jobs.length;
-            var p = j.kind === 's' ? call('mktImportSales', state.token, { file: j.x.name, rows: j.x.rows }) : j.kind === 'p' ? call('mktImportPosts', state.token, { file: j.x.name, rows: j.x.rows }) : call('mktImportCosts', state.token, { file: j.x.name, channel: j.x.ch, pma: j.x.pma, rows: j.x.rows });
+            var p = j.kind === 's' ? keepSrc(j.x).then(function (sid) { return call('mktImportSales', state.token, { file: j.x.name, rows: j.x.rows, srcId: sid }); }) : j.kind === 'p' ? call('mktImportPosts', state.token, { file: j.x.name, rows: j.x.rows }) : call('mktImportCosts', state.token, { file: j.x.name, channel: j.x.ch, pma: j.x.pma, rows: j.x.rows });
             return p.then(function (r) {
               if (!r.ok) throw new Error(j.x.name + ': ' + (r.error || 'บันทึกไม่ได้'));
               done++;

@@ -19,7 +19,9 @@ var MKT_TABLES_ = {
     ['code', 'รหัสสินค้า'], ['product', 'ชื่อสินค้า'], ['pma', 'กลุ่ม PMA'], ['volume', 'ยอดซื้อ (Purchase Volume)'],
     ['rate', 'อัตรา (Condition Rate)'], ['unit', 'หน่วยอัตรา'], ['amount', 'ค่าสนับสนุน (Amount per Product)'],
     ['fiDoc', 'เลขที่เอกสาร FI'], ['total', 'ยอดรวมทั้งสัญญา'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ'],
-    ['qty', 'จำนวนที่ขาย (ไฟล์ค่า REDEMPTION)']] },
+    ['qty', 'จำนวนที่ขาย (ไฟล์ค่า REDEMPTION)'],
+    // ผู้ใช้ขอ 16/12/69: เก็บไฟล์ต้นฉบับไว้เปิดดูในหน้าเว็บ (Drive ส่วนตัว อ่านผ่านเซิร์ฟเวอร์ mktSrcFile)
+    ['srcId', 'ไฟล์ต้นฉบับ (Drive)']] },
   mkt_costs: { tab: 'ค่าใช้จ่ายการตลาด', cols: [
     ['id', 'รหัส'], ['channel', 'ช่องทาง'], ['date', 'วันที่'], ['endDate', 'ถึงวันที่'], ['campaign', 'แคมเปญ / รายการ'], ['pma', 'กลุ่ม PMA'],
     ['cost', 'ค่าใช้จ่าย (บาท)'], ['orders', 'คำสั่งซื้อ'], ['revenue', 'รายได้'], ['note', 'หมายเหตุ'], ['file', 'ไฟล์'], ['createdAt', 'บันทึกเมื่อ'],
@@ -90,7 +92,7 @@ function mktImportSales(token, data) {
   var dept = requireMkt_(token);
   data = data || {};
   var file = purClean_(data.file, 150), inRows = Array.isArray(data.rows) ? data.rows.slice(0, 3000) : [];
-  var now = purNow_(), clean = [];
+  var now = purNow_(), clean = [], srcId = /^[\w-]{20,80}$/.test(String(data.srcId || '')) ? String(data.srcId) : '';
   inRows.forEach(function (r) {
     r = r || {};
     var contract = purClean_(r.contract, 40), code = purClean_(r.code, 40);
@@ -98,7 +100,7 @@ function mktImportSales(token, data) {
     clean.push({ contract: contract, detail: mktText_(r.detail, 300), kindText: purClean_(r.kindText, 120),
       startDate: purDate_(r.startDate), endDate: purDate_(r.endDate), settleDate: purDate_(r.settleDate),
       code: code, product: purClean_(r.product, 200), pma: mktPma_(r.pma), volume: mktNum_(r.volume), rate: mktNum_(r.rate),
-      unit: purClean_(r.unit, 10), amount: mktNum_(r.amount), fiDoc: purClean_(r.fiDoc, 40), total: mktNum_(r.total), qty: mktNum_(r.qty), file: file, importedAt: now });
+      unit: purClean_(r.unit, 10), amount: mktNum_(r.amount), fiDoc: purClean_(r.fiDoc, 40), total: mktNum_(r.total), qty: mktNum_(r.qty), file: file, importedAt: now, srcId: srcId });
   });
   if (!clean.length) return { ok: false, error: 'ไม่พบรายการสินค้าในไฟล์ (ต้องมีเลขที่สัญญาและรหัสสินค้า)' };
   return purLocked_(function () {
@@ -108,7 +110,9 @@ function mktImportSales(token, data) {
     var keep = sales.filter(function (x) { if (newKeys[key(x)]) { replaced++; return false; } return true; });
     added = clean.length - replaced;
     clean.forEach(function (x) { x.id = purId_('MS'); });
+    var oldSrc = sales.filter(function (x) { return newKeys[key(x)] && x.srcId; }).map(function (x) { return x.srcId; });
     mktRewrite_(ss, 'mkt_sales', keep.concat(clean));
+    mktTrashSrc_(oldSrc, keep.concat(clean));
     // ไฟล์แสตมป์ / ดาว (CRR1208) เคยนำเข้าเป็นค่าใช้จ่ายช่องทาง star (@429) → ตอนนี้เป็นแคมเปญ: ลบแถวค่าใช้จ่ายเดิมของ Scheme เดียวกัน (ไม่นับซ้ำ)
     var stc = {}; clean.forEach(function (x) { if (/^แสตมป์/.test(x.kindText)) stc[x.contract] = 1; });
     var oldStar = 0;
@@ -156,9 +160,49 @@ function mktDeleteContract(token, contract) {
     if (keepS.length === sales.length && keepP.length === promos.length) return { ok: false, error: 'ไม่พบข้อมูลของสัญญานี้' };
     mktRewrite_(ss, 'mkt_sales', keepS);
     mktRewrite_(ss, 'mkt_promos', keepP);
+    mktTrashSrc_(sales.filter(function (x) { return x.contract === contract && x.srcId; }).map(function (x) { return x.srcId; }), keepS);
     purLogWrite_(ss, 'ลบยอดขายโปรโมชั่น', 'mkt_sales', contract, (sales.length - keepS.length) + ' รายการ · แคมเปญ ' + (promos.length - keepP.length));
     return { ok: true };
   });
+}
+
+// ---------- ไฟล์ต้นฉบับของยอดขาย (ผู้ใช้ขอ 16/12/69: กดดูไฟล์ Excel ที่นำเข้าได้) ----------
+// เก็บในโฟลเดอร์ของฝ่าย / "ไฟล์ยอดขายที่นำเข้า" (ไม่แชร์ลิงก์) · โฟลเดอร์ใช้ไม่ได้ → Drive ของบัญชีสคริปต์
+var MKT_SRC_MB_ = 15;
+function mktSrcFolder_(dept) {
+  var name = 'ไฟล์ยอดขายที่นำเข้า', fid = deptConfig_(dept.key).folderId;
+  if (fid) {
+    try { var parent = DriveApp.getFolderById(fid), it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); } catch (e) {}
+  }
+  var root = DriveApp.getRootFolder(), n2 = name + ' (ฝ่ายการตลาด)', it2 = root.getFoldersByName(n2);
+  return it2.hasNext() ? it2.next() : root.createFolder(n2);
+}
+function mktUploadSrc(token, name, b64) {
+  var dept = requireMkt_(token);
+  var bytes = Utilities.base64Decode(String(b64 || '').replace(/^data:[^,]+,/, ''));
+  if (!bytes.length) return { ok: false, error: 'ไฟล์ว่าง' };
+  if (bytes.length > MKT_SRC_MB_ * 1048576) return { ok: false, error: 'ไฟล์ใหญ่เกิน ' + MKT_SRC_MB_ + ' MB — ข้อมูลยังนำเข้าได้ แต่ไม่ได้เก็บไฟล์ต้นฉบับ' };
+  var safe = purClean_(name, 150).replace(/[\\/:*?"<>|]/g, '_') || 'ไฟล์ยอดขาย.xls';
+  var f = mktSrcFolder_(dept).createFile(Utilities.newBlob(bytes, 'application/octet-stream', safe));
+  return { ok: true, id: f.getId() };
+}
+// อ่านไฟล์ต้นฉบับ (เฉพาะไฟล์ที่ผูกกับยอดขายในชีต)
+function mktSrcFile(token, id) {
+  var dept = requireMkt_(token);
+  id = String(id || '');
+  var ok = id && purRead_(mktReadBook_(dept), 'mkt_sales').some(function (x) { return x.srcId === id; });
+  if (!ok) return { ok: false, error: 'ไม่พบไฟล์นี้ในข้อมูลที่นำเข้า' };
+  try {
+    var f = DriveApp.getFileById(id), blob = f.getBlob();
+    if (blob.getBytes().length > MKT_SRC_MB_ * 1048576) return { ok: false, error: 'ไฟล์ใหญ่เกินจะแสดงในหน้าเว็บ' };
+    return { ok: true, name: f.getName(), b64: Utilities.base64Encode(blob.getBytes()) };
+  } catch (e) { return { ok: false, error: 'เปิดไฟล์ต้นฉบับไม่ได้ (อาจถูกลบออกจาก Drive แล้ว)' }; }
+}
+// ไฟล์ที่ไม่มีแถวยอดขายอ้างถึงแล้ว → ถังขยะ
+function mktTrashSrc_(ids, rows) {
+  var used = {}; (rows || []).forEach(function (x) { if (x.srcId) used[x.srcId] = 1; });
+  var seen = {};
+  (ids || []).forEach(function (id) { if (!id || used[id] || seen[id]) return; seen[id] = 1; try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
 }
 
 // ---------- แคมเปญ (กล่องรายละเอียด) ----------
