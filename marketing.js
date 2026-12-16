@@ -98,6 +98,8 @@
       + '.mkbars{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:230px;border-bottom:2px solid #e2e8f0;padding-top:4px}.mkb{flex:1;max-width:58px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}'
       + '.mkb i{display:flex;flex-direction:column-reverse;width:100%;border-radius:8px 8px 0 0;overflow:hidden;min-height:0}.mkb i em{display:block;width:100%}.mkb small{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;margin-bottom:3px}.mkb span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--muted);white-space:nowrap}'
       + '.mkg>b,.mkgn>b{font-size:13.5px;line-height:1.35}.mkgn{margin-top:22px;display:flex;gap:6px;align-items:flex-start;justify-content:space-between}.mkren{flex:none;min-height:32px;padding:4px 10px;border:1.5px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:12.5px;color:#334155;cursor:pointer}.mkren:hover{border-color:#B45309;color:#B45309}.mkgtot{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;border-radius:10px;padding:6px 10px;margin-top:4px;border:1.5px solid}.mkgtot span{font-size:13px;font-weight:600;width:100%}.mkgtot b{font-size:22px;line-height:1.1}.mkgtot small{font-size:12.5px}.mkgtot.ok{background:#f0fdf4;border-color:#86efac;color:#166534}.mkgtot.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}.mkgtot.na{background:#f8fafc;border-color:#e2e8f0;color:#475569}.mkgtot.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.mkg>small{color:var(--muted);font-size:12.5px}.mkgsum{font-size:13px;line-height:1.6;color:#334155;background:#f8fafc;border-radius:10px;padding:6px 8px;margin-top:4px}'
+      + '.mkgbt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.mkmg{margin-top:4px;font-size:12.5px;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:4px 8px}.mkmg summary{cursor:pointer;font-weight:600;color:#9a3412;min-height:28px;display:flex;align-items:center}.mkmgr{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px dashed #fed7aa}.mkmgr span{min-width:0}.mkmgr small{display:block;color:#475569}.mkmain{background:#B45309;color:#fff;border-radius:6px;padding:0 6px;font-size:11.5px}.mkmgt{display:inline-block;margin-top:3px;font-size:12px;color:#9a3412;background:#fff7ed;border-radius:6px;padding:1px 6px}'
+      + '.mkmgl{display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto}.mkmgi{display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px}.mkmgi.on{border-color:#B45309;background:#fffbeb}.mkmgc{flex:1;display:flex;gap:10px;align-items:flex-start;min-width:0;margin:0;cursor:pointer}.mkmgc input{width:22px;height:22px;flex:none;margin-top:2px}.mkmgc small{display:block;color:#475569;font-size:12.5px}.mkmgc i{color:#B45309;font-style:normal;font-weight:600}.mkmgm{flex:none;display:flex;gap:4px;align-items:center;font-size:13px;margin:0;min-height:44px;cursor:pointer}.mkmgm input{width:20px;height:20px}.mkmgi:not(.on) .mkmgm{opacity:.35}.mkmgs{margin-top:10px;background:#f8fafc;border-radius:10px;padding:8px 10px;font-size:13.5px;line-height:1.6}'
       + '.mkminis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.mkmini{background:#f8fafc;border-radius:12px;padding:10px}.mkmini b{display:block;font-size:20px}.mkmini span{font-size:12.5px;color:var(--muted)}'
       + '@media(max-width:640px){.mkminis{grid-template-columns:1fr 1fr}.mkg{flex-basis:170px}}'
       + '.mkroas b{font-size:20px}.mksec{display:flex;align-items:center;gap:8px;margin:22px 0 10px;padding:8px 14px;border-radius:12px;color:#fff;font-weight:700;font-size:16px;background:var(--p)}',
@@ -225,28 +227,59 @@
         hit.forEach(function (P) { var g = c.pma || ''; P.cost[g][c.channel] = (P.cost[g][c.channel] || 0) + perDay / hit.length; });
       }
     });
+    // รวมแคมเปญ (ผู้ใช้ขอ 16/12/69): ค่าใช้จ่ายคิดรายแคมเปญย่อยก่อน แล้วรวมตัวเลขทั้งหมดเข้าแคมเปญหลัก (ไม่นับวันที่ว่างระหว่างช่วง)
+    var sub = {};
+    list.forEach(function (P) { sub[P.key] = P; P.own = { vol: Object.assign({}, P.vol), red: Object.assign({}, P.red), promos: Object.assign({}, P.promos), start: P.start, end: P.end, key: P.key, contract: P.contract, detail: P.detail, files: Object.assign({}, P.files) }; });
+    var alias = {};
+    d.promos.forEach(function (p) { var own = p.contract ? 'C' + p.contract : 'M' + p.id, to = String(p.mergeTo || ''); if (to && to !== own && per[to]) alias[own] = to; });
+    var root = function (k) { for (var i = 0; i < 8 && alias[k] && alias[k] !== k; i++) k = alias[k]; return k; };
+    list = list.filter(function (P) {
+      var r = root(P.key); if (r === P.key || !per[r]) return true;
+      var T = per[r]; if (!T.subs) T.subs = [T];
+      T.subs.push(P);
+      ['32', '33', ''].forEach(function (g) {
+        T.vol[g] += P.vol[g]; T.red[g] += P.red[g];
+        if (T.rate[g] == null && P.rate[g] != null) T.rate[g] = P.rate[g];
+        if (!T.promos[g] && P.promos[g]) T.promos[g] = P.promos[g];
+        Object.keys(P.cost[g]).forEach(function (c) { T.cost[g][c] = (T.cost[g][c] || 0) + P.cost[g][c]; });
+      });
+      T.items = T.items.concat(P.items); Object.keys(P.files).forEach(function (f) { T.files[f] = 1; });
+      T.linked = (T.linked || 0) + (P.linked || 0);
+      span(T, P.start, P.end);
+      P.into = r;
+      return false;
+    });
+    list.forEach(function (P) { (P.subs || []).sort(function (x, y) { return String(x.own.start).localeCompare(String(y.own.start)); }); });
     list.sort(function (x, y) { return String(x.start || '9').localeCompare(String(y.start || '9')); });
     // โพสต์ (สถิติจากเพจ) ที่เผยแพร่ในช่วงโปร
     list.forEach(function (P) { P.posts = []; });
-    (d.posts || []).forEach(function (o) { list.forEach(function (P) { if (P.start && o.date >= P.start && o.date <= P.end) P.posts.push(o); }); });
+    (d.posts || []).forEach(function (o) { list.forEach(function (P) { if ((P.subs || [P]).some(function (S) { var a = S.own.start, b = S.own.end || a; return a && o.date >= a && o.date <= b; })) P.posts.push(o); }); });
     list.forEach(function (P) {
       P.name = function (g) {
         var p = g ? P.promos[g] : (P.promos['32'] || P.promos['33'] || P.promos['']);
         return (p && p.name) || P.detail || (P.contract ? 'สัญญา ' + P.contract : 'แคมเปญ');
       };
     });
-    return { list: list, outside: outside };
+    // ชื่อของแคมเปญย่อยแต่ละอัน (หน้าแคมเปญ / หน้าต่างรวม)
+    Object.keys(sub).forEach(function (k) {
+      var S = sub[k];
+      S.ownName = function (g) { var p = g ? S.own.promos[g] : (S.own.promos['32'] || S.own.promos['33'] || S.own.promos['']); return (p && p.name) || S.own.detail || (S.own.contract ? 'สัญญา ' + S.own.contract : 'แคมเปญ'); };
+    });
+    return { list: list, outside: outside, sub: sub, root: root };
   }
   // ตัวเลขของช่วงโปร 1 ช่วง สำหรับมุมมอง PMA (g = '' = ทั้งหมด)
   function figs(P, g) {
     var groups = g ? [g] : ['32', '33', ''], tv = P.vol['32'] + P.vol['33'] + P.vol[''];
-    var vol = 0, red = 0, ch = {}, kolBox = 0;
+    var vol = 0, red = 0, ch = {}, kolBox = 0, subs = (P.subs || [P]).map(function (S) { return S.own || S; });
     groups.forEach(function (k) {
-      vol += P.vol[k];
-      var p = P.promos[k], r = P.red[k];
-      if (!r && p && p.redeemPct !== '' && p.redeemPct != null) r = P.vol[k] * Number(p.redeemPct) / 100;
-      red += r;
-      if (p && Number(p.kolCost)) kolBox += Number(p.kolCost);
+      // แคมเปญที่รวมไว้: ยอดขาย / Redemption / KOL ในกล่อง คิดทีละแคมเปญย่อยแล้วบวกกัน
+      subs.forEach(function (S) {
+        vol += S.vol[k];
+        var p = S.promos[k], r = S.red[k];
+        if (!r && p && p.redeemPct !== '' && p.redeemPct != null) r = S.vol[k] * Number(p.redeemPct) / 100;
+        red += r;
+        if (p && Number(p.kolCost)) kolBox += Number(p.kolCost);
+      });
       CHK.forEach(function (c) { ch[c] = (ch[c] || 0) + (P.cost[k][c] || 0); });
     });
     // ไม่ระบุ PMA → แบ่งตามสัดส่วนยอดขาย (มุมมองทั้งหมดนับเต็ม)
@@ -292,6 +325,8 @@
     on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, $('main'));
     on('[data-cmode]', 'click', function (el) { if (dirtyGuard()) return; H.q.cmode = el.getAttribute('data-cmode'); dash(); }, $('main'));
     on('[data-ren]', 'click', function (el) { if (dirtyGuard()) return; renDlg(el.getAttribute('data-ren')); }, $('main'));
+    on('[data-mrg]', 'click', function (el) { if (dirtyGuard()) return; mergeDlg(el.getAttribute('data-mrg')); }, $('main'));
+    on('[data-umrg]', 'click', function (el) { if (dirtyGuard()) return; unmerge(el.getAttribute('data-umrg'), el.hasAttribute('data-all')); }, $('main'));
     var ps = $('mkPer'); if (ps) ps.addEventListener('change', function () { if (dirtyGuard()) { ps.value = H.q.per || ''; return; } H.q.per = ps.value; dash(); });
     bindInfo($('main'));
   }
@@ -514,6 +549,82 @@
   // ---------- กราฟแท่งเทียบแต่ละแคมเปญ ----------
   // แต่ละแคมเปญ = 3 แท่ง ยอดขาย / Redemption / ค่าใช้จ่ายการตลาด (สเกลเดียวกัน) · "เฉพาะค่าใช้จ่าย" = ขยายสเกลดูค่าใช้จ่ายชัด ๆ (ค่าการตลาดแยกสีตามช่องทาง)
   function pctOf(a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '-'; }
+  // แคมเปญที่รวมไว้ (ผู้ใช้ขอ 16/12/69) — แสดงรายการย่อย + ปุ่มแยกออก
+  function mergedList(P, g, ck) {
+    if (!P.subs) return '';
+    return '<details class="mkmg"><summary>🔗 รวม ' + P.subs.length + ' แคมเปญ (ไฟล์แยกกัน)</summary>' + P.subs.map(function (S, i) {
+      var v = (g ? S.own.vol[g] : S.own.vol['32'] + S.own.vol['33'] + S.own.vol['']);
+      return '<div class="mkmgr"><span>' + (i === 0 ? '<b class="mkmain">หลัก</b> ' : '') + esc(S.ownName(g)) + '<small>' + esc(rngTxt(S.own)) + (S.own.contract ? ' · สัญญา ' + esc(S.own.contract) : '') + ' · ยอดขาย ' + baht(v) + '</small></span>'
+        + (ck && i > 0 ? '<button type="button" class="mkren noprint" data-umrg="' + esc(S.key) + '">แยกออก</button>' : '') + '</div>';
+    }).join('') + (ck ? '<button type="button" class="mkren noprint" data-umrg="' + esc(P.key) + '" data-all="1" style="margin-top:6px">แยกออกทั้งหมด</button>' : '') + '</details>';
+  }
+  // หน้าต่างรวมแคมเปญ: ติ๊กแคมเปญที่เป็นอันเดียวกัน (2 อันขึ้นไป) + เลือกแคมเปญหลัก (ใช้ชื่อ / % / เงื่อนไข) → ระบบคำนวณยอดใหม่ทั้งหมด
+  function mergeDlg(key) {
+    var M = model(H.data), g = H.q.pma || '', all = M.list.slice().sort(function (a, b) { return String(b.start).localeCompare(String(a.start)); });
+    var F = {}; all.forEach(function (P) { F[P.key] = figs(P, ''); });
+    var base = key ? M.list.filter(function (P) { return P.key === key; })[0] : null;
+    var near = function (P) { if (!base || P === base || !P.start || !base.start) return false; return dayN(P.end || P.start, base.start) <= 7 && dayN(base.end || base.start, P.start) <= 7; };
+    if (base) all.sort(function (a, b) { return (b === base) - (a === base) || near(b) - near(a) || String(b.start).localeCompare(String(a.start)); });
+    var sel = {}; if (base) sel[base.key] = 1;
+    var main = base ? base.key : '';
+    if (all.length < 2) return toast('มีแคมเปญเดียว — ยังไม่มีอะไรให้รวม');
+    openModal({
+      title: 'รวมยอดแคมเปญ', sub: 'แคมเปญเดียวกันแต่มาจากไฟล์ / สัญญาแยกกัน', icon: 'mktag', color: '#B45309', ok: 'รวมเป็นแคมเปญเดียว', wide: true,
+      body: '<div class="mknote" style="margin:0 0 8px">1) ติ๊กแคมเปญที่เป็นอันเดียวกัน (2 อันขึ้นไป) · 2) เลือก <b>แคมเปญหลัก</b> — ใช้ชื่อ เงื่อนไข และ % ของอันนี้ · ยอดขาย Redemption ค่าใช้จ่าย จะรวมและคำนวณใหม่ทุกหน้า · แยกออกได้ภายหลัง</div>'
+        + (all.length > 6 ? '<input id="mgQ" type="search" placeholder="ค้นหาชื่อแคมเปญ / เลขที่สัญญา" style="margin-bottom:8px">' : '')
+        + '<div id="mgList" class="mkmgl">' + all.map(function (P) {
+          var f = F[P.key];
+          return '<div class="mkmgi" data-k="' + esc(P.key) + '" data-s="' + esc((P.name('') + ' ' + (P.contract || '') + ' ' + (P.subs || []).map(function (S) { return S.own.contract; }).join(' ')).toLowerCase()) + '">'
+            + '<label class="mkmgc"><input type="checkbox" data-mk="' + esc(P.key) + '"' + (sel[P.key] ? ' checked' : '') + '><span><b>' + esc(P.name(g)) + '</b><small>' + esc(rngTxt(P)) + (P.contract ? ' · สัญญา ' + esc(P.contract) : '') + (P.subs ? ' · รวมไว้แล้ว ' + P.subs.length + ' แคมเปญ' : '') + (near(P) ? ' · <i>ช่วงวันที่ใกล้กัน</i>' : '') + '</small><small>ยอดขาย ' + baht(f.vol) + ' · Redemption ' + baht(f.red) + ' · การตลาด ' + baht(f.mkt) + '</small></span></label>'
+            + '<label class="mkmgm"><input type="radio" name="mgMain" value="' + esc(P.key) + '"' + (main === P.key ? ' checked' : '') + '>หลัก</label></div>';
+        }).join('') + '</div><div id="mgSum" class="mkmgs"></div>',
+      check: function () {
+        var ks = Object.keys(sel);
+        if (ks.length < 2) return 'ติ๊กแคมเปญอย่างน้อย 2 แคมเปญ';
+        if (!sel[main]) return 'เลือกแคมเปญหลัก (กด "หลัก" ที่แคมเปญที่ติ๊กไว้)';
+        return '';
+      },
+      submit: function () {
+        return call('mktMergeCamps', state.token, Object.keys(sel), main).then(function (r) {
+          if (!r.ok) return r.error || 'รวมไม่สำเร็จ';
+          H.data.promos = r.promos; H.q.per = ''; closeModal(); toast('รวมแคมเปญแล้ว — คำนวณยอดใหม่ทั้งหมด'); H.render(state.page);
+        });
+      },
+      onOpen: function () {
+        var box = $('mgList');
+        var draw = function () {
+          Array.prototype.forEach.call(box.querySelectorAll('.mkmgi'), function (el) {
+            var k = el.getAttribute('data-k'), on2 = !!sel[k], rd = el.querySelector('[name=mgMain]');
+            el.classList.toggle('on', on2); rd.disabled = !on2; rd.checked = main === k;
+          });
+          var ks = Object.keys(sel), t = { vol: 0, red: 0, mkt: 0 };
+          ks.forEach(function (k) { t.vol += F[k].vol; t.red += F[k].red; t.mkt += F[k].mkt; });
+          var c = t.red + t.mkt;
+          $('mgSum').innerHTML = ks.length < 2 ? 'ติ๊กอีก ' + (2 - ks.length) + ' แคมเปญ เพื่อดูยอดหลังรวม'
+            : '<b>หลังรวม ' + ks.length + ' แคมเปญ</b><br>ยอดขาย ' + baht(t.vol) + ' · Redemption ' + baht(t.red) + ' · การตลาด ' + baht(t.mkt) + '<br>ค่าใช้จ่ายรวม ' + baht(c) + ' บาท = <b>' + pctOf(c, t.vol) + '</b> ของยอดขาย' + (main ? '' : '<br><span class="mkbad">เลือกแคมเปญหลัก</span>');
+        };
+        box.addEventListener('change', function (e) {
+          var t = e.target;
+          if (t.hasAttribute('data-mk')) { var k = t.getAttribute('data-mk'); if (t.checked) { sel[k] = 1; if (!main) main = k; } else { delete sel[k]; if (main === k) main = Object.keys(sel)[0] || ''; } }
+          if (t.name === 'mgMain') main = t.value;
+          draw();
+        });
+        var q = $('mgQ'); if (q) q.addEventListener('input', function () { var v = q.value.trim().toLowerCase(); Array.prototype.forEach.call(box.querySelectorAll('.mkmgi'), function (el) { el.style.display = !v || el.getAttribute('data-s').indexOf(v) >= 0 || sel[el.getAttribute('data-k')] ? '' : 'none'; }); });
+        draw();
+      }
+    });
+  }
+  function unmerge(key, allOf) {
+    var M = model(H.data), P = M.list.filter(function (x) { return x.key === key; })[0], S = M.sub[key];
+    var nm = allOf ? (P ? P.name('') : key) : (S ? S.ownName('') : key);
+    ask({ title: allOf ? 'แยกแคมเปญที่รวมไว้ทั้งหมด?' : 'แยกแคมเปญนี้ออก?', text: allOf ? '"' + nm + '" จะกลับเป็นแคมเปญแยกตามไฟล์เหมือนเดิม และคำนวณยอดใหม่' : '"' + nm + '" จะกลับเป็นแคมเปญแยก ยอดของแคมเปญหลักจะลดลงตามนี้', ok: 'แยกออก', cancel: 'ยกเลิก' }).then(function (yes) {
+      if (!yes) return;
+      call('mktUnmergeCamp', state.token, key).then(function (r) {
+        if (!r.ok) return toast(r.error || 'แยกไม่สำเร็จ');
+        H.data.promos = r.promos; H.q.per = ''; toast('แยกแคมเปญแล้ว — คำนวณยอดใหม่'); H.render(state.page);
+      }).catch(onServerError);
+    });
+  }
   function cmpBox(F, g, ck) {
     var mode = H.q.cmode === 'cost' ? 'cost' : 'all', SC = g ? PMAC[g] : '#B45309', MK = '#7C3AED';
     if (!F.length) return '';
@@ -538,7 +649,8 @@
         var tr = f.vol ? f.cost / f.vol * 100 : null, tl = tr == null ? ' na' : tr > 25 ? ' bad' : tr > 15 ? ' warn' : ' ok';
         var hasP = ['32', '33', ''].some(function (k) { return (!g || k === g) && x.P.promos[k] && x.P.promos[k].id; });
         return '<div class="mkg"><div class="mkbars">' + bars + '</div><div class="mkgn"><b>' + esc(x.P.name(g)) + '</b>'
-          + (ck && hasP ? '<button type="button" class="mkren noprint" data-ren="' + esc(x.P.key) + '" aria-label="ตั้งชื่อ Campaign">✎ ตั้งชื่อ</button>' : '') + '</div><small>' + esc(rngTxt(x.P)) + '</small>'
+          + (ck ? '<span class="mkgbt noprint">' + (hasP ? '<button type="button" class="mkren" data-ren="' + esc(x.P.key) + '" aria-label="ตั้งชื่อ Campaign">✎ ตั้งชื่อ</button>' : '') + '<button type="button" class="mkren" data-mrg="' + esc(x.P.key) + '" aria-label="รวมยอดกับแคมเปญอื่น">🔗 รวม</button></span>' : '') + '</div><small>' + esc(rngTxt(x.P)) + '</small>'
+          + mergedList(x.P, g, ck)
           + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายรวม</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(f.cost) + ' บาท</small></div>'
           + '<div class="mkgsum">ยอดขาย <b>' + baht(f.vol) + '</b><br>Redemption ' + baht(f.red) + ' (' + pc(f.red) + ')<br>การตลาด ' + baht(f.mkt) + ' (' + pc(f.mkt) + ')<br>ยอดขาย ÷ ค่าใช้จ่าย <b>' + (f.cost ? n2(Math.round(f.vol / f.cost * 100) / 100) + ' เท่า' : '-') + '</b></div></div>';
       }).join('') + '</div>'
@@ -1261,21 +1373,28 @@
     var d = H.data, M = model(d), q = H.q;
     if (q.cg == null) q.cg = '';
     var list = d.promos.filter(function (p) { return !q.cg || p.pma === q.cg; }).sort(function (a, b) { return String(b.startDate).localeCompare(String(a.startDate)); });
-    var vol = function (p) { var P = M.list.filter(function (x) { return x.promos[p.pma || ''] === p; })[0]; return P ? P.vol[p.pma || ''] : 0; };
+    var vol = function (p) { var S = M.sub[campKey(p)]; return S ? S.own.vol[p.pma || ''] : 0; };
+    var mtag = function (p) {
+      var k = campKey(p), r = M.root(k), T = M.list.filter(function (x) { return x.key === r; })[0];
+      if (r !== k && T) return '<br><span class="mkmgt">🔗 รวมอยู่ใน "' + esc(T.name('')) + '"</span>';
+      if (T && T.subs && T.key === k) return '<br><span class="mkmgt">🔗 แคมเปญหลัก · รวม ' + T.subs.length + ' แคมเปญ</span>';
+      return '';
+    };
     var lnkCell = function (p) {
       var k = campKey(p), a = d.costs.filter(function (c) { return linksOf(c).indexOf(k) >= 0; });
       return '<button type="button" class="btn btn-line btn-sm" data-lnk="' + esc(k) + '" data-lt="' + esc(p.name || rng(p.startDate, p.endDate)) + '" style="width:auto;white-space:nowrap">' + (a.length ? '🔗 ' + a.length + ' รายการ · ' + baht(a.reduce(function (x, c) { return x + (Number(c.cost) || 0); }, 0)) : '＋ เลือกค่าใช้จ่าย') + '</button>';
     };
     $('main').innerHTML = '<h3>รายละเอียดแคมเปญ</h3><div class="mkbar"><div class="pchips">' + [['', 'ทั้งหมด', 'pmall'], ['32', 'PMA 32 · น้ำพริก', 'pm32'], ['33', 'PMA 33 · ก๋วยเตี๋ยว', 'pm33']].map(function (c) { return '<button type="button" class="chip ' + c[2] + (q.cg === c[0] ? ' on' : '') + '" data-cg="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'
-      + '<button type="button" class="btn btn-primary" id="mkNewP" style="width:auto">＋ เพิ่มแคมเปญ (ไม่มีไฟล์)</button></div>'
+      + '<span class="mkrow" style="margin:0"><button type="button" class="btn btn-line" id="mkMrg" style="width:auto">🔗 รวมยอดแคมเปญเดียวกัน</button><button type="button" class="btn btn-primary" id="mkNewP" style="width:auto">＋ เพิ่มแคมเปญ (ไม่มีไฟล์)</button></span></div>'
       + (list.length ? '<div class="mkscroll"><table class="mktbl"><thead><tr><th>ช่วงโปรโมชั่น</th><th>PMA</th><th>ชื่อ Campaign</th><th>เงื่อนไข</th><th class="r">% Redemption</th><th class="r">ค่าใช้จ่าย KOL</th><th class="r">ยอดขาย</th><th>ค่าใช้จ่ายการตลาดที่ผูก</th><th>สถานะ</th></tr></thead><tbody>'
         + list.map(function (p) {
-          return '<tr class="tap" data-pid="' + esc(p.id) + '" tabindex="0" role="button" style="cursor:pointer"><td>' + esc(rng(p.startDate, p.endDate)) + '<br><small class="muted">' + esc(p.contract ? 'สัญญา ' + p.contract : 'กรอกเอง') + '</small></td><td><span class="mktag" style="--t:' + PMAC[p.pma || ''] + '">' + (p.pma || '-') + '</span></td><td>' + esc(p.name) + '</td><td>' + esc(p.condition || '—') + '</td>'
+          return '<tr class="tap" data-pid="' + esc(p.id) + '" tabindex="0" role="button" style="cursor:pointer"><td>' + esc(rng(p.startDate, p.endDate)) + '<br><small class="muted">' + esc(p.contract ? 'สัญญา ' + p.contract : 'กรอกเอง') + '</small></td><td><span class="mktag" style="--t:' + PMAC[p.pma || ''] + '">' + (p.pma || '-') + '</span></td><td>' + esc(p.name) + mtag(p) + '</td><td>' + esc(p.condition || '—') + '</td>'
             + '<td class="r">' + (p.redeemPct === '' ? '—' : n2(p.redeemPct) + '%') + '</td><td class="r">' + (p.kolCost === '' ? '—' : baht(p.kolCost)) + '</td><td class="r">' + (vol(p) ? baht(vol(p)) : '-') + '</td><td>' + lnkCell(p) + '</td><td>' + (needInfo(p) ? '<span class="mkst no">⚠ ยังไม่ครบ</span>' : '<span class="mkst ok">✓ ครบ</span>') + '</td></tr>';
         }).join('') + '</tbody></table></div><div class="mknote">แตะแถวเพื่อแก้รายละเอียด</div>'
         : '<div class="panel empty">ยังไม่มีแคมเปญ — นำเข้าไฟล์ Report Stamp หรือกด "เพิ่มแคมเปญ"</div>');
     on('[data-cg]', 'click', function (el) { q.cg = el.getAttribute('data-cg'); campPage(); }, $('main'));
     $('mkNewP').addEventListener('click', function () { promoDlg(null, q.cg || '32'); });
+    $('mkMrg').addEventListener('click', function () { mergeDlg(null); });
     on('[data-lnk]', 'click', function (el, e) { e.stopPropagation(); linkDlg(el.getAttribute('data-lnk'), el.getAttribute('data-lt')); }, $('main'));
     on('tr[data-pid]', 'click', function (el) { var p = d.promos.filter(function (x) { return x.id === el.getAttribute('data-pid'); })[0]; if (p) promoDlg(p); }, $('main'));
     on('tr[data-pid]', 'keydown', function (el, e) { if (e.key === 'Enter') el.click(); }, $('main'));
@@ -1361,7 +1480,7 @@
   // ==================== ชุดค่าใช้จ่าย + ผูกกับแคมเปญ (ผู้ใช้ขอ 14/12/69) ====================
   // กรอกค่าใช้จ่ายก่อน (เช่น KOL แต่ละคน + ยอดเงิน) → ตอนนำเข้ายอดขาย เลือกว่าแคมเปญนี้ใช้ค่าใช้จ่ายรายการไหน
   function campKey(p) { return p.contract ? 'C' + p.contract : 'M' + p.id; }
-  function campNames() { var m = {}; model(H.data).list.forEach(function (P) { m[P.key] = rngTxt(P) + ' · ' + P.name(''); }); return m; }
+  function campNames() { var M = model(H.data), m = {}; Object.keys(M.sub).forEach(function (k) { var S = M.sub[k]; m[k] = rngTxt(S.own) + ' · ' + S.ownName(''); }); M.list.forEach(function (P) { m[P.key] = rngTxt(P) + ' · ' + P.name(''); }); return m; }
   function costGroups(costs) {
     var G = {}, out = [];
     costs.forEach(function (c) {

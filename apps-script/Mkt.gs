@@ -10,7 +10,9 @@ var MKT_TABLES_ = {
   mkt_promos: { tab: 'แคมเปญโปรโมชั่น', cols: [
     ['id', 'รหัส'], ['contract', 'เลขที่สัญญา (Contract No.)'], ['pma', 'กลุ่ม PMA'], ['name', 'ชื่อ Campaign'], ['detail', 'รายละเอียดจากไฟล์'],
     ['startDate', 'เริ่มโปร'], ['endDate', 'สิ้นสุดโปร'], ['condition', 'เงื่อนไข'], ['redeemPct', '% Redemption'], ['kolCost', 'ค่าใช้จ่าย KOL (บาท)'],
-    ['note', 'หมายเหตุ'], ['source', 'ที่มา'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
+    ['note', 'หมายเหตุ'], ['source', 'ที่มา'], ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด'],
+    // ผู้ใช้ขอ 16/12/69: รวมยอดขายหลายสัญญา / หลายไฟล์ที่เป็นแคมเปญเดียวกัน → key ของแคมเปญหลัก (C<สัญญา> / M<รหัส>) · ว่าง = ไม่ได้รวม
+    ['mergeTo', 'รวมกับแคมเปญ']] },
   mkt_sales: { tab: 'ยอดขายโปรโมชั่น (นำเข้า)', cols: [
     ['id', 'รหัส'], ['contract', 'เลขที่สัญญา (Contract No.)'], ['detail', 'รายละเอียด (Income Detail)'], ['kindText', 'ประเภท (Description)'],
     ['startDate', 'เริ่มโปร'], ['endDate', 'สิ้นสุดโปร'], ['settleDate', 'วันที่ชำระสัญญา'],
@@ -196,6 +198,48 @@ function mktDeletePromo(token, id) {
     purSheet_(ss, 'mkt_promos').deleteRow(row._row);
     purLogWrite_(ss, 'ลบแคมเปญ', 'mkt_promos', id, row.name);
     return { ok: true };
+  });
+}
+
+// ---------- รวมแคมเปญ (ผู้ใช้ขอ 16/12/69: แคมเปญเดียวกันแต่ไฟล์แยกสัญญา) ----------
+// keys = key ของทุกแคมเปญที่จะรวม (C<สัญญา> / M<รหัส>) · main = แคมเปญหลัก (ใช้ชื่อ / % / เงื่อนไขของอันนี้) — หน้าเว็บคำนวณยอดรวมใหม่เอง
+function mktCampKey_(p) { return p.contract ? 'C' + p.contract : 'M' + p.id; }
+function mktMergeCamps(token, keys, main) {
+  var dept = requireMkt_(token);
+  keys = (Array.isArray(keys) ? keys : []).map(function (k) { return purClean_(k, 60); }).filter(String);
+  main = purClean_(main, 60);
+  if (keys.indexOf(main) < 0) keys.unshift(main);
+  keys = keys.filter(function (k, i) { return keys.indexOf(k) === i; }).slice(0, 30);
+  if (keys.length < 2) return { ok: false, error: 'เลือกแคมเปญอย่างน้อย 2 แคมเปญ' };
+  return purLocked_(function () {
+    var ss = mktBook_(dept), list = purRead_(ss, 'mkt_promos'), now = purNow_(), has = {}, n = 0;
+    list.forEach(function (p) { has[mktCampKey_(p)] = 1; });
+    var miss = keys.filter(function (k) { return !has[k]; });
+    if (miss.length) return { ok: false, error: 'ไม่พบแคมเปญ ' + miss.join(', ') + ' (อาจถูกลบไปแล้ว) — โหลดหน้าใหม่' };
+    list.forEach(function (p) {
+      var own = mktCampKey_(p), to = String(p.mergeTo || '');
+      if (keys.indexOf(own) < 0 && keys.indexOf(to) < 0) return;   // แคมเปญที่เคยรวมเข้ากับตัวที่เลือก ย้ายตามไปด้วย
+      var v = own === main ? '' : main;
+      if (to === v) return;
+      p.mergeTo = v; p.updatedAt = now; purWrite_(ss, 'mkt_promos', p); n++;
+    });
+    purLogWrite_(ss, 'รวมแคมเปญ', 'mkt_promos', main, keys.join(' + '));
+    return { ok: true, promos: purRead_(ss, 'mkt_promos').map(mktOut_), changed: n };
+  });
+}
+// แยกออก: key = แคมเปญหลัก → แยกทุกแคมเปญที่รวมไว้ · key = แคมเปญที่ถูกรวม → แยกเฉพาะอันนั้น
+function mktUnmergeCamp(token, key) {
+  var dept = requireMkt_(token);
+  key = purClean_(key, 60);
+  return purLocked_(function () {
+    var ss = mktBook_(dept), list = purRead_(ss, 'mkt_promos'), now = purNow_(), n = 0;
+    list.forEach(function (p) {
+      if (!p.mergeTo || (String(p.mergeTo) !== key && mktCampKey_(p) !== key)) return;
+      p.mergeTo = ''; p.updatedAt = now; purWrite_(ss, 'mkt_promos', p); n++;
+    });
+    if (!n) return { ok: false, error: 'แคมเปญนี้ไม่ได้รวมกับแคมเปญอื่น' };
+    purLogWrite_(ss, 'แยกแคมเปญที่รวมไว้', 'mkt_promos', key, n + ' รายการ');
+    return { ok: true, promos: purRead_(ss, 'mkt_promos').map(mktOut_) };
   });
 }
 
