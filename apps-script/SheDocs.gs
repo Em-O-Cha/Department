@@ -71,7 +71,7 @@ function sheUploadDoc(token, meta, fileName, mimeType, base64) {
   }
   return purLocked_(function () {
     var ss = sheBook_(dept), now = purNow_();
-    var row = { id: purId_('DOC'), year: year, category: sheText_(meta.category, 80), title: sheText_(meta.title, 200) || name.replace(/\.[^.]+$/, ''), fileName: name,
+    var row = { id: purId_('DOC'), year: year, category: sheText_(meta.category, 300), title: sheText_(meta.title, 200) || name.replace(/\.[^.]+$/, ''), fileName: name,
       mime: blob.getContentType(), size: bytes.length, fileId: f.getId(), url: 'https://drive.google.com/file/d/' + f.getId() + '/view', note: sheText_(meta.note, 500),
       by: sheText_(meta.by, 60), createdAt: now, updatedAt: now };
     purWrite_(ss, 'she_docs', row);
@@ -87,7 +87,7 @@ function sheUpdateDoc(token, id, patch) {
     if (!d) return { ok: false, error: 'ไม่พบเอกสาร' };
     if (patch.year !== undefined) { var y = shedRootOk_(ss, patch.year); if (y == null) return { ok: false, error: 'โฟลเดอร์ไม่ถูกต้อง' }; d.year = y; }
     if (patch.title !== undefined) d.title = sheText_(patch.title, 200) || d.title;
-    if (patch.category !== undefined) d.category = sheText_(patch.category, 80);
+    if (patch.category !== undefined) d.category = sheText_(patch.category, 300);
     if (patch.note !== undefined) d.note = sheText_(patch.note, 500);
     d.updatedAt = purNow_();
     purWrite_(ss, 'she_docs', d);
