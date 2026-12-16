@@ -32,7 +32,14 @@ var MKT_TABLES_ = {
     ['id', 'รหัส'], ['postId', 'ID โพสต์'], ['platform', 'แพลตฟอร์ม'], ['page', 'เพจ'], ['date', 'วันที่เผยแพร่'], ['time', 'เวลา'], ['type', 'ประเภทโพสต์'],
     ['title', 'ข้อความโพสต์ (บรรทัดแรก)'], ['link', 'ลิงก์'], ['views', 'ยอดดู'], ['reach', 'ผู้ชม (Reach)'], ['reactions', 'ความรู้สึก'],
     ['comments', 'ความคิดเห็น'], ['shares', 'การแชร์'], ['clicks', 'การคลิกทั้งหมด'], ['paidViews', 'ดูจากโพสต์ที่โปรโมท'],
-    ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] }
+    ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] },
+  // ยอดขายรายวันตามสินค้า (ไฟล์ PEAK "สรุปยอดขายรายวันตามสินค้า/บริการ" · ผู้ใช้ขอ 16/12/69) — 1 แถว = 1 วัน · items = JSON {ชื่อสินค้า: ยอดขาย}
+  mkt_daily: { tab: 'ยอดขายรายวัน (นำเข้า)', cols: [
+    ['id', 'รหัส'], ['date', 'วันที่'], ['total', 'ยอดขายรวม (บาท)'], ['items', 'ยอดขายแยกสินค้า (JSON)'], ['file', 'ไฟล์'], ['importedAt', 'นำเข้าเมื่อ']] },
+  // Campaign ที่วาดบนกราฟยอดขายรายวัน (กรอกเอง)
+  mkt_tcamps: { tab: 'Campaign บนกราฟยอดขาย', cols: [
+    ['id', 'รหัส'], ['name', 'ชื่อ Campaign'], ['startDate', 'เริ่ม'], ['endDate', 'สิ้นสุด'], ['color', 'สี'], ['note', 'หมายเหตุ'],
+    ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] }
 };
 var MKT_CH_ = { kol: 'KOL', fb: 'Ad Facebook', tiktok: 'Ad TikTok', sign: 'ป้ายสื่อ', star: 'แสตมป์ / ดาว 7-Eleven', other: 'อื่น ๆ' };
 var MKT_NUMS_ = ['qty', 'redeemPct', 'kolCost', 'volume', 'rate', 'amount', 'total', 'cost', 'orders', 'revenue', 'views', 'reach', 'reactions', 'comments', 'shares', 'clicks', 'paidViews'];

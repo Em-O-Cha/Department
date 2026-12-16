@@ -25,6 +25,8 @@
     { id: 'mk_imp', label: 'นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย', ic: 'mkup' },
     { id: 'mk_camp', label: 'รายละเอียดแคมเปญ', ic: 'mktag' },
     { id: 'mk_cost', label: 'ค่าใช้จ่ายการตลาด', ic: 'mkcoin' },
+    { group: '📈 ยอดขายรายวัน', color: '#16A34A' },
+    { id: 'mk_trend', label: 'Trend ยอดขายรายวัน', ic: 'mkchart' },
     { section: 'รายงาน & ตั้งค่า', tone: 'sys' },
     { id: 'mk_log', label: 'ประวัติการแก้ไข', ic: 'mkclock' }
   ];
@@ -121,7 +123,7 @@
     H.loading = call('mktLoad', state.token).then(function (d) { H.data = d; H.loading = null; return d; }, function (e) { H.loading = null; throw e; });
     return H.loading;
   };
-  H.reset = function () { H.data = null; H.q = {}; };
+  H.reset = function () { H.data = null; H.q = {}; if (H.trend) H.trend.data = null; };
   H.menus = function () {
     var d = H.data, miss = d ? d.promos.filter(needInfo).length : 0;
     return MENUS.map(function (m) { return m.id === 'mk_camp' && miss ? Object.assign({}, m, { label: m.label + ' ⚠ ' + miss }) : m; });
@@ -141,7 +143,7 @@
       });
       return;
     }
-    ({ mk_dash: dash, mk_imp: impPage, mk_camp: campPage, mk_cost: costPage, mk_log: logPage }[page] || dash)();
+    ({ mk_dash: dash, mk_imp: impPage, mk_camp: campPage, mk_cost: costPage, mk_trend: trendPage, mk_log: logPage }[page] || dash)();
   };
   H.autoRefresh = function (done) {
     if (document.querySelector('#main [data-mkdirty]')) return done(false);
@@ -1799,6 +1801,421 @@
       } });
   }
 
+  // ==================== Trend ยอดขายรายวัน (ผู้ใช้ขอ 16/12/69) ====================
+  // ไฟล์ PEAK "สรุปยอดขายรายวันตามสินค้า/บริการ" → กราฟเส้นรายวัน เลือกช่วงวันที่ + แถบ Campaign พร้อมชื่อ
+  // → ตารางเทียบยอดขายเฉลี่ยต่อวัน ก่อนเริ่ม / ระหว่าง / หลังจบ Campaign (API ใน MktDaily.gs)
+  var T = H.trend = { data: null, loading: null };
+  var TCOL = ['#7C3AED', '#EA580C', '#0D9488', '#DB2777', '#CA8A04', '#2563EB'], C711 = '#B45309';
+  var TM = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  function tLoad(quiet) {
+    if (T.loading) return T.loading;
+    if (quiet) call.quiet = true;
+    T.loading = call('mktDailyLoad', state.token);
+    call.quiet = false;
+    T.loading = T.loading.then(function (d) { T.loading = null; T.data = tIndex(d); return T.data; }, function (e) { T.loading = null; throw e; });
+    return T.loading;
+  }
+  function tIndex(d) {
+    d.map = {}; d.days.forEach(function (x) { d.map[x.date] = x; });
+    d.first = d.days.length ? d.days[0].date : ''; d.last = d.days.length ? d.days[d.days.length - 1].date : '';
+    d.pma = d.products.map(function (n) { return pmaOf('', n); });
+    return d;
+  }
+  function thS(iso) { var p = iso.split('-'); return +p[2] + ' ' + TM[+p[1] - 1] + ' ' + String(+p[0] + 543).slice(2); }
+  function thM(iso) { var p = iso.split('-'); return TM[+p[1] - 1] + ' ' + String(+p[0] + 543).slice(2); }
+  function tShort(v) { var n = Number(v) || 0, a = Math.abs(n); return a >= 1e6 ? (Math.round(n / 1e4) / 100) + ' ล.' : a >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)); }
+  // ยอดขายของวัน ตามตัวกรองสินค้า (null = ไม่มีข้อมูลวันนั้น)
+  function tVal(d, iso, sel) {
+    var x = d.map[iso]; if (!x) return null;
+    if (!sel || sel === 'all') return x.total;
+    var s = 0;
+    Object.keys(x.v).forEach(function (i) {
+      if (sel === 'p32' ? d.pma[i] === '32' : sel === 'p33' ? d.pma[i] === '33' : sel === 'i' + i) s += x.v[i];
+    });
+    return s;
+  }
+  // ยอดเฉลี่ยต่อวันในช่วง (นับเฉพาะวันที่มีข้อมูล)
+  function tAvg(d, a, b, sel) {
+    if (!a || !b || b < a) return { avg: null, n: 0, all: 0 };
+    var s = 0, n = 0, all = dayN(a, b) + 1;
+    for (var i = 0; i < all && i < 1200; i++) { var v = tVal(d, addD(a, i), sel); if (v != null) { s += v; n++; } }
+    return { avg: n ? s / n : null, n: n, all: all, sum: s };
+  }
+  // Campaign ที่แสดง: กรอกเอง + (เลือกได้) แคมเปญจากไฟล์ 7-Eleven
+  function tCamps(d) {
+    var q = H.q, list = d.camps.map(function (c) { return { id: c.id, name: c.name, start: c.startDate, end: c.endDate, color: c.color || TCOL[0], note: c.note, own: true }; });
+    if (q.t711 && H.data) {   // แคมเปญ 7-Eleven ช่วงเดียวกัน = แถบเดียว (ชื่อแรก + อีก n)
+      var same = {};
+      model(H.data).list.forEach(function (P) {
+        if (!P.start || !P.end) return;
+        var k = P.start + '|' + P.end, o = same[k];
+        if (o) { o.more++; o.name = o.first + ' (+ อีก ' + o.more + ' แคมเปญ)'; return; }
+        same[k] = { id: P.key, name: P.name(''), first: P.name(''), more: 0, start: P.start, end: P.end, color: C711, s711: true };
+        list.push(same[k]);
+      });
+    }
+    return list.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+  }
+  function tRange(d) {
+    var q = H.q, last = d.last || H.data.today, first = d.first || last;
+    var f = q.tFrom, t = q.tTo, r = q.tR || 'all';
+    if (r !== 'own') {
+      t = last;
+      f = r === '30' ? addD(last, -29) : r === '90' ? addD(last, -89) : r === '180' ? addD(last, -179) : r === 'y' ? last.slice(0, 4) + '-01-01' : first;
+      if (f < first) f = first;
+    }
+    if (!f || !t || t < f) { f = first; t = last; }
+    return { from: f, to: t };
+  }
+  function trendPage() {
+    if (!T.data) {
+      $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3><div class="panel"><span class="spinner dark"></span> กำลังโหลดยอดขายรายวัน</div>';
+      tLoad().then(function () { if (state.page === 'mk_trend') trendPage(); }).catch(function (e) {
+        if (String(e.message).indexOf('SESSION_EXPIRED') >= 0) return onServerError(e);
+        $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3><div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>' + esc(e.message) + '</b><span>ลองเปิดหน้านี้ใหม่อีกครั้ง</span></div></div>';
+      });
+      return;
+    }
+    tCss();
+    var d = T.data, q = H.q;
+    var drop = '<label class="mkdrop" id="mkDropT" tabindex="0"' + (d.days.length ? ' style="min-height:96px"' : '') + '><input type="file" id="mkFileT" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 28)
+      + '<b>เลือกไฟล์ยอดขายรายวัน (PEAK)</b><span>รายงาน "สรุปยอดขายรายวันตามสินค้า/บริการ" · .xlsx · เลือกได้หลายไฟล์ · วันที่ซ้ำจะแทนที่ข้อมูลเดิม</span></label>';
+    if (!d.days.length) {
+      $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3><div class="panel pbox"><div class="mkempty" style="margin-bottom:12px">ยังไม่มียอดขายรายวัน — นำเข้าไฟล์จาก PEAK ก่อน แล้วกราฟจะขึ้นที่หน้านี้</div>' + drop + '</div>';
+      bindDrop('mkDropT', 'mkFileT', tImport);
+      return;
+    }
+    var R = tRange(d), sel = q.tSel || 'all', view = q.tV || 'd';
+    var opts = '<option value="all">สินค้าทั้งหมด</option><option value="p32">' + PMA['32'] + '</option><option value="p33">' + PMA['33'] + '</option><optgroup label="เลือกสินค้า">'
+      + d.products.map(function (n, i) { return '<option value="i' + i + '">' + esc(n) + '</option>'; }).join('') + '</optgroup>';
+    var chips = [['30', '30 วัน'], ['90', '3 เดือน'], ['180', '6 เดือน'], ['y', 'ปีนี้'], ['all', 'ทั้งหมด']].map(function (c) {
+      return '<button type="button" class="chip' + ((q.tR || 'all') === c[0] ? ' on' : '') + '" data-tr="' + c[0] + '">' + c[1] + '</button>';
+    }).join('');
+    var vchips = [['d', 'รายวัน'], ['w', 'รายสัปดาห์'], ['m', 'รายเดือน']].map(function (c) {
+      return '<button type="button" class="chip' + (view === c[0] ? ' on' : '') + '" data-tv="' + c[0] + '">' + c[1] + '</button>';
+    }).join('');
+    // ตัวเลขสรุปของช่วงที่เลือก
+    var s = tAvg(d, R.from, R.to, sel), best = null;
+    for (var i = 0; i <= dayN(R.from, R.to); i++) { var dt = addD(R.from, i), v = tVal(d, dt, sel); if (v != null && (!best || v > best.v)) best = { d: dt, v: v }; }
+    var camps = tCamps(d), inR = camps.filter(function (c) { return c.end >= R.from && c.start <= R.to; });
+    var kpi = '<div class="kpis">'
+      + '<div class="kpi"><b>' + baht(s.sum) + '</b><span>ยอดขายรวม (บาท)</span></div>'
+      + '<div class="kpi"><b>' + baht(s.avg) + '</b><span>เฉลี่ยต่อวัน (บาท)</span></div>'
+      + '<div class="kpi"><b>' + (best ? bshort(best.v) : '-') + '</b><span>ขายสูงสุด' + (best ? ' · ' + thS(best.d) : '') + '</span></div>'
+      + '<div class="kpi"><b>' + inR.length + '</b><span>Campaign ในช่วงนี้</span></div></div>';
+    $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3>'
+      + '<div class="mkbar tbar"><div class="pchips">' + chips + '</div>'
+      + '<span class="tdates"><input type="date" id="tFrom" value="' + R.from + '" min="' + d.first + '" max="' + d.last + '" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="tTo" value="' + R.to + '" min="' + d.first + '" max="' + d.last + '" aria-label="ถึงวันที่"></span></div>'
+      + '<div class="mkbar tbar"><select id="tSel" aria-label="สินค้า">' + opts + '</select><div class="pchips">' + vchips + '</div>'
+      + '<label class="mkon" style="min-height:44px"><input type="checkbox" id="t711"' + (q.t711 ? ' checked' : '') + '> แสดงแคมเปญ 7-Eleven</label></div>'
+      + kpi
+      + '<div class="panel pbox"><div class="mkhd"><h4>' + icon('mkchart', 18) + ' ยอดขาย' + (view === 'w' ? 'รายสัปดาห์' : view === 'm' ? 'รายเดือน' : 'รายวัน') + ' · ' + esc(rng(R.from, R.to)) + '</h4>'
+      + '<button type="button" class="btn btn-primary btn-sm" id="tAdd" style="width:auto">＋ ใส่ Campaign</button></div>'
+      + '<div class="mkleg">' + (view === 'd' ? '<span><i style="background:#93C5FD"></i>ยอดขายรายวัน</span><span><i style="background:#1D4ED8"></i>เฉลี่ย 7 วันย้อนหลัง</span>' : '<span><i style="background:#1D4ED8"></i>ยอดขายรวม' + (view === 'w' ? 'ต่อสัปดาห์' : 'ต่อเดือน') + '</span>')
+      + '<span><i style="background:#ede9fe;border:1.5px solid #7C3AED"></i>ช่วง Campaign</span><span><i style="background:none;border-left:2px dashed #475569;border-radius:0;width:2px"></i>วันจบ Campaign</span></div>'
+      + '<div id="tChart" class="tchart"></div><div class="mknote">แตะหรือชี้ที่กราฟเพื่อดูยอดแต่ละวัน · แตะชื่อ Campaign เพื่อซูมดูช่วงก่อน–หลัง</div></div>'
+      + '<div class="panel pbox" style="margin-top:16px"><div class="mkhd"><h4>' + icon('mktag', 18) + ' ยอดขายหลังจบ Campaign (เฉลี่ยต่อวัน)</h4></div>' + tTable(d, camps, sel) + '</div>'
+      + '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mkup', 18) + ' ไฟล์ยอดขายรายวัน</h4>' + tFiles(d) + '<div style="margin-top:12px">' + drop + '</div></div>';
+    $('tSel').value = sel;
+    var draw = function () { tDraw(d, R, sel, view, camps); };
+    draw();
+    if (T.ro) T.ro.disconnect();
+    if (window.ResizeObserver) { var w0 = $('tChart').clientWidth; T.ro = new ResizeObserver(function () { var c = $('tChart'); if (!c) { T.ro.disconnect(); return; } if (Math.abs(c.clientWidth - w0) > 4) { w0 = c.clientWidth; draw(); } }); T.ro.observe($('tChart')); }
+    on('[data-tr]', 'click', function (el) { q.tR = el.getAttribute('data-tr'); q.tFrom = q.tTo = ''; trendPage(); }, $('main'));
+    on('[data-tv]', 'click', function (el) { q.tV = el.getAttribute('data-tv'); trendPage(); }, $('main'));
+    ['tFrom', 'tTo'].forEach(function (id) {
+      $(id).addEventListener('change', function () {
+        var f = $('tFrom').value, t = $('tTo').value;
+        if (!f || !t) return;
+        if (t < f) { toast('วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม'); return; }
+        q.tR = 'own'; q.tFrom = f; q.tTo = t; trendPage();
+      });
+    });
+    $('tSel').addEventListener('change', function () { q.tSel = this.value; trendPage(); });
+    $('t711').addEventListener('change', function () { q.t711 = this.checked; trendPage(); });
+    $('tAdd').addEventListener('click', function () { tCampDlg(null); });
+    on('button[data-tz]', 'click', function (el) { tZoom(camps.filter(function (c) { return c.id === el.getAttribute('data-tz'); })[0]); }, $('main'));
+    on('[data-te]', 'click', function (el) { tCampDlg(d.camps.filter(function (c) { return c.id === el.getAttribute('data-te'); })[0]); }, $('main'));
+    on('[data-tdel]', 'click', function (el) {
+      var f = el.getAttribute('data-tdel');
+      ask({ title: 'ลบยอดขายรายวันจากไฟล์นี้?', text: f, ok: 'ลบข้อมูล', tone: 'danger' }).then(function (yes) {
+        if (!yes) return;
+        call('mktDeleteDaily', state.token, f).then(function (r) { if (!r.ok) return toast(r.error); T.data = null; toast('ลบยอดขาย ' + r.removed + ' วันแล้ว'); trendPage(); }).catch(onServerError);
+      });
+    }, $('main'));
+    bindDrop('mkDropT', 'mkFileT', tImport);
+  }
+  // ซูมกราฟไปที่ 30 วันก่อนเริ่ม – 30 วันหลังจบ Campaign
+  function tZoom(c) {
+    if (!c) return;
+    var d = T.data, f = addD(c.start, -30), t = addD(c.end, 30);
+    if (f < d.first) f = d.first; if (t > d.last) t = d.last;
+    if (t < f) { toast('ยังไม่มียอดขายในช่วงของ Campaign นี้'); return; }
+    H.q.tR = 'own'; H.q.tFrom = f; H.q.tTo = t; H.q.tV = 'd';
+    trendPage();
+    var el = $('tChart'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  // จุดของกราฟตามมุมมอง วัน / สัปดาห์ (เริ่มวันจันทร์) / เดือน
+  function tPoints(d, R, sel, view) {
+    var out = [], n = dayN(R.from, R.to) + 1, cur = null;
+    for (var i = 0; i < n; i++) {
+      var iso = addD(R.from, i), v = tVal(d, iso, sel), key;
+      if (view === 'd') { out.push({ a: iso, b: iso, v: v }); continue; }
+      if (view === 'm') key = iso.slice(0, 7);
+      else { var p = iso.split('-'), wd = (new Date(+p[0], +p[1] - 1, +p[2]).getDay() + 6) % 7; key = addD(iso, -wd); }
+      if (!cur || cur.k !== key) { cur = { k: key, a: iso, b: iso, v: null }; out.push(cur); }
+      cur.b = iso; if (v != null) cur.v = (cur.v || 0) + v;
+    }
+    if (view === 'd') out.forEach(function (o, j) {   // เฉลี่ย 7 วันย้อนหลัง (นับเฉพาะวันที่มีข้อมูล)
+      var s = 0, c = 0;
+      for (var k = 0; k < 7; k++) { var v2 = tVal(d, addD(o.a, -k), sel); if (v2 != null) { s += v2; c++; } }
+      o.ma = c ? s / c : null;
+    });
+    return out;
+  }
+  function tDraw(d, R, sel, view, camps) {
+    var box = $('tChart'); if (!box) return;
+    var pts = tPoints(d, R, sel, view), n = pts.length, W = Math.max(300, box.clientWidth || 600), phone = W < 560;
+    var pl = phone ? 46 : 58, pr = 14, ph = phone ? 210 : 280, laneH = 22;
+    var vis = camps.filter(function (c) { return c.end >= R.from && c.start <= R.to; });
+    var step = n > 1 ? (W - pl - pr) / (n - 1) : 0, X = function (i) { return n > 1 ? pl + i * step : pl + (W - pl - pr) / 2; };
+    var idxOf = function (iso) { for (var i = 0; i < n; i++) if (pts[i].b >= iso) return i; return n - 1; };
+    // แถวชื่อ Campaign ด้านบน (ไม่ให้ชื่อทับกัน)
+    var lanes = [], lab = vis.map(function (c) {
+      var xs = X(idxOf(c.start < R.from ? R.from : c.start)), xe = X(idxOf(c.end > R.to ? R.to : c.end));
+      var nm = c.name.length > 34 ? c.name.slice(0, 33) + '…' : c.name, tw = Math.min(W - 20, nm.length * 6.6 + 16);
+      var x0 = Math.min(xs, W - pr - tw), ln = 0;
+      while (ln < lanes.length && lanes[ln] > x0 - 6) ln++;
+      if (ln > 5) ln = 5;
+      lanes[ln] = Math.max(lanes[ln] || 0, Math.max(xe, x0 + tw));
+      return { c: c, xs: xs, xe: xe, x0: x0, ln: ln, nm: nm };
+    });
+    var top = (lanes.length ? lanes.length * laneH : 0) + 10, H0 = top + ph, Hh = H0 + 28;
+    var vals = []; pts.forEach(function (p) { if (p.v != null) vals.push(p.v); if (p.ma != null) vals.push(p.ma); });
+    var mx = Math.max.apply(null, vals.concat([0])), mn = Math.min.apply(null, vals.concat([0]));
+    var nice = function (m) { if (!(m > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log10(m))), f = m / p; return ([1, 2, 2.5, 5, 10].filter(function (x) { return x >= f - 1e-9; })[0]) * p; };
+    var stp = nice(mx / 4), ymax = stp * Math.max(1, Math.ceil(mx / stp - 1e-9)), ymin = mn < 0 && -mn > mx * 0.05 ? -stp * Math.ceil(-mn / stp) : 0, Y = function (v) { return top + ph - (Math.max(ymin, v) - ymin) / (ymax - ymin) * ph; };
+    var g = '';
+    for (var gv = ymin; gv <= ymax + stp / 2; gv += stp) { var gy = Y(gv); g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '" stroke="#e5e7eb" stroke-width="1"/><text x="' + (pl - 6) + '" y="' + (gy + 4) + '" text-anchor="end" class="tax">' + tShort(gv) + '</text>'; }
+    // แถบ Campaign + เส้นวันจบ
+    var bands = lab.map(function (L) {
+      var half = n > 1 ? step / 2 : 20, x1 = Math.max(pl, L.xs - half), x2 = Math.min(W - pr, L.xe + half), y = 4 + L.ln * laneH;
+      var endIn = L.c.end <= R.to && L.c.end >= R.from;
+      return '<rect x="' + x1 + '" y="' + top + '" width="' + Math.max(2, x2 - x1) + '" height="' + ph + '" fill="' + L.c.color + '" opacity=".12"/>'
+        + (endIn ? '<line x1="' + x2 + '" x2="' + x2 + '" y1="' + (y + 16) + '" y2="' + (top + ph) + '" stroke="' + L.c.color + '" stroke-width="1.5" stroke-dasharray="4 3"/>' : '')
+        + '<g class="tlab" data-tz="' + esc(L.c.id) + '" role="button" tabindex="0" aria-label="ซูม Campaign ' + esc(L.c.name) + '"><rect x="' + x1 + '" y="' + (y + 13) + '" width="' + Math.max(4, x2 - x1) + '" height="4" rx="2" fill="' + L.c.color + '"/>'
+        + '<rect x="' + L.x0 + '" y="' + y + '" width="' + (L.nm.length * 6.6 + 16) + '" height="14" fill="transparent"/>'
+        + '<text x="' + (L.x0 + 2) + '" y="' + (y + 10) + '" class="tcn"><tspan fill="' + L.c.color + '">■ </tspan>' + esc(L.nm) + '</text></g>';
+    }).join('');
+    var path = function (key) {
+      var s = '', pen = false;
+      pts.forEach(function (p, i) { var v = p[key]; if (v == null) { pen = false; return; } s += (pen ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; });
+      return s;
+    };
+    var lines = view === 'd'
+      ? '<path d="' + path('v') + '" fill="none" stroke="#93C5FD" stroke-width="1.5" stroke-linejoin="round"/><path d="' + path('ma') + '" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-linejoin="round"/>'
+      : '<path d="' + path('v') + '" fill="none" stroke="#1D4ED8" stroke-width="2.5" stroke-linejoin="round"/>' + pts.map(function (p, i) { return p.v == null ? '' : '<circle cx="' + X(i) + '" cy="' + Y(p.v) + '" r="4" fill="#1D4ED8" stroke="#fff" stroke-width="2"/>'; }).join('');
+    // ป้ายแกนวันที่: รายเดือน / สัปดาห์ / วัน ตามความยาวช่วง
+    var xl = '', lastX = -99, minGap = phone ? 44 : 56;
+    pts.forEach(function (p, i) {
+      var iso = p.a, show = view === 'm' ? true : n > 70 ? iso.slice(8) === '01' || i === 0 : view === 'w' ? true : (i % Math.max(1, Math.round(n / (phone ? 5 : 9))) === 0);
+      if (!show || X(i) - lastX < minGap) return;
+      lastX = X(i) + (i === 0 ? 22 : 0);
+      var t = view === 'm' || (n > 70 && view === 'd') ? thM(iso) : (+iso.slice(8)) + '/' + (+iso.slice(5, 7));
+      xl += '<text x="' + X(i) + '" y="' + (H0 + 18) + '" text-anchor="' + (i === 0 ? 'start' : 'middle') + '" class="tax">' + t + '</text>';
+    });
+    box.innerHTML = '<svg width="' + W + '" height="' + Hh + '" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="กราฟยอดขาย ' + esc(rng(R.from, R.to)) + '">' + g + bands + lines + xl
+      + '<line id="tVl" x1="0" x2="0" y1="' + top + '" y2="' + H0 + '" stroke="#334155" stroke-width="1" visibility="hidden"/><circle id="tDot" r="5" fill="#1D4ED8" stroke="#fff" stroke-width="2" visibility="hidden"/>'
+      + '<rect id="tHit" x="' + pl + '" y="' + top + '" width="' + (W - pl - pr) + '" height="' + ph + '" fill="transparent"/></svg><div class="ttip" id="tTip" hidden></div>';
+    var hit = $('tHit'), tip = $('tTip'), vl = $('tVl'), dot = $('tDot');
+    var show = function (e) {
+      var r = box.querySelector('svg').getBoundingClientRect(), x = e.clientX - r.left, i = n > 1 ? Math.round((x - pl) / step) : 0;
+      i = Math.max(0, Math.min(n - 1, i));
+      var p = pts[i], px = X(i), yv = p.v == null ? null : Y(view === 'd' && p.ma != null ? p.ma : p.v);
+      vl.setAttribute('x1', px); vl.setAttribute('x2', px); vl.setAttribute('visibility', 'visible');
+      if (yv != null) { dot.setAttribute('cx', px); dot.setAttribute('cy', view === 'd' ? Y(p.v) : yv); dot.setAttribute('visibility', 'visible'); } else dot.setAttribute('visibility', 'hidden');
+      var when = view === 'd' ? thS(p.a) : view === 'm' ? thM(p.a) : 'สัปดาห์ ' + thS(p.a) + ' – ' + thS(p.b);
+      var cs = vis.map(function (c) {
+        if (p.b >= c.start && p.a <= c.end) return '<div><i style="background:' + c.color + '"></i>ช่วง ' + esc(c.name) + '</div>';
+        var after = dayN(c.end, p.a); if (after > 0 && after <= 60) return '<div><i style="background:' + c.color + '"></i>หลังจบ ' + esc(c.name) + ' ' + after + ' วัน</div>';
+        return '';
+      }).join('');
+      tip.innerHTML = '<b>' + when + '</b><div>ยอดขาย <b>' + (p.v == null ? 'ไม่มีข้อมูล' : baht(p.v) + ' บาท') + '</b></div>'
+        + (view === 'd' && p.ma != null ? '<div>เฉลี่ย 7 วัน ' + baht(p.ma) + ' บาท</div>' : '') + cs;
+      tip.hidden = false;
+      var tw = tip.offsetWidth, left = px + 12 + tw > W ? px - tw - 12 : px + 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = (top + 4) + 'px';
+    };
+    var hide = function () { tip.hidden = true; vl.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); };
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
+    on('.tlab', 'click', function (el) { tZoom(camps.filter(function (c) { return c.id === el.getAttribute('data-tz'); })[0]); }, box);
+    on('.tlab', 'keydown', function (el, e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tZoom(camps.filter(function (c) { return c.id === el.getAttribute('data-tz'); })[0]); } }, box);
+  }
+  // ตาราง: เฉลี่ยต่อวัน 30 วันก่อนเริ่ม / ระหว่าง / หลังจบ 14 วัน / หลังจบ 30 วัน
+  function tTable(d, camps, sel) {
+    if (!camps.length) return '<div class="mkempty">ยังไม่มี Campaign — กด "＋ ใส่ Campaign" ที่กราฟด้านบน ใส่ชื่อ + วันเริ่ม – วันจบ แล้วระบบจะเทียบยอดขายก่อน / หลังให้</div>';
+    var cell = function (r, base, lb) {
+      if (r.avg == null) return '<td class="r tna" data-l="' + lb + '">ไม่มีข้อมูล</td>';
+      var ch = base && base.avg ? (r.avg - base.avg) / Math.abs(base.avg) * 100 : null;
+      return '<td class="r" data-l="' + lb + '"><b>' + baht(r.avg) + '</b>' + (ch != null ? '<span class="tpc ' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲ +' : '▼ ') + (Math.round(ch * 10) / 10) + '%</span>' : '')
+        + (r.n < r.all ? '<small>มีข้อมูล ' + r.n + '/' + r.all + ' วัน</small>' : '') + '</td>';
+    };
+    var rows = camps.slice().reverse().map(function (c) {
+      var bf = tAvg(d, addD(c.start, -30), addD(c.start, -1), sel), du = tAvg(d, c.start, c.end, sel);
+      var a14 = tAvg(d, addD(c.end, 1), addD(c.end, 14), sel), a30 = tAvg(d, addD(c.end, 1), addD(c.end, 30), sel);
+      var verdict = '';
+      if (bf.avg && a30.avg != null) {
+        var ch = (a30.avg - bf.avg) / Math.abs(bf.avg) * 100;
+        verdict = '<div class="tvd ' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲ หลังจบ 30 วัน ยอดยังสูงกว่าก่อนเริ่ม ' : '▼ หลังจบ 30 วัน ยอดต่ำกว่าก่อนเริ่ม ') + Math.abs(Math.round(ch * 10) / 10) + '%' + (a30.n < a30.all ? ' (ข้อมูลยังไม่ครบ 30 วัน)' : '') + '</div>';
+      } else if (du.avg != null && !a30.n) verdict = '<div class="tvd na">⏳ ยังไม่มียอดขายหลังจบ Campaign</div>';
+      return '<tr><td class="tcn2"><span class="tsw" style="background:' + c.color + '"></span><b>' + esc(c.name) + '</b><small>' + esc(rng(c.start, c.end)) + ' · ' + (dayN(c.start, c.end) + 1) + ' วัน' + (c.s711 ? ' · แคมเปญ 7-Eleven' : '') + '</small>' + verdict
+        + '<span class="mkrow" style="margin-top:6px"><button type="button" class="btn btn-line btn-sm" data-tz="' + esc(c.id) + '">ดูบนกราฟ</button>' + (c.own ? '<button type="button" class="btn btn-line btn-sm" data-te="' + esc(c.id) + '">แก้ไข</button>' : '') + '</span></td>'
+        + cell(bf, null, '30 วันก่อนเริ่ม') + cell(du, bf, 'ระหว่าง Campaign') + cell(a14, bf, 'หลังจบ 14 วัน') + cell(a30, bf, 'หลังจบ 30 วัน') + '</tr>';
+    }).join('');
+    return '<div class="mknote" style="margin:0 0 8px">ยอดขายเฉลี่ยต่อวัน (บาท) · % เทียบกับ 30 วันก่อนเริ่ม Campaign · ใช้ตัวกรองสินค้าด้านบน</div>'
+      + '<div class="mkscroll tscroll"><table class="mktbl ttbl"><thead><tr><th>Campaign</th><th class="r">30 วันก่อนเริ่ม</th><th class="r">ระหว่าง Campaign</th><th class="r">หลังจบ 14 วัน</th><th class="r">หลังจบ 30 วัน</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+  function tFiles(d) {
+    var fs = {};
+    d.days.forEach(function (x) { var f = fs[x.file] || (fs[x.file] = { file: x.file, n: 0, sum: 0, a: x.date, b: x.date }); f.n++; f.sum += x.total; if (x.date < f.a) f.a = x.date; if (x.date > f.b) f.b = x.date; });
+    var l = Object.keys(fs).map(function (k) { return fs[k]; }).sort(function (a, b) { return a.b < b.b ? 1 : -1; });
+    return l.map(function (f) {
+      return '<div class="mkfile"><span><b>' + esc(f.file || 'ไม่ทราบชื่อไฟล์') + '</b><small>' + esc(rng(f.a, f.b)) + ' · ' + f.n + ' วัน · ยอดขาย ' + baht(f.sum) + ' บาท</small></span>'
+        + '<button type="button" class="btn btn-line btn-sm" data-tdel="' + esc(f.file) + '" style="width:auto">ลบ</button></div>';
+    }).join('') + '<div class="mknote">ข้อมูลตั้งแต่ ' + thS(d.first) + ' ถึง ' + thS(d.last) + ' · ' + d.products.length + ' สินค้า</div>';
+  }
+  function tCampDlg(c) {
+    c = c || {};
+    var d = T.data, used = d.camps.length, col = c.color || TCOL[used % TCOL.length];
+    openModal({
+      title: c.id ? 'แก้ไข Campaign' : 'ใส่ Campaign บนกราฟ', sub: 'ใส่ชื่อ + ช่วงวันที่ แล้วกราฟจะแสดงแถบสีพร้อมชื่อ', icon: 'mktag', color: col,
+      ok: 'บันทึก Campaign',
+      body: '<div class="mkcard" style="border:0;padding:0">'
+        + '<label>ชื่อ Campaign *<input id="tcN" maxlength="200" value="' + esc(c.name || '') + '" placeholder="เช่น ลด 20% ทั้งร้าน"></label>'
+        + '<div class="mk2"><label>วันที่เริ่ม *<input type="date" id="tcS" value="' + esc(c.startDate || '') + '"></label><label>วันที่สิ้นสุด *<input type="date" id="tcE" value="' + esc(c.endDate || '') + '"></label></div>'
+        + '<label>สีแถบบนกราฟ<span class="tcols">' + TCOL.map(function (x) { return '<button type="button" class="tcol' + (x === col ? ' on' : '') + '" data-tcol="' + x + '" style="background:' + x + '" aria-label="สี ' + x + '"></button>'; }).join('') + '</span></label>'
+        + '<label>หมายเหตุ<textarea id="tcNo" maxlength="500">' + esc(c.note || '') + '</textarea></label></div>'
+        + (c.id ? '<div style="margin-top:12px"><button type="button" class="btn btn-line btn-sm" id="tcDel" style="width:auto;color:#b91c1c;border-color:#fecaca">ลบ Campaign นี้</button></div>' : ''),
+      check: function () {
+        if (!$('tcN').value.trim()) return 'ใส่ชื่อ Campaign';
+        if (!$('tcS').value || !$('tcE').value) return 'ใส่วันที่เริ่ม และวันที่สิ้นสุด';
+        if ($('tcE').value < $('tcS').value) return 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม';
+        return '';
+      },
+      submit: function () {
+        return call('mktSaveTCamp', state.token, { id: c.id || '', name: $('tcN').value, startDate: $('tcS').value, endDate: $('tcE').value, color: col, note: $('tcNo').value }).then(function (r) {
+          if (!r.ok) return r.error;
+          closeModal(); upsert(d.camps, r.camp); toast('บันทึก Campaign แล้ว'); trendPage();
+        });
+      },
+      onOpen: function () {
+        on('[data-tcol]', 'click', function (el) { col = el.getAttribute('data-tcol'); Array.prototype.forEach.call($('mBody').querySelectorAll('[data-tcol]'), function (b) { b.classList.toggle('on', b === el); }); }, $('mBody'));
+        var del = $('tcDel');
+        if (del) del.addEventListener('click', function () {
+          ask({ title: 'ลบ Campaign "' + (c.name || '') + '"?', text: 'ลบแถบนี้ออกจากกราฟ (ยอดขายไม่ถูกลบ)', ok: 'ลบ Campaign', tone: 'danger' }).then(function (yes) {
+            if (!yes) return;
+            call('mktDeleteTCamp', state.token, c.id).then(function (r) {
+              if (!r.ok) return toast(r.error);
+              closeModal(); d.camps = d.camps.filter(function (x) { return x.id !== c.id; }); toast('ลบ Campaign แล้ว'); trendPage();
+            }).catch(onServerError);
+          });
+        });
+      }
+    });
+  }
+  // ---------- อ่านไฟล์ PEAK: แถวหัวตาราง = "ยอดขายสินค้า" + วันที่ yyyymmdd ทีละคอลัมน์ ----------
+  function tDateCell(v) {
+    if (v instanceof Date && !isNaN(v)) return toIso(v);
+    var s = String(v == null ? '' : v).trim(), m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) { var y = +m[1]; if (y > 2400) y -= 543; return +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? y + '-' + m[2] + '-' + m[3] : ''; }
+    if (/^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}$/.test(s)) return toIso(s);
+    return '';
+  }
+  function tParse(aoa) {
+    for (var r = 0; r < Math.min(aoa.length, 40); r++) {
+      var row = aoa[r] || [], dc = [], nameCol = -1;
+      row.forEach(function (v, c) { var iso = tDateCell(v); if (iso) dc.push({ c: c, d: iso }); if (/ยอดขายสินค้า|สินค้า\/บริการ|ชื่อสินค้า/.test(String(v))) nameCol = c; });
+      if (dc.length < 2) continue;
+      if (nameCol < 0) nameCol = dc[0].c - 1;
+      if (nameCol < 0) continue;
+      var days = {}, prods = 0;
+      dc.forEach(function (x) { days[x.d] = {}; });
+      for (var i = r + 1; i < aoa.length; i++) {
+        var a = aoa[i] || [], name = String(a[nameCol] == null ? '' : a[nameCol]).replace(/\s+/g, ' ').trim();
+        if (/^รวม/.test(String(a[0] || '').trim()) || /^รวม/.test(name)) break;
+        if (!name) continue;
+        prods++;
+        dc.forEach(function (x) { var v = num(a[x.c]); if (v !== '' && v) days[x.d][name] = (days[x.d][name] || 0) + v; });
+      }
+      if (!prods) continue;
+      var list = Object.keys(days).sort().map(function (k) { var it = days[k], t = 0; Object.keys(it).forEach(function (n) { t += it[n]; }); return { date: k, items: it, total: t }; });
+      return { days: list, prods: prods };
+    }
+    return null;
+  }
+  function tImport(files) {
+    var out = [], bad = [];
+    var seq = Promise.resolve();
+    files.forEach(function (f) {
+      seq = seq.then(function () { return readFile(f); }).then(function (sheets) {
+        var hit = null;
+        sheets.some(function (s) { hit = tParse(s.aoa); return !!hit; });
+        if (hit) out.push({ file: f.name, days: hit.days, prods: hit.prods, on: true }); else bad.push(f.name);
+      }, function (e) { bad.push(f.name + ' (' + e.message + ')'); });
+    });
+    seq.then(function () {
+      if (!out.length) return ask({ title: 'อ่านไฟล์ไม่ได้', text: 'ไม่พบตารางยอดขายรายวันใน: ' + bad.join(', ') + ' — ใช้รายงาน PEAK "สรุปยอดขายรายวันตามสินค้า/บริการ" (.xlsx)', ok: 'ตกลง', cancel: false });
+      tReview(out, bad);
+    });
+  }
+  function tReview(list, bad) {
+    var d = T.data, have = d.map;
+    var card = function (it, i) {
+      var tot = 0, nz = 0, old = 0;
+      it.days.forEach(function (x) { tot += x.total; if (x.total) nz++; if (have[x.date]) old++; });
+      return '<div class="panel pbox mkpv' + (it.on ? '' : ' off') + '" style="margin:0 0 10px"><label class="mkon"><input type="checkbox" data-tin="' + i + '"' + (it.on ? ' checked' : '') + '><b>' + esc(it.file) + '</b></label>'
+        + '<div class="mkminis"><div class="mkmini"><b>' + it.days.length + '</b><span>วัน · ' + esc(rng(it.days[0].date, it.days[it.days.length - 1].date)) + '</span></div><div class="mkmini"><b>' + nz + '</b><span>วันที่มียอดขาย</span></div>'
+        + '<div class="mkmini"><b>' + it.prods + '</b><span>สินค้า</span></div><div class="mkmini"><b>' + bshort(tot) + '</b><span>ยอดขายรวม (บาท)</span></div></div>'
+        + (old ? '<div class="mkwarn" style="margin:10px 0 0">มีข้อมูลเดิม ' + old + ' วัน — บันทึกแล้วจะแทนที่วันเหล่านั้นด้วยไฟล์นี้</div>' : '') + '</div>';
+    };
+    var paint = function () {
+      $('mBody').innerHTML = (bad.length ? '<div class="mkwarn">อ่านไม่ได้: ' + esc(bad.join(', ')) + '</div>' : '') + list.map(card).join('');
+      on('[data-tin]', 'change', function (el) { list[+el.getAttribute('data-tin')].on = el.checked; paint(); }, $('mBody'));
+      var n = list.filter(function (x) { return x.on; }).length;
+      $('mOk').textContent = 'บันทึกทั้งหมด (' + n + ' ไฟล์)';
+    };
+    openModal({
+      title: 'ตรวจไฟล์ยอดขายรายวัน', sub: list.length + ' ไฟล์ · ติ๊กออกถ้าไม่ต้องการบันทึก', icon: 'mkup', color: '#1D4ED8', wide: true, ok: 'บันทึก', body: '',
+      check: function () { return list.some(function (x) { return x.on; }) ? '' : 'ติ๊กอย่างน้อย 1 ไฟล์'; },
+      submit: function () {
+        var go = list.filter(function (x) { return x.on; }), i = 0, done = 0;
+        var next = function () {
+          if (i >= go.length) { closeModal(); T.data = null; H.q.tR = 'all'; H.q.tFrom = H.q.tTo = ''; toast('บันทึกยอดขายรายวันแล้ว ' + done + ' วัน'); trendPage(); return; }
+          var it = go[i]; $('mOk').textContent = 'กำลังบันทึกไฟล์ ' + (i + 1) + ' / ' + go.length;
+          return call('mktImportDaily', state.token, { file: it.file, days: it.days.map(function (x) { return { date: x.date, items: x.items }; }) }).then(function (r) {
+            if (!r.ok) return it.file + ': ' + r.error;
+            done += r.added + r.replaced; it.on = false; i++; return next();
+          });
+        };
+        return next();
+      },
+      onOpen: paint
+    });
+  }
+  function tCss() {
+    if (document.getElementById('mkTCss')) return;
+    var st = document.createElement('style'); st.id = 'mkTCss';
+    st.textContent = '.tbar{margin-bottom:10px}.tdates{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}.tdates input{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-size:16px;background:#fff}'
+      + '.tbar select{flex:1 1 260px;max-width:460px;min-width:0;width:100%}.tchart{position:relative;width:100%;overflow:hidden;touch-action:pan-y}.tchart svg{display:block}.tax{font-size:11.5px;fill:#64748b;font-variant-numeric:tabular-nums}.tcn{font-size:12px;fill:#1f2937;font-weight:600}'
+      + '.tlab{cursor:pointer}.tlab:hover .tcn,.tlab:focus .tcn{text-decoration:underline}.tlab:focus{outline:none}'
+      + '.ttip{position:absolute;z-index:3;pointer-events:none;background:#0f172a;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;max-width:260px;box-shadow:0 6px 18px rgba(15,23,42,.25)}.ttip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}'
+      + '.ttbl td{vertical-align:top}.ttbl td.r b{display:block;font-size:14.5px}.ttbl td.r small{display:block;color:#92400e;font-size:12px}.tna{color:var(--muted)}.tpc{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-top:2px}.tpc.up{background:#dcfce7;color:#166534}.tpc.dn{background:#fee2e2;color:#991b1b}'
+      + '.tcn2{min-width:220px}.tcn2 b{font-size:14.5px}.tcn2 small{display:block;color:var(--muted);font-size:12.5px}.tsw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}.tvd{margin-top:6px;font-size:13px;font-weight:600;border-radius:8px;padding:4px 8px;display:inline-block}.tvd.up{background:#f0fdf4;color:#166534}.tvd.dn{background:#fef2f2;color:#991b1b}.tvd.na{background:#f8fafc;color:#475569}'
+      + '.tscroll{max-height:none}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
+      + '@media(max-width:640px){.tdates{width:100%}.tdates input{flex:1;min-width:0}.tbar select{flex-basis:100%;max-width:none}.ttbl thead{display:none}.ttbl,.ttbl tbody{display:block}.ttbl tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-bottom:1px solid #e2e8f0;padding:8px 0}.ttbl td{border:0;padding:4px 10px}.ttbl td.tcn2{grid-column:1/-1;min-width:0}.ttbl td.r{text-align:left}.ttbl td.r::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:500}}';
+    document.head.appendChild(st);
+  }
+
   // ==================== ประวัติ ====================
   function logPage() {
     $('main').innerHTML = '<h3>ประวัติการแก้ไข</h3><div class="panel"><span class="spinner dark"></span> กำลังโหลด</div>';
@@ -1811,6 +2228,13 @@
   // ปุ่ม Excel ด้านบน
   H.exportData = function (page) {
     if (!H.data) return null;
+    if (page === 'mk_trend' && T.data && T.data.days.length) {
+      var d = T.data, R = tRange(d), sel = H.q.tSel || 'all', camps = tCamps(d), rows = [['วันที่', 'ยอดขาย (บาท)', 'เฉลี่ย 7 วัน (บาท)', 'Campaign']];
+      tPoints(d, R, sel, 'd').forEach(function (p) { rows.push([p.a, p.v == null ? '' : Math.round(p.v * 100) / 100, p.ma == null ? '' : Math.round(p.ma), camps.filter(function (c) { return p.a >= c.start && p.a <= c.end; }).map(function (c) { return c.name; }).join(', ')]); });
+      var cr = [['Campaign', 'เริ่ม', 'สิ้นสุด', 'เฉลี่ย/วัน 30 วันก่อนเริ่ม', 'ระหว่าง', 'หลังจบ 14 วัน', 'หลังจบ 30 วัน']];
+      camps.forEach(function (c) { var f = function (a, b) { var r = tAvg(d, a, b, sel); return r.avg == null ? '' : Math.round(r.avg); }; cr.push([c.name, c.start, c.end, f(addD(c.start, -30), addD(c.start, -1)), f(c.start, c.end), f(addD(c.end, 1), addD(c.end, 14)), f(addD(c.end, 1), addD(c.end, 30))]); });
+      return { sheets: [{ name: 'ยอดขายรายวัน', rows: rows }, { name: 'ก่อน-หลัง Campaign', rows: cr }] };
+    }
     if (page === 'mk_cost') return { sheets: [{ name: 'ค่าใช้จ่ายการตลาด', rows: [['วันที่', 'ถึงวันที่', 'ช่องทาง', 'แคมเปญ / รายการ', 'PMA', 'ค่าใช้จ่าย (บาท)', 'คำสั่งซื้อ', 'รายได้', 'ไฟล์', 'หมายเหตุ']].concat(H.data.costs.map(function (c) { return [c.date, c.endDate, CH[c.channel] || c.channel, c.campaign, c.pma, c.cost, c.orders, c.revenue, c.file, c.note]; })) }] };
     if (page === 'mk_camp') return { sheets: [{ name: 'แคมเปญ', rows: [['เริ่ม', 'สิ้นสุด', 'PMA', 'ชื่อ Campaign', 'เงื่อนไข', '% Redemption', 'ค่าใช้จ่าย KOL', 'สัญญา', 'หมายเหตุ']].concat(H.data.promos.map(function (p) { return [p.startDate, p.endDate, p.pma, p.name, p.condition, p.redeemPct, p.kolCost, p.contract, p.note]; })) }] };
     return null;
