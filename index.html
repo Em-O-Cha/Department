@@ -1094,8 +1094,9 @@
   }
   // Dashboard ชุดเดียวกับการ์ดผู้บริหาร เปิดในการ์ดของฝ่ายเอง (ผู้ใช้ขอ 15/12/69: เปลี่ยนรหัสแล้วยังเข้าได้ด้วยตั๋วของการ์ด)
   // sales = Meeting Dashboard (GitHub Pages) · mkt = Marketing Command Center (Apps Script) · ส่งตั๋วการ์ดให้ทาง postMessage เท่านั้น
-  var EMB_URL = { sales: 'https://em-o-cha.github.io/Dashboard-Meeting/?embed=exec&v=55',
-    mkt: 'https://script.google.com/macros/s/AKfycbwD2aku-huwQA87WJlW3fIWUH4ghcQ2veJYTNmjuOcPS6BI-MkhyMlOdzadfS0EYOV46w/exec?embed=exec' };
+  // แยกจาก Dashboard ผู้บริหาร (ผู้ใช้ขอ 16/12/69): เปิดแบบ ?embed=dept + ตั๋วการ์ด (dept-token) ตรวจด้วย deptVerify ไม่ผ่านระบบผู้บริหาร
+  var EMB_URL = { sales: 'https://em-o-cha.github.io/Dashboard-Meeting/?embed=dept&v=56',
+    mkt: 'https://script.google.com/macros/s/AKfycbwD2aku-huwQA87WJlW3fIWUH4ghcQ2veJYTNmjuOcPS6BI-MkhyMlOdzadfS0EYOV46w/exec?embed=dept' };
   window.embedDash = function (box, kind) {
     var url = EMB_URL[kind] + (window.LANG === 'en' ? '&lang=en' : '');
     box.innerHTML = '<div class="embw"><div class="embwait" id="embWait"><span class="spinner dark"></span><div><b>กำลังเปิด Dashboard…</b><span>ครั้งแรกอาจใช้เวลา 5–10 วินาที</span></div></div>'
@@ -1115,13 +1116,26 @@
       var f = $('embFrame'); if (!f || !ev.data || !state.token) return;
       var d = ev.data;
       if (embedDash.kind === 'sales' && ev.origin === ME && ev.source === f.contentWindow) {
-        if (d.type === 'meeting-ready') { f.contentWindow.postMessage({ type: 'exec-token', token: state.token }, ME); done(); }
+        if (d.type === 'meeting-ready') { f.contentWindow.postMessage({ type: 'dept-token', token: state.token }, ME); done(); }
+        if (d.type === 'meeting-expired') embExpired(function () { f.contentWindow.postMessage({ type: 'dept-token', token: state.token }, ME); });
         if (d.type === 'meeting-height') { f.style.height = Math.max(600, Number(d.h) || 0) + 'px'; done(); }
       } else if (embedDash.kind === 'mkt' && GAS.test(ev.origin) && inFrame(ev.source, f)) {
-        if (d.type === 'mkt-ready') { try { ev.source.postMessage({ type: 'exec-token', token: state.token }, ev.origin); } catch (e) {} }
+        if (d.type === 'mkt-ready') { try { ev.source.postMessage({ type: 'dept-token', token: state.token }, ev.origin); } catch (e) {} }
+        if (d.type === 'mkt-expired') { var src = ev.source, org = ev.origin; embExpired(function () { try { src.postMessage({ type: 'dept-token', token: state.token }, org); } catch (e) {} }); }
         if (d.type === 'mkt-height') { f.style.height = Math.max(700, Number(d.h) || 0) + 'px'; done(); }
       }
     });
+    // กรอบแจ้งว่าตั๋วใช้ไม่ได้ → ตรวจกับระบบอีกครั้ง: หมดเวลาจริง = กลับไปหน้าเข้าระบบของการ์ด · ยังใช้ได้ = ส่งตั๋วให้กรอบใหม่
+    function embKey() { return embedDash.kind === 'mkt' ? 'MKT' : 'SALES'; }
+    function embCheck() { call.quiet = true; var p = call('deptVerify', state.token, embKey()); call.quiet = false; return p; }
+    function embExpired(retry) {
+      if (!state.token) return;
+      embCheck().then(function () { retry(); }, function (e) {
+        if (String(e && e.message || e).indexOf('SESSION_EXPIRED') >= 0) backToHome('หมดเวลาการใช้งาน (ไม่ได้ใช้งานนานเกิน 30 นาที) — กรุณาเข้าการ์ดใหม่');
+      });
+    }
+    // เปิด Dashboard ค้างไว้ดู = ยังใช้งานอยู่ · ต่ออายุการเข้าระบบทุก 10 นาที (ไม่หลุดระหว่างดู)
+    setInterval(function () { if ($('embFrame') && state.token && document.visibilityState === 'visible') embCheck().catch(function () {}); }, 600000);
     window.addEventListener('deptlang', function () { var f = $('embFrame'); if (f && embedDash.kind) embedDash(f.parentNode.parentNode, embedDash.kind); });
   })();
 
@@ -1192,7 +1206,8 @@
     xpShow();
     $('main').classList.toggle('dash', !state.admin && /(^|_)dash(_|$)/.test(String(state.page)));   // หน้า Dashboard ทุกฝ่ายใช้การ์ดแบบใหม่
     $('main').classList.toggle('wide', !state.admin && !!state.dept);
-    if (!dfsOk()) dfsOff(true);   // ออกจากหน้า Dashboard → ออกจากโหมดเต็มจอ   // ทุกหน้าของทุกฝ่ายใช้ความกว้างเต็มจอคอม (ผู้ใช้ขอ 26/11/69: ข้อมูลเยอะ) — เดิมเฉพาะรายงานจ่ายตามรอบ
+    if (!dfsOk()) dfsOff(true);   // ออกจากหน้า Dashboard → ออกจากโหมดเต็มจอ
+    setTimeout(dfsAdd, 0);   // ทุกหน้าของทุกฝ่ายใช้ความกว้างเต็มจอคอม (ผู้ใช้ขอ 26/11/69: ข้อมูลเยอะ) — เดิมเฉพาะรายงานจ่ายตามรอบ
     if (state.admin) { renderAdminPage(); return; }
     var d = state.dept, html;
     if (state.page === 'pw') { renderChangePw(); return; }
@@ -2067,7 +2082,7 @@
     return (on ? DFS_OUT : DFS_IN) + '<span>' + (on ? 'ออกจากเต็มจอ' : 'เต็มจอ') + '</span>';
   }
   function dfsAdd() {
-    if (!dfsOk()) return;
+    if (!dfsOk()) { Array.prototype.forEach.call(document.querySelectorAll('#main .dfsbar, #main .dfsb'), function (x) { x.remove(); }); return; }
     if (document.querySelector('#main .dfsb')) return;
     var h = document.querySelector('#main > .page-head');
     if (!h) { h = document.createElement('div'); h.className = 'dfsbar'; $('main').insertBefore(h, $('main').firstChild); }   // หน้าที่ไม่มีหัวข้อ → แถบปุ่มชิดขวาด้านบน
@@ -2076,6 +2091,7 @@
     b.innerHTML = dfsBtnHtml(); b.addEventListener('click', function () { if (dfsIs()) dfsOff(true); else dfsOn(); });
     h.classList.add('hasfs'); h.appendChild(b);
   }
+  setInterval(dfsAdd, 1200);   // หน้าที่ไม่วาด #main ใหม่ (เช่น Dashboard ในการ์ดฝ่ายขาย) ก็ได้ปุ่มด้วย
   function dfsSync() {
     var b = document.querySelector('#main .dfsb');
     if (b) { b.innerHTML = dfsBtnHtml(); b.setAttribute('aria-pressed', dfsIs()); b.title = dfsIs() ? 'ออกจากเต็มจอ (Esc)' : 'ขยาย Dashboard เต็มจอ'; }

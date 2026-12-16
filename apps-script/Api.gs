@@ -60,7 +60,7 @@ function apiFunctions_() {
     prdSaveSettings: prdSaveSettings, prdSetWorkDate: prdSetWorkDate, prdLog: prdLog, prdDashboard: prdDashboard, prdSendLine: prdSendLine, prdLinePreview: prdLinePreview, prdLineTest: prdLineTest, prdSetLineToken: prdSetLineToken,
     purPoInfo: purPoInfo, purPoSetToken: purPoSetToken, purPoTest: purPoTest, purPoApproverCode: purPoApproverCode, purPoRemoveApprover: purPoRemoveApprover, purPoSaveSig: purPoSaveSig, purPoSigs: purPoSigs, purPoFile: purPoFile, purPoSend: purPoSend, purPoList: purPoList, purPoSeen: purPoSeen, purPoConfirm: purPoConfirm, purPoUseGroup: purPoUseGroup, purPoDelete: purPoDelete, purPoNewCode: purPoNewCode, purPeakInfo: purPeakInfo, purPeakSave: purPeakSave, purPeakTest: purPeakTest, purPeakList: purPeakList, purPeakGet: purPeakGet, purPeakPdf: purPeakPdf, purPeakSetVendor: purPeakSetVendor, prdUseAccBot: prdUseAccBot,
     // ผู้บริหาร (Executive.gs)
-    execOverview: execOverview, execDashboard: execDashboard, execPart: execPart, execVerify: execVerify
+    execOverview: execOverview, execDashboard: execDashboard, execPart: execPart, execVerify: execVerify, deptVerify: deptVerify
   };
 }
 

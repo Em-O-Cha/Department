@@ -78,8 +78,14 @@ function execOverview(token) {
 function execVerify(token, target) {
   var d = requireDept_(token);
   if (d.exec) return { ok: true, dept: 'EXEC' };
-  if ((target === 'SALES' || target === 'MKT') && d.key === target) return { ok: true, dept: d.key };
   throw new Error('สำหรับผู้บริหารเท่านั้น');
+}
+// Dashboard ในการ์ดของฝ่ายเอง (ฝ่ายขาย / ฝ่ายการตลาด) — แยกจากระบบผู้บริหาร (ผู้ใช้ขอ 16/12/69)
+// ตรวจว่าเป็นตั๋วของการ์ดนั้นจริง · เรียกซ้ำได้ (ต่ออายุการเข้าระบบ 30 นาที)
+function deptVerify(token, key) {
+  var d = requireDept_(token);
+  if ((key === 'SALES' || key === 'MKT') && d.key === key) return { ok: true, dept: d.key };
+  throw new Error('ตั๋วนี้ไม่ใช่ของการ์ดนี้');
 }
 
 // Dashboard ของฝ่ายที่เลือก ในช่วงวันที่
