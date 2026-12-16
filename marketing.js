@@ -1820,8 +1820,35 @@
     d.first = d.days.length ? d.days[0].date : ''; d.last = d.days.length ? d.days[d.days.length - 1].date : '';
     d.pma = d.products.map(function (n) { return pmaOf('', n); });
     d.pkey = d.products.map(tKey);
+    d.selC = {};
     return d;
   }
+  // ตัวเลือกสินค้า (ผู้ใช้ขอ 16/12/69: เลือกได้หลายรายการ): 'all' / 'p32' / 'p33' / 'i<n>' / 'm<n>,<n>,…'
+  function tSelIdx(d, sel) {
+    if (!sel || sel === 'all') return null;
+    var n = d.products.length;
+    if (sel === 'p32' || sel === 'p33') { var g = sel.slice(1); return d.products.map(function (x, i) { return i; }).filter(function (i) { return d.pma[i] === g; }); }
+    var a = sel.charAt(0) === 'm' ? sel.slice(1).split(',') : [sel.slice(1)];
+    return a.map(Number).filter(function (i, k, arr) { return i >= 0 && i < n && i === Math.floor(i) && arr.indexOf(i) === k; });
+  }
+  // รายการ index → รหัสตัวเลือก (ครบทุกตัว = all · ครบทั้งกลุ่ม PMA พอดี = p32 / p33 · ตัวเดียว = i<n>)
+  function tSelOf(d, idx) {
+    idx = idx.filter(function (i, k) { return idx.indexOf(i) === k; }).sort(function (a, b) { return a - b; });
+    if (!idx.length || idx.length === d.products.length) return 'all';
+    if (idx.length === 1) return 'i' + idx[0];
+    var same = function (g) { var all = tSelIdx(d, 'p' + g); return all.length === idx.length && all.every(function (i, k) { return i === idx[k]; }); };
+    if (same('32')) return 'p32';
+    if (same('33')) return 'p33';
+    return 'm' + idx.join(',');
+  }
+  function tSelName(d, sel) {
+    if (!sel || sel === 'all') return 'สินค้าทั้งหมด';
+    if (sel === 'p32' || sel === 'p33') return PMA[sel.slice(1)];
+    var idx = tSelIdx(d, sel);
+    if (!idx.length) return 'สินค้าทั้งหมด';
+    return idx.length === 1 ? d.products[idx[0]] : 'เลือก ' + idx.length + ' สินค้า';
+  }
+  function tSelOk(d, sel) { return !sel || sel === 'all' || sel === 'p32' || sel === 'p33' || tSelIdx(d, sel).length > 0; }
   // ชื่อสินค้า → แกนชื่อ + น้ำหนัก (ใช้จับคู่ชื่อในไฟล์ PEAK กับชื่อในไฟล์ 7-Eleven ซึ่งเขียนต่างกัน)
   // "@Hน้ำพริกแซลมอน รสต้มยำ ตราเอมโอชา 20 ก ขายแพ็ก4" = "น้ำพริกแซลมอน รสต้มยำ ตราเอมโอชา 20ก." → แกน น้ำพริกแซลมอนรสต้มยำ · 20
   function tKey(n) {
@@ -1838,6 +1865,7 @@
   // Campaign นี้เกี่ยวกับสินค้าที่เลือกไหม (sel = p32 / p33 / i<n>)
   function tCampHit(d, c, sel) {
     if (!sel || sel === 'all') return true;
+    if (sel.charAt(0) === 'm') return tSelIdx(d, sel).some(function (k) { return tCampHit(d, c, 'i' + k); });
     var g = sel === 'p32' ? '32' : sel === 'p33' ? '33' : '', i = g ? -1 : +sel.slice(1);
     if (c.own) {
       if (!c.products || !c.products.length) return true;   // กรอกเองแบบ "ทุกสินค้า"
@@ -1858,10 +1886,10 @@
   function tVal(d, iso, sel) {
     var x = d.map[iso]; if (!x) return null;
     if (!sel || sel === 'all') return x.total;
+    var S = d.selC[sel];
+    if (!S) { S = d.selC[sel] = {}; tSelIdx(d, sel).forEach(function (i) { S[i] = 1; }); }
     var s = 0;
-    Object.keys(x.v).forEach(function (i) {
-      if (sel === 'p32' ? d.pma[i] === '32' : sel === 'p33' ? d.pma[i] === '33' : sel === 'i' + i) s += x.v[i];
-    });
+    Object.keys(x.v).forEach(function (i) { if (S[i]) s += x.v[i]; });
     return s;
   }
   // ยอดเฉลี่ยต่อวันในช่วง (นับเฉพาะวันที่มีข้อมูล)
@@ -1922,9 +1950,8 @@
       bindDrop('mkDropT', 'mkFileT', tImport);
       return;
     }
+    if (!tSelOk(d, q.tSel)) q.tSel = 'all';
     var R = tRange(d), sel = q.tSel || 'all', view = q.tV || 'd';
-    var opts = '<option value="all">สินค้าทั้งหมด</option><option value="p32">' + PMA['32'] + '</option><option value="p33">' + PMA['33'] + '</option><optgroup label="เลือกสินค้า">'
-      + d.products.map(function (n, i) { return '<option value="i' + i + '">' + esc(n) + '</option>'; }).join('') + '</optgroup>';
     var chips = [['30', '30 วัน'], ['90', '3 เดือน'], ['180', '6 เดือน'], ['y', 'ปีนี้'], ['all', 'ทั้งหมด']].map(function (c) {
       return '<button type="button" class="chip' + ((q.tR || 'all') === c[0] ? ' on' : '') + '" data-tr="' + c[0] + '">' + c[1] + '</button>';
     }).join('');
@@ -1938,7 +1965,7 @@
     var cfBar = '';
     if (sel !== 'all') {
       var nOnly = tCamps(d, sel, true).length, nAll = tCamps(d, sel, false).length;
-      var selName = sel === 'p32' ? 'PMA 32' : sel === 'p33' ? 'PMA 33' : 'สินค้านี้';
+      var selName = sel === 'p32' ? 'PMA 32' : sel === 'p33' ? 'PMA 33' : sel.charAt(0) === 'm' ? 'สินค้าที่เลือก' : 'สินค้านี้';
       cfBar = '<div class="mkbar tbar tcf"><span class="tcfl">Campaign บนกราฟ</span><div class="pchips">'
         + '<button type="button" class="chip' + (cf ? ' on' : '') + '" data-tcf="sel" aria-pressed="' + cf + '">เฉพาะที่เกี่ยวกับ' + selName + ' (' + nOnly + ')</button>'
         + '<button type="button" class="chip' + (!cf ? ' on' : '') + '" data-tcf="all" aria-pressed="' + !cf + '">ทั้งหมด (' + nAll + ')</button></div></div>';
@@ -1951,8 +1978,9 @@
     $('main').innerHTML = '<h3>Trend ยอดขายรายวัน</h3>'
       + '<div class="mkbar tbar"><div class="pchips">' + chips + '</div>'
       + '<span class="tdates"><input type="date" id="tFrom" value="' + R.from + '" min="' + d.first + '" max="' + d.last + '" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="tTo" value="' + R.to + '" min="' + d.first + '" max="' + d.last + '" aria-label="ถึงวันที่"></span></div>'
-      + '<div class="mkbar tbar"><select id="tSel" aria-label="สินค้า">' + opts + '</select><div class="pchips">' + vchips + '</div>'
+      + '<div class="mkbar tbar"><button type="button" class="tselb" id="tSelB" aria-haspopup="dialog"><span class="tsell">สินค้า</span><b>' + esc(tSelName(d, sel)) + '</b><i aria-hidden="true">▾</i></button><div class="pchips">' + vchips + '</div>'
       + '<label class="mkon" style="min-height:44px"><input type="checkbox" id="t711"' + (q.t711 ? ' checked' : '') + '> แสดงแคมเปญ 7-Eleven</label></div>'
+      + (sel.charAt(0) === 'm' ? '<div class="tselx"><b>สินค้าที่เลือก (' + tSelIdx(d, sel).length + '):</b> ' + tSelIdx(d, sel).map(function (i) { return '<span>' + esc(d.products[i]) + '</span>'; }).join('') + '</div>' : '')
       + cfBar + kpi
       + '<div class="panel pbox"><div class="mkhd"><h4>' + icon('mkchart', 18) + ' ยอดขาย' + (view === 'w' ? 'รายสัปดาห์' : view === 'm' ? 'รายเดือน' : 'รายวัน') + ' · ' + esc(rng(R.from, R.to)) + '</h4>'
       + '<button type="button" class="btn btn-primary btn-sm" id="tAdd" style="width:auto">＋ ใส่ Campaign</button></div>'
@@ -1961,7 +1989,6 @@
       + '<div id="tChart" class="tchart"></div><div class="mknote">แตะหรือชี้ที่กราฟเพื่อดูยอดแต่ละวัน · แตะชื่อ Campaign เพื่อซูมดูช่วงก่อน–หลัง</div></div>'
       + '<div class="panel pbox" style="margin-top:16px"><div class="mkhd"><h4>' + icon('mktag', 18) + ' ยอดขายหลังจบ Campaign (เฉลี่ยต่อวัน)</h4></div>' + tTable(d, camps, sel) + '</div>'
       + '<div class="panel pbox" style="margin-top:16px"><h4>' + icon('mkup', 18) + ' ไฟล์ยอดขายรายวัน</h4>' + tFiles(d) + '<div style="margin-top:12px">' + drop + '</div></div>';
-    $('tSel').value = sel;
     var draw = function () { tDraw(d, R, sel, view, camps); };
     draw();
     if (T.ro) T.ro.disconnect();
@@ -1976,7 +2003,7 @@
         q.tR = 'own'; q.tFrom = f; q.tTo = t; trendPage();
       });
     });
-    $('tSel').addEventListener('change', function () { q.tSel = this.value; trendPage(); });
+    $('tSelB').addEventListener('click', function () { tSelDlg(d); });
     $('t711').addEventListener('change', function () { q.t711 = this.checked; trendPage(); });
     on('[data-tcf]', 'click', function (el) { q.tCF = el.getAttribute('data-tcf'); trendPage(); }, $('main'));
     $('tAdd').addEventListener('click', function () { tCampDlg(null); });
@@ -2130,12 +2157,54 @@
         + '<button type="button" class="btn btn-line btn-sm" data-tdel="' + esc(f.file) + '" style="width:auto">ลบ</button></div>';
     }).join('') + '<div class="mknote">ข้อมูลตั้งแต่ ' + thS(d.first) + ' ถึง ' + thS(d.last) + ' · ' + d.products.length + ' สินค้า</div>';
   }
+  // เลือกสินค้าหลายรายการ → ยอดบนกราฟ = ผลรวมของสินค้าที่ติ๊ก
+  function tSelDlg(d) {
+    var cur = {}; (tSelIdx(d, H.q.tSel) || d.products.map(function (x, i) { return i; })).forEach(function (i) { cur[i] = 1; });
+    var grp = [['32', PMA['32']], ['33', PMA['33']], ['', 'สินค้าอื่น ๆ']].map(function (gp) {
+      var ix = d.products.map(function (n, i) { return i; }).filter(function (i) { return (d.pma[i] || '') === gp[0]; });
+      if (!ix.length) return '';
+      return '<div class="tpg"><div class="tpgh"><b>' + esc(gp[1]) + ' <small>(' + ix.length + ')</small></b><button type="button" class="btn btn-line btn-sm" data-tsg="' + gp[0] + '" style="width:auto">เลือก / เอาออกทั้งกลุ่ม</button></div>'
+        + ix.map(function (i) { return '<label class="tpi"><input type="checkbox" data-tsi="' + i + '"' + (cur[i] ? ' checked' : '') + '><span>' + esc(d.products[i]) + '</span></label>'; }).join('') + '</div>';
+    }).join('');
+    var picked = function () { return Array.prototype.filter.call($('mBody').querySelectorAll('[data-tsi]'), function (x) { return x.checked; }).map(function (x) { return +x.getAttribute('data-tsi'); }); };
+    openModal({
+      title: 'เลือกสินค้า', sub: 'ติ๊กได้หลายรายการ · กราฟจะแสดงยอดขายรวมของสินค้าที่ติ๊ก', icon: 'mkchart', ok: 'แสดงกราฟ',
+      body: '<div class="pchips" style="margin-bottom:8px"><button type="button" class="chip" data-tsq="all">ทุกสินค้า</button><button type="button" class="chip" data-tsq="32">เฉพาะ PMA 32</button><button type="button" class="chip" data-tsq="33">เฉพาะ PMA 33</button><button type="button" class="chip" data-tsq="none">ล้างที่ติ๊ก</button></div>'
+        + '<div class="tpn" id="tsN"></div><div class="tsbox">' + grp + '</div>',
+      check: function () { return picked().length ? '' : 'ติ๊กสินค้าอย่างน้อย 1 รายการ'; },
+      submit: function () {
+        H.q.tSel = tSelOf(d, picked());
+        closeModal(); trendPage();
+      },
+      onOpen: function () {
+        var box = $('mBody'), cbs = function () { return Array.prototype.slice.call(box.querySelectorAll('[data-tsi]')); };
+        var cnt = function () {
+          var n = picked().length, el = $('tsN');
+          el.textContent = !n ? 'ยังไม่ได้เลือกสินค้า' : n === d.products.length ? 'เลือกครบทุกสินค้า (' + n + ')' : 'เลือกแล้ว ' + n + ' จาก ' + d.products.length + ' สินค้า';
+          el.classList.toggle('bad', !n);
+          var ok = $('mOk'); if (ok) ok.textContent = n > 1 && n < d.products.length ? 'แสดงกราฟ (รวม ' + n + ' สินค้า)' : 'แสดงกราฟ';
+        };
+        cnt();
+        on('[data-tsi]', 'change', cnt, box);
+        on('[data-tsg]', 'click', function (el) {
+          var g = el.getAttribute('data-tsg'), l = cbs().filter(function (x) { return (d.pma[+x.getAttribute('data-tsi')] || '') === g; });
+          var all = l.every(function (x) { return x.checked; });
+          l.forEach(function (x) { x.checked = !all; }); cnt();
+        }, box);
+        on('[data-tsq]', 'click', function (el) {
+          var k = el.getAttribute('data-tsq');
+          cbs().forEach(function (x) { var p = d.pma[+x.getAttribute('data-tsi')] || ''; x.checked = k === 'all' ? true : k === 'none' ? false : p === k; });
+          cnt();
+        }, box);
+      }
+    });
+  }
   function tCampDlg(c) {
     c = c || {};
     var d = T.data, used = d.camps.length, col = c.color || TCOL[used % TCOL.length];
     // สินค้าที่ร่วม (ว่าง = ทุกสินค้า) · Campaign ใหม่ เริ่มจากสินค้าที่เลือกดูอยู่
     var sel0 = H.q.tSel || 'all', pick = {};
-    (c.id ? (c.products || []) : sel0 === 'all' ? [] : d.products.filter(function (n, i) { return sel0 === 'i' + i || (sel0 === 'p32' && d.pma[i] === '32') || (sel0 === 'p33' && d.pma[i] === '33'); }))
+    (c.id ? (c.products || []) : (tSelIdx(d, sel0) || []).map(function (i) { return d.products[i]; }))
       .forEach(function (n) { pick[n] = 1; });
     var pmode = Object.keys(pick).length ? 'sel' : 'all';
     var grp = [['32', PMA['32']], ['33', PMA['33']], ['', 'สินค้าอื่น ๆ']].map(function (gp) {
@@ -2294,7 +2363,7 @@
       + '.ttip{position:absolute;z-index:3;pointer-events:none;background:#0f172a;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;max-width:260px;box-shadow:0 6px 18px rgba(15,23,42,.25)}.ttip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}'
       + '.ttbl td{vertical-align:top}.ttbl td.r b{display:block;font-size:14.5px}.ttbl td.r small{display:block;color:#92400e;font-size:12px}.tna{color:var(--muted)}.tpc{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-top:2px}.tpc.up{background:#dcfce7;color:#166534}.tpc.dn{background:#fee2e2;color:#991b1b}'
       + '.tcn2{min-width:220px}.tcn2 b{font-size:14.5px}.tcn2 small{display:block;color:var(--muted);font-size:12.5px}.tsw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}.tvd{margin-top:6px;font-size:13px;font-weight:600;border-radius:8px;padding:4px 8px;display:inline-block}.tvd.up{background:#f0fdf4;color:#166534}.tvd.dn{background:#fef2f2;color:#991b1b}.tvd.na{background:#f8fafc;color:#475569}'
-      + '.tscroll{max-height:none}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
+      + '.tscroll{max-height:none}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
       + '@media(max-width:640px){.tdates{width:100%}.tdates input{flex:1;min-width:0}.tbar select{flex-basis:100%;max-width:none}.ttbl thead{display:none}.ttbl,.ttbl tbody{display:block}.ttbl tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-bottom:1px solid #e2e8f0;padding:8px 0}.ttbl td{border:0;padding:4px 10px}.ttbl td.tcn2{grid-column:1/-1;min-width:0}.ttbl td.r{text-align:left}.ttbl td.r::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:500}}';
     document.head.appendChild(st);
   }
