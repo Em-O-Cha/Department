@@ -16,7 +16,7 @@ var SC_TABLES_ = {
     ['createdAt', 'สร้างเมื่อ'], ['updatedAt', 'แก้ไขล่าสุด']] },
   sc_settings: { tab: 'ตั้งค่าเรื่องร้องเรียน', cols: [['id', 'รายการ'], ['value', 'ค่า']] }
 };
-var SC_STATUS_ = { new: 'รับเรื่องแล้ว', doing: 'กำลังดำเนินการ', wait: 'รอลูกค้า / รอสินค้า', done: 'ปิดเรื่องแล้ว', cancel: 'ยกเลิก' };
+var SC_STATUS_ = { new: 'รับเรื่องแล้ว', doing: 'กำลังดำเนินการ', wait: 'รอลูกค้า / รอสินค้า', check: 'ได้รับสินค้าแล้ว กำลังตรวจสอบ', done: 'ปิดเรื่องแล้ว', cancel: 'ยกเลิก' };
 var SC_SETTINGS_DEFAULT_ = {
   channels: 'TikTok Shop\nShopee\nLazada\nLINE Shop / LINE OA\nFacebook\nInstagram (IG)\n7-Eleven\nหน้าร้าน / บูธ\nตัวแทนจำหน่าย\nโทรศัพท์\nอื่น ๆ',
   issueTypes: 'สินค้าเสียหายจากการขนส่ง\nส่งผิด / ส่งไม่ครบ\nส่งช้า\nบรรจุภัณฑ์รั่ว / แตก\nสิ่งแปลกปลอม\nรสชาติ / กลิ่นผิดปกติ\nเชื้อรา / เน่าเสีย\nหมดอายุ / ใกล้หมดอายุ\nฉลากไม่ถูกต้อง\nอื่น ๆ',
@@ -105,7 +105,7 @@ function scOut_(c, today, closeDays) {
   var fo = function (f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size, at: f.at, share: f.share }; };
   c.files = purParseFiles_(c.files).map(fo); c.qaFiles = purParseFiles_(c.qaFiles).map(fo);
   c.status = SC_STATUS_[c.status] ? c.status : 'new';
-  c.open = c.status === 'new' || c.status === 'doing' || c.status === 'wait';
+  c.open = c.status !== 'done' && c.status !== 'cancel';
   c.age = c.recvDate ? Math.max(0, Math.round((purToDate_(c.closeDate || today) - purToDate_(c.recvDate)) / 864e5)) : '';
   c.overdue = c.open && closeDays > 0 && c.age !== '' && c.age > closeDays;
   delete c._row;

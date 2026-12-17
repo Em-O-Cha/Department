@@ -4,10 +4,10 @@
 // แยกเป็นของฝ่ายขายเอง ไม่เชื่อมกับข้อร้องเรียนของ QA (ผู้ใช้เลือก) · รูปเป็นไฟล์ส่วนตัว ขอดูผ่านเซิร์ฟเวอร์ (scPhotos)
 (function () {
   var H = window.SALESC = { data: null, loading: null, q: {}, cur: null };
-  var ST = { new: 'รับเรื่องแล้ว', doing: 'กำลังดำเนินการ', wait: 'รอลูกค้า / รอสินค้า', done: 'ปิดเรื่องแล้ว', cancel: 'ยกเลิก' };
-  var STK = ['new', 'doing', 'wait', 'done', 'cancel'];
-  var STC = { new: '#2563eb', doing: '#d97706', wait: '#7c3aed', done: '#16a34a', cancel: '#64748b' };
-  var STI = { new: '📥', doing: '🔧', wait: '⏳', done: '✓', cancel: '✕' };
+  var ST = { new: 'รับเรื่องแล้ว', doing: 'กำลังดำเนินการ', wait: 'รอลูกค้า / รอสินค้า', check: 'ได้รับสินค้าแล้ว กำลังตรวจสอบ', done: 'ปิดเรื่องแล้ว', cancel: 'ยกเลิก' };
+  var STK = ['new', 'doing', 'wait', 'check', 'done', 'cancel'];
+  var STC = { new: '#2563eb', doing: '#d97706', wait: '#7c3aed', check: '#0d9488', done: '#16a34a', cancel: '#64748b' };
+  var STI = { new: '📥', doing: '🔧', wait: '⏳', check: '🔍', done: '✓', cancel: '✕' };
   var GOLD = '#B8860B', MAXP = 10, MAXV = 3, VMAX_MB = 300, PH = {};
   var isVid = function (f) { return /^video\//.test((f && (f.mime || f.type)) || '') || /\.(mp4|mov|m4v|webm|3gp)$/i.test((f && f.name) || ''); };
   var firstPic = function (c) { var a = c.files || []; return a.filter(function (f) { return !isVid(f); })[0] || a[0]; };
