@@ -372,8 +372,10 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
     var lateIn = 0;
     if (kind === 'in' && day.work) {
       lateIn = hrcMin_(hm) - hrcMin_(day.inT); lateIn = lateIn > 0 ? lateIn : 0;
+      if (lateIn > 0) DB_STALE_OK_ = { hr_leaves: hrcLeavesOk_() };   // รายการมาสายที่คนอื่นเพิ่งเพิ่มไม่ทำให้ต้องอ่านแท็บการลาจากชีตใหม่ (HrClockMine.gs)
       if (lateIn > 0) try { lateIn = hrtLateAfterLeave_(lateIn, hm, day.inT + '-' + day.outT, hrtLeaveAllow_(b.rb() ? purRead_(b.rb(), 'hr_leaves') : [], hrSettings_(b.rb()), emp.id, date, day.inT + '-' + day.outT)); } catch (e) {}   // ลาครึ่งวัน / ลาเป็นชั่วโมงช่วงเช้า = ไม่นับสายช่วงนั้น (10/12/69)
     }
+    DB_STALE_OK_ = null;
     var fingers = me.fingers && me.fingers.length, lateRow = null;
     T.lockWait = Date.now();
     var res = purLocked_(function () {

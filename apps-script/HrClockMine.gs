@@ -16,11 +16,11 @@ function hrClockMyTime(idToken, ym) {
     // → ใช้สำเนาในฐานข้อมูลที่คัดลอกวันนี้ได้ แม้หลังจากนั้นมีคนสแกนเพิ่ม (เปลี่ยนได้แค่แถววันนี้) แล้วเติมเวลาวันนี้ของคนนี้เอง
     // ฝ่ายบุคคลแก้ / นำเข้า / ลบเวลา (hrcTimeMark_) หลังคัดลอก = อ่านชีตใหม่ทั้งแท็บแบบเดิม
     var dayStart = purToDate_(today).getTime(), npw = Number(props_().getProperty('HRT_NPW') || 0);
-    DB_STALE_OK_ = { hr_time: Math.max(dayStart, npw) };
+    DB_STALE_OK_ = { hr_time: Math.max(dayStart, npw), hr_leaves: hrcLeavesOk_() };
     var rb = b.rb(), fingers = {}, byDate = {}, worked = {}, cfirst = '', first = purDate_(String(me.enrolledAt || '').slice(0, 10));
     (me.fingers || []).forEach(function (m) { fingers[m] = 1; });
     var tRows = purRead_(rb, 'hr_time');
-    DB_STALE_OK_ = null;
+    DB_STALE_OK_ = { hr_leaves: hrcLeavesOk_() };   // แท็บการลาอ่านด้านล่าง
     // เวลาวันนี้ของคนนี้ (สแกนหน้า): จากที่จำไว้ตอนสแกน (ไม่มี = หาแถวในชีตแถวเดียว) — แทนแถววันนี้ในสำเนาที่อาจยังไม่มี / ยังเก่า
     if (ym === today.slice(0, 7)) try {
       var rid = 'F' + today.replace(/-/g, '') + '_' + me.empId, rc = hrcRecGet_(me.empId, today), old = null;
@@ -85,6 +85,7 @@ function hrClockMyTime(idToken, ym) {
       days.push({ date: d, in: '', out: '', late: 0, early: 0, noScan: true });
     }
     days.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    DB_STALE_OK_ = null;
     // หน้าปฏิทิน (ผู้ใช้ขอ 8/12/69): วันทำงานของคนนี้ (จ.–อา. ตามเวลาเฉพาะคน / ของบริษัท) + วันหยุดบริษัทที่ผ่านมา (วันทำงานปกติแต่ไม่มีใครลงเวลาเลย)
     var wk7 = [], hol = [];
     for (var w = 0; w < 7; w++) wk7.push(sch ? !!(sch.days || [])[w] : hrs[w] > 0);
@@ -140,9 +141,20 @@ function hrcMaskId_(v) {
 
 // แท็บลงเวลาถูกเขียนโดยไม่ใช่การสแกนหน้า (นำเข้าไฟล์สแกนนิ้ว / HR แก้ / ลงให้ / ลบ / ย้ายรูป) → ประวัติต้องอ่านชีตใหม่ (hrClockMyTime)
 var HRC_PUNCHING_ = false, HRC_NPW_DONE_ = false;
+// แท็บการลาถูกเขียนโดยไม่ใช่การสแกนหน้า (ขอลา / อนุมัติ / HR แก้ ฯลฯ) → HRL_NPW · การสแกนหน้าเพิ่มแค่รายการมาสาย ซึ่งการหักลาช่วงเช้า / ประวัติไม่ใช้
+var HRC_NPL_DONE_ = false;
 function hrcTimeMark_(sheetId, tab) {
-  if (HRC_PUNCHING_ || HRC_NPW_DONE_ || tab !== HRT_TABLE_.tab) return;
+  if (HRC_PUNCHING_) return;
+  var isT = tab === HRT_TABLE_.tab && !HRC_NPW_DONE_, isL = tab === 'การลา' && !HRC_NPL_DONE_;
+  if (!isT && !isL) return;
   if (sheetId !== deptConfig_('HR').sheetId) return;
-  HRC_NPW_DONE_ = true;
-  try { props_().setProperty('HRT_NPW', String(Date.now())); } catch (e) {}
+  if (isT) HRC_NPW_DONE_ = true; else HRC_NPL_DONE_ = true;
+  try { props_().setProperty(isT ? 'HRT_NPW' : 'HRL_NPW', String(Date.now())); } catch (e) {}
+}
+// สำเนาแท็บการลาที่ใช้ได้แม้ไม่สด (ผู้ใช้ถาม 18/12/69 ทำไมบันทึกช้า: คนมาสายทุกคนต้องอ่านแท็บการลาจากชีตใหม่ทั้งแท็บ ~8 วินาที
+// เพราะคนสายก่อนหน้าเพิ่มรายการมาสายลงแท็บนี้) — ใช้ได้เมื่อคัดลอกหลังการแก้แท็บการลาครั้งล่าสุดที่ไม่ใช่การสแกนหน้า
+function hrcLeavesOk_() {
+  var v = Number(props_().getProperty('HRL_NPW') || 0);
+  if (!v) { v = Date.now(); try { props_().setProperty('HRL_NPW', String(v)); } catch (e) {} }   // ครั้งแรก: สำเนาก่อนหน้านี้ไม่รู้ว่ามีการแก้อะไร → อ่านใหม่ครั้งหนึ่ง
+  return v;
 }
