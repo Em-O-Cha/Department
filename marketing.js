@@ -304,7 +304,7 @@
 
   // ==================== Dashboard แคมเปญ (Promotion 7-11) — ผู้ใช้ขอ 18/12/69 แทน Dashboard แคมเปญเดิม ====================
   // ข้อมูลแคมเปญ = แท็บ "Promotion 7-11" ในชีต Data base mkt. (MktPromo711.gs อ่านสด · KOL / Ads ที่ผสานเซลล์ / ตัวเลขซ้ำ หารตาม SKU แล้ว)
-  // ยอดขาย = ไฟล์ยอดขายรายวัน PEAK: สินค้าที่ตรงกับ SKU × วันในช่วงโปร (วัน × สินค้าเดียวกันนับครั้งเดียวเมื่อรวมหลายแถว)
+  // ยอดขาย = ยอดรวมทุกสินค้าในไฟล์ยอดขายรายวัน PEAK ของทุกวันในช่วงโปร (ผู้ใช้ขอ 18/12/69 ไม่จับคู่ชื่อสินค้า · วันเดียวกันนับครั้งเดียวเมื่อรวมหลายแถว)
   var P7 = H.p711 = { data: null, loading: null };
   var P7C = { sales: '#2563EB', kol: '#7C3AED', ads: '#EA580C', red: '#16A34A' };
   var P7BY = [['camp', 'แคมเปญ'], ['name', 'ชื่อรายการ'], ['group', 'กลุ่ม'], ['sku', 'SKU']];
@@ -332,13 +332,13 @@
     var d = T.data; o.cost = (o.kol || 0) + (o.ads || 0);
     o.m = null; o.pairs = null;
     if (!d || !d.days || !d.days.length || !o.start) return;
-    var idx = p7Match(d, o), pairs = {}, a = o.start, b = o.end || a, nIn = 0, nAll = 0;
-    o.m = idx.map(function (i) { return d.products[i]; });
+    // ยอดขาย = ยอดรวมทั้งวันในไฟล์ PEAK ทุกวันในช่วงโปร (ผู้ใช้ขอ 18/12/69: ไม่ต้องจับคู่ชื่อสินค้า)
+    var pairs = {}, a = o.start, b = o.end || a, nIn = 0, nAll = 0;
     for (var i = 0, n = dayN(a, b) + 1; i < n && i < 400; i++) {
       var iso = addD(a, i), x = d.map[iso]; nAll++;
       if (iso < d.first || iso > d.last) continue;
       nIn++;
-      if (x) idx.forEach(function (k) { var v = x.v[k]; if (v) pairs[iso + '|' + k] = v; });
+      if (x && x.total) pairs[iso] = x.total;
     }
     o.pairs = pairs; o.nIn = nIn; o.nAll = nAll;
   }
@@ -383,17 +383,17 @@
       + ((q.p7g || q.p7n || q.p7s) ? '<button type="button" class="btn btn-line btn-sm" id="p7clr" style="width:auto">✕ ล้างตัวเลือก</button>' : '')
       + '</div>';
     var src = '<div class="mknote noprint">ข้อมูลแคมเปญจากแท็บ <b>' + esc(R.sheet || 'Promotion 7-11') + '</b> ของชีต Data base mkt. (แก้ในชีต ระบบตามเอง) · อ่านล่าสุด ' + esc(dd(R.at)) + ' · <a href="' + esc(R.url) + '" target="_blank" rel="noopener">เปิดชีต ↗</a>'
-      + ' · ยอดขายจากไฟล์ยอดขายรายวัน PEAK' + (T.data && T.data.last ? ' (มีข้อมูล ' + esc(thS(T.data.first)) + ' – ' + esc(thS(T.data.last)) + ')' : T.loading ? ' (กำลังโหลด…)' : ' (ยังไม่ได้นำเข้า — นำเข้าที่หน้า Trend ยอดขายรายวัน)') + '</div>';
+      + ' · ยอดขาย = ยอดรวมทุกสินค้าในไฟล์ยอดขายรายวัน PEAK ตามช่วงวันโปร' + (T.data && T.data.last ? ' (มีข้อมูล ' + esc(thS(T.data.first)) + ' – ' + esc(thS(T.data.last)) + ')' : T.loading ? ' (กำลังโหลด…)' : ' (ยังไม่ได้นำเข้า — นำเข้าที่หน้า Trend ยอดขายรายวัน)') + '</div>';
     if (!all.length) { $('main').innerHTML = h + '<div class="panel empty"><div><b>แท็บ Promotion 7-11 ยังไม่มีแคมเปญ</b></div><div style="margin-top:6px">ให้ทีมการตลาดกรอกในชีต Data base mkt. แล้วกดเปิดหน้านี้ใหม่</div></div>' + src; p7Bind(); return; }
     var S = p7Sum(rows), pc = function (v, b) { return b ? (Math.round(v / b * 1000) / 10) + '%' : '-'; };
     var tile = function (v, label, color, sub) { return '<div class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
     h += '<div class="kpis">'
-      + tile(S.hasSales ? bshort(S.sales) : '-', 'ยอดขาย (บาท)', P7C.sales, S.hasSales ? 'ยอดรายวัน PEAK ช่วงโปร' : 'ยังไม่มียอดรายวัน PEAK')
+      + tile(S.hasSales ? bshort(S.sales) : '-', 'ยอดขาย (บาท)', P7C.sales, S.hasSales ? 'ยอดรวมทุกสินค้าใน PEAK ช่วงวันโปร' : 'ยังไม่มียอดรายวัน PEAK')
       + tile(bshort(S.cost), 'ค่าใช้จ่าย KOL + Ads (บาท)', P7C.kol, 'KOL ' + baht(S.kol) + ' · Ads ' + baht(S.ads))
       + tile(bshort(S.red), 'Redemption (บาท)', P7C.red, S.hasSales ? pc(S.red, S.sales) + ' ของยอดขาย' : '')
       + tile(S.hasSales && S.all ? n2(Math.round(S.sales / S.all * 100) / 100) + ' เท่า' : '-', 'ยอดขาย ÷ ค่าใช้จ่ายทั้งหมด', '#B45309', 'ค่าใช้จ่ายทั้งหมด ' + baht(S.all) + ' บาท (' + pc(S.all, S.sales) + ')')
       + '</div>';
-    if (S.noMatch) h += '<div class="mkwarn">⚠ ' + S.noMatch + ' แถว ชื่อ SKU ไม่ตรงกับชื่อสินค้าในไฟล์ยอดขายรายวัน PEAK (ไม่ใช่เพราะไม่มียอดในช่วงวันที่) — ยอดขายของแถวนั้นจึงเป็น 0 (ดูคอลัมน์ "สินค้าใน PEAK" ในตาราง)</div>';
+    if (S.part) h += '<div class="mkwarn">⚠ ' + S.part + ' แถว ไฟล์ยอดขายรายวัน PEAK มีข้อมูลไม่ครบทุกวันในช่วงโปร — ยอดขายนับเฉพาะวันที่มีในไฟล์ (ดูคอลัมน์ "วันที่มียอด" ในตาราง)</div>';
     // กลุ่มของกราฟ
     var keyOf = { camp: function (o) { return o.name + '|' + o.start + '|' + o.end; }, name: function (o) { return o.name; }, group: function (o) { return o.group || '-'; }, sku: function (o) { return p7Tone(norm(o.sku)); } }[q.p7by];
     var G = {}, order = [];
@@ -420,19 +420,19 @@
         return '<div class="mkg"><div class="mkbars">' + bar(s.sales, 'ยอดขาย', null, P7C.sales) + bar(s.cost, 'ค่าใช้จ่าย', [{ n: 'KOL', v: s.kol, c: P7C.kol }, { n: 'Ads', v: s.ads, c: P7C.ads }]) + bar(s.red, 'Redemption', null, P7C.red) + '</div>'
           + '<div class="mkgn"><b>' + esc(g.title) + '</b></div><small>' + esc(g.sub) + '</small>'
           + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายทั้งหมด (KOL + Ads + Redemption)</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(s.all) + ' บาท</small></div>'
-          + '<div class="mkgsum">ยอดขาย <b>' + (s.hasSales ? baht(s.sales) : '-') + '</b><br>KOL ' + baht(s.kol) + ' · Ads ' + baht(s.ads) + '<br>Redemption ' + baht(s.red) + (s.noMatch ? '<br><small class="mkbad">ชื่อ SKU ไม่ตรงกับสินค้าใน PEAK ' + s.noMatch + ' แถว (ยอดขายจึงเป็น 0)</small>' : '') + (s.part ? '<br><small>ยอดรายวันมีไม่ครบช่วงโปร ' + s.part + ' แถว</small>' : '') + '</div></div>';
+          + '<div class="mkgsum">ยอดขาย <b>' + (s.hasSales ? baht(s.sales) : '-') + '</b><br>KOL ' + baht(s.kol) + ' · Ads ' + baht(s.ads) + '<br>Redemption ' + baht(s.red) + (s.part ? '<br><small>ยอดรายวันมีไม่ครบช่วงโปร ' + s.part + ' แถว</small>' : '') + '</div></div>';
       }).join('') + '</div>'
       + '<div class="mknote">แท่งทุกแท่งใช้สเกลเดียวกัน · เลื่อนซ้าย-ขวาเพื่อดูทั้งหมด · แตะแท่งเพื่อดูตัวเลข</div></div>';
     // ตารางรายแถว
     var cell = function (v, note) { return '<td class="r">' + (v ? baht(v) : '-') + (note ? '<small class="mkp7n">' + esc(note) + '</small>' : '') + '</td>'; };
-    h += '<div class="panel pbox"><div class="mkhd"><h4>' + icon('mktag', 18) + ' รายละเอียดแต่ละ SKU (' + rows.length + ' แถว)</h4></div><div class="mkscroll"><table class="mktbl mkp7t"><thead><tr><th>แถวในชีต</th><th>กลุ่ม</th><th>ชื่อรายการ</th><th>ช่วงโปร</th><th>SKU</th><th>สินค้าใน PEAK</th><th class="r">ยอดขาย</th><th class="r">KOL</th><th class="r">Ads</th><th class="r">Redemption</th><th class="r">% ของยอดขาย</th></tr></thead><tbody>'
+    h += '<div class="panel pbox"><div class="mkhd"><h4>' + icon('mktag', 18) + ' รายละเอียดแต่ละ SKU (' + rows.length + ' แถว)</h4></div><div class="mkscroll"><table class="mktbl mkp7t"><thead><tr><th>แถวในชีต</th><th>กลุ่ม</th><th>ชื่อรายการ</th><th>ช่วงโปร</th><th>SKU</th><th>วันที่มียอด (PEAK)</th><th class="r">ยอดขาย</th><th class="r">KOL</th><th class="r">Ads</th><th class="r">Redemption</th><th class="r">% ของยอดขาย</th></tr></thead><tbody>'
       + rows.map(function (o) {
         var s = o.pairs ? Object.keys(o.pairs).reduce(function (a, k) { return a + o.pairs[k]; }, 0) : null, all = o.cost + (Number(o.red) || 0);
-        var mt = o.m == null ? '<small>รอยอดรายวัน</small>' : !o.m.length ? '<span class="mkbad">ชื่อไม่ตรง</span>' : '<span title="' + esc(o.m.join('\n')) + '">' + o.m.length + ' สินค้า</span><small class="mkp7n">' + esc(tShortName(o.m[0])) + (o.m.length > 1 ? ' …' : '') + '</small>';
+        var mt = !o.pairs ? '<small>รอยอดรายวัน</small>' : '<span' + (o.nIn < o.nAll ? ' class="mkbad"' : '') + '>' + Object.keys(o.pairs).length + ' / ' + o.nAll + ' วัน</span>';
         return '<tr><td>' + o.row + '</td><td>' + esc(o.group || '-') + '</td><td>' + esc(o.name) + (o.channel ? '<small class="mkp7n">' + esc(o.channel) + '</small>' : '') + '</td><td style="white-space:nowrap">' + rng(o.start, o.end) + '</td><td>' + esc(o.sku) + (o.items && o.items !== o.sku ? '<small class="mkp7n">' + esc(o.items) + '</small>' : '') + '</td><td>' + mt + '</td>'
-          + '<td class="r">' + (s == null ? '-' : baht(s)) + (o.pairs && o.nIn < o.nAll ? '<small class="mkp7n">มียอด ' + o.nIn + '/' + o.nAll + ' วัน</small>' : '') + '</td>'
+          + '<td class="r">' + (s == null ? '-' : baht(s)) + '</td>'
           + cell(o.kol, o.kolNote) + cell(o.ads, o.adsNote) + cell(Number(o.red) || 0, '') + '<td class="r">' + (s ? pc(all, s) : '-') + '</td></tr>';
-      }).join('') + '</tbody><tfoot><tr><td colspan="6">รวม ' + rows.length + ' แถว' + (S.hasSales ? ' (ยอดขายวันเดียวกัน × สินค้าเดียวกันนับครั้งเดียว)' : '') + '</td><td class="r">' + (S.hasSales ? baht(S.sales) : '-') + '</td><td class="r">' + baht(S.kol) + '</td><td class="r">' + baht(S.ads) + '</td><td class="r">' + baht(S.red) + '</td><td class="r">' + (S.hasSales ? pc(S.all, S.sales) : '-') + '</td></tr></tfoot></table></div>'
+      }).join('') + '</tbody><tfoot><tr><td colspan="6">รวม ' + rows.length + ' แถว' + (S.hasSales ? ' (วันเดียวกันนับยอดขายครั้งเดียว)' : '') + '</td><td class="r">' + (S.hasSales ? baht(S.sales) : '-') + '</td><td class="r">' + baht(S.kol) + '</td><td class="r">' + baht(S.ads) + '</td><td class="r">' + baht(S.red) + '</td><td class="r">' + (S.hasSales ? pc(S.all, S.sales) : '-') + '</td></tr></tfoot></table></div>'
       + '<div class="mknote">KOL / Ads ที่ผสานเซลล์หลายแถว หรือเป็นตัวเลขเดียวกันหลายแถว = ยอดเดียว หารตามจำนวนชื่อ SKU ที่ไม่ซ้ำ (SKU ที่มีหลายแถวแบ่งเท่ากันในแถวของตัวเอง)</div></div>';
     $('main').innerHTML = h + src + trendSec();
     p7Bind(); trendPage();
