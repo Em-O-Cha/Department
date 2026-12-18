@@ -393,7 +393,7 @@
       + tile(bshort(S.red), 'Redemption (บาท)', P7C.red, S.hasSales ? pc(S.red, S.sales) + ' ของยอดขาย' : '')
       + tile(S.hasSales && S.all ? n2(Math.round(S.sales / S.all * 100) / 100) + ' เท่า' : '-', 'ยอดขาย ÷ ค่าใช้จ่ายทั้งหมด', '#B45309', 'ค่าใช้จ่ายทั้งหมด ' + baht(S.all) + ' บาท (' + pc(S.all, S.sales) + ')')
       + '</div>';
-    if (S.noMatch) h += '<div class="mkwarn">⚠ ' + S.noMatch + ' แถวหาสินค้าในไฟล์ยอดขายรายวัน PEAK ไม่พบ — ยอดขายของแถวนั้นเป็น 0 (ดูคอลัมน์ "สินค้าใน PEAK" ในตาราง)</div>';
+    if (S.noMatch) h += '<div class="mkwarn">⚠ ' + S.noMatch + ' แถว ชื่อ SKU ไม่ตรงกับชื่อสินค้าในไฟล์ยอดขายรายวัน PEAK (ไม่ใช่เพราะไม่มียอดในช่วงวันที่) — ยอดขายของแถวนั้นจึงเป็น 0 (ดูคอลัมน์ "สินค้าใน PEAK" ในตาราง)</div>';
     // กลุ่มของกราฟ
     var keyOf = { camp: function (o) { return o.name + '|' + o.start + '|' + o.end; }, name: function (o) { return o.name; }, group: function (o) { return o.group || '-'; }, sku: function (o) { return p7Tone(norm(o.sku)); } }[q.p7by];
     var G = {}, order = [];
@@ -420,7 +420,7 @@
         return '<div class="mkg"><div class="mkbars">' + bar(s.sales, 'ยอดขาย', null, P7C.sales) + bar(s.cost, 'ค่าใช้จ่าย', [{ n: 'KOL', v: s.kol, c: P7C.kol }, { n: 'Ads', v: s.ads, c: P7C.ads }]) + bar(s.red, 'Redemption', null, P7C.red) + '</div>'
           + '<div class="mkgn"><b>' + esc(g.title) + '</b></div><small>' + esc(g.sub) + '</small>'
           + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายทั้งหมด (KOL + Ads + Redemption)</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(s.all) + ' บาท</small></div>'
-          + '<div class="mkgsum">ยอดขาย <b>' + (s.hasSales ? baht(s.sales) : '-') + '</b><br>KOL ' + baht(s.kol) + ' · Ads ' + baht(s.ads) + '<br>Redemption ' + baht(s.red) + (s.noMatch ? '<br><small class="mkbad">ไม่พบสินค้าใน PEAK ' + s.noMatch + ' แถว</small>' : '') + (s.part ? '<br><small>ยอดรายวันมีไม่ครบช่วงโปร ' + s.part + ' แถว</small>' : '') + '</div></div>';
+          + '<div class="mkgsum">ยอดขาย <b>' + (s.hasSales ? baht(s.sales) : '-') + '</b><br>KOL ' + baht(s.kol) + ' · Ads ' + baht(s.ads) + '<br>Redemption ' + baht(s.red) + (s.noMatch ? '<br><small class="mkbad">ชื่อ SKU ไม่ตรงกับสินค้าใน PEAK ' + s.noMatch + ' แถว (ยอดขายจึงเป็น 0)</small>' : '') + (s.part ? '<br><small>ยอดรายวันมีไม่ครบช่วงโปร ' + s.part + ' แถว</small>' : '') + '</div></div>';
       }).join('') + '</div>'
       + '<div class="mknote">แท่งทุกแท่งใช้สเกลเดียวกัน · เลื่อนซ้าย-ขวาเพื่อดูทั้งหมด · แตะแท่งเพื่อดูตัวเลข</div></div>';
     // ตารางรายแถว
@@ -428,7 +428,7 @@
     h += '<div class="panel pbox"><div class="mkhd"><h4>' + icon('mktag', 18) + ' รายละเอียดแต่ละ SKU (' + rows.length + ' แถว)</h4></div><div class="mkscroll"><table class="mktbl mkp7t"><thead><tr><th>แถวในชีต</th><th>กลุ่ม</th><th>ชื่อรายการ</th><th>ช่วงโปร</th><th>SKU</th><th>สินค้าใน PEAK</th><th class="r">ยอดขาย</th><th class="r">KOL</th><th class="r">Ads</th><th class="r">Redemption</th><th class="r">% ของยอดขาย</th></tr></thead><tbody>'
       + rows.map(function (o) {
         var s = o.pairs ? Object.keys(o.pairs).reduce(function (a, k) { return a + o.pairs[k]; }, 0) : null, all = o.cost + (Number(o.red) || 0);
-        var mt = o.m == null ? '<small>รอยอดรายวัน</small>' : !o.m.length ? '<span class="mkbad">ไม่พบ</span>' : '<span title="' + esc(o.m.join('\n')) + '">' + o.m.length + ' สินค้า</span><small class="mkp7n">' + esc(tShortName(o.m[0])) + (o.m.length > 1 ? ' …' : '') + '</small>';
+        var mt = o.m == null ? '<small>รอยอดรายวัน</small>' : !o.m.length ? '<span class="mkbad">ชื่อไม่ตรง</span>' : '<span title="' + esc(o.m.join('\n')) + '">' + o.m.length + ' สินค้า</span><small class="mkp7n">' + esc(tShortName(o.m[0])) + (o.m.length > 1 ? ' …' : '') + '</small>';
         return '<tr><td>' + o.row + '</td><td>' + esc(o.group || '-') + '</td><td>' + esc(o.name) + (o.channel ? '<small class="mkp7n">' + esc(o.channel) + '</small>' : '') + '</td><td style="white-space:nowrap">' + rng(o.start, o.end) + '</td><td>' + esc(o.sku) + (o.items && o.items !== o.sku ? '<small class="mkp7n">' + esc(o.items) + '</small>' : '') + '</td><td>' + mt + '</td>'
           + '<td class="r">' + (s == null ? '-' : baht(s)) + (o.pairs && o.nIn < o.nAll ? '<small class="mkp7n">มียอด ' + o.nIn + '/' + o.nAll + ' วัน</small>' : '') + '</td>'
           + cell(o.kol, o.kolNote) + cell(o.ads, o.adsNote) + cell(Number(o.red) || 0, '') + '<td class="r">' + (s ? pc(all, s) : '-') + '</td></tr>';
