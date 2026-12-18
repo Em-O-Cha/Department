@@ -2076,6 +2076,7 @@
       if (!c.products || !c.products.length) return true;   // กรอกเองแบบ "ทุกสินค้า"
       return c.products.some(function (n) { var k = d.products.indexOf(n); return g ? (k >= 0 ? d.pma[k] : pmaOf('', n)) === g : n === d.products[i]; });
     }
+    if (c.p7) return c.p7.some(function (b) { return g ? b.rows.some(function (o) { return String(o.group).replace(/\D/g, '') === g; }) : b.idx.indexOf(i) >= 0; });
     return (c.Ps || []).some(function (P) {
       if (g) return !!(P.vol[g] || P.promos[g] || P.items.some(function (x) { return x.pma === g; }));
       var key = d.pkey[i];
@@ -2109,15 +2110,25 @@
   function tCamps(d, sel, only) {
     var q = H.q, list = d.camps.map(function (c) { return { id: c.id, name: c.name, start: c.startDate, end: c.endDate, color: c.color || TCOL[0], note: c.note, products: c.products || [], own: true }; });
     if (only) list = list.filter(function (c) { return tCampHit(d, c, sel); });
-    if (q.t711 && H.data) {   // แคมเปญ 7-Eleven ช่วงเดียวกัน = แถบเดียว (ชื่อแรก + อีก n)
-      var same = {};
-      model(H.data).list.forEach(function (P) {
-        if (!P.start || !P.end) return;
-        if (only && !tCampHit(d, { Ps: [P] }, sel)) return;
-        var k = P.start + '|' + P.end, o = same[k];
-        if (o) { o.more++; o.Ps.push(P); o.name = o.first + ' (+ อีก ' + o.more + ' แคมเปญ)'; return; }
-        same[k] = { id: P.key, name: P.name(''), first: P.name(''), more: 0, start: P.start, end: P.end, color: C711, s711: true, Ps: [P] };
-        list.push(same[k]);
+    // โปรโมชั่น 7-11 จากแท็บ Promotion 7-11 ในชีต (ผู้ใช้ขอ 18/12/69 — แทนแคมเปญจากไฟล์ 7-Eleven เดิม · ค่าเริ่มต้น = แสดง)
+    // แถวชื่อรายการเดียวกัน + วันที่เริ่ม / สิ้นสุดเดียวกัน = แถบเดียว · ช่วงวันเดียวกันแต่ชื่อต่างกัน = แถบเดียว (+ อีก n)
+    if (q.t711 !== false && P7.data && P7.data.ok) {
+      var same = {}, byK = {};
+      (P7.data.rows || []).forEach(function (o) {
+        if (!o.start) return;
+        var k = o.name + '|' + o.start + '|' + (o.end || o.start);
+        if (!byK[k]) byK[k] = { name: o.name, start: o.start, end: o.end || o.start, rows: [], idx: [] };
+        byK[k].rows.push(o);
+        p7Match(d, o).forEach(function (i) { if (byK[k].idx.indexOf(i) < 0) byK[k].idx.push(i); });
+      });
+      Object.keys(byK).forEach(function (k) {
+        var b = byK[k], skus = [];
+        b.rows.forEach(function (o) { if (o.sku && skus.indexOf(o.sku) < 0) skus.push(o.sku); });
+        var c = { id: 'P7' + k, name: b.name + ' · ' + (skus.length > 2 ? skus.slice(0, 2).join(', ') + ' + อีก ' + (skus.length - 2) : skus.join(', ')), start: b.start, end: b.end, color: C711, s711: true, p7: [b] };
+        if (only && !tCampHit(d, c, sel)) return;
+        var dk = b.start + '|' + b.end, o2 = same[dk];
+        if (o2) { o2.more++; o2.p7.push(b); o2.name = o2.first + ' (+ อีก ' + o2.more + ' รายการ)'; return; }
+        c.first = c.name; c.more = 0; same[dk] = c; list.push(c);
       });
     }
     return list.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
@@ -2152,6 +2163,7 @@
     }
     tCss();
     var d = T.data, q = H.q;
+    if (q.t711 !== false && !P7.data && !P7.loading) p7Load(true).then(function () { if (tHost()) trendPage(); }, function () {});
     var drop = '<label class="mkdrop" id="mkDropT" tabindex="0"' + (d.days.length ? ' style="min-height:96px"' : '') + '><input type="file" id="mkFileT" accept=".xls,.xlsx,.csv" multiple hidden>' + icon('mkup', 28)
       + '<b>เลือกไฟล์ยอดขายรายวัน (PEAK)</b><span>รายงาน "สรุปยอดขายรายวันตามสินค้า/บริการ" · .xlsx · เลือกได้หลายไฟล์ · วันที่ซ้ำจะแทนที่ข้อมูลเดิม</span></label>';
     if (!d.days.length) {
@@ -2189,7 +2201,7 @@
       + '<div class="mkbar tbar"><div class="pchips">' + chips + '</div>'
       + '<span class="tdates"><input type="date" id="tFrom" value="' + R.from + '" min="' + d.first + '" max="' + d.last + '" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="tTo" value="' + R.to + '" min="' + d.first + '" max="' + d.last + '" aria-label="ถึงวันที่"></span></div>'
       + '<div class="mkbar tbar"><button type="button" class="tselb" id="tSelB" aria-haspopup="dialog"><span class="tsell">สินค้า</span><b>' + esc(tSelName(d, sel)) + '</b><i aria-hidden="true">▾</i></button><div class="pchips">' + vchips + '</div>'
-      + '<label class="mkon" style="min-height:44px"><input type="checkbox" id="t711"' + (q.t711 ? ' checked' : '') + '> แสดงแคมเปญ 7-Eleven</label></div>'
+      + '<label class="mkon" style="min-height:44px"><input type="checkbox" id="t711"' + (q.t711 !== false ? ' checked' : '') + '> แสดงโปรโมชั่น 7-11 (จากชีต)</label></div>'
       + (sel.charAt(0) === 'm' ? '<div class="tselx"><b>สินค้าที่เลือก (' + tSelIdx(d, sel).length + '):</b> ' + tSelIdx(d, sel).map(function (i) { return '<span>' + esc(d.products[i]) + '</span>'; }).join('') + '</div>' : '')
       + (tMLModes(d, sel).length ? '<div class="mkbar tbar tcf"><span class="tcfl">เส้นบนกราฟ</span><div class="pchips">' + tMLModes(d, sel).map(function (c) { var on = tMLOf(d, sel) === c[0]; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-tml="' + c[0] + '" aria-pressed="' + on + '">' + c[1] + '</button>'; }).join('') + '</div></div>' : '')
       + cfBar + kpi
@@ -2272,7 +2284,7 @@
       var nm = c.name.length > 34 ? c.name.slice(0, 33) + '…' : c.name, tw = Math.min(W - 20, nm.length * 6.6 + 16);
       var x0 = Math.min(xs, W - pr - tw), ln = 0;
       while (ln < lanes.length && lanes[ln] > x0 - 6) ln++;
-      if (ln > 5) ln = 5;
+      if (ln > 11) ln = 11;   // โปรโมชั่น 7-11 จากชีตมีหลายรายการพร้อมกัน (18/12/69: เดิม 6 แถว ชื่อทับกัน)
       lanes[ln] = Math.max(lanes[ln] || 0, Math.max(xe, x0 + tw));
       return { c: c, xs: xs, xe: xe, x0: x0, ln: ln, nm: nm };
     });
@@ -2374,7 +2386,7 @@
         var ch = (a30.avg - bf.avg) / Math.abs(bf.avg) * 100;
         verdict = '<div class="tvd ' + (ch >= 0 ? 'up' : 'dn') + '">' + (ch >= 0 ? '▲ หลังจบ 30 วัน ยอดยังสูงกว่าก่อนเริ่ม ' : '▼ หลังจบ 30 วัน ยอดต่ำกว่าก่อนเริ่ม ') + Math.abs(Math.round(ch * 10) / 10) + '%' + (a30.n < a30.all ? ' (ข้อมูลยังไม่ครบ 30 วัน)' : '') + '</div>';
       } else if (du.avg != null && !a30.n) verdict = '<div class="tvd na">⏳ ยังไม่มียอดขายหลังจบ Campaign</div>';
-      return '<tr><td class="tcn2"><span class="tsw" style="background:' + c.color + '"></span><b>' + esc(c.name) + '</b><small>' + esc(rng(c.start, c.end)) + ' · ' + (dayN(c.start, c.end) + 1) + ' วัน' + (c.s711 ? ' · แคมเปญ 7-Eleven' : ' · สินค้า: ' + esc(tProdTxt(c))) + '</small>' + verdict
+      return '<tr><td class="tcn2"><span class="tsw" style="background:' + c.color + '"></span><b>' + esc(c.name) + '</b><small>' + esc(rng(c.start, c.end)) + ' · ' + (dayN(c.start, c.end) + 1) + ' วัน' + (c.p7 ? ' · Promotion 7-11 · SKU: ' + esc(c.p7.map(function (b) { return b.rows.map(function (o) { return o.sku; }).join(', '); }).join(', ')) : c.s711 ? ' · แคมเปญ 7-Eleven' : ' · สินค้า: ' + esc(tProdTxt(c))) + '</small>' + verdict
         + '<span class="mkrow" style="margin-top:6px"><button type="button" class="btn btn-line btn-sm" data-tz="' + esc(c.id) + '">ดูบนกราฟ</button>' + (c.own ? '<button type="button" class="btn btn-line btn-sm" data-te="' + esc(c.id) + '">แก้ไข</button>' : '') + '</span></td>'
         + cell(bf, null, '30 วันก่อนเริ่ม') + cell(du, bf, 'ระหว่าง Campaign') + cell(a14, bf, 'หลังจบ 14 วัน') + cell(a30, bf, 'หลังจบ 30 วัน') + '</tr>';
     }).join('');
