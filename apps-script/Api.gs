@@ -121,7 +121,6 @@ function doPost(e) {
     hrnTick_();   // ส่งการ์ดวันเกิดพนักงานวันละครั้งหลังเวลาที่ตั้ง (HrNotify.gs) — ปกติอ่าน cache อย่างเดียว
     if (fn !== 'hrClockPunch') hrnqFlush_();
     if (fn !== 'hrClockPunch') try { hrWhyLvOnce_(); } catch (e) {}   // การ์ดลงเวลาที่ค้าง > 15 วินาที ส่งจากคำสั่งใดก็ได้ของระบบ (ปกติอ่าน cache อย่างเดียว) — ไม่ทำในคำสั่งลงเวลาเพื่อให้ตอบมือถือเร็ว
-    if (fn !== 'hrClockPunch') try { zRmToyOnce_(); } catch (e) {}   // ชั่วคราว 12/12/69 (ZTmpRm.gs)
   } catch (err) {
     out = { ok: false, err: String(err && err.message || err) };
   }
