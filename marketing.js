@@ -17,7 +17,7 @@
     mkchili: '<path d="M7 20c6 0 13-6 13-14"/><path d="M20 6c-1-2-3-2-4-1M7 20c-3 0-4-2-3-4 2-4 7-3 9-7"/>'
   });
   var MENUS = [
-    { id: 'mk_dash', label: 'Dashboard แคมเปญ', ic: 'mkchart' },
+    { id: 'mk_dash', label: 'Dashboard แคมเปญ 7-11', ic: 'mkchart' },
     // Marketing Command Center ชุดเดียวกับแท็บฝ่ายการตลาดในการ์ดผู้บริหาร · เข้าด้วยตั๋วการ์ดฝ่ายการตลาด (ผู้ใช้ขอ 15/12/69)
     { id: 'mk_cc', label: 'Dashboard การตลาด (ภาพรวม)', ic: 'mkchart' },
     { section: 'งานฝ่ายการตลาด', tone: 'main' },
@@ -112,7 +112,8 @@
       + '.mksum{position:sticky;bottom:-1px;margin-top:10px;background:#fefce8;border:1px solid #fde68a;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;z-index:2}.mksum small{color:#713f12;font-size:12.5px}'
       + '.mkit{display:grid;grid-template-columns:1fr 130px 44px;gap:6px;margin:0 0 6px}.mkit input{font:inherit;font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;min-width:0}.mkit input.need{border-color:#f59e0b;background:#fffbeb}.mkit .btn{min-height:44px;width:44px;padding:0}'
       + '.mkstep{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--p,#7C3AED);color:#fff;font-size:14px}',
-      '@media(max-width:640px){.mkit{grid-template-columns:1fr 100px 44px}.mkbr{grid-template-columns:1fr auto}.mkbr i{grid-column:1/-1;order:3}.mkcard .mk2{grid-template-columns:1fr}.mktbl{font-size:13px}}'
+      '.mkp7f{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 14px}.mkp7f>*{min-width:0;max-width:100%}.mkp7f .pchips{margin:0}.mkp7l{font-size:13px;font-weight:700;color:#475569}.mkp7s{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#475569}.mkp7s select{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font:inherit;font-weight:400;background:#fff;max-width:260px}.mkp7n{display:block;color:var(--muted);font-size:12px;font-weight:400;white-space:normal;max-width:240px}.mkp7t{min-width:1180px}.mkp7t td{vertical-align:top}.mkp7t td:nth-child(3),.mkp7t td:nth-child(5),.mkp7t td:nth-child(6){min-width:160px}.mkp7t td:nth-child(8),.mkp7t td:nth-child(9){min-width:130px}.mkp7t td:nth-child(4){white-space:nowrap}',
+      '@media(max-width:640px){.mkp7f{display:block}.mkp7f>*{margin:0 0 8px}.mkp7f .pchips{width:100%}.mkp7s{width:100%}.mkp7s select{flex:1;max-width:none}.mkit{grid-template-columns:1fr 100px 44px}.mkbr{grid-template-columns:1fr auto}.mkbr i{grid-column:1/-1;order:3}.mkcard .mk2{grid-template-columns:1fr}.mktbl{font-size:13px}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -123,7 +124,7 @@
     H.loading = call('mktLoad', state.token).then(function (d) { H.data = d; H.loading = null; return d; }, function (e) { H.loading = null; throw e; });
     return H.loading;
   };
-  H.reset = function () { H.data = null; H.q = {}; if (H.trend) H.trend.data = null; };
+  H.reset = function () { H.data = null; H.q = {}; if (H.trend) H.trend.data = null; if (H.p711) H.p711.data = null; };
   H.menus = function () {
     var d = H.data, miss = d ? d.promos.filter(needInfo).length : 0;
     return MENUS.map(function (m) { return m.id === 'mk_camp' && miss ? Object.assign({}, m, { label: m.label + ' ⚠ ' + miss }) : m; });
@@ -147,6 +148,10 @@
   };
   H.autoRefresh = function (done) {
     if (document.querySelector('#main [data-mkdirty]')) return done(false);
+    if (state.page === 'mk_dash') {   // Dashboard ใหม่อ่านแท็บ Promotion 7-11 → เช็กเฉพาะชีตนั้น (ผลเก็บไว้ฝั่งเซิร์ฟเวอร์จนชีตเปลี่ยน)
+      var old = P7.sig;
+      return p7Load(true).then(function () { if (P7.sig !== old && state.page === 'mk_dash') { dash(); done(true); } else done(false); }, function () { done(false); });
+    }
     call.quiet = true; var p = call('mktLoad', state.token); call.quiet = false;
     p.then(function (d) {
       var changed = JSON.stringify([d.promos, d.sales, d.costs, d.posts]) !== JSON.stringify([H.data.promos, H.data.sales, H.data.costs, H.data.posts]);
@@ -297,33 +302,149 @@
     return P.rate[g] != null ? Number(P.rate[g]) : null;
   }
 
-  // ==================== Dashboard ====================
+  // ==================== Dashboard แคมเปญ (Promotion 7-11) — ผู้ใช้ขอ 18/12/69 แทน Dashboard แคมเปญเดิม ====================
+  // ข้อมูลแคมเปญ = แท็บ "Promotion 7-11" ในชีต Data base mkt. (MktPromo711.gs อ่านสด · KOL / Ads ที่ผสานเซลล์ / ตัวเลขซ้ำ หารตาม SKU แล้ว)
+  // ยอดขาย = ไฟล์ยอดขายรายวัน PEAK: สินค้าที่ตรงกับ SKU × วันในช่วงโปร (วัน × สินค้าเดียวกันนับครั้งเดียวเมื่อรวมหลายแถว)
+  var P7 = H.p711 = { data: null, loading: null };
+  var P7C = { sales: '#2563EB', kol: '#7C3AED', ads: '#EA580C', red: '#16A34A' };
+  var P7BY = [['camp', 'แคมเปญ'], ['name', 'ชื่อรายการ'], ['group', 'กลุ่ม'], ['sku', 'SKU']];
+  function p7Load(quiet) {
+    if (P7.loading) return P7.loading;
+    if (quiet) call.quiet = true;
+    P7.loading = call('mktPromo711', state.token);
+    call.quiet = false;
+    P7.loading = P7.loading.then(function (d) { P7.loading = null; P7.data = d; P7.sig = JSON.stringify(d.rows || null); return d; }, function (e) { P7.loading = null; throw e; });
+    return P7.loading;
+  }
+  function p7Tone(s) { return String(s || '').replace(/[\u0E48-\u0E4C\u0E47]/g, ''); }
+  function p7Key(n) { var k = tKey(String(n || '').replace(/^\s*\d{5,}\s*/, '')); return { core: p7Tone(k.core), w: k.w }; }
+  function p7Pack(n) { return /แพ[็๊]?[กค]/.test(String(n || '')); }
+  // สินค้าใน PEAK ที่ตรงกับแถวนี้: รายการสินค้าก่อน (มีน้ำหนัก) แล้วชื่อ SKU · ชื่อมีคำว่าแพ็ก = เลือกสินค้าแพ็ก ไม่มี = ไม่เอาสินค้าแพ็ก (ถ้ายังเหลือ)
+  function p7Match(d, o) {
+    if (!d.p7k) d.p7k = d.pkey.map(function (k) { return { core: p7Tone(k.core), w: k.w }; });
+    var hit = function (txt) { var k = p7Key(txt), out = []; if (!k.core) return out; d.p7k.forEach(function (pk, i) { if (tKeyHit(pk, k)) out.push(i); }); return out; };
+    var idx = hit(o.items);
+    if (!idx.length) idx = hit(o.sku);
+    var pk = p7Pack(o.sku + ' ' + o.items), f = idx.filter(function (i) { return p7Pack(d.products[i]) === pk; });
+    return f.length ? f : idx;
+  }
+  function p7Calc(o) {
+    var d = T.data; o.cost = (o.kol || 0) + (o.ads || 0);
+    o.m = null; o.pairs = null;
+    if (!d || !d.days || !d.days.length || !o.start) return;
+    var idx = p7Match(d, o), pairs = {}, a = o.start, b = o.end || a, nIn = 0, nAll = 0;
+    o.m = idx.map(function (i) { return d.products[i]; });
+    for (var i = 0, n = dayN(a, b) + 1; i < n && i < 400; i++) {
+      var iso = addD(a, i), x = d.map[iso]; nAll++;
+      if (iso < d.first || iso > d.last) continue;
+      nIn++;
+      if (x) idx.forEach(function (k) { var v = x.v[k]; if (v) pairs[iso + '|' + k] = v; });
+    }
+    o.pairs = pairs; o.nIn = nIn; o.nAll = nAll;
+  }
+  function p7Sum(list) {
+    var seen = {}, s = { sales: 0, kol: 0, ads: 0, red: 0, cost: 0, rows: list.length, noMatch: 0, part: 0, hasSales: false };
+    list.forEach(function (o) {
+      s.kol += o.kol || 0; s.ads += o.ads || 0; s.red += Number(o.red) || 0;
+      if (o.pairs) { s.hasSales = true; Object.keys(o.pairs).forEach(function (k) { if (!seen[k]) { seen[k] = 1; s.sales += o.pairs[k]; } }); }
+      if (o.m && !o.m.length) s.noMatch++;
+      if (o.pairs && o.nIn < o.nAll) s.part++;
+    });
+    s.cost = s.kol + s.ads; s.all = s.cost + s.red;
+    return s;
+  }
+  function p7Opts(rows, k) { var m = {}; rows.forEach(function (o) { var v = o[k]; if (v) m[v] = (m[v] || 0) + 1; }); return Object.keys(m).sort(function (a, b) { return a.localeCompare(b, 'th'); }); }
   function dash() {
-    var d = H.data, q = H.q, M = model(d);
-    if (q.pma == null) q.pma = '';
-    if (q.per && !M.list.some(function (P) { return P.key === q.per; })) q.per = '';
-    var g = q.pma, sel = M.list.filter(function (P) { return (!q.per || P.key === q.per) && (!g || P.vol[g] || P.promos[g]); });
-    var chips = [['', 'ทั้งหมด', 'pmall'], ['32', 'PMA 32 · กลุ่มน้ำพริก', 'pm32'], ['33', 'PMA 33 · กลุ่มก๋วยเตี๋ยว', 'pm33']];
-    var html = '<h3>Campaign Promotion</h3>'
-      + '<div class="mkbar noprint"><div class="pchips">' + chips.map(function (c) { return '<button type="button" class="chip ' + c[2] + (g === c[0] ? ' on' : '') + '" data-pma="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'
-      + '<select id="mkPer" aria-label="ช่วงโปรโมชั่น"><option value="">ทุกช่วงโปรโมชั่น (' + M.list.length + ')</option>' + M.list.slice().reverse().map(function (P) { return '<option value="' + esc(P.key) + '"' + (q.per === P.key ? ' selected' : '') + '>' + esc(rngTxt(P) + ' · ' + P.name(g)) + '</option>'; }).join('') + '</select></div>';
-    if (!M.list.length) {
-      $('main').innerHTML = html + '<div class="panel empty"><div><b>ยังไม่มีข้อมูลโปรโมชั่น</b></div><div style="margin-top:6px">เริ่มที่เมนู "นำเข้าไฟล์ ยอดขาย / ค่าใช้จ่าย" — นำเข้าไฟล์ Report Stamp ของ 7-Eleven และไฟล์ค่าโฆษณา</div><div style="margin-top:12px"><button class="btn btn-primary" data-go="mk_imp" style="width:auto">นำเข้าไฟล์</button></div></div>';
-      $('main').insertAdjacentHTML('beforeend', trendSec());
-      bindDash(); trendPage(); return;
+    var q = H.q, head = '<h3>Dashboard แคมเปญ (Promotion 7-11)</h3>';
+    if (!P7.data) {
+      $('main').innerHTML = head + '<div class="panel"><span class="spinner dark"></span> กำลังอ่านแท็บ Promotion 7-11 จากชีต Data base mkt.</div>';
+      p7Load().then(function () { if (state.page === 'mk_dash') dash(); }, function (e) { if (state.page === 'mk_dash') $('main').innerHTML = head + '<div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>' + esc(e.message) + '</b></div></div>'; });
+      return;
     }
-    // แคมเปญชื่อเดียวกัน + ช่วงวันที่เดียวกัน ที่ยังแยกกันอยู่ (ผู้ใช้ขอ 16/12/69) → เสนอรวมทีเดียว
-    var dups = dupGroups(M);
-    if (dups.length) html += '<div class="mkdup noprint"><div><b>🔗 พบแคมเปญเดียวกันที่ยังแยกกันอยู่ ' + dups.length + ' ชุด</b><small>' + dups.map(function (x) { return esc(x[0].name('')) + ' (' + x.length + ' ไฟล์)'; }).join(' · ') + '</small></div><button type="button" class="btn btn-primary" id="mkDupAll" style="width:auto">รวมให้ทั้งหมด</button></div>';
-    // กล่องรายละเอียดโปรโมชั่น (ข้อ 6) — ขึ้นเมื่อเลือกกลุ่ม PMA
-    if (g) html += infoBox(sel, g);
-    else {
-      var miss = d.promos.filter(needInfo).length;
-      html += '<div class="mkhint">เลือก <b>PMA 32</b> หรือ <b>PMA 33</b> ด้านบน เพื่อกรอกรายละเอียดโปรโมชั่น (ชื่อ Campaign · เงื่อนไข · % Redemption · ค่าใช้จ่าย KOL)' + (miss ? ' · <b class="mkbad">ยังกรอกไม่ครบ ' + miss + ' แคมเปญ</b>' : '') + '</div>';
-    }
-    html += H.dashHtml(d, { pma: g, per: q.per, M: M, click: true });
-    $('main').innerHTML = html + trendSec();
-    bindDash(); trendPage(); tDashReload();
+    var R = P7.data;
+    if (!R.ok) { $('main').innerHTML = head + '<div class="panel status off"><div class="dot">' + icon('warn', 20) + '</div><div><b>อ่านชีตไม่ได้</b><span>' + esc(R.error || '') + '</span></div></div>'; return; }
+    if (!T.data && !T.loading) tLoad(true).then(function () { if (state.page === 'mk_dash') { var y = window.scrollY; dash(); window.scrollTo(0, y); } }, function () {});
+    var all = R.rows || [];
+    all.forEach(p7Calc);
+    if (q.p7g == null) q.p7g = ''; if (q.p7n == null) q.p7n = ''; if (q.p7s == null) q.p7s = ''; if (!q.p7by) q.p7by = 'camp';
+    var gs = p7Opts(all, 'group');
+    if (q.p7g && gs.indexOf(q.p7g) < 0) q.p7g = '';
+    var r1 = all.filter(function (o) { return !q.p7g || o.group === q.p7g; }), ns = p7Opts(r1, 'name');
+    if (q.p7n && ns.indexOf(q.p7n) < 0) q.p7n = '';
+    var r2 = r1.filter(function (o) { return !q.p7n || o.name === q.p7n; }), ss = p7Opts(r2, 'sku');
+    if (q.p7s && ss.indexOf(q.p7s) < 0) q.p7s = '';
+    var rows = r2.filter(function (o) { return !q.p7s || o.sku === q.p7s; });
+    var h = head
+      + '<div class="mkp7f noprint">'
+      + '<div class="mkp7l">กลุ่ม</div><div class="pchips">' + [''].concat(gs).map(function (g) { return '<button type="button" class="chip' + (q.p7g === g ? ' on' : '') + '" data-p7g="' + esc(g) + '"' + (q.p7g === g ? ' aria-pressed="true"' : '') + '>' + (g ? esc(g) : 'ทุกกลุ่ม') + '</button>'; }).join('') + '</div>'
+      + '<label class="mkp7s">ชื่อรายการ<select id="p7n"><option value="">ทุกชื่อรายการ (' + ns.length + ')</option>' + ns.map(function (n) { return '<option' + (q.p7n === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>'
+      + '<label class="mkp7s">SKU<select id="p7s"><option value="">ทุก SKU (' + ss.length + ')</option>' + ss.map(function (n) { return '<option' + (q.p7s === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label>'
+      + '<div class="mkp7l">แสดงกราฟแยกตาม</div><div class="pchips">' + P7BY.map(function (b) { return '<button type="button" class="chip mkcm' + (q.p7by === b[0] ? ' on' : '') + '" data-p7by="' + b[0] + '"' + (q.p7by === b[0] ? ' aria-pressed="true"' : '') + '>' + b[1] + '</button>'; }).join('') + '</div>'
+      + ((q.p7g || q.p7n || q.p7s) ? '<button type="button" class="btn btn-line btn-sm" id="p7clr" style="width:auto">✕ ล้างตัวเลือก</button>' : '')
+      + '</div>';
+    var src = '<div class="mknote noprint">ข้อมูลแคมเปญจากแท็บ <b>' + esc(R.sheet || 'Promotion 7-11') + '</b> ของชีต Data base mkt. (แก้ในชีต ระบบตามเอง) · อ่านล่าสุด ' + esc(dd(R.at)) + ' · <a href="' + esc(R.url) + '" target="_blank" rel="noopener">เปิดชีต ↗</a>'
+      + ' · ยอดขายจากไฟล์ยอดขายรายวัน PEAK' + (T.data && T.data.last ? ' (มีข้อมูล ' + esc(thS(T.data.first)) + ' – ' + esc(thS(T.data.last)) + ')' : T.loading ? ' (กำลังโหลด…)' : ' (ยังไม่ได้นำเข้า — นำเข้าที่หน้า Trend ยอดขายรายวัน)') + '</div>';
+    if (!all.length) { $('main').innerHTML = h + '<div class="panel empty"><div><b>แท็บ Promotion 7-11 ยังไม่มีแคมเปญ</b></div><div style="margin-top:6px">ให้ทีมการตลาดกรอกในชีต Data base mkt. แล้วกดเปิดหน้านี้ใหม่</div></div>' + src; p7Bind(); return; }
+    var S = p7Sum(rows), pc = function (v, b) { return b ? (Math.round(v / b * 1000) / 10) + '%' : '-'; };
+    var tile = function (v, label, color, sub) { return '<div class="kpi" style="--k:' + color + '"><b>' + v + '</b><span>' + label + '</span>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+    h += '<div class="kpis">'
+      + tile(S.hasSales ? bshort(S.sales) : '-', 'ยอดขาย (บาท)', P7C.sales, S.hasSales ? 'ยอดรายวัน PEAK ช่วงโปร' : 'ยังไม่มียอดรายวัน PEAK')
+      + tile(bshort(S.cost), 'ค่าใช้จ่าย KOL + Ads (บาท)', P7C.kol, 'KOL ' + baht(S.kol) + ' · Ads ' + baht(S.ads))
+      + tile(bshort(S.red), 'Redemption (บาท)', P7C.red, S.hasSales ? pc(S.red, S.sales) + ' ของยอดขาย' : '')
+      + tile(S.hasSales && S.all ? n2(Math.round(S.sales / S.all * 100) / 100) + ' เท่า' : '-', 'ยอดขาย ÷ ค่าใช้จ่ายทั้งหมด', '#B45309', 'ค่าใช้จ่ายทั้งหมด ' + baht(S.all) + ' บาท (' + pc(S.all, S.sales) + ')')
+      + '</div>';
+    if (S.noMatch) h += '<div class="mkwarn">⚠ ' + S.noMatch + ' แถวหาสินค้าในไฟล์ยอดขายรายวัน PEAK ไม่พบ — ยอดขายของแถวนั้นเป็น 0 (ดูคอลัมน์ "สินค้าใน PEAK" ในตาราง)</div>';
+    // กลุ่มของกราฟ
+    var keyOf = { camp: function (o) { return o.name + '|' + o.start + '|' + o.end; }, name: function (o) { return o.name; }, group: function (o) { return o.group || '-'; }, sku: function (o) { return p7Tone(norm(o.sku)); } }[q.p7by];
+    var G = {}, order = [];
+    rows.forEach(function (o) { var k = keyOf(o); if (!G[k]) { G[k] = { k: k, rows: [] }; order.push(G[k]); } G[k].rows.push(o); });
+    order.forEach(function (g) {
+      var o = g.rows[0]; g.s = p7Sum(g.rows);
+      g.start = g.rows.reduce(function (a, x) { return !a || (x.start && x.start < a) ? x.start : a; }, '');
+      g.end = g.rows.reduce(function (a, x) { return x.end > a ? x.end : a; }, '');
+      g.title = q.p7by === 'camp' ? o.name : q.p7by === 'name' ? o.name : q.p7by === 'group' ? (o.group || 'ไม่ระบุกลุ่ม') : o.sku;
+      g.sub = q.p7by === 'camp' ? rng(o.start, o.end) + (o.group ? ' · ' + o.group : '') + ' · ' + g.rows.length + ' SKU'
+        : g.rows.length + ' แถว · ' + rng(g.start, g.end);
+    });
+    order.sort(q.p7by === 'camp' ? function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; } : function (a, b) { return b.s.sales - a.s.sales || b.s.all - a.s.all; });
+    var mx = 1; order.forEach(function (g) { mx = Math.max(mx, g.s.sales, g.s.cost, g.s.red); });
+    var bar = function (v, label, segs, color) {
+      var hpc = v > 0 ? Math.max(1.5, v / mx * 100) : 0;
+      var inner = segs ? segs.filter(function (x) { return x.v > 0; }).map(function (x) { return '<em style="height:' + (x.v / v * 100) + '%;background:' + x.c + '" title="' + esc(x.n + ': ' + baht(x.v) + ' บาท') + '"></em>'; }).join('') : '<em style="height:100%;background:' + color + '"></em>';
+      return '<div class="mkb" title="' + esc(label + ': ' + baht(v) + ' บาท') + '"><small>' + (v ? bshort(v) : '0') + '</small><i style="height:' + hpc + '%">' + inner + '</i><span>' + esc(label) + '</span></div>';
+    };
+    h += '<div class="panel pbox mkcmpbox"><div class="mkhd"><h4>' + icon('mkchart', 18) + ' ยอดขาย · ค่าใช้จ่าย · Redemption แยกตาม' + esc(P7BY.filter(function (b) { return b[0] === q.p7by; })[0][1].replace(/ \(.*\)/, '')) + '</h4></div>'
+      + '<div class="mkleg"><span><i style="background:' + P7C.sales + '"></i>ยอดขาย</span><span><i style="background:' + P7C.kol + '"></i>ค่าใช้จ่าย · KOL</span><span><i style="background:' + P7C.ads + '"></i>ค่าใช้จ่าย · Ads</span><span><i style="background:' + P7C.red + '"></i>Redemption</span></div>'
+      + '<div class="mkcmp">' + order.map(function (g) {
+        var s = g.s, tr = s.sales ? s.all / s.sales * 100 : null, tl = tr == null ? ' na' : tr > 25 ? ' bad' : tr > 15 ? ' warn' : ' ok';
+        return '<div class="mkg"><div class="mkbars">' + bar(s.sales, 'ยอดขาย', null, P7C.sales) + bar(s.cost, 'ค่าใช้จ่าย', [{ n: 'KOL', v: s.kol, c: P7C.kol }, { n: 'Ads', v: s.ads, c: P7C.ads }]) + bar(s.red, 'Redemption', null, P7C.red) + '</div>'
+          + '<div class="mkgn"><b>' + esc(g.title) + '</b></div><small>' + esc(g.sub) + '</small>'
+          + '<div class="mkgtot' + tl + '"><span>ค่าใช้จ่ายทั้งหมด (KOL + Ads + Redemption)</span><b>' + (tr == null ? '-' : (Math.round(tr * 10) / 10) + '%') + '</b><small>' + (tr == null ? 'ไม่มียอดขาย คิด % ไม่ได้' : 'ของยอดขาย') + ' · ' + baht(s.all) + ' บาท</small></div>'
+          + '<div class="mkgsum">ยอดขาย <b>' + (s.hasSales ? baht(s.sales) : '-') + '</b><br>KOL ' + baht(s.kol) + ' · Ads ' + baht(s.ads) + '<br>Redemption ' + baht(s.red) + (s.noMatch ? '<br><small class="mkbad">ไม่พบสินค้าใน PEAK ' + s.noMatch + ' แถว</small>' : '') + (s.part ? '<br><small>ยอดรายวันมีไม่ครบช่วงโปร ' + s.part + ' แถว</small>' : '') + '</div></div>';
+      }).join('') + '</div>'
+      + '<div class="mknote">แท่งทุกแท่งใช้สเกลเดียวกัน · เลื่อนซ้าย-ขวาเพื่อดูทั้งหมด · แตะแท่งเพื่อดูตัวเลข</div></div>';
+    // ตารางรายแถว
+    var cell = function (v, note) { return '<td class="r">' + (v ? baht(v) : '-') + (note ? '<small class="mkp7n">' + esc(note) + '</small>' : '') + '</td>'; };
+    h += '<div class="panel pbox"><div class="mkhd"><h4>' + icon('mktag', 18) + ' รายละเอียดแต่ละ SKU (' + rows.length + ' แถว)</h4></div><div class="mkscroll"><table class="mktbl mkp7t"><thead><tr><th>แถวในชีต</th><th>กลุ่ม</th><th>ชื่อรายการ</th><th>ช่วงโปร</th><th>SKU</th><th>สินค้าใน PEAK</th><th class="r">ยอดขาย</th><th class="r">KOL</th><th class="r">Ads</th><th class="r">Redemption</th><th class="r">% ของยอดขาย</th></tr></thead><tbody>'
+      + rows.map(function (o) {
+        var s = o.pairs ? Object.keys(o.pairs).reduce(function (a, k) { return a + o.pairs[k]; }, 0) : null, all = o.cost + (Number(o.red) || 0);
+        var mt = o.m == null ? '<small>รอยอดรายวัน</small>' : !o.m.length ? '<span class="mkbad">ไม่พบ</span>' : '<span title="' + esc(o.m.join('\n')) + '">' + o.m.length + ' สินค้า</span><small class="mkp7n">' + esc(tShortName(o.m[0])) + (o.m.length > 1 ? ' …' : '') + '</small>';
+        return '<tr><td>' + o.row + '</td><td>' + esc(o.group || '-') + '</td><td>' + esc(o.name) + (o.channel ? '<small class="mkp7n">' + esc(o.channel) + '</small>' : '') + '</td><td style="white-space:nowrap">' + rng(o.start, o.end) + '</td><td>' + esc(o.sku) + (o.items && o.items !== o.sku ? '<small class="mkp7n">' + esc(o.items) + '</small>' : '') + '</td><td>' + mt + '</td>'
+          + '<td class="r">' + (s == null ? '-' : baht(s)) + (o.pairs && o.nIn < o.nAll ? '<small class="mkp7n">มียอด ' + o.nIn + '/' + o.nAll + ' วัน</small>' : '') + '</td>'
+          + cell(o.kol, o.kolNote) + cell(o.ads, o.adsNote) + cell(Number(o.red) || 0, '') + '<td class="r">' + (s ? pc(all, s) : '-') + '</td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td colspan="6">รวม ' + rows.length + ' แถว' + (S.hasSales ? ' (ยอดขายวันเดียวกัน × สินค้าเดียวกันนับครั้งเดียว)' : '') + '</td><td class="r">' + (S.hasSales ? baht(S.sales) : '-') + '</td><td class="r">' + baht(S.kol) + '</td><td class="r">' + baht(S.ads) + '</td><td class="r">' + baht(S.red) + '</td><td class="r">' + (S.hasSales ? pc(S.all, S.sales) : '-') + '</td></tr></tfoot></table></div>'
+      + '<div class="mknote">KOL / Ads ที่ผสานเซลล์หลายแถว หรือเป็นตัวเลขเดียวกันหลายแถว = ยอดเดียว หารตามจำนวนชื่อ SKU ที่ไม่ซ้ำ (SKU ที่มีหลายแถวแบ่งเท่ากันในแถวของตัวเอง)</div></div>';
+    $('main').innerHTML = h + src + trendSec();
+    p7Bind(); trendPage();
+  }
+  function p7Bind() {
+    var q = H.q, m = $('main');
+    on('[data-p7g]', 'click', function (el) { q.p7g = el.getAttribute('data-p7g'); dash(); }, m);
+    on('[data-p7by]', 'click', function (el) { q.p7by = el.getAttribute('data-p7by'); dash(); }, m);
+    on('[data-go]', 'click', function (el) { go(el.getAttribute('data-go')); }, m);
+    var n = $('p7n'); if (n) n.addEventListener('change', function () { q.p7n = n.value; q.p7s = ''; dash(); });
+    var s = $('p7s'); if (s) s.addEventListener('change', function () { q.p7s = s.value; dash(); });
+    var c = $('p7clr'); if (c) c.addEventListener('click', function () { q.p7g = ''; q.p7n = ''; q.p7s = ''; dash(); });
   }
   // กราฟยอดขายรายวัน (Trend) ท้าย Dashboard แคมเปญ (ผู้ใช้ขอ 16/12/69) — ใช้ตัวเดียวกับหน้า Trend
   // ยอดรายวันยังไม่โหลด → โหลดเงียบ ๆ แล้ววาด Dashboard ใหม่ (คงตำแหน่งเลื่อน · ไม่ทับช่องที่กำลังแก้)

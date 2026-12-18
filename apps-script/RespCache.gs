@@ -10,7 +10,7 @@ var RC_READ_ = {
   purLoad: 'own', purMoves: 'own', purReport: 'own', purStockReport: 'own', purPriceReport: 'own', purPriceHistory: 'own', purVendorMetrics: 'own', purVendorReport: 'own',
   sheLoad: 'own', sheChecks: 'own', sheMonthReport: 'own', sheFindingReport: 'own', sheDashboard: 'own', sheMonthly: 'own', sheDocs: 'own',
   hrLoad: 'own', hrPhotos: 'own', hrDailyLoad: 'own', hrDashboard: 'own', hrLeaves: 'own', hrLeaveYear: 'own', hrEvalLoad: 'own', hrTimeList: 'own', hrJobs: 'own',
-  qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', scLoad: 'own', mktLoad: 'own', mktDailyLoad: 'own', logLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
+  qaLoad: 'own', qaDashboard: 'own', mntLoad: 'own', mntDashboard: 'own', gdLoad: 'own', scLoad: 'own', mktLoad: 'own', mktDailyLoad: 'own', mktPromo711: 'own', logLoad: 'own', rdLoad: 'own', rdDashboard: 'own', prdLoad: 'own', prdDashboard: 'own',
   costLoad: 'all', execOverview: 'all', execDashboard: 'target', execPart: 'target'
 };
 // คำสั่งที่ไม่แก้ข้อมูล (ไม่ต้องเปลี่ยนตรา) นอกเหนือจาก RC_READ_
@@ -93,7 +93,7 @@ function respCall_(fn, f, args) {
   var dept = requireDept_(args[0]);   // ตรวจสิทธิ์ก่อนเสมอ · คีย์แยกตามแผนก จึงไม่เห็นผลของแผนกอื่น
   var tgt = String(args[1] || '').toUpperCase().replace(/[^A-Z_]/g, ''), key = rcKey_(fn, dept.key, args), stamp = rcStamp_(kind, dept.key, tgt);
   if (kind === 'own' || (kind === 'target' && tgt)) stamp += '.' + rcSheetEd_(kind === 'own' ? dept.key : tgt);
-  if (fn === 'mktLoad' && typeof mktKolEd_ === 'function') stamp += '.' + mktKolEd_();   // ชีต KOL ของทีมการตลาดเปลี่ยน → ดึงใหม่
+  if ((fn === 'mktLoad' || fn === 'mktPromo711') && typeof mktKolEd_ === 'function') stamp += '.' + mktKolEd_();   // ชีต KOL ของทีมการตลาดเปลี่ยน → ดึงใหม่
   var hit = rcGet_(key, stamp);
   if (hit !== undefined) { if (typeof PERF_ !== 'undefined' && PERF_) PERF_.rc = 'hit'; return hit; }
   if (typeof PERF_ !== 'undefined' && PERF_) PERF_.rc = 'miss';
