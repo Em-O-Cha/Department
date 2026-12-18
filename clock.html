@@ -383,6 +383,25 @@
     var go = fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
     return Promise.race([go, new Promise(function (a, b) { setTimeout(function () { b(new Error('timeout')); }, 7000); })]).then(ekeep);
   }
+  // ลงเวลาบน Supabase (ผู้ใช้เลือกแบบ 2, 18/12/69): ตรวจหน้า + GPS + บันทึกที่ Supabase เลย (ไม่ต้องรอ Google Sheet) แล้วระบบคัดลอกลงชีตเอง
+  // ข้อมูลยังไม่พร้อม (fallback) = ลงเวลาผ่าน Apps Script แบบเดิม · เน็ตหลุด / ช้า = punchWait ตรวจว่าบันทึกแล้วหรือยัง (ไม่ส่งซ้ำ)
+  function stampGet() {
+    var gas = function () { return call('hrClockStamp').catch(function () { return null; }); };
+    if (!edgeUrl()) return gas();
+    return ecall({ a: 'stamp' }).then(function (r) { return r && r.ok && r.s ? { t: r.t, s: r.s } : gas(); }, gas);
+  }
+  function punchGo(auth, kind, desc, photo, pos, live, st) {
+    var gas = function () { return call('hrClockPunch', [auth, kind, desc, photo, pos, live, st]); }, u = edgeUrl();
+    if (!u) return gas();
+    var b = { a: 'punch', kind: kind, desc: desc, photo: photo, geo: pos, live: live, st: st };
+    if (/^U[0-9a-f]{32}\.\d{10}\./.test(String(auth))) b.k = auth; else b.t = auth;
+    return fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }).then(function (r) {
+      ekeep(r); S.lastSrc = 'edge';
+      if (!r || r.fallback || (r.auth && b.k)) { S.lastSrc = 'gas'; return gas(); }   // ข้อมูลยังไม่พร้อม / กุญแจเครื่องใช้ไม่ได้ → ลงเวลาแบบเดิม
+      if (r.edge) notifySend('sync');   // ให้ระบบคัดลอกลงชีต + ส่งการ์ด LINE / แจ้งเหตุขัดข้องทันที (ไม่รอผล)
+      return r;
+    });
+  }
   function busy(t) { $('busyT').textContent = t; $('busy').classList.remove('hidden'); }
   function unbusy() { $('busy').classList.add('hidden'); }
   function show(html, nav) { $('vLoad').classList.add('hidden'); var m = $('vMain'); m.innerHTML = html; m.classList.remove('hidden'); setNav(nav); window.scrollTo(0, 0); }
@@ -540,7 +559,7 @@
     PF.start = mark(); PF.fromCache = cache && !cache.blocked ? 1 : 0;
     if (!S.goLeave) setTimeout(perfSend, 45000);
     // เวลาตอนกดเมนู "ลงเวลา" (เปิดหน้านี้) — ใช้เป็นเวลาเข้างานถ้าสแกนเสร็จภายใน 3 นาที (ผู้ใช้ห่วงว่าเปิดหน้าช้าแล้วจะสาย 27/11/69)
-    S.openAt = Date.now(); S.openStamp = S.goLeave ? Promise.resolve(null) : call('hrClockStamp').catch(function () { return null; });
+    S.openAt = Date.now(); S.openStamp = S.goLeave ? Promise.resolve(null) : stampGet();
     var getId = lid ? Promise.resolve({ liffId: lid }) : call('hrClockInfo');
     var tokOk, tokNo; S.tokP = new Promise(function (a, b) { tokOk = a; tokNo = b; }); S.tokP.catch(function () {});
     var liffP = getId.then(function (i) {
@@ -1177,7 +1196,7 @@
     });
     posP.catch(function () {});
     // เวลาที่บันทึก = เวลาที่กดปุ่มนี้ (เวลาของเซิร์ฟเวอร์) ไม่ใช่เวลาที่ส่งผลเสร็จ — โหลดกล้องช้าก็ไม่ทำให้สาย
-    var pressAt = Date.now(), useOpen = kind === 'in' && pressAt - S.openAt < 170000, pressP = call('hrClockStamp').catch(function () { return null; });
+    var pressAt = Date.now(), useOpen = kind === 'in' && pressAt - S.openAt < 170000, pressP = stampGet();
     var stampP = useOpen ? S.openStamp.then(function (st) { return st || pressP; }) : pressP, stampAt = useOpen ? S.openAt : pressAt;
     var KN = kind === 'in' ? 'เข้างาน' : 'ออกงาน';   // ออกงาน = เวลาที่กดปุ่มสแกน
     $('vCam').classList.remove('hidden'); $('dots').classList.add('hidden'); $('mask').className = 'mask';
@@ -1226,7 +1245,7 @@
         var tokT = Promise.race([S.tokP.then(function (t) { return t || keyOr(stErr('line')); }, keyOr), new Promise(function (a, b) { setTimeout(function () { try { a(keyOr(stErr('line'))); } catch (e) { b(e); } }, K0 ? 3000 : 12000); })]).catch(function (e) { throw e && e.stage ? e : stErr('line', e); });
         var posT = posP.catch(function (e) { throw stErr('gps', e); });
         var prevOut = (S.d && S.d.rec && S.d.rec.timeOut) || '';
-        Promise.all([stampP, tokT, posT]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return punchWait(call('hrClockPunch', [a[1], kind, desc, photo, a[2], x.live || true, a[0]]), kind, a[0], prevOut).catch(function (e) { throw stErr('net', { message: nice(e) }); }); })
+        Promise.all([stampP, tokT, posT]).then(function (a) { $('busyT').textContent = kind === 'in' ? 'กำลังบันทึกเวลาเข้างาน…' : 'กำลังบันทึกเวลาออกงาน…'; return punchWait(punchGo(a[1], kind, desc, photo, a[2], x.live || true, a[0]), kind, a[0], prevOut).catch(function (e) { throw stErr('net', { message: nice(e) }); }); })
           .then(function (r) { unbusy(); r = r || {}; if (!r.ok && !r.logged) failSend('server', kind, r.error || '', t0); if (r.ok && r.nq) notifySend(r.nq); result(!!r.ok, kind, r, photo); })
           .catch(function (e) { unbusy(); var st = (e && e.stage) || 'net', m = st === 'net' ? nice(e) : e.message; failSend(st, kind, m, t0); result(false, kind, { error: m, told: 1 }); });
       }

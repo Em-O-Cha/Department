@@ -35,6 +35,7 @@ function hrTimeInit(token) {
 }
 function hrTimeList(token, from, to) {
   var dept = requireHr_(token);
+  try { hrcSync_(15000); } catch (e) {}   // การลงเวลาบน Supabase ที่ยังไม่ได้คัดลอกลงชีต (HrClockSync.gs)
   if (!purDate_(from) || !purDate_(to) || from > to) return { ok: false, error: 'เลือกช่วงวันที่ให้ถูกต้อง' };
   var ss = hrReadBook_(dept, function () { hrPrepTime_(); hrPrepDaily_(); PUR_TABLES_.hr_faces = HRF_TABLE_; });
   // facePh = { empId: รหัสรูปตอนลงทะเบียนใบหน้า } — หน้า HR โชว์คู่กับรูปตอนสแกนเมื่อคะแนนเฉียดเส้น (ผู้ใช้ขอ 1/12/69)

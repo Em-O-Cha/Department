@@ -198,7 +198,7 @@ function hrClockInit(idToken, opt) {
       // เวลาวันนี้: ที่จำไว้ก่อน · ไม่มี = หาแถววันนี้แถวเดียวในชีต (เดิมอ่านทั้งแท็บลงเวลา ~5 วินาทีหลังมีคนสแกน)
       if (rec === undefined) { var rid = 'F' + today.replace(/-/g, '') + '_' + emp.id; rec = hrcRowOut_(hrcFindRow_(b.ss, rid, hrcRowHint_(rid))); hrcPutRec_(emp.id, today, rec); }
       try { C.put(pk, JSON.stringify(out), 21600); } catch (e) {}
-      if (edge) try { hrcePushState_(u.id, out, rec, today, cfg, ver0, rv0); } catch (e) {}   // ครั้งต่อไปเปิดจาก Supabase ได้เลย
+      if (edge) try { hrcePushState_(u.id, out, rec, today, cfg, ver0, rv0); hrcePushKit_(u.id, me, cfg, ver0, rv0); } catch (e) {}   // ครั้งต่อไปเปิด + ลงเวลาจาก Supabase ได้เลย (HrClockSync.gs)
       return Object.assign(out, { rec: rec, edge: edge });
     }
     var ss = b.rb();
@@ -288,11 +288,20 @@ var HRC_STAMP_MS_ = 360000;
 function hrClockStamp() { var t = Date.now(); return { ok: true, t: t, s: hrSign_('clk|' + t) }; }
 function hrcStampTime_(st) {
   var t = st && Number(st.t), age = Date.now() - t;
-  return t && st.s === hrSign_('clk|' + t) && age >= 0 && age <= HRC_STAMP_MS_ ? new Date(t) : null;
+  if (!t || age < 0 || age > HRC_STAMP_MS_) return null;
+  if (st.s === hrSign_('clk|' + t)) return new Date(t);
+  // เวลาที่ Supabase ประทับให้ (มือถือลงเวลาผ่าน Supabase ไม่ได้ เลยมาลงที่นี่แทน — HrClockSync.gs)
+  if (/^e\./.test(String(st.s || ''))) {
+    var sec = hrcfSecret_(), sig = sec ? Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('clk|' + t, sec)).replace(/=+$/, '') : '';
+    if (sig && st.s === 'e.' + sig) return new Date(t);
+  }
+  return null;
 }
 // ลงเวลา: kind in | out · desc = รหัสใบหน้าตอนนี้ · geo = {lat, lng, acc} · live = กะพริบตาผ่าน (หน้าเว็บตรวจ)
 function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
   HRC_PUNCHING_ = true;   // การเขียนแท็บลงเวลาในคำสั่งนี้ = การสแกนหน้า (hrcTimeMark_ ไม่นับ)
+  if (kind === 'out') try { hrcSync_(); } catch (e) {}   // เข้างานผ่าน Supabase แล้วยังไม่ได้คัดลอกลงชีต → คัดลอกก่อน (ไม่งั้นขึ้นว่ายังไม่ได้ลงเวลาเข้างาน · HrClockSync.gs)
+  HRC_PUNCHING_ = true;
   var C = { tm: { t0: Date.now() } }, res = hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C);
   // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69): ทุกครั้งที่กดลงเวลา ทั้งสำเร็จและไม่สำเร็จ
   var lg = null;
@@ -415,7 +424,7 @@ function hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C) {
     if (res.ok) {
       if (lateRow) { HRCE_SKIP_LV_ = true; try { hrcLeavesAfterIn_(ss, lateRow, now, null); } catch (e) {} finally { HRCE_SKIP_LV_ = false; } T.late = Date.now(); }   // มาสายของคนนี้ไม่ทำให้ประวัติของทุกคนต้องคำนวณใหม่ (HrClockEdge.gs)
       rcTouchDept_('HR');
-      C.push = { uid: u.id, date: res.date, rec: res.rec, work: res.work, hx: hrcHx_(emp.id), oldOut: C.oldOut || '' };   // แจ้ง Supabase + ลบรูปออกงานเก่า ทำต่อหลังตอบมือถือ (hrnqPost_)
+      C.push = { uid: u.id, date: res.date, rec: res.rec, work: res.work, hx: hrcHx_(emp.id), oldOut: C.oldOut || '', kit: 1 };   // แจ้ง Supabase + ลบรูปออกงานเก่า ทำต่อหลังตอบมือถือ (hrnqPost_)
     }
     return res;
   } catch (e) {

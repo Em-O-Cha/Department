@@ -38,10 +38,10 @@ function hrcePushState_(uid, out, rec, today, cfg, ver, rv) {
 }
 // ลงเวลาสำเร็จ: เวลาวันนี้ + ประวัติของคนนี้ต้องคำนวณใหม่ (punch_at) + วันนี้บริษัทมีคนลงเวลา
 // hx = เวลาที่ฝ่ายบุคคลแก้ / ลง / ลบเวลาของคนนี้ล่าสุด (hrcPersonTouch_) → ประวัติที่คำนวณก่อนเวลานั้นใช้ไม่ได้ (Edge Function เทียบ)
-function hrcePushRec_(uid, date, rec, work, hx) {
+function hrcePushRec_(uid, date, rec, work, hx, at) {
   var r = rec ? Object.assign({}, rec) : null;
   if (r && hx) r.hx = hx;
-  return hrcePush_({ rec: { uid: uid, day: date, rec: r, punch_at: Date.now(), worked: !!work } });
+  return hrcePush_({ rec: { uid: uid, day: date, rec: r, punch_at: Number(at) || Date.now(), worked: !!work } });
 }
 // ---------- HR แก้เวลาของคนเดียว (ผู้ใช้ขอ 11/12/69) ----------
 // เดิม: แก้ / ลงให้ / ลบเวลาของคนเดียว = เปลี่ยนเลขรุ่น HRC_RV ของทุกคน → ทุกคนเปิดหน้าลงเวลาช้า 10–20 วินาที (ถาม Apps Script) จนกว่าจะเปิดครั้งหนึ่ง

@@ -329,6 +329,7 @@ function hrnqPost_(post) {
   if (p && p.uid) try { hrcePushRec_(p.uid, p.date, p.rec, p.work, p.hx); } catch (e) {}   // หน้าลงเวลาบน Supabase เห็นเวลาใหม่
   if (p && p.oldOut) try { hrcTrashPhoto_(p.oldOut); } catch (e) {}   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
   if (post.log) hrcLog_(post.log);
+  if (p && p.kit && p.uid) try { hrcKitOnce_(p.uid); } catch (e) {}   // ครั้งต่อไปลงเวลาบน Supabase ได้เลย (HrClockSync.gs)
 }
 function hrnqSend_(q, via) {
   if (!q) return;
@@ -342,7 +343,7 @@ function hrnqSend_(q, via) {
   } catch (e) {}
 }
 // ตัวตั้งเวลา (เจ้าของเพิ่มเองในหน้าแก้โค้ด: Triggers → hrNotifyTick → ทุก 1 นาที) — ส่งการ์ดที่ค้างแม้ไม่มีใครใช้ระบบเลย
-function hrNotifyTick() { hrnqFlush_(); }
+function hrNotifyTick() { hrnqFlush_(); try { hrcSync_(); } catch (e) {} }   // + การลงเวลาบน Supabase ที่ยังไม่ได้คัดลอกลงชีต (HrClockSync.gs)
 // งานที่มือถือไม่ได้สั่งส่งภายใน 60 วินาที (ปิดหน้า / เน็ตหลุด / ตรวจพบว่าบันทึกแล้วจากการถามซ้ำ) → ส่งเอง
 function hrnqFlush_(wait) {
   try {
@@ -359,7 +360,8 @@ function hrnqFlush_(wait) {
 // มือถือเรียกหลังลงเวลาสำเร็จ (ไม่รอผล) — k = รหัสงานที่ได้จาก hrClockPunch เท่านั้น (สุ่ม 32 ตัว เดาไม่ได้ · ใช้ได้ครั้งเดียว)
 function hrClockNotify(k) {
   k = String(k || '');
-  if (k === '*') { hrnqFlush_(0); return { ok: true }; }   // มือถือตรวจพบว่าบันทึกแล้ว (ไม่ได้รหัสงาน) → ส่งที่ค้างทั้งหมด
+  if (k === '*') { try { hrcSync_(3000); } catch (e) {} hrnqFlush_(0); return { ok: true }; }   // ตรวจพบว่าบันทึกแล้ว (อาจบันทึกผ่าน Supabase) → คัดลอกลงชีตด้วย
+  if (k === 'sync') { var sy = null; try { sy = hrcSync_(); } catch (e) {} hrnqFlush_(); return { ok: true, n: sy && sy.n }; }   // ลงเวลาผ่าน Supabase แล้ว → คัดลอกลงชีตทันที (HrClockSync.gs)   // มือถือตรวจพบว่าบันทึกแล้ว (ไม่ได้รหัสงาน) → ส่งที่ค้างทั้งหมด
   if (!/^[0-9a-f]{32}$/.test(k)) return { ok: false };
   var q = hrnqLocked_(function (C, L) { return hrnqTake_(C, L, k); });
   hrnqSend_(q, 'phone');
