@@ -328,8 +328,8 @@
   function p7Match(d, o) {
     if (!d.p7k) d.p7k = d.pkey.map(function (k) { return { core: p7Tone(k.core), w: k.w }; });
     var hit = function (txt) { var k = p7Key(txt), out = []; if (!k.core) return out; d.p7k.forEach(function (pk, i) { if (tKeyHit(pk, k)) out.push(i); }); return out; };
-    var idx = hit(o.items);
-    if (!idx.length) idx = hit(o.sku);
+    // ใช้ชื่อที่เจาะจงกว่า (ตรงกับสินค้าน้อยกว่า) ระหว่าง "รายการสินค้า" กับ "ชื่อ SKU" (18/12/69: ก๋วยเตี๊ยวแพค ตรงทั้งเรือและแห้ง แต่ SKU บอกว่าเรือ)
+    var a = hit(o.items), b = hit(o.sku), idx = !a.length ? b : !b.length ? a : b.length < a.length ? b : a;
     var pk = p7Pack(o.sku + ' ' + o.items), f = idx.filter(function (i) { return p7Pack(d.products[i]) === pk; });
     return f.length ? f : idx;
   }
@@ -1988,7 +1988,7 @@
   function tMultiOk(d, sel) { return tIdxOf(d, sel).length > 1; }
   // ทางเลือกเส้นบนกราฟของการเลือกนี้: แยกตามสินค้า / แยกตาม PMA (เฉพาะทั้งหมด) / รวม
   function tMLModes(d, sel) {
-    if (sel && sel.charAt(0) === 'k') { var nk = tSkuSel(d, sel).length; return nk > 1 ? [['sep', 'แยกเส้นตาม SKU (' + nk + ')'], ['sum', 'รวมเป็นเส้นเดียว']] : []; }
+    if (sel && sel.charAt(0) === 'k') { var nk = tSkuLines(d, sel).length; return nk > 1 ? [['sep', 'แยกเส้นตาม SKU (' + nk + ' เส้น)'], ['sum', 'รวมเป็นเส้นเดียว']] : []; }
     if (!tMultiOk(d, sel)) return [];
     var m = [['sep', 'แยกเส้นตามสินค้า (' + tIdxOf(d, sel).length + ')']];
     if (!sel || sel === 'all') m.push(['pma', 'แยกตาม PMA (2)']);
@@ -2001,7 +2001,7 @@
     var mode = tMLOf(d, sel);
     if (mode === 'sum') return null;
     var list = sel && sel.charAt(0) === 'k'
-      ? tSkuSel(d, sel).filter(function (x) { return x.idx.length; }).map(function (x) { return ['m' + x.idx.join(','), 'SKU ' + x.name]; })
+      ? tSkuLines(d, sel).map(function (L) { return [L.code, 'SKU ' + L.names.join(' / ')]; })
       : mode === 'pma'
       ? [['p32', PMA['32']], ['p33', PMA['33']]]
       : tIdxOf(d, sel).map(function (i) { return ['i' + i, d.products[i]]; });
@@ -2050,6 +2050,17 @@
     });
     out.sort(function (a, b) { return a.g < b.g ? -1 : a.g > b.g ? 1 : a.name.localeCompare(b.name, 'th'); });
     d.sku = out; d.skuSig = P7.sig; return out;
+  }
+  // SKU ที่ตรงกับสินค้าใน PEAK ชุดเดียวกัน = เส้นเดียว (ชื่อรวม) — ไม่ให้เส้นซ้อนทับกันจนดูเหมือนหายไป (ผู้ใช้แจ้ง 18/12/69)
+  function tSkuLines(d, sel) {
+    var by = {}, out = [];
+    tSkuSel(d, sel).forEach(function (x) {
+      if (!x.idx.length) return;
+      var k = x.idx.slice().sort(function (a, b) { return a - b; }).join(',');
+      if (by[k]) { by[k].names.push(x.name); return; }
+      by[k] = { code: 'm' + k, names: [x.name] }; out.push(by[k]);
+    });
+    return out;
   }
   function tSkuSel(d, sel) {   // 'k<i>,<j>' → รายการ SKU ที่เลือก
     var all = tSkus(d);
@@ -2230,7 +2241,7 @@
       + '<span class="tdates"><input type="date" id="tFrom" value="' + R.from + '" min="' + d.first + '" max="' + d.last + '" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="tTo" value="' + R.to + '" min="' + d.first + '" max="' + d.last + '" aria-label="ถึงวันที่"></span></div>'
       + '<div class="mkbar tbar"><button type="button" class="tselb" id="tSelB" aria-haspopup="dialog"><span class="tsell">สินค้า</span><b>' + esc(tSelName(d, sel)) + '</b><i aria-hidden="true">▾</i></button><div class="pchips">' + vchips + '</div>'
       + '<label class="mkon" style="min-height:44px"><input type="checkbox" id="t711"' + (q.t711 !== false ? ' checked' : '') + '> แสดงโปรโมชั่น 7-11 (จากชีต)</label></div>'
-      + (sel.charAt(0) === 'k' ? '<div class="tselx"><b>SKU ที่เลือก (' + tSkuSel(d, sel).length + '):</b> ' + tSkuSel(d, sel).map(function (x) { return '<span title="' + esc(x.idx.map(function (i) { return d.products[i]; }).join('\n')) + '">' + esc(x.name) + ' · ' + x.idx.length + ' สินค้า</span>'; }).join('') + '</div>' : '')
+      + (sel.charAt(0) === 'k' ? '<div class="tselx"><b>SKU ที่เลือก (' + tSkuSel(d, sel).length + '):</b> ' + tSkuSel(d, sel).map(function (x) { return '<span title="' + esc(x.idx.map(function (i) { return d.products[i]; }).join('\n')) + '">' + esc(x.name) + ' · ' + x.idx.length + ' สินค้า</span>'; }).join('') + (tSkuLines(d, sel).length < tSkuSel(d, sel).filter(function (x) { return x.idx.length; }).length ? '<em class="tskn">SKU ที่ตรงกับสินค้าใน PEAK ชุดเดียวกันรวมเป็นเส้นเดียว → ' + tSkuLines(d, sel).length + ' เส้น</em>' : '') + '</div>' : '')
       + (sel.charAt(0) === 'm' ? '<div class="tselx"><b>สินค้าที่เลือก (' + tSelIdx(d, sel).length + '):</b> ' + tSelIdx(d, sel).map(function (i) { return '<span>' + esc(d.products[i]) + '</span>'; }).join('') + '</div>' : '')
       + (tMLModes(d, sel).length ? '<div class="mkbar tbar tcf"><span class="tcfl">เส้นบนกราฟ</span><div class="pchips">' + tMLModes(d, sel).map(function (c) { var on = tMLOf(d, sel) === c[0]; return '<button type="button" class="chip' + (on ? ' on' : '') + '" data-tml="' + c[0] + '" aria-pressed="' + on + '">' + c[1] + '</button>'; }).join('') + '</div></div>' : '')
       + cfBar + kpi
@@ -2680,7 +2691,7 @@
       + '.ttip{position:absolute;z-index:3;pointer-events:none;background:#0f172a;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;max-width:260px;box-shadow:0 6px 18px rgba(15,23,42,.25)}.ttip i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}'
       + '.ttbl td{vertical-align:top}.ttbl td.r b{display:block;font-size:14.5px}.ttbl td.r small{display:block;color:#92400e;font-size:12px}.tna{color:var(--muted)}.tpc{display:inline-block;font-size:12.5px;font-weight:700;border-radius:999px;padding:1px 7px;margin-top:2px}.tpc.up{background:#dcfce7;color:#166534}.tpc.dn{background:#fee2e2;color:#991b1b}'
       + '.tcn2{min-width:220px}.tcn2 b{font-size:14.5px}.tcn2 small{display:block;color:var(--muted);font-size:12.5px}.tsw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}.tvd{margin-top:6px;font-size:13px;font-weight:600;border-radius:8px;padding:4px 8px;display:inline-block}.tvd.up{background:#f0fdf4;color:#166534}.tvd.dn{background:#fef2f2;color:#991b1b}.tvd.na{background:#f8fafc;color:#475569}'
-      + '.tscroll{max-height:none}.ttip .trw{display:flex;align-items:center;gap:6px;min-width:0}.ttip .trw span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ttip .trw b{white-space:nowrap}.ttip .trw i{flex:none}.mktvs{color:#64748b;font-size:12px;line-height:1.45}.tdsec{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 12px;padding-top:18px;border-top:2px solid var(--line)}.tdsec h3{margin:0;display:flex;align-items:center;gap:8px}.tlnote{color:#64748b;font-size:12.5px}.ttip .tsm{color:#cbd5e1;font-size:12px}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tpsub{display:block;color:#64748b;font-size:12.5px;margin-top:1px}.tpno{opacity:.55;cursor:not-allowed}.tstab{margin-bottom:10px}.tstab .chip.on{background:#0f172a;border-color:#0f172a;color:#fff}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
+      + '.tscroll{max-height:none}.ttip .trw{display:flex;align-items:center;gap:6px;min-width:0}.ttip .trw span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ttip .trw b{white-space:nowrap}.ttip .trw i{flex:none}.mktvs{color:#64748b;font-size:12px;line-height:1.45}.tdsec{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:28px 0 12px;padding-top:18px;border-top:2px solid var(--line)}.tdsec h3{margin:0;display:flex;align-items:center;gap:8px}.tlnote{color:#64748b;font-size:12.5px}.ttip .tsm{color:#cbd5e1;font-size:12px}.tselb{display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;flex:1 1 320px;max-width:520px;padding:6px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;color:inherit}.tselb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tselb .tsell{font-size:12.5px;color:#64748b;flex:none}.tselb i{font-style:normal;color:#64748b;flex:none}.tselb:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}.tselx{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 12px;font-size:13px}.tselx span{background:#eef2ff;color:#1e3a8a;border-radius:99px;padding:3px 10px}.tselx .tskn{font-style:normal;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:3px 8px;font-size:12.5px}.tsbox{border:1px solid var(--line);border-radius:12px;padding:10px;max-height:52vh;overflow:auto}.tcf{align-items:center}.tcfl{font-weight:600;font-size:14px;color:var(--ink,#1f2937)}.tpwrap{margin:4px 0 12px}.tplab{font-weight:600;font-size:14px;margin-bottom:6px}#tpBox{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px;max-height:46vh;overflow:auto}.tpn{font-size:13px;color:#15803d;font-weight:600;margin-bottom:6px}.tpn.bad{color:#b91c1c}.tpg+.tpg{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.tpgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.tpi{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;text-align:left !important;gap:10px;min-height:44px;font-weight:400 !important;cursor:pointer;margin:0 !important;padding:2px 0}.tpi input{width:20px !important;height:20px !important;min-height:0 !important;flex:none;margin:0 !important;padding:0 !important}.tpi span{font-size:14px;line-height:1.4;flex:1;min-width:0}.tpsub{display:block;color:#64748b;font-size:12.5px;margin-top:1px}.tpno{opacity:.55;cursor:not-allowed}.tstab{margin-bottom:10px}.tstab .chip.on{background:#0f172a;border-color:#0f172a;color:#fff}.tcols{display:flex;gap:8px;flex-wrap:wrap}.tcol{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}.tcol.on{box-shadow:0 0 0 3px #0f172a}'
       + '@media(max-width:640px){.tdates{width:100%}.tdates input{flex:1;min-width:0}.tbar select{flex-basis:100%;max-width:none}.ttbl thead{display:none}.ttbl,.ttbl tbody{display:block}.ttbl tr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;border-bottom:1px solid #e2e8f0;padding:8px 0}.ttbl td{border:0;padding:4px 10px}.ttbl td.tcn2{grid-column:1/-1;min-width:0}.ttbl td.r{text-align:left}.ttbl td.r::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted);font-weight:500}}';
     document.head.appendChild(st);
   }
