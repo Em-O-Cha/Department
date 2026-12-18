@@ -292,11 +292,14 @@ function hrnClock_(emp, res, meters, pid) {
 // ตอนนี้: ลงเวลาเสร็จ = ตอบมือถือทันที + เก็บงานส่งการ์ดไว้ (HRNQ_<k>) → มือถือเรียก hrClockNotify(k) แยก (ไม่รอผล)
 // ส่งครั้งเดียวเสมอ (ใครหยิบงานออกจาก cache ได้ก่อนเป็นคนส่ง ใต้ user lock) · มือถือไม่เรียกภายใน 60 วินาที = ระบบส่งเองตอนมีคนเปิดหน้าลงเวลา / HR เปิดหน้าลงเวลา
 var HRNQ_WAIT_ = 15000;   // 12/12/69: 60 → 15 วินาที + ส่งจากทุกคำสั่งของระบบ (doPost) — การ์ดเข้างาน 06:51 ค้างถึง 08:52 เพราะสัญญาณจากมือถือไม่มาถึง
-function hrnQueue_(emp, res, meters, pid) {
-  if (!emp || !res || !res.ok || !hrnWants_(res.kind === 'in' ? 'clockIn' : 'clockOut')) return '';
+// post = งานหลังลงเวลาที่มือถือไม่ต้องรอ { log: ประวัติการใช้งาน, push: แจ้ง Supabase + ลบรูปออกงานเก่า } (18/12/69) — มีงานนี้ = เก็บเสมอแม้ไม่มีใครรับการ์ด
+function hrnQueue_(emp, res, meters, pid, post) {
+  if (!emp || !res || !res.ok) return '';
+  var card = hrnWants_(res.kind === 'in' ? 'clockIn' : 'clockOut');
+  if (!card && !post) return '';
   var k = Utilities.getUuid().replace(/-/g, '').toLowerCase(), now = Date.now();
   var slim = { ok: true, kind: res.kind, time: res.time, date: res.date, work: res.work, lateMin: res.lateMin, earlyMin: res.earlyMin, dist: res.dist, score: res.score };
-  CacheService.getScriptCache().put('HRNQ_' + k, JSON.stringify({ emp: emp, res: slim, m: meters, pid: pid || '', at: now }), 21600);
+  CacheService.getScriptCache().put('HRNQ_' + k, JSON.stringify({ emp: emp, res: slim, m: meters, pid: pid || '', at: now, card: card ? 1 : 0, post: post || null }), 21600);
   hrnqLocked_(function (C, L) { L.push({ k: k, at: now }); return true; });
   return k;
 }
@@ -320,8 +323,17 @@ function hrnqTake_(C, L, k) {
   try { return JSON.parse(v); } catch (e) { return null; }
 }
 // via = 'phone' (มือถือสั่ง) / 'auto' (ระบบส่งเอง) · ส่งหลังลงเวลาเกิน 30 วินาที = จดในประวัติการใช้งานลงเวลา (ไว้ตรวจว่าช้าเพราะอะไร, 12/12/69)
+function hrnqPost_(post) {
+  if (!post) return;
+  var p = post.push;
+  if (p && p.uid) try { hrcePushRec_(p.uid, p.date, p.rec, p.work, p.hx); } catch (e) {}   // หน้าลงเวลาบน Supabase เห็นเวลาใหม่
+  if (p && p.oldOut) try { hrcTrashPhoto_(p.oldOut); } catch (e) {}   // สแกนออกงานใหม่ = รูปเก่าไม่ใช้แล้ว
+  if (post.log) hrcLog_(post.log);
+}
 function hrnqSend_(q, via) {
   if (!q) return;
+  try { hrnqPost_(q.post); } catch (e) {}
+  if (q.card === 0) return;   // ไม่มีใครรับการ์ดลงเวลา (งานนี้มีแค่จดประวัติ / แจ้ง Supabase)
   var r = null; try { r = hrnClock_(q.emp, q.res, q.m, q.pid); } catch (e) { r = { ok: false, error: String(e) }; }
   try {
     var sec = Math.round((Date.now() - Number(q.at || Date.now())) / 1000);

@@ -12,9 +12,28 @@ function hrClockMyTime(idToken, ym) {
     var mt = hrceMeta_(), at0 = Date.now();
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
+    // ผู้ใช้ขอ 18/12/69 (ประวัติขึ้นช้า ~10 วินาที เพราะทุกครั้งที่มีคนสแกน แท็บลงเวลาต้องอ่านชีตใหม่ทั้งแท็บ): เวลาของวันก่อน ๆ ไม่เปลี่ยน
+    // → ใช้สำเนาในฐานข้อมูลที่คัดลอกวันนี้ได้ แม้หลังจากนั้นมีคนสแกนเพิ่ม (เปลี่ยนได้แค่แถววันนี้) แล้วเติมเวลาวันนี้ของคนนี้เอง
+    // ฝ่ายบุคคลแก้ / นำเข้า / ลบเวลา (hrcTimeMark_) หลังคัดลอก = อ่านชีตใหม่ทั้งแท็บแบบเดิม
+    var dayStart = purToDate_(today).getTime(), npw = Number(props_().getProperty('HRT_NPW') || 0);
+    DB_STALE_OK_ = { hr_time: Math.max(dayStart, npw) };
     var rb = b.rb(), fingers = {}, byDate = {}, worked = {}, cfirst = '', first = purDate_(String(me.enrolledAt || '').slice(0, 10));
     (me.fingers || []).forEach(function (m) { fingers[m] = 1; });
-    purRead_(rb, 'hr_time').forEach(function (r) {
+    var tRows = purRead_(rb, 'hr_time');
+    DB_STALE_OK_ = null;
+    // เวลาวันนี้ของคนนี้ (สแกนหน้า): จากที่จำไว้ตอนสแกน (ไม่มี = หาแถวในชีตแถวเดียว) — แทนแถววันนี้ในสำเนาที่อาจยังไม่มี / ยังเก่า
+    if (ym === today.slice(0, 7)) try {
+      var rid = 'F' + today.replace(/-/g, '') + '_' + me.empId, rc = hrcRecGet_(me.empId, today), old = null;
+      tRows = tRows.filter(function (r) { if (r.id === rid) { old = r; return false; } return true; });
+      if (rc === undefined) { var fr = hrcFindRow_(b.ss, rid, hrcRowHint_(rid)); rc = hrcRowOut_(fr); if (fr) old = fr; hrcPutRec_(me.empId, today, rc); }
+      if (rc && (rc.timeIn || rc.timeOut)) {
+        var dy = hrcDay_(me.cfg, today, me.empId), nr = old ? Object.assign({}, old) : { id: rid, date: today, machineId: HRC_SRC_, empId: me.empId, kind: '',
+          dayStatus: dy.work ? 'วันทำงาน' : 'วันหยุด', shift: dy.work ? dy.inT + '-' + dy.outT : '' };
+        nr.timeIn = rc.timeIn || ''; nr.timeOut = rc.timeOut || ''; nr.lateMin = Number(rc.lateMin) || 0; nr.earlyMin = Number(rc.earlyMin) || 0;
+        tRows.push(nr);
+      } else if (old) tRows.push(old);
+    } catch (e) {}
+    tRows.forEach(function (r) {
       var d = String(r.date).slice(0, 10), mine = r.empId === me.empId || !!fingers[r.machineId];
       if (mine && d && (!first || d < first)) first = d;   // เริ่มนับ "ไม่ลงเวลา" ตั้งแต่วันแรกที่มีข้อมูลลงเวลาของคนนี้
       if (d && r.dayStatus !== 'วันหยุด' && (!cfirst || d < cfirst) && (hrtTime_(r.timeIn) || hrtTime_(r.timeOut))) cfirst = d;   // วันแรกที่ระบบมีข้อมูลลงเวลา
@@ -117,4 +136,13 @@ function hrcMaskId_(v) {
   var d = String(v || '').replace(/[^0-9A-Za-z]/g, '');
   if (d.length < 5) return d ? '••••' : '';
   return new Array(d.length - 3).join('•') + d.slice(-4);
+}
+
+// แท็บลงเวลาถูกเขียนโดยไม่ใช่การสแกนหน้า (นำเข้าไฟล์สแกนนิ้ว / HR แก้ / ลงให้ / ลบ / ย้ายรูป) → ประวัติต้องอ่านชีตใหม่ (hrClockMyTime)
+var HRC_PUNCHING_ = false, HRC_NPW_DONE_ = false;
+function hrcTimeMark_(sheetId, tab) {
+  if (HRC_PUNCHING_ || HRC_NPW_DONE_ || tab !== HRT_TABLE_.tab) return;
+  if (sheetId !== deptConfig_('HR').sheetId) return;
+  HRC_NPW_DONE_ = true;
+  try { props_().setProperty('HRT_NPW', String(Date.now())); } catch (e) {}
 }

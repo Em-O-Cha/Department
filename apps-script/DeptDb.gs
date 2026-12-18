@@ -69,6 +69,7 @@ function adminSetDb(token, deptKey, url, key) {
 //  · ฐานข้อมูลมีปัญหา → อ่านจากชีตเหมือนเดิม
 // การบันทึกทั้งหมดยังเขียนลง Google Sheet (ข้อมูลหลัก) เหมือนเดิม
 var DB_STALE_MS_ = 30 * 60 * 1000;
+var DB_STALE_OK_ = null;   // { ชื่อตาราง: เวลา (ms) } — สำเนาที่คัดลอกหลังเวลานี้ใช้ได้แม้ไม่สด (dbFreshInfo_)
 var DB_ACC_READS_ = /^(accLoad|accDashboard|accCompare|accMonthly|acc711Report|acc711Preview|apLoad|cpLoad|exLoad|exCheck|cpPreview|apIncome|apAiStatus|apAiRead|accLineDiag|accLineOaInfo|accLineTest)$/;
 
 // เรียกจาก doPost ทุกคำสั่ง (ก่อนและหลังทำงาน): คำสั่งที่แก้ข้อมูลฝ่ายบัญชี → จดเวลาที่แก้
@@ -147,6 +148,8 @@ function dbFreshInfo_(d, name) {
   // ใช้สำเนาได้ตราบใดที่ชีตยังไม่ถูกแก้ (เวลาแก้ไขล่าสุดของไฟล์ใน Drive ≤ เวลาที่คัดลอก) และระบบไม่ได้บันทึกแท็บนั้นหลังจากนั้น (แยกทีละแท็บ)
   var tab = (PUR_TABLES_[name] || {}).tab || name, tabDirty = d.sheetId ? Math.max(Number(c.get('DBW_' + d.sheetId + '_' + tab) || 0), Number((dbMarks_(d.sheetId).w || {})[tab] || 0)) : 0;
   var fresh = !!(ts && ts > dirty && ts > tabDirty && (now - ts < DB_STALE_MS_ || dbSheetEdited_(d) <= Math.max(ts, dbSysWrite_(d) + 120000)));
+  // ใช้สำเนาที่ไม่สดได้ (คำสั่งที่รู้ว่าแถวไหนเปลี่ยน แล้วเติมเอง เช่น ประวัติลงเวลาของพนักงาน — HrClockMine.gs) เมื่อสำเนาคัดลอกหลังเวลาที่กำหนด
+  if (!fresh && DB_STALE_OK_ && DB_STALE_OK_[name] && ts && known >= 0 && ts > DB_STALE_OK_[name] && ts > dirty) fresh = true;
   return { k: k, ts: ts, known: known, fresh: fresh };
 }
 // อ่านล่วงหน้า (ผู้ใช้ขอ 28/11/69 ให้เร็วขึ้นอีก): เดิมอ่านจากฐานข้อมูลทีละแท็บ ต่อกัน (~0.6 วิ / แท็บ → Dashboard ฝ่ายบุคคล 7 แท็บ ≈ 4 วิ)
@@ -217,6 +220,7 @@ var DB_READING_ = false, DB_TRACK_ = null;
 function dbStampTab_(sheetId, tab) {
   if (!sheetId || !tab) return;
   try { if (typeof hrceTabMark_ === 'function') hrceTabMark_(sheetId, tab); } catch (e) {}   // หน้าลงเวลา (Supabase): การลา / ตั้งค่าฝ่ายบุคคลเปลี่ยน
+  try { if (typeof hrcTimeMark_ === 'function') hrcTimeMark_(sheetId, tab); } catch (e) {}   // แท็บลงเวลาถูกแก้โดยไม่ใช่การสแกนหน้า (HrClockMine.gs)
   try {
     var c = CacheService.getScriptCache(), now = String(Date.now());
     c.putAll(function () { var o = {}; o['DBW_' + sheetId + '_' + tab] = now; o['DBS_' + sheetId] = now; return o; }(), 21600);
@@ -306,7 +310,7 @@ function perfEnd_() {
   PERF_ = null;
 }
 // สาธารณะ (ไม่มีข้อมูลลับ): ชื่อคำสั่ง + เวลาที่ใช้ล่าสุด 60 รายการ
-function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), slow: JSON.parse(c.get('PERF_SLOW') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]') }; }
+function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), slow: JSON.parse(c.get('PERF_SLOW') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]'), punch: JSON.parse(c.get('CLK_PUNCH') || '[]') }; }
 // สมุดย่อย CP Ram / ค่าใช้จ่าย ของสมุดเสมือน
 function dbSubBook_(main, book, id, prep) {
   var d = main.__db;
