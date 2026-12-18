@@ -313,7 +313,12 @@
     if (quiet) call.quiet = true;
     P7.loading = call('mktPromo711', state.token);
     call.quiet = false;
-    P7.loading = P7.loading.then(function (d) { P7.loading = null; P7.data = d; P7.sig = JSON.stringify(d.rows || null); return d; }, function (e) { P7.loading = null; throw e; });
+    P7.loading = P7.loading.then(function (d) {
+      P7.loading = null;
+      // หมี่คลุก / หมี่ชมพู / ก๋วยเตี๋ยว = กลุ่มก๋วยเตี๋ยว (PMA33) เสมอ แม้ในชีตกรอกกลุ่มอื่น (ผู้ใช้ขอ 18/12/69)
+      (d.rows || []).forEach(function (o) { if (/ก๋วยเต|หมี่คลุก|หมี่ชมพู/.test(o.sku + ' ' + o.items) && o.group !== 'PMA33') { o.groupSheet = o.group; o.group = 'PMA33'; } });
+      P7.data = d; P7.sig = JSON.stringify(d.rows || null); return d;
+    }, function (e) { P7.loading = null; throw e; });
     return P7.loading;
   }
   function p7Tone(s) { return String(s || '').replace(/[\u0E48-\u0E4C\u0E47]/g, ''); }
