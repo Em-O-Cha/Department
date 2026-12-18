@@ -300,7 +300,7 @@ function hrcStampTime_(st) {
 // ลงเวลา: kind in | out · desc = รหัสใบหน้าตอนนี้ · geo = {lat, lng, acc} · live = กะพริบตาผ่าน (หน้าเว็บตรวจ)
 function hrClockPunch(idToken, kind, desc, photo, geo, live, stamp) {
   HRC_PUNCHING_ = true;   // การเขียนแท็บลงเวลาในคำสั่งนี้ = การสแกนหน้า (hrcTimeMark_ ไม่นับ)
-  if (kind === 'out') try { hrcSync_(); } catch (e) {}   // เข้างานผ่าน Supabase แล้วยังไม่ได้คัดลอกลงชีต → คัดลอกก่อน (ไม่งั้นขึ้นว่ายังไม่ได้ลงเวลาเข้างาน · HrClockSync.gs)
+  if (kind === 'out' && Utilities.formatDate(new Date(), 'Asia/Bangkok', 'HH:mm') < HRC_PICK_) try { hrcSync_(); } catch (e) {}   // ก่อน 11:00 เท่านั้น (หลัง 11:00 ออกงานได้โดยไม่ต้องมีเวลาเข้า · ไม่ให้คิวเลิกงานช่วงเย็นช้า)   // เข้างานผ่าน Supabase แล้วยังไม่ได้คัดลอกลงชีต → คัดลอกก่อน (ไม่งั้นขึ้นว่ายังไม่ได้ลงเวลาเข้างาน · HrClockSync.gs)
   HRC_PUNCHING_ = true;
   var C = { tm: { t0: Date.now() } }, res = hrcPunch_(idToken, kind, desc, photo, geo, live, stamp, C);
   // ประวัติการใช้งาน (ผู้ใช้ขอ 7/12/69): ทุกครั้งที่กดลงเวลา ทั้งสำเร็จและไม่สำเร็จ
