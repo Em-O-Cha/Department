@@ -78,6 +78,14 @@
   .plv { display: flex; flex-direction: column; gap: 4px; font-size: 16.5px; } .plv b { display: block; background: #eff6ff; border: 1.5px solid #bfdbfe; color: #1e3a8a; border-radius: 12px; padding: 9px 10px; } .por { font-size: 13px; color: #64748b; font-weight: 700; }
   .pgo { border: 0; border-radius: 14px; min-height: 54px; font: 800 18px Sarabun, sans-serif; color: #fff; background: var(--ok); width: 100%; }
   .pgo:disabled { background: #cbd5e1; color: #64748b; }
+  /* ตั้งเวลาถ่าย 3 วิ — ใช้เมื่อต้องการเท่านั้น ปุ่มถ่ายรูปเดิมกดถ่ายทันทีเหมือนเดิม (ผู้ใช้ขอ 18/12/69) */
+  .ptm { border: 1.5px solid #cbd5e1; border-radius: 12px; min-height: 44px; font: 700 15px Sarabun, sans-serif; color: #334155; background: #fff; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .ptm.on { border-color: #fca5a5; color: #b91c1c; background: #fef2f2; }
+  .tmr { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  .tmr b { font: 300 128px/1 Sarabun, sans-serif; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,.55); }
+  .tmr b.pop { animation: tmrPop .35s ease-out; } @keyframes tmrPop { from { transform: scale(1.35); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+  .tmr small { background: rgba(15,23,42,.72); color: #fff; border-radius: 99px; padding: 4px 12px; font: 700 14px Sarabun, sans-serif; }
+  @media (prefers-reduced-motion: reduce) { .tmr b.pop { animation: none; } }
   .pre { border: 1.5px solid #cbd5e1; border-radius: 12px; min-height: 44px; font: 700 15px Sarabun, sans-serif; color: #334155; background: #fff; width: 100%; }
   .pshot { display: flex; align-items: center; gap: 10px; justify-content: center; } .pshot img { width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 3px solid var(--ok); } .pshot b { color: #166534; font-size: 17px; }
   .busy b { display: block; font-size: 17px; } .busy small { color: var(--mut); }
@@ -349,6 +357,7 @@
   <video id="vid" playsinline muted autoplay></video>
   <img id="shot" class="shot hidden" alt="รูปที่เพิ่งถ่าย">
   <div id="mask" class="mask"></div>
+  <div id="tmr" class="tmr hidden" aria-live="assertive"><b id="tmrN"></b><small id="tmrS"></small></div>
   <div class="ins"><b id="insT">กำลังเปิดกล้อง…</b><small id="insS"></small><div id="dots" class="dots hidden"></div></div>
   <div id="steps" class="steps"></div>
   <button type="button" class="cancel" id="camCancel">ยกเลิก</button>
@@ -487,7 +496,7 @@
       S.stream = st; var v = $('vid'); v.srcObject = st; return v.play().catch(function () {}).then(function () { return new Promise(function (r) { if (v.videoWidth) r(); else v.onloadedmetadata = function () { r(); }; }); });
     });
   }
-  function closeCam() { S.run++; $('shot').classList.add('hidden'); $('vCam').classList.remove('pv'); $('camCancel').textContent = 'ยกเลิก'; if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; $('vCam').classList.add('hidden'); }
+  function closeCam() { S.run++; $('tmr').classList.add('hidden'); $('shot').classList.add('hidden'); $('vCam').classList.remove('pv'); $('camCancel').textContent = 'ยกเลิก'; if (S.stream) S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; $('vCam').classList.add('hidden'); }
   function snap(maxW) {
     var v = $('vid'), w = Math.min(maxW || 480, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth), c = document.createElement('canvas');
     c.width = w; c.height = h; var x = c.getContext('2d'); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, w, h);
@@ -1150,8 +1159,12 @@
   }
   function shutter2(run, title, sub, btn, onShot) {
     var ok = false, busyShot = false;
-    poseCard('<div class="pbig">' + esc(title) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><button type="button" class="pgo" id="pShot" disabled>' + ic('cam') + ' ' + esc(btn) + '</button>');
-    var setHint = function (t, good) { S.lastHint = good ? '' : t; var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); var b = $('pShot'); if (b && !busyShot) b.disabled = !good; };
+    var tm = 0, tmT = 0;   // ตั้งเวลา: จำนวนวินาทีที่เหลือ (0 = ไม่ได้ตั้ง)
+    poseCard('<div class="pbig">' + esc(title) + '</div><div class="psub" id="pHint">กำลังหาใบหน้า…</div><button type="button" class="pgo" id="pShot" disabled>' + ic('cam') + ' ' + esc(btn) + '</button>'
+      + '<button type="button" class="ptm" id="pTmr">' + ic('clock') + ' <span>ตั้งเวลาถ่าย 3 วินาที</span></button>');
+    var tmrOff = function () { tm = 0; clearTimeout(tmT); var o = $('tmr'); if (o) o.classList.add('hidden'); var t = $('pTmr'); if (t) { t.classList.remove('on'); t.lastChild.textContent = 'ตั้งเวลาถ่าย 3 วินาที'; t.disabled = busyShot; } };
+    tmrOff();
+    var setHint = function (t, good) { S.lastHint = good ? '' : t; var h = $('pHint'); if (h) h.textContent = t; $('mask').className = 'mask ' + (good ? 'good' : 'bad'); var b = $('pShot'); if (b && !busyShot) b.disabled = !good || tm > 0; };
     var loop = function () {
       if (run !== S.run || busyShot) return;
       detect(false).then(function (x) {
@@ -1161,12 +1174,29 @@
         setTimeout(loop, 150);
       }).catch(function () { setTimeout(loop, 250); });
     };
+    // ตั้งเวลา 3 วิ: นับเฉพาะตอนเห็นหน้าชัด (หน้าหลุด = หยุดรอ) · กดอีกครั้ง = ยกเลิก · ครบแล้วถ่ายเหมือนกดปุ่มถ่ายรูป
+    var tick = function () {
+      if (run !== S.run) return tmrOff();
+      if (!tm || busyShot) return;
+      var n = $('tmrN'), sm = $('tmrS');
+      if (!ok) { sm.textContent = 'รอเห็นหน้าในวงรี…'; tmT = setTimeout(tick, 200); return; }
+      if (n.textContent !== String(tm)) { n.textContent = tm; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} }
+      sm.textContent = 'ค้างไว้ — ถ่ายอัตโนมัติ';
+      tmT = setTimeout(function () { if (run !== S.run) return tmrOff(); if (!tm) return; if (!ok) return tick(); tm--; if (tm > 0) return tick(); tmrOff(); $('pShot').onclick(); }, 1000);
+    };
+    $('pTmr').onclick = function () {
+      if (busyShot) return;
+      if (tm) { tmrOff(); setHint(ok ? 'เห็นหน้าชัดแล้ว — กดปุ่มถ่ายรูปได้เลย' : (S.lastHint || 'กำลังหาใบหน้า…'), ok); return; }
+      tm = 3; $('tmrN').textContent = ''; $('tmr').classList.remove('hidden');
+      var t = $('pTmr'); t.classList.add('on'); t.lastChild.textContent = 'ยกเลิกตั้งเวลา';
+      $('pShot').disabled = true; tick();
+    };
     $('pShot').onclick = function () {
-      if (busyShot) return; busyShot = true;
+      if (busyShot) return; busyShot = true; tmrOff();
       var b = $('pShot'), caps = [], photo = '', tries = 0; b.disabled = true; b.innerHTML = ic('cam') + ' กำลังถ่าย… ค้างไว้';
       var grab = function () {
         if (run !== S.run) return;
-        if (++tries > 25) { busyShot = false; b.innerHTML = ic('cam') + ' ' + esc(btn); setHint('ถ่ายไม่สำเร็จ — หันหน้าตรง ให้หน้าอยู่ในวงรี แล้วกดใหม่', false); return loop(); }
+        if (++tries > 25) { busyShot = false; b.innerHTML = ic('cam') + ' ' + esc(btn); var tb = $('pTmr'); if (tb) tb.disabled = false; setHint('ถ่ายไม่สำเร็จ — หันหน้าตรง ให้หน้าอยู่ในวงรี แล้วกดใหม่', false); return loop(); }
         detect(true, 416).then(function (x) {
           if (run !== S.run) return;
           if (x.err || !x.f.descriptor) return setTimeout(grab, 80);
