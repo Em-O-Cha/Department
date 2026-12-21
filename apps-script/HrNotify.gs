@@ -343,7 +343,7 @@ function hrnqSend_(q, via) {
   } catch (e) {}
 }
 // ตัวตั้งเวลา (เจ้าของเพิ่มเองในหน้าแก้โค้ด: Triggers → hrNotifyTick → ทุก 1 นาที) — ส่งการ์ดที่ค้างแม้ไม่มีใครใช้ระบบเลย
-function hrNotifyTick() { hrnqFlush_(); try { hrcSync_(); } catch (e) {} }   // + การลงเวลาบน Supabase ที่ยังไม่ได้คัดลอกลงชีต (HrClockSync.gs)
+function hrNotifyTick() { hrnqFlush_(); try { hrcSync_(); } catch (e) {} try { hrcWarm_(); } catch (e) {} }   // + การลงเวลาบน Supabase ที่ยังไม่ได้คัดลอกลงชีต (HrClockSync.gs)
 // งานที่มือถือไม่ได้สั่งส่งภายใน 60 วินาที (ปิดหน้า / เน็ตหลุด / ตรวจพบว่าบันทึกแล้วจากการถามซ้ำ) → ส่งเอง
 function hrnqFlush_(wait) {
   try {

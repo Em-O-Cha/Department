@@ -152,3 +152,46 @@ function hrcsPost_(b, ss, p) {
     if (card) hrnqSend_({ emp: emp, res: res, m: D.m, pid: D.photo || '', at: Number(e.at_ms) || Date.now(), card: 1, post: null }, 'auto');
   } catch (x) {}
 }
+
+// ---------- เปิดหน้าลงเวลาเร็วหลังเลขรุ่นเปลี่ยน (ผู้ใช้ขอ 21/12/69) ----------
+// เดิม: HR แก้ข้อมูลพนักงานแม้คนเดียว / ค่าตั้ง / นำเข้าไฟล์สแกนนิ้ว = เลขรุ่น HRC_VER / HRC_RV ของทุกคนเปลี่ยน → ข้อมูลใน Supabase ใช้ไม่ได้ทั้งหมด
+// → แต่ละคนเปิดหน้าลงเวลาครั้งแรกหลังจากนั้นช้า 11–22 วินาที (ถาม Apps Script) · เช่น 18/12/69 08:23 แก้ข้อมูลพนักงาน 1 คน → เช้า 21/12 ช้า 6 คน
+// ตอนนี้: hrcBump_ จด HRC_WARM → ตัวตั้งเวลาทุก 1 นาที (hrNotifyTick) ส่งข้อมูลหน้าแรก + ใบหน้าของทุกคนที่ลงทะเบียนไป Supabase ใหม่ให้ล่วงหน้า
+// เวลาวันนี้ที่ลงผ่าน Supabase แล้วไม่ถูกทับ (clock_push เก็บ rec ที่มี punch_at ใหม่กว่าไว้)
+function hrcWarmMark_() { try { props_().setProperty('HRC_WARM', String(Date.now())); } catch (e) {} }
+function hrcWarm_() {
+  var P = props_(), want = P.getProperty('HRC_WARM');
+  if (!want || !hrceCfg_()) return;
+  var C = CacheService.getScriptCache();
+  if (C.get('HRC_WARM_RUN')) return;
+  C.put('HRC_WARM_RUN', '1', 300);
+  var t0 = Date.now(), n = 0, left = 0, skip = 0;
+  try {
+    var ver = hrcVer_('HRC_VER'), rv = hrcVer_('HRC_RV'), today = purToday_(), b = hrcBook_(), rb = b.rb(), cfg = hrcCfg_(rb), tm = hrtMap_(rb), emps = {};
+    purRead_(rb, 'hr_emps').forEach(function (e) { emps[e.id] = e; });
+    var geo = { set: !!(cfg.lat && cfg.lng), lat: Number(cfg.lat) || 0, lng: Number(cfg.lng) || 0, radius: Number(cfg.radius) || 200, maxAcc: Number(cfg.maxAcc) || 100 };
+    purRead_(rb, 'hr_faces').forEach(function (f) {
+      var uid = f.lineUserId, e = emps[f.empId];
+      if (!uid || !f.empId) return;
+      var dk = 'HRCWD_' + uid + '_' + ver + '_' + rv;
+      if (C.get(dk)) return;
+      if (!e || e.status === 'ลาออก') { skip++; try { C.put(dk, '1', 21600); } catch (x) {} return; }   // ลาออก: ให้ Supabase ตอบไม่ได้ → Apps Script ปิดกั้นตามเดิม
+      if (Date.now() - t0 > 200000) { left++; return; }   // ทำต่อรอบหน้า (ตัวตั้งเวลาครั้งต่อไป)
+      var me = { cfg: cfg, faces: hrcFaces_(f), enrolledAt: String(f.enrolledAt || ''), empId: f.empId,
+        emp: { id: e.id, fullName: e.fullName || '', nickname: e.nickname || '', position: e.position || '', group: e.group || '', status: e.status || '' },
+        fingers: Object.keys(tm).filter(function (m) { return tm[m] === f.empId; }) };
+      try { C.put('HRCF_' + uid + '_' + ver + '_' + rv, JSON.stringify(me), 21600); } catch (x) {}   // ลงเวลาผ่าน Apps Script ก็ไม่ต้องอ่านใหม่
+      var rec = hrcRecGet_(e.id, today);
+      if (rec === undefined) try { var rid = 'F' + today.replace(/-/g, '') + '_' + e.id; rec = hrcRowOut_(hrcFindRow_(b.ss, rid, hrcRowHint_(rid))); hrcPutRec_(e.id, today, rec); } catch (x) { rec = null; }
+      var out = { registered: true, emp: hrcEmpOut_(e), leaveUrl: hrcLeaveUrl_(e.id), geo: geo };
+      var ok = false;
+      try { ok = hrcePushState_(uid, out, rec, today, cfg, ver, rv) && hrcePushKit_(uid, me, cfg, ver, rv); } catch (x) {}
+      if (ok) { n++; try { C.put(dk, '1', 21600); } catch (x) {} } else left++;
+    });
+    // เสร็จครบ และไม่มีเลขรุ่นใหม่ระหว่างทำ → เลิกจด
+    if (!left && hrcVer_('HRC_VER') === ver && hrcVer_('HRC_RV') === rv && P.getProperty('HRC_WARM') === want) P.deleteProperty('HRC_WARM');
+    try { P.setProperty('HRC_WARM_LAST', JSON.stringify({ at: purNow_(), n: n, skip: skip, left: left, ms: Date.now() - t0 })); } catch (x) {}
+  } catch (e) {
+    try { P.setProperty('HRC_WARM_LAST', JSON.stringify({ at: purNow_(), err: String(e.message || e).slice(0, 200), n: n, ms: Date.now() - t0 })); } catch (x) {}
+  } finally { C.remove('HRC_WARM_RUN'); }
+}

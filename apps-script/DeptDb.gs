@@ -310,7 +310,7 @@ function perfEnd_() {
   PERF_ = null;
 }
 // สาธารณะ (ไม่มีข้อมูลลับ): ชื่อคำสั่ง + เวลาที่ใช้ล่าสุด 60 รายการ
-function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), slow: JSON.parse(c.get('PERF_SLOW') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]'), punch: JSON.parse(c.get('CLK_PUNCH') || '[]') }; }
+function deptPerfLog() { var c = CacheService.getScriptCache(); return { ok: true, log: JSON.parse(c.get('PERF_LOG') || '[]'), slow: JSON.parse(c.get('PERF_SLOW') || '[]'), clock: JSON.parse(c.get('CLK_PERF') || '[]'), punch: JSON.parse(c.get('CLK_PUNCH') || '[]'), warm: { pending: !!props_().getProperty('HRC_WARM'), last: JSON.parse(props_().getProperty('HRC_WARM_LAST') || 'null') } }; }   // warm = ส่งข้อมูลหน้าลงเวลาให้ Supabase ล่วงหน้า (hrcWarm_)
 // สมุดย่อย CP Ram / ค่าใช้จ่าย ของสมุดเสมือน
 function dbSubBook_(main, book, id, prep) {
   var d = main.__db;

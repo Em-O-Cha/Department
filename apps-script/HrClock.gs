@@ -169,7 +169,7 @@ function hrClockInfo() { return { ok: true, liffId: hrcLiffId_() }; }   // LIFF 
 // ทางลัดเปิดหน้า (ผู้ใช้ขอ 28/11/69: เข้าหน้าลงเวลาต้องไม่เกิน 1–2 วินาที): ข้อมูลคน + จุดลงเวลาของคนที่ลงทะเบียนแล้ว จำไว้ใน cache 6 ชม.
 // (ล้างเมื่อ HR แก้ค่าตั้ง / ลงทะเบียน / ล้างใบหน้า = HRC_VER) · เวลาเข้า-ออกวันนี้จำแยก (HRCR_ · เขียนตอนสแกน · HR แก้ / นำเข้าไฟล์ = HRC_RV ใหม่)
 function hrcVer_(k) { return props_().getProperty(k) || '0'; }
-function hrcBump_(k) { try { props_().setProperty(k || 'HRC_VER', String(Date.now())); } catch (e) { return; } try { hrcePushMeta_(); } catch (e) {} }   // แจ้ง Supabase ทันที (HrClockEdge.gs)
+function hrcBump_(k) { try { props_().setProperty(k || 'HRC_VER', String(Date.now())); } catch (e) { return; } try { hrcePushMeta_(); } catch (e) {} if ((k || 'HRC_VER') !== 'HRC_LV') hrcWarmMark_(); }   // + ส่งข้อมูลทุกคนให้ Supabase ใหม่ใน 1 นาที (hrcWarm_, HrClockSync.gs)   // แจ้ง Supabase ทันที (HrClockEdge.gs)
 function hrcRecKey_(empId, date) { return 'HRCR2_' + empId + '_' + date + '_' + hrcVer_('HRC_RV'); }
 function hrcPutRec_(empId, date, rec) { try { CacheService.getScriptCache().put(hrcRecKey_(empId, date), rec ? JSON.stringify(rec) : '-', 21600); } catch (e) {} }
 // opt.push = หน้าเว็บถาม Supabase แล้วได้คำตอบว่าข้อมูลยังไม่ทันสมัย → คำนวณใหม่แล้วส่งให้ Supabase (HrClockEdge.gs) · ผลมี edge = ที่อยู่ Edge Function
