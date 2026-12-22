@@ -106,6 +106,18 @@
   .pht .im.no { background: #f8fafc; border: 2px dashed #cbd5e1; } .pht .im.no i { display: block; font-style: normal; font-size: 26px; opacity: .55; margin-bottom: 2px; }
   .pht .im.ld { background: #e2e8f0; }
   .pht .mini { width: 24px; height: 24px; border-width: 3px; margin: 0; }
+  /* รูปตอนลงเวลาของวันที่เลือกในปฏิทิน (ผู้ใช้ขอ 23/12/69) */
+  .hpg { margin-top: 14px; } .hpg h4 { margin: 0 0 8px; font-size: 14.5px; color: #1e3a8a; display: flex; align-items: center; gap: 6px; }
+  .hpg .g { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hpt { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 16px; background: #fff; font: inherit; color: var(--ink); text-align: left; min-height: 44px; }
+  button.hpt { cursor: pointer; } button.hpt:active { transform: scale(.98); }
+  .hpt .lb { font-size: 13px; font-weight: 600; color: #15803d; display: flex; justify-content: space-between; gap: 6px; } .hpt.out .lb { color: #1d4ed8; }
+  .hpt .lb span { color: #334155; font-weight: 500; }
+  .hpt .im { height: 150px; border-radius: 12px; background: #0f172a; display: grid; place-items: center; overflow: hidden; color: #64748b; font-size: 13px; text-align: center; line-height: 1.4; }
+  .hpt .im img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .hpt .im.no { background: #f8fafc; border: 2px dashed #cbd5e1; } .hpt .im.no i { display: block; font-style: normal; opacity: .55; margin-bottom: 4px; }
+  .hpt .im.ld { background: #e2e8f0; } .hpt .mini { width: 24px; height: 24px; border-width: 3px; margin: 0; }
+  .hpt .vw { font-size: 12.5px; color: var(--blue); font-weight: 600; text-align: right; }
   .pht .rt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .pht .lb { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 800; color: var(--k); } .pht .lb::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
   .pht .lb small { font-size: 12px; font-weight: 700; letter-spacing: .5px; color: #64748b; }
@@ -919,7 +931,7 @@
           + (rows || '<div class="empty">' + (f === 'miss' ? 'เดือนนี้ไม่มีวันที่ไม่ลงเวลา ' + ic('okc') : 'เดือนนี้ไม่มีวันที่มาสาย ' + ic('okc')) + '</div>') + '</div>';
       } else {
         var sr = all.filter(function (r) { return r.date === S.hSel; })[0];
-        det = '<div class="card" id="hDet"><h3 class="dth">' + esc(thDate(S.hSel)) + '</h3>' + (sr ? rowHtml(sr) : '') + '</div>';
+        det = '<div class="card" id="hDet"><h3 class="dth">' + esc(thDate(S.hSel)) + '</h3>' + (sr ? rowHtml(sr) + hphHtml(sr, today) : '') + '</div>';
       }
       $('hOut').innerHTML = '<div class="card"><div class="sumg"><div class="s1"><em class="si" aria-hidden="true">' + ic('cal') + '</em><b>' + work + '</b><span>วันที่ลงเวลา</span></div><button type="button" class="s2' + (f === 'late' ? ' on' : '') + '" id="hLate" aria-pressed="' + (f === 'late') + '"><em class="si' + (late ? ' wig' : '') + '" aria-hidden="true">' + ic('alarm') + '</em><b>' + late + '</b><span>มาสาย (ครั้ง)' + (lateM ? '<br>รวม ' + lateM + ' นาที' : '') + '</span><small>' + (f === 'late' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button><button type="button" class="s3' + (f === 'miss' ? ' on' : '') + '" id="hMiss" aria-pressed="' + (f === 'miss') + '"><em class="si' + (miss ? ' wig' : '') + '" aria-hidden="true">' + ic('warn') + '</em><b>' + miss + '</b><span>ไม่ลงเวลา (วัน)</span><small>' + (f === 'miss' ? '✓ กรองอยู่' : 'แตะดูวันที่') + '</small></button></div></div>'
         + cal + det;
@@ -930,6 +942,7 @@
       Array.prototype.forEach.call($('hOut').querySelectorAll('.cd'), function (b) {
         b.onclick = function () { S.hSel = b.getAttribute('data-d'); S.hF = ''; draw(x); var c2 = $('hDet'); if (c2) { var rc = c2.getBoundingClientRect(); if (rc.bottom > innerHeight - 80) c2.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } };
       });
+      if (!f) { var sr2 = all.filter(function (r) { return r.date === S.hSel; })[0]; if (sr2) hphBind(sr2, today); }
     };
     if (c) draw(c);
     var apply = function (x) {
@@ -1041,6 +1054,50 @@
     var cls = 'pht ' + kind + (tm ? '' : ' none');
     return can ? '<button type="button" class="' + cls + '" data-ph="' + kind + '" aria-label="' + nm + ' ' + (tm || '') + ' น. · แตะดูรูปภาพใหญ่">' + inner + '</button>'
       : '<div class="' + cls + '" data-ph="' + kind + '">' + inner + '</div>';
+  }
+  // ---------- รูปตอนลงเวลาของวันที่เลือกในหน้าประวัติ (ผู้ใช้ขอ 23/12/69) ----------
+  // โหลดเมื่อเลือกวัน (เฉพาะรูปของตัวเอง) · จำไว้ระหว่างเปิดหน้า · วันที่สแกนนิ้ว / HR บันทึกให้ = ไม่มีรูป
+  function hphKey(d, k) { return d + '|' + k; }
+  function hphFlag(r, k, today) {
+    if (r.date === today) { var rc = S.d.rec || {}; if (rc[k === 'in' ? 'timeIn' : 'timeOut']) return rc[k + 'Ph'] !== false; }
+    return r[k + 'Ph'];
+  }
+  function hphTile(r, k, today) {
+    var tm = r[k], nm = k === 'in' ? 'เข้างาน' : 'ออกงาน', st = (S.hPh || {})[hphKey(r.date, k)], loc = r.date === today ? phGet(today, k) : '', fl = hphFlag(r, k, today), im, can = false;
+    if (loc && !st) st = { u: loc };
+    if (!tm) im = '<span class="im no"><i>' + ic('cam') + '</i>' + (r.date === today ? 'ยังไม่ได้ลงเวลา' : 'ไม่ได้ลงเวลา') + nm + '</span>';
+    else if (fl === false || (st && st.n)) im = '<span class="im no"><i>' + ic('img') + '</i>ไม่มีรูป<br><small>(สแกนนิ้ว / ฝ่ายบุคคลบันทึกให้)</small></span>';
+    else if (st && st.u) { im = '<span class="im"><img src="' + esc(st.u) + '" alt="รูปลงเวลา' + nm + ' ' + esc(tm) + ' น."></span>'; can = true; }
+    else if (st && st.e) { im = '<span class="im no">โหลดรูปไม่ได้<br>แตะเพื่อลองใหม่</span>'; can = true; }
+    else im = '<span class="im ld" role="status" aria-label="กำลังโหลดรูป"><span class="spin mini"></span></span>';
+    var inner = '<span class="lb">' + nm + (tm ? ' <span>' + esc(tm) + ' น.</span>' : '') + '</span>' + im + (st && st.u ? '<span class="vw" aria-hidden="true">แตะดูภาพใหญ่ ›</span>' : '');
+    return can ? '<button type="button" class="hpt ' + k + '" data-hp="' + k + '" aria-label="รูป' + nm + ' ' + esc(tm || '') + ' น. ' + (st && st.e ? 'โหลดไม่ได้ แตะเพื่อลองใหม่' : 'แตะดูภาพใหญ่') + '">' + inner + '</button>'
+      : '<div class="hpt ' + k + '" data-hp="' + k + '">' + inner + '</div>';
+  }
+  function hphHtml(r, today) {
+    if (r.fut || (!r.in && !r.out)) return '';
+    return '<div class="hpg"><h4>' + ic('cam') + ' รูปตอนลงเวลา</h4><div class="g">' + hphTile(r, 'in', today) + hphTile(r, 'out', today) + '</div></div>';
+  }
+  function hphBind(r, today) {
+    S.hPh = S.hPh || {};
+    ['in', 'out'].forEach(function (k) {
+      var el = document.querySelector('#hDet .hpt[data-hp="' + k + '"]'); if (!el) return;
+      var key = hphKey(r.date, k), st = S.hPh[key];
+      if (el.tagName === 'BUTTON') el.onclick = function () {
+        var s2 = S.hPh[key] || (r.date === today && phGet(today, k) ? { u: phGet(today, k) } : null);
+        if (s2 && s2.u) return phView('รูปลงเวลา' + (k === 'in' ? 'เข้างาน' : 'ออกงาน') + ' · ' + thDay(r.date) + ' ' + r[k] + ' น.', '<img src="' + esc(s2.u) + '" alt="รูปลงเวลา">');
+        delete S.hPh[key]; hphRedraw(r, k, today); hphBind(r, today);
+      };
+      if (!r[k] || hphFlag(r, k, today) === false || st || (r.date === today && phGet(today, k))) return;
+      S.hPh[key] = { l: 1 };
+      S.tokP.then(function (tok) { return call('hrClockMyPhoto', [tok, k, r.date]); }).then(function (x) {
+        S.hPh[key] = x && x.ok && x.url ? { u: x.url } : x && x.none ? { n: 1 } : { e: 1 };
+      }, function () { S.hPh[key] = { e: 1 }; }).then(function () { if (S.hSel === r.date && hphRedraw(r, k, today)) hphBind(r, today); });
+    });
+  }
+  function hphRedraw(r, k, today) {
+    var el = document.querySelector('#hDet .hpt[data-hp="' + k + '"]'); if (!el) return false;
+    var t = document.createElement('div'); t.innerHTML = hphTile(r, k, today); el.parentNode.replaceChild(t.firstChild, el); return true;
   }
   function phStrip(r) { return '<div class="pcs">' + phTile('in', r) + phTile('out', r) + '</div>'; }
   // รูปที่ไม่มีในเครื่อง → โหลดจากระบบเงียบ ๆ (ไม่ขึ้นหน้าต่างรอ) แล้วใส่ลงช่อง

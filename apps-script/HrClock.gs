@@ -556,13 +556,16 @@ function hrClockReset(token, empId) {
   });
 }
 // พนักงานดูรูปลงเวลาของตัวเองวันนี้ (เข้า / ออก) — ยืนยันตัวตนด้วย LINE ID token · เฉพาะแถวของตัวเอง (ผู้ใช้ขอ 30/11/69)
-function hrClockMyPhoto(idToken, kind) {
+// day (ไม่บังคับ, yyyy-MM-dd): ดูรูปของวันก่อน ๆ จากหน้าประวัติการลงเวลา (ผู้ใช้ขอ 23/12/69) · เฉพาะแถวสแกนหน้าของตัวเอง ย้อนหลังไม่เกิน 400 วัน
+function hrClockMyPhoto(idToken, kind, day) {
   try {
     if (kind !== 'in' && kind !== 'out') return { ok: false, error: 'คำสั่งไม่ถูกต้อง' };
+    var today = purToday_(), date = day ? String(day) : today;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today || date < hrAddDays_(today, -400)) return { ok: false, error: 'วันที่ไม่ถูกต้อง' };
     var u = hrcUser_(idToken), b = hrcBook_(), me = hrcProfile_(b, u.id);
     if (!me) return { ok: false, error: 'ยังไม่ได้ลงทะเบียนใบหน้า' };
-    var date = purToday_(), rid = 'F' + date.replace(/-/g, '') + '_' + me.empId, row = hrcFindRow_(b.ss, rid, hrcRowHint_(rid)), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
-    if (!id) return { ok: false, error: 'ยังไม่มีรูป' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + 'วันนี้' };
+    var rid = 'F' + date.replace(/-/g, '') + '_' + me.empId, row = hrcFindRow_(b.ss, rid, hrcRowHint_(rid)), id = row && row[kind === 'in' ? 'inPhoto' : 'outPhoto'];
+    if (!id) return { ok: false, none: true, error: 'ไม่มีรูป' + (kind === 'in' ? 'เข้างาน' : 'ออกงาน') + (date === today ? 'วันนี้' : 'ของวันนี้') };
     var tm = row[kind === 'in' ? 'timeIn' : 'timeOut'] || '';
     // รูปใน Supabase = ลิงก์ชั่วคราว 24 ชม. ให้มือถือโหลดตรง (เร็วกว่าส่งรูปผ่านเซิร์ฟเวอร์, ผู้ใช้ขอ 3/12/69)
     if (hrcIsSb_(id)) { var su = hrcSbSign_([id], 86400)[id]; if (su) return { ok: true, date: date, time: tm, url: su }; }

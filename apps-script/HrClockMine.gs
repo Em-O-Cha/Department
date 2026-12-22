@@ -70,6 +70,8 @@ function hrClockMyTime(idToken, ym) {
         if (o.late > 0 && lv[d]) try { o.late = hrtLateAfterLeave_(o.late, m.timeIn, m.shift, hrtLeaveAllow_(purRead_(rb, 'hr_leaves'), hrSettings_(rb), me.empId, d, m.shift)); } catch (e) {}   // ลาครึ่งวัน (10/12/69)
         if (m.dayStatus === 'วันหยุด') { o.holiday = true; o.late = 0; o.early = 0; }
         if (m.kind === 'absent') o.absent = true; else if (m.kind && m.kind !== 'ok') o.leave = HRT_KINDS_[m.kind] || '';
+        // มีรูปตอนสแกนหน้าไหม (ผู้ใช้ขอ 23/12/69: เลือกวันในปฏิทินแล้วดูรูปได้) · สแกนนิ้ว / HR บันทึกให้ = ไม่มีรูป
+        o.inPh = byDate[d].some(function (x) { return !!x.inPhoto; }); o.outPh = byDate[d].some(function (x) { return !!x.outPhoto; });
       }
       if (o.late > 0 && whyOk[d]) o.lateOk = whyOk[d];
       (lv[d] || []).forEach(function (t) { if (t === 'absent') o.absent = true; else if (!o.leave) o.leave = HR_LEAVE_TYPES_[t] || 'ลา'; });
