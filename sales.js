@@ -54,7 +54,9 @@
     var b = C() && C().badge ? C().badge() : '';
     return TABS.map(function (t) { return t.section ? { section: t.section, tone: t.tone } : t.group ? { group: t.group, color: t.color } : { id: t.id, label: t.label + (t.id === 'sc_list' && b ? ' ' + b : ''), ic: t.ic }; });
   };
-  S.reset = function () { W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false }; if (C()) { C().data = null; C().cur = null; } };
+  // เข้าระบบใหม่ (เช่น หมดเวลา 30 นาทีแล้วกรอกรหัสอีกครั้ง): ลบกรอบเดิมทิ้งด้วย — เดิมกรอบเก่ายังค้างในหน้า แต่ระบบลืมว่ากรอบพร้อมแล้ว
+  // กดเมนูจึงไม่ส่งคำสั่งเปลี่ยนหน้าเลย หน้าค้างอยู่ที่เดิม (ผู้ใช้แจ้ง 23/12/69)
+  S.reset = function () { W.rev = { win: null, ready: false }; W.stock = { win: null, ready: false }; var w = $('slWrap'); if (w && w.parentNode) w.parentNode.removeChild(w); if (C()) { C().data = null; C().cur = null; } };
   S.exportFile = function () { return null; };
   // หน้าเรื่องร้องเรียน: ให้ตัวรีเฟรชกลาง (index.html liveTick / dashAuto / ปุ่ม Excel) ทำงานกับข้อมูลของ salescpl.js
   S.q = C() ? C().q : {};
@@ -72,15 +74,35 @@
     var app = m.app === 'stock' ? 'stock' : 'rev', w = W[app];
     w.win = e.source;
     if (m.rev === 'ready') {
-      w.ready = true;
+      w.ready = true; w.tab = '';
       var wt = $('slWait_' + app); if (wt) wt.classList.add('hidden');
       var cur = pageOf(state.page); if (cur.app === app && !isCpl(state.page)) send(app, cur.tab);
     } else if (m.rev === 'tab') {
+      w.tab = m.tab;
       var t = PAGES.filter(function (x) { return x.app === app && x.tab === m.tab; })[0];
       if (t && state.page !== t.id && !isCpl(state.page) && pageOf(state.page).app === app) { state.page = t.id; renderNav(); keepSave(); }
     }
   });
-  function send(app, tab) { try { if (W[app].win) W[app].win.postMessage({ rev: 'go', tab: tab }, '*'); } catch (e) {} }
+  // ส่งคำสั่งเปลี่ยนหน้า แล้วตรวจว่าเปลี่ยนจริง (ผู้ใช้แจ้ง 23/12/69: กดเมนูแล้วค้างหน้าเดิม)
+  // Revenue ตอบกลับทุกครั้งที่เปลี่ยนหน้า → ไม่ตอบใน 1.5 วินาที = ส่งซ้ำ (รวม 3 ครั้ง) → ยังไม่เปลี่ยน = โหลดกรอบใหม่ที่หน้านั้นเลย
+  function post(app, tab) { try { if (W[app].win) W[app].win.postMessage({ rev: 'go', tab: tab }, '*'); } catch (e) {} }
+  function send(app, tab, n) {
+    var w = W[app]; n = n || 0;
+    clearTimeout(w.chk); w.want = tab;
+    post(app, tab);
+    if (app !== 'rev') { w.tab = tab; return; }   // Stock Flow ไม่ตอบกลับเมื่อหน้าองค์กรสั่ง
+    w.chk = setTimeout(function () {
+      var cur = pageOf(state.page);
+      if (!state.dept || state.dept.module !== 'sales' || cur.app !== app || cur.tab !== tab || w.tab === tab || W[app] !== w) return;
+      if (n < 2) return send(app, tab, n + 1);
+      reloadFrame(app, tab);
+    }, 1500);
+  }
+  function reloadFrame(app, tab) {
+    var b = $('slBox_' + app); if (!b || !b.parentNode) return;
+    var nb = frameBox(app, tab); b.parentNode.replaceChild(nb, b);
+    W[app] = { win: null, ready: false };
+  }
 
   function frameBox(app, tab) {
     var b = document.createElement('div');
